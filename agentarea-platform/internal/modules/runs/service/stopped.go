@@ -75,14 +75,7 @@ func closeStopped(ctx context.Context, database db.Database, ev TaskEvents, ws s
 			data["execution_id"] = *t.ExecutionID
 		}
 		row.Meta = domain.StorableMap(domain.EnsureTerminalMessage(eventType, data))
-		if err := (store.Runs{}).InsertEntry(ctx, tx, ref, row, t.CreatedBy); err != nil {
-			return err
-		}
-		e, ok := domain.RowEvent(row, now)
-		if !ok {
-			return fmt.Errorf("the end row of task %s is no event", taskID)
-		}
-		return store.Runs{}.InsertTaskEvent(ctx, tx, taskID, e, t.CreatedBy, now)
+		return store.Runs{}.InsertEntry(ctx, tx, ref, row, t.CreatedBy)
 	})
 	if err != nil || !publish {
 		return closed, err

@@ -55,7 +55,7 @@ type fakeRuntime struct {
 	retires    int
 }
 
-func (f *fakeRuntime) Load(ctx context.Context, id string) (Target, error) {
+func (f *fakeRuntime) Load(ctx context.Context, id, _ string) (Target, error) {
 	f.mu.Lock()
 	f.loads++
 	f.mu.Unlock()

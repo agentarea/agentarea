@@ -7,7 +7,7 @@ import { ChatWelcome } from "@/components/Chat/componets/ChatWelcome";
 import FullChat from "@/components/Chat/FullChat";
 import TaskInfoPanel from "@/components/TaskInfoPanel/TaskInfoPanel";
 import TaskInfoPanelDock from "@/components/TaskInfoPanel/TaskInfoPanelDock";
-import { useWorkspacePath } from "@/hooks/useWorkspaceNavigation";
+import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { RunOptions } from "@/lib/run-targets";
 import { Agent } from "@/types/agent";
 
@@ -18,15 +18,12 @@ interface Props {
 
 export default function AgentNewTask({ agent, runOptions }: Props) {
   const t = useTranslations("AgentsPage.descriptionPage");
-  const workspaceHref = useWorkspacePath();
+  const router = useWorkspaceRouter();
 
-  // Handle task creation from chat
-  const handleTaskCreated = (taskId: string) => {
-    // Change path to /tasks/[id] without navigation
-    if (typeof window !== "undefined") {
-      window.history.replaceState(null, "", workspaceHref(`/tasks/${taskId}`));
-    }
-  };
+  // The task's own page has what a running task needs in its header: pause,
+  // stop, its browser. The stream replays there from the start.
+  const handleTaskCreated = (taskId: string) =>
+    router.replace(`/tasks/${taskId}`);
 
   const welcomeComponent = (
     <ChatWelcome

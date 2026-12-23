@@ -74,7 +74,10 @@ func A2APushBody(e Event) (string, error) {
 	}
 	taskID := pyStr(firstTruthy(d, "task_id"), e.TaskID)
 	contextID := pyStr(firstTruthy(d, "context_id"), taskID)
-	text := pyStr(firstTruthy(d, "result", "final_response", "error"), "")
+	text := notAccepted(d)
+	if text == "" {
+		text = pyStr(firstTruthy(d, "result", "final_response", "error"), "")
+	}
 	status := `"state": "` + state + `"`
 	if text != "" {
 		status += `, "message": {"messageId": "` + strings.ReplaceAll(uuid.NewString(), "-", "") +

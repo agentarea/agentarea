@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 )
 
 // BundleSchemaVersion is the canonical bundle format a deploy reads and
@@ -87,6 +89,12 @@ type BundleMCP struct {
 	// Existing names a connection the workspace already has, by Name: the
 	// deploy links it and never creates, updates or deletes it.
 	Existing bool
+	// Machine is the name of the workspace's machine the server runs on;
+	// RunOn "machines" runs it on any of them and "platform" on the
+	// platform. Neither runs a new server on the platform and leaves a
+	// redeployed one where it runs (ADR-0077).
+	Machine *string
+	RunOn   *string
 }
 
 // BundleOpenAPI is an OpenAPI connection the bundle creates: its spec at
@@ -107,8 +115,35 @@ type BundleOpenAPI struct {
 type BundleTask struct {
 	Key, Name, Agent, Prompt string
 	Parameters               wirejson.Object
-	RenamedFrom              *string
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *BundleAcceptance
+	// Steps are done in place of Agent; nil for a task Agent does.
+	Steps       []BundleStep
+	RenamedFrom *string
 }
+
+// BundleStep is a step of a task: Task, another task of the bundle by key, or, when that is "",
+// Agent asked Prompt with Parameters and its own check. Key names the step, Task when left out;
+// After are the keys of the steps it waits for.
+type BundleStep struct {
+	Key, Task, Agent, Prompt string
+	Parameters               wirejson.Object
+	Acceptance               *BundleAcceptance
+	After                    []string
+}
+
+// BundleAcceptance is a task's check: the agent (by key) that reads the result and how many times
+// the executor may continue after a failed check.
+type BundleAcceptance struct {
+	Agent   string
+	Repairs int
+}
+
+// BundleAcceptanceDefaultRepairs is the repairs of an acceptance that names none.
+const BundleAcceptanceDefaultRepairs = 2
+
+// BundleAcceptanceMaxRepairs bounds the repairs of an acceptance.
+const BundleAcceptanceMaxRepairs = 5
 
 // BundleProject is a project grouping the bundle's agents, connections and
 // skills, each by key.
@@ -179,10 +214,45 @@ type BundleAutomation struct {
 // bundle or the name of a workspace stream, and the events it takes: those
 // Filter matches and that meet Conditions, the trigger's conditions document
 // whose strings may hold ${setup.<key>} and whose model_id may name a model instance.
+// Mode is how it fires, once per event or once per Batch window; "" leaves an
+// existing trigger firing as it does, and a new one is refused.
 type BundleTriggerOn struct {
 	Stream     string
 	Filter     wirejson.Object
 	Conditions wirejson.Object
+	Mode       string
+	Batch      *BundleBatchWindow
+}
+
+// BundleBatchWindow is the window a digest automation fires per.
+type BundleBatchWindow struct {
+	Window    *string
+	MaxEvents *int64
+}
+
+func (w *BundleBatchWindow) plain() *catalogapi.BundleBatch {
+	if w == nil {
+		return nil
+	}
+	out := &catalogapi.BundleBatch{Window: w.Window}
+	if w.MaxEvents != nil {
+		n := int(*w.MaxEvents)
+		out.MaxEvents = &n
+	}
+	return out
+}
+
+// modeProblem is why the batch of o contradicts the mode it states.
+func (o BundleTriggerOn) modeProblem() string {
+	switch {
+	case o.Mode == catalogapi.TriggerModeEach && o.Batch != nil:
+		return `mode "each" runs once per event and takes no batch; a batch window is mode "digest"`
+	case o.Mode == catalogapi.TriggerModeDigest && o.Batch == nil:
+		return `mode "digest" runs once per batch window: set on.batch with a window or max_events`
+	case o.Mode == "" && o.Batch != nil:
+		return `on.batch fires once per batch window: set mode "digest"`
+	}
+	return ""
 }
 
 // BundleStreamSource is a source feeding a bundle stream; its credentials are
@@ -730,13 +800,32 @@ func bundleMCPFrom(c *checker, v any, loc []any) (BundleMCP, bool) {
 	if v, ok := f.get("existing"); ok {
 		out.Existing, _ = c.boolean(v, f.at("existing"))
 	}
-	c.extra(o, []string{"key", "name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing"}, loc)
+	if v, ok := f.get("machine"); ok {
+		if s, ok := c.optStr(v, BundleMaxNameLength, f.at("machine")); ok && s != nil && *s != "" {
+			out.Machine = s
+		}
+	}
+	if v, ok := f.get("run_on"); ok {
+		if s, ok := c.optStr(v, BundleMaxNameLength, f.at("run_on")); ok && s != nil {
+			switch {
+			case *s == "machines" && out.Machine != nil, *s == "platform" && out.Machine != nil:
+				c.valueError(fmt.Sprintf("mcp '%s' takes run_on %s or a machine, not both", out.Key, *s), f.at("run_on"))
+			case *s == "machine" && out.Machine == nil:
+				c.valueError(fmt.Sprintf("mcp '%s' run_on machine names its machine: machine: <name>", out.Key), f.at("run_on"))
+			case *s == "machines", *s == "platform":
+				out.RunOn = s
+			case *s != "machine":
+				c.valueError(fmt.Sprintf("mcp '%s' run_on is platform, machine or machines", out.Key), f.at("run_on"))
+			}
+		}
+	}
+	c.extra(o, []string{"key", "name", "catalog", "json_spec", "bindings", "context_secret", "renamed_from", "existing", "machine", "run_on"}, loc)
 	if c.count() > before {
 		return out, false
 	}
 	if out.Existing {
-		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil { // pragma: allowlist secret
-			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings or context_secret", out.Key), loc)
+		if out.Catalog != nil || out.JSONSpec != nil || len(out.Bindings) > 0 || out.ContextSecret != nil || out.Machine != nil || out.RunOn != nil { // pragma: allowlist secret
+			c.valueError(fmt.Sprintf("mcp '%s' is an existing connection: it takes only its name, not catalog, json_spec, bindings, context_secret, machine or run_on", out.Key), loc)
 			return out, false
 		}
 		return out, true
@@ -1028,6 +1117,12 @@ func bundleAutomationFrom(c *checker, v any, loc []any) (BundleAutomation, bool)
 		c.valueError(fmt.Sprintf("automation '%s' needs exactly one of 'cron' or 'on'", out.Key), loc)
 		return out, false
 	}
+	if out.On != nil {
+		if problem := out.On.modeProblem(); problem != "" {
+			c.valueError(fmt.Sprintf("automation '%s': %s", out.Key, problem), loc)
+			return out, false
+		}
+	}
 	return out, true
 }
 
@@ -1044,7 +1139,34 @@ func (c *checker) triggerOn(v any, loc []any) *BundleTriggerOn {
 	if v, ok := f.get("conditions"); ok && v != nil {
 		out.Conditions, _ = c.anyDict(v, f.at("conditions"))
 	}
-	c.extra(o, []string{"stream", "filter", "conditions"}, loc)
+	if v, ok := f.get("mode"); ok && v != nil {
+		out.Mode, _ = c.literal(v, "literal_error", []string{catalogapi.TriggerModeEach, catalogapi.TriggerModeDigest}, f.at("mode"))
+	}
+	if v, ok := f.get("batch"); ok && v != nil {
+		out.Batch = c.batchWindow(v, f.at("batch"))
+	}
+	c.extra(o, []string{"stream", "filter", "conditions", "mode", "batch"}, loc)
+	return out
+}
+
+func (c *checker) batchWindow(v any, loc []any) *BundleBatchWindow {
+	o, ok := c.model(v, "TriggerBatchWindow", loc)
+	if !ok {
+		return nil
+	}
+	f := fields{o, loc}
+	out := &BundleBatchWindow{}
+	if v, ok := f.get("window"); ok && v != nil {
+		if s, ok := c.str(v, 1, 0, f.at("window")); ok {
+			out.Window = &s
+		}
+	}
+	if v, ok := f.get("max_events"); ok && v != nil {
+		if n, ok := c.integer(v, 2, math.MaxInt32, f.at("max_events")); ok {
+			out.MaxEvents = &n
+		}
+	}
+	c.extra(o, []string{"window", "max_events"}, loc)
 	return out
 }
 
@@ -1164,9 +1286,86 @@ func bundleTaskFrom(c *checker, v any, loc []any) (BundleTask, bool) {
 	if v, ok := f.get("parameters"); ok && v != nil {
 		out.Parameters, _ = c.anyDict(v, f.at("parameters"))
 	}
+	if v, ok := f.get("acceptance"); ok && v != nil {
+		out.Acceptance = c.acceptance(v, f.at("acceptance"))
+	}
+	if v, ok := f.get("steps"); ok && v != nil {
+		out.Steps = c.steps(v, f.at("steps"))
+	}
 	out.RenamedFrom = c.renamedFrom(f)
-	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "renamed_from"}, loc)
+	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "acceptance", "steps", "renamed_from"}, loc)
 	return out, c.count() == before
+}
+
+// steps reads a list of {task, key, after} and {key, agent, prompt, parameters, acceptance, after};
+// an item that is only a string is its task.
+func (c *checker) steps(v any, loc []any) []BundleStep {
+	list, ok := v.([]any)
+	if !ok {
+		c.add(httpx.ListType(loc...))
+		return nil
+	}
+	out := make([]BundleStep, 0, len(list))
+	for i, item := range list {
+		at := append(append([]any{}, loc...), i)
+		if s, isStr := item.(string); isStr {
+			item = wirejson.Object{{Key: "task", Value: s}}
+		}
+		o, ok := c.model(item, "BundleStep", at)
+		if !ok {
+			continue
+		}
+		f := fields{o, at}
+		var s BundleStep
+		known := []string{"task", "key", "after"}
+		if _, ok := f.get("task"); ok {
+			s.Task = c.requiredStr(f, "task", 1, 0)
+			s.Key = s.Task
+			if kv, ok := f.get("key"); ok && kv != nil {
+				s.Key, _ = c.str(kv, 1, 0, f.at("key"))
+			}
+		} else {
+			known = []string{"key", "agent", "prompt", "parameters", "acceptance", "after"}
+			s.Key, s.Agent, s.Prompt = c.requiredStr(f, "key", 1, 0), c.requiredStr(f, "agent", 1, 0), c.requiredStr(f, "prompt", 1, 0)
+			if s.Prompt != "" && pyStrip(s.Prompt) == "" {
+				c.valueError("must not be blank", f.at("prompt"))
+			}
+			if pv, ok := f.get("parameters"); ok && pv != nil {
+				s.Parameters, _ = c.anyDict(pv, f.at("parameters"))
+			}
+			if av, ok := f.get("acceptance"); ok && av != nil {
+				s.Acceptance = c.acceptance(av, f.at("acceptance"))
+			}
+		}
+		if av, ok := f.get("after"); ok && av != nil {
+			s.After, _ = c.strList(av, f.at("after"))
+		}
+		c.extra(o, known, at)
+		out = append(out, s)
+	}
+	return out
+}
+
+// acceptance reads {agent, repairs}; repairs is BundleAcceptanceDefaultRepairs when left out.
+func (c *checker) acceptance(v any, loc []any) *BundleAcceptance {
+	o, ok := c.model(v, "BundleAcceptance", loc)
+	if !ok {
+		return nil
+	}
+	f := fields{o, loc}
+	before := c.count()
+	out := BundleAcceptance{Repairs: BundleAcceptanceDefaultRepairs}
+	out.Agent = c.requiredStr(f, "agent", 1, 0)
+	if rv, ok := f.get("repairs"); ok && rv != nil {
+		if n, ok := c.integer(rv, 0, BundleAcceptanceMaxRepairs, f.at("repairs")); ok && n >= 0 && n <= BundleAcceptanceMaxRepairs {
+			out.Repairs = int(n)
+		}
+	}
+	c.extra(o, []string{"agent", "repairs"}, loc)
+	if c.count() > before {
+		return nil
+	}
+	return &out
 }
 
 func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
@@ -1490,6 +1689,12 @@ func (m BundleMCP) dump() wirejson.Object {
 	if m.Existing {
 		out = append(out, wirejson.Member{Key: "existing", Value: true})
 	}
+	if m.Machine != nil {
+		out = append(out, wirejson.Member{Key: "machine", Value: *m.Machine})
+	}
+	if m.RunOn != nil {
+		out = append(out, wirejson.Member{Key: "run_on", Value: *m.RunOn})
+	}
 	return out
 }
 
@@ -1574,6 +1779,19 @@ func (a BundleAutomation) dump() wirejson.Object {
 		if len(a.On.Conditions) > 0 {
 			on = append(on, wirejson.Member{Key: "conditions", Value: a.On.Conditions})
 		}
+		if a.On.Mode != "" {
+			on = append(on, wirejson.Member{Key: "mode", Value: a.On.Mode})
+		}
+		if w := a.On.Batch; w != nil {
+			batch := wirejson.Object{}
+			if w.Window != nil {
+				batch = append(batch, wirejson.Member{Key: "window", Value: *w.Window})
+			}
+			if w.MaxEvents != nil {
+				batch = append(batch, wirejson.Member{Key: "max_events", Value: json.Number(fmt.Sprint(*w.MaxEvents))})
+			}
+			on = append(on, wirejson.Member{Key: "batch", Value: batch})
+		}
 		out = append(omit(out, "cron"), wirejson.Member{Key: "on", Value: on})
 	}
 	if a.Task != nil {
@@ -1597,9 +1815,41 @@ func (o BundleOpenAPI) dump() wirejson.Object {
 	return out
 }
 
+func (a BundleAcceptance) dump() wirejson.Object {
+	return wirejson.Object{{Key: "agent", Value: a.Agent}, {Key: "repairs", Value: int64(a.Repairs)}}
+}
+
+func (s BundleStep) dump() wirejson.Object {
+	out := wirejson.Object{{Key: "key", Value: s.Key}}
+	if s.Task != "" {
+		out = append(out, wirejson.Member{Key: "task", Value: s.Task})
+	} else {
+		out = append(out, wirejson.Member{Key: "agent", Value: s.Agent}, wirejson.Member{Key: "prompt", Value: s.Prompt})
+	}
+	if len(s.Parameters) > 0 {
+		out = append(out, wirejson.Member{Key: "parameters", Value: s.Parameters})
+	}
+	if s.Acceptance != nil {
+		out = append(out, wirejson.Member{Key: "acceptance", Value: s.Acceptance.dump()})
+	}
+	return append(out, wirejson.Member{Key: "after", Value: strList(s.After)})
+}
+
 func (t BundleTask) dump() wirejson.Object {
-	return withRenamedFrom(wirejson.Object{{Key: "key", Value: t.Key}, {Key: "name", Value: t.Name}, {Key: "agent", Value: t.Agent},
-		{Key: "prompt", Value: t.Prompt}, {Key: "parameters", Value: nonNilObject(t.Parameters)}}, t.RenamedFrom)
+	out := wirejson.Object{{Key: "key", Value: t.Key}, {Key: "name", Value: t.Name}, {Key: "agent", Value: t.Agent},
+		{Key: "prompt", Value: t.Prompt}, {Key: "parameters", Value: nonNilObject(t.Parameters)}}
+	// Written only when set, so a task without one keeps its fingerprint.
+	if t.Acceptance != nil {
+		out = append(out, wirejson.Member{Key: "acceptance", Value: t.Acceptance.dump()})
+	}
+	if len(t.Steps) > 0 {
+		steps := make([]any, len(t.Steps))
+		for i, s := range t.Steps {
+			steps[i] = s.dump()
+		}
+		out = append(out, wirejson.Member{Key: "steps", Value: steps})
+	}
+	return withRenamedFrom(out, t.RenamedFrom)
 }
 
 func (p BundleProject) dump() wirejson.Object {

@@ -500,8 +500,8 @@ func (s *Surface) feed(ctx context.Context, c authn.Caller, t Task, req StreamRe
 		if excluded[env.EventType] {
 			continue
 		}
-		if revealed && (env.EventType == domain.EventToolCall || env.EventType == domain.EventToolResult) && env.Seq != nil {
-			if env, err = s.revealedLive(ctx, c, taskID, *env.Seq); err != nil {
+		if env.Seq != nil && bodyElsewhere(env, revealed) {
+			if env, err = s.reread(ctx, c, taskID, *env.Seq, revealed); err != nil {
 				return err
 			}
 		}
@@ -572,7 +572,7 @@ func (s *Surface) snapshotBatch(ctx context.Context, c authn.Caller, taskID pgUU
 			return nil, 0, err
 		}
 	}
-	bodies, err := readBodies(ctx, q, c.Workspace, taskID, rows, revealed)
+	bodies, err := s.readBodies(ctx, q, c.Workspace, taskID, rows, revealed)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -589,8 +589,21 @@ func (s *Surface) snapshotBatch(ctx context.Context, c authn.Caller, taskID pgUU
 	return out, len(rows), nil
 }
 
-// revealedLive is _revealed: a live tool event read back from its row with its bodies revealed.
-func (s *Surface) revealedLive(ctx context.Context, c authn.Caller, taskID pgUUID, seq int64) (Envelope, error) {
+// bodyElsewhere reports a live event published without a body this viewer
+// reads: a tool call's, or a message kept outside its row.
+func bodyElsewhere(env Envelope, revealed bool) bool {
+	switch env.EventType {
+	case domain.EventToolCall, domain.EventToolResult:
+		return revealed
+	case domain.EventMessageReceived:
+		_, apart := env.Data.Get("content_stored_separately")
+		return apart
+	}
+	return false
+}
+
+// reread is a live event read back from its row with the bodies its viewer may read.
+func (s *Surface) reread(ctx context.Context, c authn.Caller, taskID pgUUID, seq int64, revealed bool) (Envelope, error) {
 	sess, release, err := s.d.DB.Read(ctx, c.Workspace)
 	if err != nil {
 		return Envelope{}, err
@@ -603,11 +616,12 @@ func (s *Surface) revealedLive(ctx context.Context, c authn.Caller, taskID pgUUI
 	if !ok {
 		return Envelope{}, fmt.Errorf("task %s has no log row %d for its live event", taskID, seq)
 	}
-	bodies, err := readBodies(ctx, store.New(sess.Q()), c.Workspace, taskID, []feedRow{row}, true)
+	rows := []feedRow{row}
+	bodies, err := s.readBodies(ctx, store.New(sess.Q()), c.Workspace, taskID, rows, revealed)
 	if err != nil {
 		return Envelope{}, err
 	}
-	env, err := rowEnvelope(row, bodies)
+	env, err := rowEnvelope(rows[0], bodies)
 	if err != nil {
 		return Envelope{}, err
 	}

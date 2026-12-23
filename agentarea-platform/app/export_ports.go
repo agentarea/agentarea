@@ -43,7 +43,7 @@ func (e exportMCPs) ExportInstances(ctx context.Context, c authn.Caller) ([]agen
 	}
 	out := make([]agentsservice.ExportMCPInstance, len(got))
 	for i, g := range got {
-		out[i] = agentsservice.ExportMCPInstance{ID: g.ID, Name: g.Name, Spec: g.Spec, EnvVars: g.EnvVars, ContextSigning: g.ContextSigning}
+		out[i] = agentsservice.ExportMCPInstance{ID: g.ID, Name: g.Name, Spec: g.Spec, EnvVars: g.EnvVars, ContextSigning: g.ContextSigning, Machine: g.Machine, RunOn: g.RunOn}
 		if g.Platform {
 			out[i].ManagedBy = "platform"
 		}

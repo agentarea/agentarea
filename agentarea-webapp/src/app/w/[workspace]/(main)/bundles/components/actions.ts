@@ -41,6 +41,8 @@ import {
   installSkill,
   listAgents,
   listModelInstances,
+  listTaskDefinitions,
+  runTaskDefinition,
   updateAgent,
 } from "@/lib/api";
 import {
@@ -294,4 +296,49 @@ export async function getSkillFileUrlAction(skillId: string, path: string) {
     ? z.object({ url: z.string() }).parse(result.data).url
     : undefined;
   return { data, error: result.error, status: result.status };
+}
+
+// The API's ceiling for one page of saved tasks.
+const ALL_SAVED_TASKS = 1000;
+
+/**
+ * The saved task an installed bundle wrote for one of its tasks: the one
+ * called `name`, or, when several are, the one that still asks `prompt`. Null
+ * when none is, or several still are and so none can be told for the bundle's.
+ */
+export async function findSavedTaskAction(
+  name: string,
+  prompt: string
+): Promise<ActionResult<string | null>> {
+  const { data, error, status } = await listTaskDefinitions({
+    limit: ALL_SAVED_TASKS,
+  });
+  if (error || !data) return { error, status };
+  const named = data.filter((d) => d.name === name);
+  const pick =
+    named.length === 1
+      ? named
+      : named.filter((d) => d.description.trim() === prompt.trim());
+  return { data: pick.length === 1 ? pick[0].id : null, status };
+}
+
+/**
+ * Analyzes a catalog bundle, read by its item id on the server, as it would
+ * install into this workspace; the browser never holds the bundle itself.
+ */
+export async function analyzeCatalogBundleAction(
+  itemId: string
+): Promise<ActionResult<ImportPreview>> {
+  const item = await fetchCatalogItemAction(itemId);
+  if (!item.data) return { error: item.error, status: item.status };
+  return analyzeBundleAction({ source: JSON.stringify(item.data.spec) });
+}
+
+/** Starts the saved task as saved; the id of the run, or why it was refused. */
+export async function runCatalogTaskAction(
+  definitionId: string
+): Promise<ActionResult<string>> {
+  const { data, error, status } = await runTaskDefinition(definitionId);
+  if (error || !data) return { error, status };
+  return { data: data.id, status };
 }

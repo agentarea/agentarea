@@ -137,11 +137,16 @@ func (m *Module) TaskEventConsumers() []lifecycle.Component {
 }
 
 func taskEventGroup(name string, sub events.GroupSubscriber, group string, h, giveUp events.Handler) lifecycle.Component {
+	return eventGroup(name, sub, []string{events.TaskEvents}, group, h, giveUp)
+}
+
+// eventGroup runs h as group over topics; what it gives up on goes to the first topic's dead letters.
+func eventGroup(name string, sub events.GroupSubscriber, topics []string, group string, h, giveUp events.Handler) lifecycle.Component {
 	var running events.Subscription
 	return lifecycle.Func(name,
 		func(ctx context.Context) error {
-			s, err := sub.SubscribeMany(context.WithoutCancel(ctx), []string{events.TaskEvents}, group, h,
-				events.DeadLetterTopic(events.TaskEvents, group), giveUp)
+			s, err := sub.SubscribeMany(context.WithoutCancel(ctx), topics, group, h,
+				events.DeadLetterTopic(topics[0], group), giveUp)
 			if err != nil {
 				return err
 			}

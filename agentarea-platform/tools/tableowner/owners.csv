@@ -1,6 +1,7 @@
 table,owner
 agent_skills,agents
 agent_wallets,wallet
+agent_versions,agents
 agentarea_enterprise.resource_usage_claim_prunes,enterprise
 agentarea_enterprise.resource_usage_compactions,enterprise
 agentarea_enterprise.resource_usage_event_ids,enterprise
@@ -28,7 +29,6 @@ cost_entries,runs
 cost_settlement_claims,runs
 dataplane_join_tokens,dataplanes
 dataplane_registry_credentials,dataplanes
-dataplane_settings,dataplanes
 dataplanes,dataplanes
 egress_exits,governance
 encrypted_secrets,governance
@@ -38,6 +38,7 @@ graph_migrations,identity
 installation,insights
 installed_bundles,catalog
 mcp_auth_configs,connections
+mcp_kept_files,connections
 mcp_oauth_links,connections
 mcp_oauth_sessions,connections
 mcp_runtime_instances,connections
@@ -74,7 +75,6 @@ stream_subscriptions,streams
 streams,streams
 task_conversation_entries,runs
 task_definitions,agents
-task_events,runs
 tasks,runs
 tool_call_approvals,runs
 trigger_executions,streams

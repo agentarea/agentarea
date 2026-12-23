@@ -29,6 +29,12 @@ type DelegationInput struct {
 	// OwnFiles: the child has files of its own, handed over from WorkspaceTaskID; a child on a
 	// runner still delivers into WorkspaceTaskID.
 	OwnFiles bool
+	// Acceptance: the child checks the parent's result for its saved task; the run's starter,
+	// who started that task, must be allowed to run it, not the parent agent.
+	Acceptance bool
+	// Step: the child is this step of the parent task. It too runs on the starter's grant,
+	// with the step's own parameters and check.
+	Step *api.TaskStep
 }
 
 // DelegationOutput: Status created with TaskID and Policy, or failed with Error.
@@ -39,6 +45,8 @@ type DelegationOutput struct {
 	Policy         api.Policy
 	Error          string
 	RunnerClientID string
+	// NoRoom: the child was refused because the workspace may start no more tasks now.
+	NoRoom bool
 }
 
 // runnerClientKey names, in task metadata, the client whose runner runs the task's turns.
@@ -61,7 +69,11 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	failed := func(err error) (DelegationOutput, error) {
 		return DelegationOutput{Status: "failed", Error: err.Error()}, nil
 	}
-	if err := s.mayDelegate(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
+	authorize := s.mayDelegate
+	if in.Acceptance || in.Step != nil {
+		authorize = s.starterMayRun
+	}
+	if err := authorize(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
 		return failed(err)
 	} else if err != nil {
 		return DelegationOutput{}, err
@@ -74,12 +86,14 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		return DelegationOutput{}, err
 	case def.Archived:
 		return failed(fmt.Errorf("agent %s is archived", in.TargetAgentID))
-	case def.ClientID == "" && agent.ModelID == "":
+	case in.Acceptance && def.ClientID != "":
+		return failed(fmt.Errorf("agent %s runs on a client, which works in the task's own files; a check needs an agent the platform runs", in.TargetAgentID))
+	case def.ClientID == "" && agent.ModelID == "" && !namesModel(in.Step):
 		return failed(fmt.Errorf("agent %s has no model configured", in.TargetAgentID))
 	}
 	if err := admit(ctx, s.d.Admission, s.d.DB, ws); err != nil {
 		if errors.Is(err, api.ErrTaskRefused) {
-			return failed(err)
+			return DelegationOutput{Status: "failed", Error: err.Error(), NoRoom: true}, nil
 		}
 		return DelegationOutput{}, err
 	}
@@ -89,7 +103,7 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	}
 	taskID := uuid.NewString()
 	policy, snapshot, err := s.d.Policies.Delegation(ctx, governanceapi.RunPrincipal{Workspace: ws, UserID: p.UserID, AgentID: p.AgentID}, governanceapi.DelegationRequest{
-		TargetAgentID: in.TargetAgentID, UpperBound: fromRunPolicy(in.ParentPolicy), RunBudget: *in.RunBudget,
+		TargetAgentID: in.TargetAgentID, UpperBound: fromRunPolicy(stepTurns(in.ParentPolicy, in.Step)), RunBudget: *in.RunBudget,
 	})
 	if errors.Is(err, governanceapi.ErrPolicyRefused) {
 		return failed(err)
@@ -121,10 +135,22 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 				meta[k] = v
 			}
 		}
+		var definitionID string
+		if in.Step != nil {
+			definitionID = in.Step.DefinitionID
+			for _, k := range api.StepInheritedMetadata() {
+				if v, ok := parent.Metadata[k]; ok {
+					meta[k] = v
+				}
+			}
+			if in.Step.Acceptance != nil {
+				meta[api.AcceptanceMetadataKey] = in.Step.Acceptance.Metadata()
+			}
+		}
 		if err := s.store.CreateTask(ctx, tx, store.NewTask{
 			ID: taskID, AgentID: in.TargetAgentID, Description: in.Message,
-			Parameters: map[string]any{"source": "agent_delegation", "parent_agent_id": p.AgentID, "parent_task_id": in.ParentTaskID},
-			Status:     "submitted", ExecutionID: in.ExecutionID, Metadata: jsonValue(meta), CreatedBy: p.UserID,
+			Parameters: childParameters(p, in), TaskDefinitionID: definitionID,
+			Status: "submitted", ExecutionID: in.ExecutionID, Metadata: jsonValue(meta), CreatedBy: p.UserID,
 			OriginType: "agent", OriginID: in.ParentTaskID, CausationID: in.ParentTaskID, ParentTaskID: in.ParentTaskID,
 			SourceIdentity: parent.SourceIdentity,
 		}, s.now()); err != nil {
@@ -140,6 +166,40 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 	}
 	s.d.Log.InfoContext(ctx, "created delegation task", "task_id", taskID, "agent", in.TargetAgentName)
 	return DelegationOutput{Status: "created", TaskID: taskID, Policy: toRunPolicy(policy), RunnerClientID: def.ClientID}, nil
+}
+
+// namesModel is whether a step's own parameters say which model runs it.
+func namesModel(step *api.TaskStep) bool {
+	return step != nil && truthy(step.Parameters[api.ParamModelOverride])
+}
+
+// childParameters are the child task's: a step's own, under what names its parent.
+func childParameters(p Principal, in DelegationInput) map[string]any {
+	out := map[string]any{}
+	if in.Step != nil {
+		for k, v := range in.Step.Parameters {
+			if k != api.ParamMaxIterations {
+				out[k] = v
+			}
+		}
+	}
+	out["source"], out["parent_agent_id"], out["parent_task_id"] = "agent_delegation", p.AgentID, in.ParentTaskID
+	return out
+}
+
+// stepTurns is the parent's policy with the turns a step's own max_iterations allows, when fewer.
+func stepTurns(parent api.Policy, step *api.TaskStep) api.Policy {
+	if step == nil || parent.Execution == nil {
+		return parent
+	}
+	n, ok := step.Parameters[api.ParamMaxIterations].(float64)
+	if !ok || n < 1 || (parent.Execution.MaxModelTurns != nil && int(n) >= *parent.Execution.MaxModelTurns) {
+		return parent
+	}
+	turns, execution := int(n), *parent.Execution
+	execution.MaxModelTurns = &turns
+	parent.Execution = &execution
+	return parent
 }
 
 var errQuotaRefused = errors.New("task limit refused the delegation")
@@ -158,6 +218,22 @@ func (s *Service) mayDelegate(ctx context.Context, p Principal, targetAgentID st
 	}
 	if !ok {
 		return fmt.Errorf("agent %s may not delegate to agent %s: %w", p.AgentID, targetAgentID, authz.ErrDenied)
+	}
+	return nil
+}
+
+// starterMayRun is the graph's word that the run's starter may run an agent their task
+// names: the one that checks the result, or a step's.
+func (s *Service) starterMayRun(ctx context.Context, p Principal, targetAgentID string) error {
+	if p.UserID == "" {
+		return nonRetryable("ValueError", "a run with steps or a check names no user who started it", nil)
+	}
+	ok, err := s.d.Graph.Check(ctx, authz.UserSubject(p.UserID), authz.CanInvoke, authz.TypeResource, targetAgentID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("user %s may not run agent %s: %w", p.UserID, targetAgentID, authz.ErrDenied)
 	}
 	return nil
 }

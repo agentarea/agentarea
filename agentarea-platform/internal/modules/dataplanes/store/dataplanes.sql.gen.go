@@ -32,7 +32,8 @@ func (q *Queries) CountLiveDataplanes(ctx context.Context, arg CountLiveDataplan
 }
 
 const dataplaneByID = `-- name: DataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND id = $2
 `
 
@@ -42,19 +43,22 @@ type DataplaneByIDParams struct {
 }
 
 type DataplaneByIDRow struct {
-	ID             uuid.UUID
-	WorkspaceID    string
-	JoinTokenID    uuid.NullUUID
-	Name           string
-	Labels         []byte
-	ReportedLabels []byte
-	Version        string
-	Backend        string
-	CreatedAt      pgtype.Timestamptz
-	LastSeenAt     pgtype.Timestamptz
-	RevokedAt      pgtype.Timestamptz
-	Roles          []byte
-	Harnesses      []byte
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (DataplaneByIDRow, error) {
@@ -65,8 +69,6 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 		&i.WorkspaceID,
 		&i.JoinTokenID,
 		&i.Name,
-		&i.Labels,
-		&i.ReportedLabels,
 		&i.Version,
 		&i.Backend,
 		&i.CreatedAt,
@@ -74,29 +76,38 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 		&i.RevokedAt,
 		&i.Roles,
 		&i.Harnesses,
+		&i.MemoryTotalBytes,
+		&i.MemoryAvailableBytes,
+		&i.DefaultMemoryBytes,
+		&i.Cpus,
+		&i.CapacityAt,
 	)
 	return i, err
 }
 
 const dataplaneByKeyHash = `-- name: DataplaneByKeyHash :one
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE key_hash = $1
 `
 
 type DataplaneByKeyHashRow struct {
-	ID             uuid.UUID
-	WorkspaceID    string
-	JoinTokenID    uuid.NullUUID
-	Name           string
-	Labels         []byte
-	ReportedLabels []byte
-	Version        string
-	Backend        string
-	CreatedAt      pgtype.Timestamptz
-	LastSeenAt     pgtype.Timestamptz
-	RevokedAt      pgtype.Timestamptz
-	Roles          []byte
-	Harnesses      []byte
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (DataplaneByKeyHashRow, error) {
@@ -107,8 +118,6 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 		&i.WorkspaceID,
 		&i.JoinTokenID,
 		&i.Name,
-		&i.Labels,
-		&i.ReportedLabels,
 		&i.Version,
 		&i.Backend,
 		&i.CreatedAt,
@@ -116,8 +125,43 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 		&i.RevokedAt,
 		&i.Roles,
 		&i.Harnesses,
+		&i.MemoryTotalBytes,
+		&i.MemoryAvailableBytes,
+		&i.DefaultMemoryBytes,
+		&i.Cpus,
+		&i.CapacityAt,
 	)
 	return i, err
+}
+
+const dataplanesNamed = `-- name: DataplanesNamed :many
+SELECT id FROM dataplanes
+WHERE workspace_id = $1 AND name = $2 AND revoked_at IS NULL ORDER BY created_at, id
+`
+
+type DataplanesNamedParams struct {
+	WorkspaceID string
+	Name        string
+}
+
+func (q *Queries) DataplanesNamed(ctx context.Context, arg DataplanesNamedParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dataplanesNamed, arg.WorkspaceID, arg.Name)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const deleteRegistryCredential = `-- name: DeleteRegistryCredential :execrows
@@ -137,39 +181,21 @@ func (q *Queries) DeleteRegistryCredential(ctx context.Context, arg DeleteRegist
 	return result.RowsAffected(), nil
 }
 
-const getSettings = `-- name: GetSettings :one
-SELECT execution, selector FROM dataplane_settings WHERE workspace_id = $1
-`
-
-type GetSettingsRow struct {
-	Execution string
-	Selector  []byte
-}
-
-func (q *Queries) GetSettings(ctx context.Context, workspaceID string) (GetSettingsRow, error) {
-	row := q.db.QueryRow(ctx, getSettings, workspaceID)
-	var i GetSettingsRow
-	err := row.Scan(&i.Execution, &i.Selector)
-	return i, err
-}
-
 const insertDataplane = `-- name: InsertDataplane :exec
-INSERT INTO dataplanes (id, workspace_id, join_token_id, name, labels, reported_labels, key_hash, key_prefix, version, backend, created_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+INSERT INTO dataplanes (id, workspace_id, join_token_id, name, key_hash, key_prefix, version, backend, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertDataplaneParams struct {
-	ID             uuid.UUID
-	WorkspaceID    string
-	JoinTokenID    uuid.NullUUID
-	Name           string
-	Labels         []byte
-	ReportedLabels []byte
-	KeyHash        string
-	KeyPrefix      string
-	Version        string
-	Backend        string
-	CreatedAt      pgtype.Timestamptz
+	ID          uuid.UUID
+	WorkspaceID string
+	JoinTokenID uuid.NullUUID
+	Name        string
+	KeyHash     string
+	KeyPrefix   string
+	Version     string
+	Backend     string
+	CreatedAt   pgtype.Timestamptz
 }
 
 func (q *Queries) InsertDataplane(ctx context.Context, arg InsertDataplaneParams) error {
@@ -178,8 +204,6 @@ func (q *Queries) InsertDataplane(ctx context.Context, arg InsertDataplaneParams
 		arg.WorkspaceID,
 		arg.JoinTokenID,
 		arg.Name,
-		arg.Labels,
-		arg.ReportedLabels,
 		arg.KeyHash,
 		arg.KeyPrefix,
 		arg.Version,
@@ -190,8 +214,8 @@ func (q *Queries) InsertDataplane(ctx context.Context, arg InsertDataplaneParams
 }
 
 const insertJoinToken = `-- name: InsertJoinToken :exec
-INSERT INTO dataplane_join_tokens (id, workspace_id, name, token_hash, token_prefix, created_by, created_at, expires_at, labels, max_uses)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+INSERT INTO dataplane_join_tokens (id, workspace_id, name, token_hash, token_prefix, created_by, created_at, expires_at, max_uses)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
 `
 
 type InsertJoinTokenParams struct {
@@ -203,7 +227,6 @@ type InsertJoinTokenParams struct {
 	CreatedBy   string
 	CreatedAt   pgtype.Timestamptz
 	ExpiresAt   pgtype.Timestamptz
-	Labels      []byte
 	MaxUses     pgtype.Int4
 }
 
@@ -217,7 +240,6 @@ func (q *Queries) InsertJoinToken(ctx context.Context, arg InsertJoinTokenParams
 		arg.CreatedBy,
 		arg.CreatedAt,
 		arg.ExpiresAt,
-		arg.Labels,
 		arg.MaxUses,
 	)
 	return err
@@ -252,7 +274,7 @@ func (q *Queries) InsertRegistryCredential(ctx context.Context, arg InsertRegist
 }
 
 const joinTokenByHash = `-- name: JoinTokenByHash :one
-SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at, labels, max_uses, uses
+SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at, max_uses, uses
 FROM dataplane_join_tokens WHERE token_hash = $1
 `
 
@@ -265,7 +287,6 @@ type JoinTokenByHashRow struct {
 	CreatedAt   pgtype.Timestamptz
 	ExpiresAt   pgtype.Timestamptz
 	RevokedAt   pgtype.Timestamptz
-	Labels      []byte
 	MaxUses     pgtype.Int4
 	Uses        int32
 }
@@ -282,7 +303,6 @@ func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTo
 		&i.CreatedAt,
 		&i.ExpiresAt,
 		&i.RevokedAt,
-		&i.Labels,
 		&i.MaxUses,
 		&i.Uses,
 	)
@@ -290,24 +310,28 @@ func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTo
 }
 
 const listDataplanes = `-- name: ListDataplanes :many
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_at, id
 `
 
 type ListDataplanesRow struct {
-	ID             uuid.UUID
-	WorkspaceID    string
-	JoinTokenID    uuid.NullUUID
-	Name           string
-	Labels         []byte
-	ReportedLabels []byte
-	Version        string
-	Backend        string
-	CreatedAt      pgtype.Timestamptz
-	LastSeenAt     pgtype.Timestamptz
-	RevokedAt      pgtype.Timestamptz
-	Roles          []byte
-	Harnesses      []byte
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]ListDataplanesRow, error) {
@@ -324,8 +348,6 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 			&i.WorkspaceID,
 			&i.JoinTokenID,
 			&i.Name,
-			&i.Labels,
-			&i.ReportedLabels,
 			&i.Version,
 			&i.Backend,
 			&i.CreatedAt,
@@ -333,6 +355,11 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 			&i.RevokedAt,
 			&i.Roles,
 			&i.Harnesses,
+			&i.MemoryTotalBytes,
+			&i.MemoryAvailableBytes,
+			&i.DefaultMemoryBytes,
+			&i.Cpus,
+			&i.CapacityAt,
 		); err != nil {
 			return nil, err
 		}
@@ -345,7 +372,7 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 }
 
 const listJoinTokens = `-- name: ListJoinTokens :many
-SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at, labels, max_uses, uses
+SELECT id, workspace_id, name, token_prefix, created_by, created_at, expires_at, revoked_at, max_uses, uses
 FROM dataplane_join_tokens WHERE workspace_id = $1 ORDER BY created_at DESC, id
 `
 
@@ -358,7 +385,6 @@ type ListJoinTokensRow struct {
 	CreatedAt   pgtype.Timestamptz
 	ExpiresAt   pgtype.Timestamptz
 	RevokedAt   pgtype.Timestamptz
-	Labels      []byte
 	MaxUses     pgtype.Int4
 	Uses        int32
 }
@@ -381,7 +407,6 @@ func (q *Queries) ListJoinTokens(ctx context.Context, workspaceID string) ([]Lis
 			&i.CreatedAt,
 			&i.ExpiresAt,
 			&i.RevokedAt,
-			&i.Labels,
 			&i.MaxUses,
 			&i.Uses,
 		); err != nil {
@@ -439,7 +464,8 @@ func (q *Queries) LockJoins(ctx context.Context, workspaceID string) error {
 }
 
 const lockedDataplaneByID = `-- name: LockedDataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, labels, reported_labels, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND id = $2
 FOR SHARE
 `
@@ -450,19 +476,22 @@ type LockedDataplaneByIDParams struct {
 }
 
 type LockedDataplaneByIDRow struct {
-	ID             uuid.UUID
-	WorkspaceID    string
-	JoinTokenID    uuid.NullUUID
-	Name           string
-	Labels         []byte
-	ReportedLabels []byte
-	Version        string
-	Backend        string
-	CreatedAt      pgtype.Timestamptz
-	LastSeenAt     pgtype.Timestamptz
-	RevokedAt      pgtype.Timestamptz
-	Roles          []byte
-	Harnesses      []byte
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
 }
 
 func (q *Queries) LockedDataplaneByID(ctx context.Context, arg LockedDataplaneByIDParams) (LockedDataplaneByIDRow, error) {
@@ -473,8 +502,6 @@ func (q *Queries) LockedDataplaneByID(ctx context.Context, arg LockedDataplaneBy
 		&i.WorkspaceID,
 		&i.JoinTokenID,
 		&i.Name,
-		&i.Labels,
-		&i.ReportedLabels,
 		&i.Version,
 		&i.Backend,
 		&i.CreatedAt,
@@ -482,34 +509,13 @@ func (q *Queries) LockedDataplaneByID(ctx context.Context, arg LockedDataplaneBy
 		&i.RevokedAt,
 		&i.Roles,
 		&i.Harnesses,
+		&i.MemoryTotalBytes,
+		&i.MemoryAvailableBytes,
+		&i.DefaultMemoryBytes,
+		&i.Cpus,
+		&i.CapacityAt,
 	)
 	return i, err
-}
-
-const putSettings = `-- name: PutSettings :exec
-INSERT INTO dataplane_settings (workspace_id, execution, selector, updated_by, updated_at)
-VALUES ($1, $2, $3, $4, $5)
-ON CONFLICT (workspace_id) DO UPDATE
-SET execution = EXCLUDED.execution, selector = EXCLUDED.selector, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at
-`
-
-type PutSettingsParams struct {
-	WorkspaceID string
-	Execution   string
-	Selector    []byte
-	UpdatedBy   string
-	UpdatedAt   pgtype.Timestamptz
-}
-
-func (q *Queries) PutSettings(ctx context.Context, arg PutSettingsParams) error {
-	_, err := q.db.Exec(ctx, putSettings,
-		arg.WorkspaceID,
-		arg.Execution,
-		arg.Selector,
-		arg.UpdatedBy,
-		arg.UpdatedAt,
-	)
-	return err
 }
 
 const registryCredentialFor = `-- name: RegistryCredentialFor :one
@@ -576,54 +582,43 @@ func (q *Queries) RevokeJoinToken(ctx context.Context, arg RevokeJoinTokenParams
 }
 
 const seenDataplane = `-- name: SeenDataplane :execrows
-UPDATE dataplanes SET name = $1, reported_labels = $2, version = $3, backend = $4,
-    roles = $5, harnesses = $6, last_seen_at = $7
-WHERE workspace_id = $8 AND id = $9 AND revoked_at IS NULL
+UPDATE dataplanes SET name = $1, version = $2, backend = $3, roles = $4, harnesses = $5, last_seen_at = $6::timestamptz,
+  memory_total_bytes = $7, memory_available_bytes = $8,
+  default_memory_bytes = $9, cpus = $10,
+  capacity_at = CASE WHEN $7::bigint IS NULL THEN NULL ELSE $6::timestamptz END
+WHERE workspace_id = $11 AND id = $12 AND revoked_at IS NULL
 `
 
 type SeenDataplaneParams struct {
-	Name           string
-	ReportedLabels []byte
-	Version        string
-	Backend        string
-	Roles          []byte
-	Harnesses      []byte
-	Now            pgtype.Timestamptz
-	WorkspaceID    string
-	ID             uuid.UUID
+	Name                 string
+	Version              string
+	Backend              string
+	Roles                []byte
+	Harnesses            []byte
+	Now                  pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	WorkspaceID          string
+	ID                   uuid.UUID
 }
 
 func (q *Queries) SeenDataplane(ctx context.Context, arg SeenDataplaneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, seenDataplane,
 		arg.Name,
-		arg.ReportedLabels,
 		arg.Version,
 		arg.Backend,
 		arg.Roles,
 		arg.Harnesses,
 		arg.Now,
+		arg.MemoryTotalBytes,
+		arg.MemoryAvailableBytes,
+		arg.DefaultMemoryBytes,
+		arg.Cpus,
 		arg.WorkspaceID,
 		arg.ID,
 	)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
-const setDataplaneLabels = `-- name: SetDataplaneLabels :execrows
-UPDATE dataplanes SET labels = $1
-WHERE workspace_id = $2 AND id = $3 AND revoked_at IS NULL
-`
-
-type SetDataplaneLabelsParams struct {
-	Labels      []byte
-	WorkspaceID string
-	ID          uuid.UUID
-}
-
-func (q *Queries) SetDataplaneLabels(ctx context.Context, arg SetDataplaneLabelsParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setDataplaneLabels, arg.Labels, arg.WorkspaceID, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -643,6 +638,39 @@ type TouchDataplaneParams struct {
 
 func (q *Queries) TouchDataplane(ctx context.Context, arg TouchDataplaneParams) (int64, error) {
 	result, err := q.db.Exec(ctx, touchDataplane, arg.Now, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const touchDataplaneCapacity = `-- name: TouchDataplaneCapacity :execrows
+UPDATE dataplanes SET last_seen_at = $1, memory_total_bytes = $2,
+  memory_available_bytes = $3, default_memory_bytes = $4,
+  cpus = $5, capacity_at = $1
+WHERE workspace_id = $6 AND id = $7 AND revoked_at IS NULL
+`
+
+type TouchDataplaneCapacityParams struct {
+	Now                  pgtype.Timestamptz
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	WorkspaceID          string
+	ID                   uuid.UUID
+}
+
+func (q *Queries) TouchDataplaneCapacity(ctx context.Context, arg TouchDataplaneCapacityParams) (int64, error) {
+	result, err := q.db.Exec(ctx, touchDataplaneCapacity,
+		arg.Now,
+		arg.MemoryTotalBytes,
+		arg.MemoryAvailableBytes,
+		arg.DefaultMemoryBytes,
+		arg.Cpus,
+		arg.WorkspaceID,
+		arg.ID,
+	)
 	if err != nil {
 		return 0, err
 	}

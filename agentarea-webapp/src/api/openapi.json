@@ -1288,6 +1288,358 @@
         "title": "AgentUpdate",
         "type": "object"
       },
+      "AgentVersionSummary": {
+        "description": "One saved version of an agent, without its state.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "origin": {
+            "description": "What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).",
+            "enum": [
+              "create",
+              "edit",
+              "skill",
+              "restore",
+              "migration"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "changes": {
+            "description": "What differs from the version before.",
+            "items": {
+              "enum": [
+                "instruction",
+                "model",
+                "reasoning",
+                "tools",
+                "approvals",
+                "skills",
+                "behaviour"
+              ],
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "restored_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "acting_agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting Agent Id",
+            "description": "The agent that made the change on the user's behalf."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "current",
+          "origin",
+          "changes",
+          "created_by",
+          "created_at"
+        ],
+        "title": "AgentVersionSummary",
+        "type": "object"
+      },
+      "AgentVersionSkill": {
+        "description": "A skill an agent version had, and which version of the skill.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "version_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version Id"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "AgentVersionSkill",
+        "type": "object"
+      },
+      "AgentVersionMissing": {
+        "description": "Something a version used that the workspace no longer has.",
+        "properties": {
+          "kind": {
+            "enum": [
+              "model",
+              "client",
+              "connection",
+              "agent",
+              "tool",
+              "skill"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name"
+        ],
+        "title": "AgentVersionMissing",
+        "type": "object"
+      },
+      "AgentVersionDetail": {
+        "description": "A version with everything a run on it acted on.",
+        "properties": {
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "current": {
+            "title": "Current",
+            "type": "boolean"
+          },
+          "origin": {
+            "description": "What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).",
+            "enum": [
+              "create",
+              "edit",
+              "skill",
+              "restore",
+              "migration"
+            ],
+            "title": "Origin",
+            "type": "string"
+          },
+          "changes": {
+            "description": "What differs from the version before.",
+            "items": {
+              "enum": [
+                "instruction",
+                "model",
+                "reasoning",
+                "tools",
+                "approvals",
+                "skills",
+                "behaviour"
+              ],
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "restored_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From"
+          },
+          "created_by": {
+            "title": "Created By",
+            "type": "string"
+          },
+          "acting_agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acting Agent Id",
+            "description": "The agent that made the change on the user's behalf."
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "instruction": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Instruction"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "client_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Client Id"
+          },
+          "agent_type": {
+            "title": "Agent Type",
+            "type": "string"
+          },
+          "planning": {
+            "title": "Planning",
+            "type": "boolean"
+          },
+          "a2ui_enabled": {
+            "title": "A2Ui Enabled",
+            "type": "boolean"
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Effort"
+          },
+          "reasoning_max_tokens": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reasoning Max Tokens"
+          },
+          "answer_check": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnswerCheckPolicy"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "tools": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "agent": "#/components/schemas/AgentToolConfig",
+                  "code": "#/components/schemas/CodeToolConfig",
+                  "connection": "#/components/schemas/ConnectionToolConfig"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/CodeToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/AgentToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/ConnectionToolConfig"
+                }
+              ]
+            },
+            "title": "Tools",
+            "type": "array"
+          },
+          "skills": {
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionSkill"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/AgentVersionMissing"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "number",
+          "current",
+          "origin",
+          "changes",
+          "created_by",
+          "created_at",
+          "agent_type",
+          "planning",
+          "a2ui_enabled",
+          "tools",
+          "skills",
+          "missing"
+        ],
+        "title": "AgentVersionDetail",
+        "type": "object"
+      },
       "AnalyticsResponse": {
         "properties": {
           "collector_url": {
@@ -4038,6 +4390,17 @@
         "additionalProperties": false,
         "description": "The stream an automation runs on and the events it takes.",
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TriggerBatchWindow"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The window a 'digest' automation fires per: {\"window\": \"1d\"} or {\"max_events\": 50}, whichever comes first when both are set."
+          },
           "conditions": {
             "additionalProperties": true,
             "description": "The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.",
@@ -4049,6 +4412,15 @@
             "description": "EventFilter: kinds and fields; empty takes every event.",
             "title": "Filter",
             "type": "object"
+          },
+          "mode": {
+            "description": "How the automation fires: 'each' runs once per event (a reaction to each event; no batch), 'digest' once per batch window and needs batch (a summary of the events of a period; a summary at fixed times is a cron automation). A new automation states it; left out, a redeploy keeps how its trigger fires.",
+            "enum": [
+              "each",
+              "digest"
+            ],
+            "title": "Mode",
+            "type": "string"
           },
           "stream": {
             "description": "A stream key of the bundle, or the name of a workspace stream.",
@@ -8974,6 +9346,36 @@
             "description": "URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.",
             "title": "Context Secret"
           },
+          "run_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "platform",
+                  "machine",
+                  "machines"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run On",
+            "description": "Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says."
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.",
+            "title": "Dataplane Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -9041,6 +9443,36 @@
             "description": "URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.",
             "title": "Context Secret"
           },
+          "run_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "platform",
+                  "machine",
+                  "machines"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run On",
+            "description": "Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says."
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.",
+            "title": "Dataplane Id"
+          },
           "description": {
             "anyOf": [
               {
@@ -9101,6 +9533,29 @@
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "run_on": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "machine",
+              "machines"
+            ],
+            "title": "Run On",
+            "description": "Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's machines has the most free memory that covers the server's memory limit when it starts)."
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The workspace's machine (data plane) the server runs on; null when it runs on AgentArea.",
+            "title": "Dataplane Id"
           },
           "description": {
             "anyOf": [
@@ -9249,6 +9704,36 @@
             ],
             "description": "What a call of this connection costs, set by a member on a connection the workspace pays for: a rate (per call or per unit), a field of the response, or free (wiki ADR-0038 §2.3). It wins over the connector's declaration. Send null to go back to the connector's.",
             "title": "Cost"
+          },
+          "run_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "platform",
+                  "machine",
+                  "machines"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run On",
+            "description": "Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine and null on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says."
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null moves it back to AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.",
+            "title": "Dataplane Id"
           },
           "description": {
             "anyOf": [
@@ -15412,6 +15897,22 @@
             "title": "Scheduled At",
             "type": "string"
           },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.",
+            "title": "Steps"
+          },
           "task_policy": {
             "anyOf": [
               {
@@ -18632,6 +19133,22 @@
             "default": false,
             "title": "Requires Human Approval"
           },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.",
+            "title": "Steps"
+          },
           "task_policy": {
             "anyOf": [
               {
@@ -18660,10 +19177,47 @@
         "title": "TaskCreate",
         "type": "object"
       },
+      "TaskAcceptance": {
+        "additionalProperties": false,
+        "description": "A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.",
+        "properties": {
+          "agent_id": {
+            "description": "UUID of the agent that checks the result.",
+            "format": "uuid",
+            "title": "Agent Id",
+            "type": "string"
+          },
+          "repairs": {
+            "default": 2,
+            "description": "How many times the executor may continue after a failed check before the task goes to a human.",
+            "maximum": 5,
+            "minimum": 0,
+            "title": "Repairs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent_id"
+        ],
+        "title": "TaskAcceptance",
+        "type": "object"
+      },
       "TaskDefinitionCreate": {
         "additionalProperties": false,
         "description": "A saved task: the agent, what to ask it, and the parameters to ask with.",
         "properties": {
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional check of each run's result.",
+            "title": "Acceptance"
+          },
           "agent_id": {
             "description": "UUID of the agent that runs the task.",
             "format": "uuid",
@@ -18689,6 +19243,22 @@
             "description": "Task parameters every run of it starts with, as on a run.",
             "title": "Parameters",
             "type": "object"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.",
+            "title": "Steps"
           }
         },
         "required": [
@@ -18701,6 +19271,17 @@
       },
       "TaskDefinitionResponse": {
         "properties": {
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acceptance"
+          },
           "agent_id": {
             "format": "uuid",
             "title": "Agent Id",
@@ -18732,6 +19313,21 @@
             "additionalProperties": true,
             "title": "Parameters",
             "type": "object"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Steps"
           },
           "updated_at": {
             "format": "date-time",
@@ -18777,6 +19373,18 @@
         "additionalProperties": false,
         "description": "Changes to a saved task; a field left out stays as it is.",
         "properties": {
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null removes the check.",
+            "title": "Acceptance"
+          },
           "agent_id": {
             "anyOf": [
               {
@@ -18826,6 +19434,22 @@
               }
             ],
             "title": "Parameters"
+          },
+          "steps": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStep"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null or an empty list removes the steps.",
+            "title": "Steps"
           }
         },
         "title": "TaskDefinitionUpdate",
@@ -19241,6 +19865,18 @@
               }
             ],
             "title": "Total Tokens"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the agent the task last started on; null when it was not recorded.",
+            "title": "Agent Version"
           }
         },
         "required": [
@@ -19613,6 +20249,18 @@
               }
             ],
             "title": "Total Tokens"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Version of the agent the task last started on; null when it was not recorded.",
+            "title": "Agent Version"
           }
         },
         "required": [
@@ -20248,7 +20896,7 @@
                 "type": "null"
               }
             ],
-            "description": "Fire once for a batch of events instead of once per event: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event."
+            "description": "The window a 'digest' trigger fires per: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'."
           },
           "conditions": {
             "additionalProperties": true,
@@ -20301,6 +20949,22 @@
             "minimum": 1.0,
             "title": "Failure Threshold",
             "type": "integer"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "each",
+                  "digest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).",
+            "title": "Mode"
           },
           "name": {
             "description": "Human-readable trigger name.",
@@ -20631,6 +21295,22 @@
             ],
             "title": "Last Execution At"
           },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "each",
+                  "digest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a stream trigger fires: 'each' once per event, 'digest' once per batch window; null for a cron trigger.",
+            "title": "Mode"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -20853,7 +21533,7 @@
                 "type": "null"
               }
             ],
-            "description": "Fire once for a batch of events instead of once per event: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event."
+            "description": "The window a 'digest' trigger fires per: {\"window\": \"1h\", \"max_events\": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'."
           },
           "conditions": {
             "additionalProperties": true,
@@ -20906,6 +21586,22 @@
             "minimum": 1.0,
             "title": "Failure Threshold",
             "type": "integer"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "each",
+                  "digest"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).",
+            "title": "Mode"
           },
           "name": {
             "description": "Human-readable trigger name.",
@@ -23975,14 +24671,6 @@
             "title": "Expires At",
             "description": "When the token stops admitting machines; null never."
           },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Labels every machine joined with the token carries; placement selects by them.",
-            "title": "Labels",
-            "type": "object"
-          },
           "max_uses": {
             "anyOf": [
               {
@@ -24037,14 +24725,6 @@
             "title": "Id",
             "type": "string"
           },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Labels every machine joined with the token carries.",
-            "title": "Labels",
-            "type": "object"
-          },
           "max_uses": {
             "anyOf": [
               {
@@ -24091,7 +24771,6 @@
           "created_at",
           "expires_at",
           "revoked_at",
-          "labels",
           "max_uses",
           "uses"
         ],
@@ -24125,14 +24804,6 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
-          },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "Labels every machine joined with the token carries.",
-            "title": "Labels",
-            "type": "object"
           },
           "max_uses": {
             "anyOf": [
@@ -24184,7 +24855,6 @@
           "created_at",
           "expires_at",
           "revoked_at",
-          "labels",
           "max_uses",
           "uses",
           "token"
@@ -24226,14 +24896,6 @@
             ],
             "title": "Join Token Id"
           },
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.",
-            "title": "Labels",
-            "type": "object"
-          },
           "last_seen_at": {
             "anyOf": [
               {
@@ -24249,14 +24911,6 @@
           "name": {
             "title": "Name",
             "type": "string"
-          },
-          "reported_labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The labels the machine reports of itself. They select nothing.",
-            "title": "Reported Labels",
-            "type": "object"
           },
           "revoked_at": {
             "anyOf": [
@@ -24294,8 +24948,6 @@
         "required": [
           "id",
           "name",
-          "labels",
-          "reported_labels",
           "version",
           "backend",
           "connected",
@@ -24307,49 +24959,6 @@
           "harnesses"
         ],
         "title": "DataplaneResponse",
-        "type": "object"
-      },
-      "DataplaneLabels": {
-        "properties": {
-          "labels": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The labels placement selects the machine by; they replace its current ones.",
-            "title": "Labels",
-            "type": "object"
-          }
-        },
-        "required": [
-          "labels"
-        ],
-        "title": "DataplaneLabels",
-        "type": "object"
-      },
-      "DataplaneExecution": {
-        "properties": {
-          "execution": {
-            "description": "platform runs the workspace's MCP workloads on the platform; dataplanes on the workspace's own machines only.",
-            "enum": [
-              "platform",
-              "dataplanes"
-            ],
-            "title": "Execution",
-            "type": "string"
-          },
-          "selector": {
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "With dataplanes: only machines carrying every one of these labels.",
-            "title": "Selector",
-            "type": "object"
-          }
-        },
-        "required": [
-          "execution"
-        ],
-        "title": "DataplaneExecution",
         "type": "object"
       },
       "DataplaneRegistryCredentialCreate": {
@@ -24423,6 +25032,96 @@
         "title": "DataplaneRegistryCredentialResponse",
         "type": "object"
       },
+      "TaskStep": {
+        "additionalProperties": false,
+        "description": "One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).",
+        "properties": {
+          "key": {
+            "description": "The step's name within this task.",
+            "pattern": "^[a-z0-9][a-z0-9_-]{0,62}$",
+            "title": "Key",
+            "type": "string"
+          },
+          "task_definition_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.",
+            "title": "Task Definition Id"
+          },
+          "agent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "UUID of the agent that does the step.",
+            "title": "Agent Id"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 20000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What that agent is asked.",
+            "title": "Description"
+          },
+          "parameters": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The step's task parameters, as on a run.",
+            "title": "Parameters"
+          },
+          "acceptance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaskAcceptance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional check of the step's result; the steps after it wait until it passes.",
+            "title": "Acceptance"
+          },
+          "after": {
+            "default": [],
+            "description": "Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.",
+            "items": {
+              "type": "string"
+            },
+            "title": "After",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "TaskStep",
+        "type": "object"
+      },
       "ClientDataplane": {
         "properties": {
           "dataplane_id": {
@@ -24462,7 +25161,7 @@
   "info": {
     "description": "Modular and extensible framework for building AI agents. This API requires JWT Bearer token authentication for most endpoints. Include your JWT token in the Authorization header. Public endpoints include /, /health, /docs, /redoc, and /openapi.json.",
     "title": "AgentArea API",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -27147,6 +27846,229 @@
           }
         ],
         "summary": "Restore Agent",
+        "tags": [
+          "v1",
+          "protected",
+          "agents"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/versions": {
+      "get": {
+        "description": "Every saved version of the agent, newest first; the first is what it runs now.",
+        "operationId": "list_agent_versions_v1_agents__agent_id__versions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AgentVersionSummary"
+                  },
+                  "title": "Response List Agent Versions V1 Agents  Agent Id  Versions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Agent Versions",
+        "tags": [
+          "v1",
+          "protected",
+          "agents"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}": {
+      "get": {
+        "description": "One version with everything a run on it acted on, and what restoring it would leave out.",
+        "operationId": "get_agent_version_v1_agents__agent_id__versions__number__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentVersionDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Agent Version",
+        "tags": [
+          "v1",
+          "protected",
+          "agents"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore": {
+      "post": {
+        "description": "Save the agent as this version had it, recorded as a new version.\n\nPolicies, triggers and channels are not part of a version and stay as they are.\nAnswers 409 `version_incomplete` when the version used something the workspace no\nlonger has; `skip_missing` restores it without that.",
+        "operationId": "restore_agent_version_v1_agents__agent_id__versions__number__restore_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "agent_id",
+            "required": true,
+            "schema": {
+              "title": "Agent Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "number",
+            "required": true,
+            "schema": {
+              "title": "Number",
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip_missing",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Skip Missing",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Agent Version",
         "tags": [
           "v1",
           "protected",
@@ -47857,6 +48779,262 @@
         ]
       }
     },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/files": {
+      "delete": {
+        "description": "Delete the files an MCP server starts with, saved logins among them. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.",
+        "operationId": "delete_connection_files_v1_connections__connection_id__files_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Connection Files",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "post": {
+        "description": "Add the files of the tar in the body to those an MCP server starts with; one of the same name is replaced. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.",
+        "operationId": "add_connection_files_v1_connections__connection_id__files_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-tar": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Connection Files",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "put": {
+        "description": "Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.",
+        "operationId": "push_connection_files_v1_connections__connection_id__files_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/x-tar": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Push Connection Files",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}": {
+      "post": {
+        "description": "Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server on that machine begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.",
+        "operationId": "keep_task_files_v1_connections__connection_id__files_from_task__task_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Keep Task Files",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
     "/v1/workspaces/{workspace}/connections/{connection_id}/probe": {
       "post": {
         "description": "Ask an MCP server's endpoint which ways of signing in it accepts. Only an MCP server has it: a connection of another kind is refused with 422.",
@@ -49447,122 +50625,6 @@
         ]
       }
     },
-    "/v1/workspaces/{workspace}/dataplanes/execution": {
-      "get": {
-        "description": "Where the workspace's MCP workloads run.",
-        "operationId": "get_dataplane_execution_v1_dataplanes_execution_get",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataplaneExecution"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Dataplane Execution",
-        "tags": [
-          "v1",
-          "protected",
-          "dataplanes"
-        ]
-      },
-      "put": {
-        "description": "Choose where the workspace's MCP workloads run. Running workloads stay where they are until they stop.",
-        "operationId": "put_dataplane_execution_v1_dataplanes_execution_put",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DataplaneExecution"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataplaneExecution"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Put Dataplane Execution",
-        "tags": [
-          "v1",
-          "protected",
-          "dataplanes"
-        ]
-      }
-    },
     "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}": {
       "delete": {
         "description": "Revoke a machine: its key stops working and its socket is dropped.",
@@ -49618,80 +50680,6 @@
           "protected",
           "dataplanes"
         ]
-      }
-    },
-    "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels": {
-      "put": {
-        "description": "Set the labels placement selects a machine by. The machine's own report never changes them.",
-        "operationId": "put_dataplane_labels_v1_dataplanes__dataplane_id__labels_put",
-        "parameters": [
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "dataplane_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Dataplane Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DataplaneResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Put Dataplane Labels",
-        "tags": [
-          "v1",
-          "protected",
-          "dataplanes"
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DataplaneLabels"
-              }
-            }
-          },
-          "required": true
-        }
       }
     },
     "/v1/workspaces/{workspace}/dataplanes/registry-credentials": {

@@ -86,6 +86,10 @@ type FiringTasks struct {
 	Origins   map[string]api.TaskOrigin
 	Running   string
 	Restarted []string
+	// Definitions are the saved tasks a trigger can run, by id.
+	Definitions map[string]api.TaskDefinition
+	// DefinitionErr, when set, is why no saved task can be read.
+	DefinitionErr error
 }
 
 var _ api.FiringTasks = (*FiringTasks)(nil)
@@ -108,8 +112,11 @@ func (f *FiringTasks) OpenRunFrom(context.Context, scope.Workspace, string, stri
 	return f.Running, nil
 }
 
-func (f *FiringTasks) Definition(context.Context, scope.Workspace, string) (api.TaskDefinition, bool, error) {
-	return api.TaskDefinition{}, false, nil
+func (f *FiringTasks) Definition(_ context.Context, _ scope.Workspace, id string) (api.TaskDefinition, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, ok := f.Definitions[id]
+	return d, ok && f.DefinitionErr == nil, f.DefinitionErr
 }
 
 func (f *FiringTasks) Origin(_ context.Context, _ scope.Workspace, taskID string) (api.TaskOrigin, bool, error) {

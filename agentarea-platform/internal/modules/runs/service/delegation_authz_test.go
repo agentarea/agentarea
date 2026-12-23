@@ -12,6 +12,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // invokeGraph answers can_invoke from its grants, keyed "<subject> <resource id>".
@@ -80,6 +81,66 @@ func TestADelegationTheGraphGrantsGoesOn(t *testing.T) {
 	if _, err := s.ContinueDelegationTask(context.Background(), p, ContinueInput{ParentTaskID: uuid.NewString(), ChildTaskID: uuid.NewString(),
 		TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1")}); !errors.Is(err, errReachedDB) {
 		t.Fatalf("a granted continuation stopped before reading its task: %v", err)
+	}
+}
+
+func TestAnAcceptanceCheckRunsOnItsStartersGrantNotTheExecutors(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, checker := delegationWorld(g)
+	in := DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: checker, TargetAgentName: "checker", RunBudget: dec("1"), Acceptance: true}
+	out, err := s.CreateDelegationTask(context.Background(), p, in)
+	if err != nil || out.Status != "failed" || !strings.Contains(out.Error, authz.ErrDenied.Error()) {
+		t.Fatalf("a check its starter may not run: %+v %v", out, err)
+	}
+	want := authz.UserSubject(p.UserID) + " " + authz.CanInvoke + " " + authz.ObjectRef(authz.TypeResource, checker)
+	if len(g.asked) != 1 || g.asked[0] != want {
+		t.Fatalf("asked %v, want %s", g.asked, want)
+	}
+	g.grants[authz.UserSubject(p.UserID)+" "+checker] = true
+	if _, err := s.CreateDelegationTask(context.Background(), p, in); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a check its starter may run stopped before storing its task: %v", err)
+	}
+}
+
+func TestAStepRunsOnItsStartersGrantNotTheTasksAgents(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, child := delegationWorld(g)
+	in := DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1"), Step: &api.TaskStep{Key: "a"}}
+	g.grants[authz.AgentSubject(p.AgentID)+" "+child] = true
+	out, err := s.CreateDelegationTask(context.Background(), p, in)
+	if err != nil || out.Status != "failed" || !strings.Contains(out.Error, authz.ErrDenied.Error()) {
+		t.Fatalf("a step its starter may not run: %+v %v", out, err)
+	}
+	g.grants[authz.UserSubject(p.UserID)+" "+child] = true
+	if _, err := s.CreateDelegationTask(context.Background(), p, in); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a step its starter may run stopped before storing its task: %v", err)
+	}
+}
+
+func TestAStepThatNamesItsModelNeedsNoneOnItsAgent(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, child := delegationWorld(g)
+	s.d.Agents = fakeAgents{child: agentsapi.Definition{Name: "helper"}}
+	g.grants[authz.UserSubject(p.UserID)+" "+child] = true
+	in := DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1"), Step: &api.TaskStep{Key: "a"}}
+	if out, err := s.CreateDelegationTask(context.Background(), p, in); err != nil || !strings.Contains(out.Error, "no model configured") {
+		t.Fatalf("no model anywhere: %+v %v", out, err)
+	}
+	in.Step.Parameters = map[string]any{api.ParamModelOverride: uuid.NewString()}
+	if out, err := s.CreateDelegationTask(context.Background(), p, in); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a step with its own model: %+v %v", out, err)
+	}
+}
+
+func TestACheckerOnAClientIsRefused(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, checker := delegationWorld(g)
+	s.d.Agents = fakeAgents{checker: agentsapi.Definition{Name: "checker", ClientID: "client-1"}}
+	g.grants[authz.UserSubject(p.UserID)+" "+checker] = true
+	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: checker,
+		TargetAgentName: "checker", RunBudget: dec("1"), Acceptance: true})
+	if err != nil || out.Status != "failed" || !strings.Contains(out.Error, "runs on a client") {
+		t.Fatalf("a checker that would work in the task's own files: %+v %v", out, err)
 	}
 }
 

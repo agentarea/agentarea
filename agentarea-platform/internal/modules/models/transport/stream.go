@@ -121,6 +121,8 @@ type Delta struct {
 	Usage              *Usage
 	Cost               money.Decimal
 	FinishReason       string
+	// Quota is the subscription plan's usage the provider reported, on the delta that carries it.
+	Quota *api.PlanQuota
 }
 
 func (m Model) apiURL(path string) (string, error) {
@@ -161,6 +163,8 @@ type idleBody struct {
 	cancel   context.CancelCauseFunc
 	read     int64
 	limit    int64
+	// header is the answer's response headers.
+	header http.Header
 }
 
 func (b *idleBody) Read(p []byte) (int, error) {
@@ -256,7 +260,7 @@ func (m Model) send(ctx context.Context, url string, payload any) (*idleBody, in
 		return nil, 0, classifyTransport(err, phase)
 	}
 	timer.Reset(timeout)
-	body := &idleBody{ctx: cctx, r: resp.Body, timer: timer, deadline: overall, d: timeout, cancel: cancel, limit: limit}
+	body := &idleBody{ctx: cctx, r: resp.Body, timer: timer, deadline: overall, d: timeout, cancel: cancel, limit: limit, header: resp.Header}
 	if resp.StatusCode >= 400 {
 		raw, _ := io.ReadAll(io.LimitReader(body, errorBodyLimit))
 		_ = body.Close()

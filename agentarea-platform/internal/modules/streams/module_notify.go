@@ -16,34 +16,36 @@ type FailureMailDeps struct {
 	Mail identityapi.UserMail
 	// Agents names the agent the mail is about (agents' Lookup).
 	Agents notify.AgentNames
-	// Throttle holds each recipient's window per agent (prefix notify.ThrottlePrefix).
-	Throttle events.Dedup
+	// Sent holds what was mailed (prefix notify.ThrottlePrefix).
+	Sent events.Dedup
 }
 
-// FailureMail is the failure-mail group on tasks.events: the owner of a task that failed is told
-// by email. Empty when the deployment has no transactional mail.
+// FailureMail is the failure-mail group on the triggers' domain events: whoever set a trigger up
+// is mailed when it starts failing and when it is switched off for it. Empty when the deployment
+// has no transactional mail.
 func (m *Module) FailureMail(p FailureMailDeps) ([]lifecycle.Component, error) {
 	if p.Mail == nil {
 		return nil, nil
 	}
 	switch {
-	case m.d.Subscriber == nil, m.d.TaskOutcomes == nil, m.d.Graph == nil, m.d.Slugs == nil:
-		return nil, errors.New("failure mail needs the subscriber, runs' task reads, the graph and the workspaces' slugs")
-	case p.Agents == nil, p.Throttle == nil:
-		return nil, errors.New("failure mail needs agents' names and its throttle")
+	case m.d.Subscriber == nil, m.d.Graph == nil, m.d.Slugs == nil:
+		return nil, errors.New("failure mail needs the subscriber, the graph and the workspaces' slugs")
+	case p.Agents == nil, p.Sent == nil:
+		return nil, errors.New("failure mail needs agents' names and the record of what was mailed")
 	case m.d.AppURL == "":
-		return nil, errors.New("failure mail needs AGENTAREA_APP_URL to link the task")
+		return nil, errors.New("failure mail needs AGENTAREA_APP_URL to link what failed")
 	}
 	log := m.log().With("component", "failure mail")
-	h := &notify.TaskFailures{
-		Tasks: m.d.TaskOutcomes, Graph: m.d.Graph, Agents: p.Agents, Slugs: m.d.Slugs,
-		Mail: p.Mail, Throttle: p.Throttle, AppURL: m.d.AppURL, Log: log,
+	h := &notify.TriggerFailures{
+		Triggers: m.svc, Graph: m.d.Graph, Agents: p.Agents, Slugs: m.d.Slugs,
+		Mail: p.Mail, Sent: p.Sent, AppURL: m.d.AppURL, Log: log,
 	}
+	topics := []string{events.DomainEventsTopic(events.TriggerFailing), events.DomainEventsTopic(events.TriggerAutoDisabled)}
 	return []lifecycle.Component{
-		taskEventGroup("tasks-failure-mail", m.d.Subscriber, events.FailureMailGroup, h.Handle,
+		eventGroup("triggers-failure-mail", m.d.Subscriber, topics, events.FailureMailGroup, h.Handle,
 			func(ctx context.Context, e events.IntegrationEvent) error {
-				log.ErrorContext(ctx, "The failure of a task was not mailed to its owner after the delivery limit; dead-lettered",
-					"event_id", e.ID, "type", e.Type, "task_id", e.Subject)
+				log.ErrorContext(ctx, "A failing trigger was not mailed after the delivery limit; dead-lettered",
+					"event_id", e.ID, "type", e.Type, "trigger_id", e.Subject)
 				return nil
 			}),
 	}, nil

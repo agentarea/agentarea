@@ -151,6 +151,54 @@ export const zAgentToolConfig = z.object({
 });
 
 /**
+ * AgentVersionSummary
+ *
+ * One saved version of an agent, without its state.
+ */
+export const zAgentVersionSummary = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+});
+
+/**
+ * AgentVersionSkill
+ *
+ * A skill an agent version had, and which version of the skill.
+ */
+export const zAgentVersionSkill = z.object({
+  id: z.string(),
+  name: z.string(),
+  version_id: z.string().nullish(),
+});
+
+/**
+ * AgentVersionMissing
+ *
+ * Something a version used that the workspace no longer has.
+ */
+export const zAgentVersionMissing = z.object({
+  kind: z.enum(["model", "client", "connection", "agent", "tool", "skill"]),
+  id: z.string(),
+  name: z.string(),
+});
+
+/**
  * AnalyticsResponse
  */
 export const zAnalyticsResponse = z.object({
@@ -635,40 +683,6 @@ export const zBundleAgent = z.object({
   renamed_from: z.string().nullish(),
   skills: z.array(z.string()).optional(),
   toolsets: z.array(z.union([z.string(), zBundleToolset])).optional(),
-});
-
-/**
- * BundleTriggerOn
- *
- * The stream an automation runs on and the events it takes.
- */
-export const zBundleTriggerOn = z.object({
-  conditions: z.record(z.string(), z.unknown()).optional(),
-  filter: z.record(z.string(), z.unknown()).optional(),
-  stream: z.string().min(1),
-});
-
-/**
- * BundleAutomation
- *
- * A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
- *
- * Automations are imported disabled by default; the user enables them after
- * verifying connections, mirroring the Zapier/Make "connect then activate"
- * flow.
- */
-export const zBundleAutomation = z.object({
-  agent: z.string().optional(),
-  cron: z.string().min(1).optional(),
-  enabled: z.boolean().optional().default(false),
-  key: z.string().min(1),
-  on: zBundleTriggerOn.optional(),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  prompt: z.string().optional(),
-  renamed_from: z.string().nullish(),
-  task: z.string().min(1).nullish(),
-  timezone: z.string().optional().default("UTC"),
-  type: z.literal("cron").optional().default("cron"),
 });
 
 /**
@@ -1677,6 +1691,8 @@ export const zMcpServerCreate = z.object({
 export const zMcpServerInstanceCreate = z.object({
   auth_config_id: z.string().nullish(),
   context_secret: z.string().min(32).max(512).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()),
   name: z.string().min(1).max(255),
@@ -1689,6 +1705,8 @@ export const zMcpServerInstanceCreate = z.object({
 export const zMcpServerInstanceCreateWithoutSpec = z.object({
   auth_config_id: z.string().nullish(),
   context_secret: z.string().min(32).max(512).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()).optional(),
   name: z.string(),
@@ -1710,6 +1728,8 @@ export const zMcpServerConnectionCreateRequest = z.object({
 export const zMcpServerInstanceUpdate = z.object({
   context_secret: z.string().min(32).max(512).nullish(),
   cost: z.record(z.string(), z.unknown()).nullish(),
+  run_on: z.enum(["platform", "machine", "machines"]).nullish(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullish(),
   json_spec: z.record(z.string(), z.unknown()).optional(),
   name: z.string().min(1).max(255).optional(),
@@ -1772,6 +1792,8 @@ export const zMcpServerInstanceResponse = z.object({
   auth_config_id: z.union([z.uuid(), z.string()]).nullish(),
   cost: z.record(z.string(), z.unknown()).nullish(),
   created_at: z.iso.datetime(),
+  run_on: z.enum(["platform", "machine", "machines"]).optional(),
+  dataplane_id: z.uuid().nullish(),
   description: z.string().nullable(),
   events: z.record(z.string(), z.unknown()).nullish(),
   id: z.uuid(),
@@ -1916,6 +1938,46 @@ export const zAgentUpdate = z.object({
   tools: z
     .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
     .nullish(),
+});
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export const zAgentVersionDetail = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  instruction: z.string().nullish(),
+  model_id: z.string().nullish(),
+  client_id: z.string().nullish(),
+  agent_type: z.string(),
+  planning: z.boolean(),
+  a2ui_enabled: z.boolean(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  tools: z.array(
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
+  ),
+  skills: z.array(zAgentVersionSkill),
+  missing: z.array(zAgentVersionMissing),
 });
 
 /**
@@ -3466,102 +3528,6 @@ export const zSetupField = z.object({
 });
 
 /**
- * Bundle
- *
- * The canonical, fully-inlined package object.
- */
-export const zBundleInput = z.object({
-  agents: z.array(zBundleAgent).optional(),
-  automations: z.array(zBundleAutomation).optional(),
-  channels: z.array(zBundleChannel).optional(),
-  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
-  description: z.string().optional().default(""),
-  display_name: z.string().max(255).nullish(),
-  metadata: zBundleMetadata.optional(),
-  name: z.string().min(1).max(255),
-  policies: z.array(zBundlePolicyInput).optional(),
-  projects: z.array(zBundleProject).optional(),
-  schema_version: z.string().optional().default("2"),
-  setup: z.array(zSetupField).optional(),
-  skills: z.array(zBundleSkill).optional(),
-  streams: z.array(zBundleStream).optional(),
-  tasks: z.array(zBundleTask).optional(),
-});
-
-/**
- * AnalyzeRequest
- *
- * Analyze a bundle into an import preview.
- *
- * Provide exactly one of ``source`` (pasted text), ``source_url`` (a URL the
- * server fetches behind the SSRF guard), ``files`` (an agent folder) or
- * ``bundle`` (a canonical bundle, e.g. one edited after an earlier analyze).
- * ``source_url`` is what a landing-page deep-link (`/bundles/import?src=<url>`)
- * uses for one-click installs; ``files`` is what ``agentarea deploy`` sends.
- */
-export const zAnalyzeRequest = z.object({
-  bundle: zBundleInput.nullish(),
-  files: z.record(z.string(), z.string()).nullish(),
-  into: z.string().nullish(),
-  origin: zBundleOrigin.nullish(),
-  setup_values: z.record(z.string(), z.unknown()).optional(),
-  source: z.string().nullish(),
-  source_url: z.string().nullish(),
-});
-
-/**
- * Bundle
- *
- * The canonical, fully-inlined package object.
- */
-export const zBundleOutput = z.object({
-  agents: z.array(zBundleAgent).optional(),
-  automations: z.array(zBundleAutomation).optional(),
-  channels: z.array(zBundleChannel).optional(),
-  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
-  description: z.string().optional().default(""),
-  display_name: z.string().max(255).nullish(),
-  metadata: zBundleMetadata.optional(),
-  name: z.string().min(1).max(255),
-  policies: z.array(zBundlePolicy).optional(),
-  projects: z.array(zBundleProject).optional(),
-  schema_version: z.string().optional().default("2"),
-  setup: z.array(zSetupField).optional(),
-  skills: z.array(zBundleSkill).optional(),
-  streams: z.array(zBundleStream).optional(),
-  tasks: z.array(zBundleTask).optional(),
-});
-
-/**
- * ImportPreview
- *
- * What the wizard renders before the user commits to installing.
- */
-export const zImportPreview = z.object({
-  bundle: zBundleOutput,
-  entities: z.array(zPreviewEntity).optional(),
-  existing_install: zExistingBundleInstall.nullish(),
-  install: zBundleInstallRef.nullish(),
-  installable: z.boolean(),
-  issues: z.array(zPreviewIssue).optional(),
-  plan_digest: z.string().nullish(),
-  setup: z.array(zSetupField).optional(),
-});
-
-/**
- * InstallRequest
- *
- * Install a canonical bundle by the plan analyze showed for it.
- */
-export const zInstallRequest = z.object({
-  bundle: zBundleInput,
-  install_id: z.string().nullish(),
-  origin: zBundleOrigin.nullish(),
-  plan_digest: z.string().min(1),
-  setup_values: z.record(z.string(), z.unknown()).optional(),
-});
-
-/**
  * SkillContentResponse
  *
  * Skill content response model.
@@ -4150,29 +4116,13 @@ export const zTaskCost = z.object({
 });
 
 /**
- * TaskDefinitionCreate
+ * TaskAcceptance
  *
- * A saved task: the agent, what to ask it, and the parameters to ask with.
+ * A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
  */
-export const zTaskDefinitionCreate = z.object({
+export const zTaskAcceptance = z.object({
   agent_id: z.uuid(),
-  description: z.string().min(1).max(20000),
-  name: z.string().min(1).max(255),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-});
-
-/**
- * TaskDefinitionResponse
- */
-export const zTaskDefinitionResponse = z.object({
-  agent_id: z.uuid(),
-  created_at: z.iso.datetime(),
-  created_by: z.string(),
-  description: z.string(),
-  id: z.uuid(),
-  name: z.string(),
-  parameters: z.record(z.string(), z.unknown()),
-  updated_at: z.iso.datetime(),
+  repairs: z.int().gte(0).lte(5).optional().default(2),
 });
 
 /**
@@ -4181,18 +4131,6 @@ export const zTaskDefinitionResponse = z.object({
  * One run of a saved task.
  */
 export const zTaskDefinitionRun = z.object({
-  parameters: z.record(z.string(), z.unknown()).nullish(),
-});
-
-/**
- * TaskDefinitionUpdate
- *
- * Changes to a saved task; a field left out stays as it is.
- */
-export const zTaskDefinitionUpdate = z.object({
-  agent_id: z.uuid().nullish(),
-  description: z.string().min(1).max(20000).nullish(),
-  name: z.string().min(1).max(255).nullish(),
   parameters: z.record(z.string(), z.unknown()).nullish(),
 });
 
@@ -4278,6 +4216,7 @@ export const zTaskResponse = z.object({
   status: z.string(),
   total_cost: z.number().nullish(),
   total_tokens: z.int().nullish(),
+  agent_version: z.int().nullish(),
 });
 
 /**
@@ -4359,6 +4298,7 @@ export const zTaskWithAgent = z.object({
   status: z.string(),
   total_cost: z.number().nullish(),
   total_tokens: z.int().nullish(),
+  agent_version: z.int().nullish(),
 });
 
 /**
@@ -4572,41 +4512,6 @@ export const zEffectivePolicyPreviewRequest = z.object({
 });
 
 /**
- * ScheduleTaskCreate
- *
- * A task to run once, at a time the caller picks.
- */
-export const zScheduleTaskCreate = z.object({
-  attachments: z.array(z.string()).nullish(),
-  description: z.string(),
-  end_user_id: z.string().min(1).max(256).nullish(),
-  execution: zRunExecutionConfig.nullish(),
-  metadata: z.record(z.string(), z.unknown()).nullish(),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  project_id: z.string().nullish(),
-  requires_human_approval: z.boolean().nullish().default(false),
-  scheduled_at: z.iso.datetime(),
-  task_policy: zPolicyDocument.nullish(),
-  webhook: zTaskWebhook.nullish(),
-});
-
-/**
- * TaskCreate
- */
-export const zTaskCreate = z.object({
-  attachments: z.array(z.string()).nullish(),
-  description: z.string(),
-  end_user_id: z.string().min(1).max(256).nullish(),
-  execution: zRunExecutionConfig.nullish(),
-  metadata: z.record(z.string(), z.unknown()).nullish(),
-  parameters: z.record(z.string(), z.unknown()).optional(),
-  project_id: z.string().nullish(),
-  requires_human_approval: z.boolean().nullish().default(false),
-  task_policy: zPolicyDocument.nullish(),
-  webhook: zTaskWebhook.nullish(),
-});
-
-/**
  * TriggerBatchWindow
  *
  * A stream trigger that fires once for the events of a batch (ADR-0040 §4).
@@ -4621,6 +4526,138 @@ export const zTriggerBatchWindow = z.object({
     .string()
     .regex(/^[1-9][0-9]*[smhd]$/)
     .nullish(),
+});
+
+/**
+ * BundleTriggerOn
+ *
+ * The stream an automation runs on and the events it takes.
+ */
+export const zBundleTriggerOn = z.object({
+  batch: zTriggerBatchWindow.nullish(),
+  conditions: z.record(z.string(), z.unknown()).optional(),
+  filter: z.record(z.string(), z.unknown()).optional(),
+  mode: z.enum(["each", "digest"]).optional(),
+  stream: z.string().min(1),
+});
+
+/**
+ * BundleAutomation
+ *
+ * A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
+ *
+ * Automations are imported disabled by default; the user enables them after
+ * verifying connections, mirroring the Zapier/Make "connect then activate"
+ * flow.
+ */
+export const zBundleAutomation = z.object({
+  agent: z.string().optional(),
+  cron: z.string().min(1).optional(),
+  enabled: z.boolean().optional().default(false),
+  key: z.string().min(1),
+  on: zBundleTriggerOn.optional(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  prompt: z.string().optional(),
+  renamed_from: z.string().nullish(),
+  task: z.string().min(1).nullish(),
+  timezone: z.string().optional().default("UTC"),
+  type: z.literal("cron").optional().default("cron"),
+});
+
+/**
+ * Bundle
+ *
+ * The canonical, fully-inlined package object.
+ */
+export const zBundleInput = z.object({
+  agents: z.array(zBundleAgent).optional(),
+  automations: z.array(zBundleAutomation).optional(),
+  channels: z.array(zBundleChannel).optional(),
+  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  description: z.string().optional().default(""),
+  display_name: z.string().max(255).nullish(),
+  metadata: zBundleMetadata.optional(),
+  name: z.string().min(1).max(255),
+  policies: z.array(zBundlePolicyInput).optional(),
+  projects: z.array(zBundleProject).optional(),
+  schema_version: z.string().optional().default("2"),
+  setup: z.array(zSetupField).optional(),
+  skills: z.array(zBundleSkill).optional(),
+  streams: z.array(zBundleStream).optional(),
+  tasks: z.array(zBundleTask).optional(),
+});
+
+/**
+ * AnalyzeRequest
+ *
+ * Analyze a bundle into an import preview.
+ *
+ * Provide exactly one of ``source`` (pasted text), ``source_url`` (a URL the
+ * server fetches behind the SSRF guard), ``files`` (an agent folder) or
+ * ``bundle`` (a canonical bundle, e.g. one edited after an earlier analyze).
+ * ``source_url`` is what a landing-page deep-link (`/bundles/import?src=<url>`)
+ * uses for one-click installs; ``files`` is what ``agentarea deploy`` sends.
+ */
+export const zAnalyzeRequest = z.object({
+  bundle: zBundleInput.nullish(),
+  files: z.record(z.string(), z.string()).nullish(),
+  into: z.string().nullish(),
+  origin: zBundleOrigin.nullish(),
+  setup_values: z.record(z.string(), z.unknown()).optional(),
+  source: z.string().nullish(),
+  source_url: z.string().nullish(),
+});
+
+/**
+ * Bundle
+ *
+ * The canonical, fully-inlined package object.
+ */
+export const zBundleOutput = z.object({
+  agents: z.array(zBundleAgent).optional(),
+  automations: z.array(zBundleAutomation).optional(),
+  channels: z.array(zBundleChannel).optional(),
+  connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  description: z.string().optional().default(""),
+  display_name: z.string().max(255).nullish(),
+  metadata: zBundleMetadata.optional(),
+  name: z.string().min(1).max(255),
+  policies: z.array(zBundlePolicy).optional(),
+  projects: z.array(zBundleProject).optional(),
+  schema_version: z.string().optional().default("2"),
+  setup: z.array(zSetupField).optional(),
+  skills: z.array(zBundleSkill).optional(),
+  streams: z.array(zBundleStream).optional(),
+  tasks: z.array(zBundleTask).optional(),
+});
+
+/**
+ * ImportPreview
+ *
+ * What the wizard renders before the user commits to installing.
+ */
+export const zImportPreview = z.object({
+  bundle: zBundleOutput,
+  entities: z.array(zPreviewEntity).optional(),
+  existing_install: zExistingBundleInstall.nullish(),
+  install: zBundleInstallRef.nullish(),
+  installable: z.boolean(),
+  issues: z.array(zPreviewIssue).optional(),
+  plan_digest: z.string().nullish(),
+  setup: z.array(zSetupField).optional(),
+});
+
+/**
+ * InstallRequest
+ *
+ * Install a canonical bundle by the plan analyze showed for it.
+ */
+export const zInstallRequest = z.object({
+  bundle: zBundleInput,
+  install_id: z.string().nullish(),
+  origin: zBundleOrigin.nullish(),
+  plan_digest: z.string().min(1),
+  setup_values: z.record(z.string(), z.unknown()).optional(),
 });
 
 /**
@@ -4707,6 +4744,7 @@ export const zTriggerCreate = z.object({
   enabled: z.boolean().optional().default(true),
   event_filter: z.record(z.string(), z.unknown()).nullish(),
   failure_threshold: z.int().gte(1).lte(100).optional().default(5),
+  mode: z.enum(["each", "digest"]).nullish(),
   name: z.string().min(1).max(255),
   session: zTriggerSession.nullish(),
   stream_id: z.uuid().nullish(),
@@ -4736,6 +4774,7 @@ export const zTriggerResponse = z.object({
   is_active: z.boolean(),
   last_event_at: z.iso.datetime().nullish(),
   last_execution_at: z.iso.datetime().nullish(),
+  mode: z.enum(["each", "digest"]).nullish(),
   name: z.string(),
   needs_new_owner_at: z.iso.datetime().nullish(),
   next_run_time: z.iso.datetime().nullish(),
@@ -4768,6 +4807,7 @@ export const zTriggerSpec = z.object({
   enabled: z.boolean().optional().default(true),
   event_filter: z.record(z.string(), z.unknown()).nullish(),
   failure_threshold: z.int().gte(1).lte(100).optional().default(5),
+  mode: z.enum(["each", "digest"]).nullish(),
   name: z.string().min(1).max(255),
   session: zTriggerSession.nullish(),
   stream_id: z.uuid().nullish(),
@@ -5739,7 +5779,6 @@ export const zProjectResponse = z.object({
  */
 export const zDataplaneJoinTokenCreate = z.object({
   expires_at: z.iso.datetime().nullish(),
-  labels: z.record(z.string(), z.string()).optional(),
   max_uses: z.int().gte(1).nullish(),
   name: z.string().min(1).max(255),
 });
@@ -5752,7 +5791,6 @@ export const zDataplaneJoinTokenResponse = z.object({
   created_by: z.string(),
   expires_at: z.iso.datetime().nullable(),
   id: z.uuid(),
-  labels: z.record(z.string(), z.string()),
   max_uses: z.int().nullable(),
   name: z.string(),
   prefix: z.string(),
@@ -5768,7 +5806,6 @@ export const zDataplaneJoinTokenCreated = z.object({
   created_by: z.string(),
   expires_at: z.iso.datetime().nullable(),
   id: z.uuid(),
-  labels: z.record(z.string(), z.string()),
   max_uses: z.int().nullable(),
   name: z.string(),
   prefix: z.string(),
@@ -5786,29 +5823,12 @@ export const zDataplaneResponse = z.object({
   created_at: z.iso.datetime(),
   id: z.uuid(),
   join_token_id: z.uuid().nullable(),
-  labels: z.record(z.string(), z.string()),
   last_seen_at: z.iso.datetime().nullable(),
   name: z.string(),
-  reported_labels: z.record(z.string(), z.string()),
   revoked_at: z.iso.datetime().nullable(),
   version: z.string(),
   roles: z.array(z.string()),
   harnesses: z.array(z.string()),
-});
-
-/**
- * DataplaneLabels
- */
-export const zDataplaneLabels = z.object({
-  labels: z.record(z.string(), z.string()),
-});
-
-/**
- * DataplaneExecution
- */
-export const zDataplaneExecution = z.object({
-  execution: z.enum(["platform", "dataplanes"]),
-  selector: z.record(z.string(), z.string()).optional(),
 });
 
 /**
@@ -5830,6 +5850,102 @@ export const zDataplaneRegistryCredentialResponse = z.object({
   registry: z.string(),
   secret_id: z.uuid(),
   username: z.string(),
+});
+
+/**
+ * TaskStep
+ *
+ * One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+ */
+export const zTaskStep = z.object({
+  key: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,62}$/),
+  task_definition_id: z.uuid().nullish(),
+  agent_id: z.uuid().nullish(),
+  description: z.string().max(20000).nullish(),
+  parameters: z.record(z.string(), z.unknown()).nullish(),
+  acceptance: zTaskAcceptance.nullish(),
+  after: z.array(z.string()).optional().default([]),
+});
+
+/**
+ * ScheduleTaskCreate
+ *
+ * A task to run once, at a time the caller picks.
+ */
+export const zScheduleTaskCreate = z.object({
+  attachments: z.array(z.string()).nullish(),
+  description: z.string(),
+  end_user_id: z.string().min(1).max(256).nullish(),
+  execution: zRunExecutionConfig.nullish(),
+  metadata: z.record(z.string(), z.unknown()).nullish(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  project_id: z.string().nullish(),
+  requires_human_approval: z.boolean().nullish().default(false),
+  scheduled_at: z.iso.datetime(),
+  steps: z.array(zTaskStep).max(20).nullish(),
+  task_policy: zPolicyDocument.nullish(),
+  webhook: zTaskWebhook.nullish(),
+});
+
+/**
+ * TaskCreate
+ */
+export const zTaskCreate = z.object({
+  attachments: z.array(z.string()).nullish(),
+  description: z.string(),
+  end_user_id: z.string().min(1).max(256).nullish(),
+  execution: zRunExecutionConfig.nullish(),
+  metadata: z.record(z.string(), z.unknown()).nullish(),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  project_id: z.string().nullish(),
+  requires_human_approval: z.boolean().nullish().default(false),
+  steps: z.array(zTaskStep).max(20).nullish(),
+  task_policy: zPolicyDocument.nullish(),
+  webhook: zTaskWebhook.nullish(),
+});
+
+/**
+ * TaskDefinitionCreate
+ *
+ * A saved task: the agent, what to ask it, and the parameters to ask with.
+ */
+export const zTaskDefinitionCreate = z.object({
+  acceptance: zTaskAcceptance.nullish(),
+  agent_id: z.uuid(),
+  description: z.string().min(1).max(20000),
+  name: z.string().min(1).max(255),
+  parameters: z.record(z.string(), z.unknown()).optional(),
+  steps: z.array(zTaskStep).max(20).nullish(),
+});
+
+/**
+ * TaskDefinitionResponse
+ */
+export const zTaskDefinitionResponse = z.object({
+  acceptance: zTaskAcceptance.nullish(),
+  agent_id: z.uuid(),
+  created_at: z.iso.datetime(),
+  created_by: z.string(),
+  description: z.string(),
+  id: z.uuid(),
+  name: z.string(),
+  parameters: z.record(z.string(), z.unknown()),
+  steps: z.array(zTaskStep).max(20).nullish(),
+  updated_at: z.iso.datetime(),
+});
+
+/**
+ * TaskDefinitionUpdate
+ *
+ * Changes to a saved task; a field left out stays as it is.
+ */
+export const zTaskDefinitionUpdate = z.object({
+  acceptance: zTaskAcceptance.nullish(),
+  agent_id: z.uuid().nullish(),
+  description: z.string().min(1).max(20000).nullish(),
+  name: z.string().min(1).max(255).nullish(),
+  parameters: z.record(z.string(), z.unknown()).nullish(),
+  steps: z.array(zTaskStep).max(20).nullish(),
 });
 
 /**
@@ -5959,6 +6075,46 @@ export const zAgentUpdateWritable = z.object({
       ])
     )
     .nullish(),
+});
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export const zAgentVersionDetailWritable = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  instruction: z.string().nullish(),
+  model_id: z.string().nullish(),
+  client_id: z.string().nullish(),
+  agent_type: z.string(),
+  planning: z.boolean(),
+  a2ui_enabled: z.boolean(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  tools: z.array(
+    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
+  ),
+  skills: z.array(zAgentVersionSkill),
+  missing: z.array(zAgentVersionMissing),
 });
 
 export const zOauthProtectedResourceMetadataByPathWellKnownOauthProtectedResourceResourcePathGetPath =
@@ -6317,6 +6473,46 @@ export const zRestoreAgentV1AgentsAgentIdRestorePostPath = z.object({
  * Successful Response
  */
 export const zRestoreAgentV1AgentsAgentIdRestorePostResponse = zAgentResponse;
+
+export const zListAgentVersionsV1AgentsAgentIdVersionsGetPath = z.object({
+  agent_id: z.string(),
+});
+
+/**
+ * Response List Agent Versions V1 Agents  Agent Id  Versions Get
+ *
+ * Successful Response
+ */
+export const zListAgentVersionsV1AgentsAgentIdVersionsGetResponse =
+  z.array(zAgentVersionSummary);
+
+export const zGetAgentVersionV1AgentsAgentIdVersionsNumberGetPath = z.object({
+  agent_id: z.string(),
+  number: z.int().gte(1),
+});
+
+/**
+ * Successful Response
+ */
+export const zGetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse =
+  zAgentVersionDetail;
+
+export const zRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostPath =
+  z.object({
+    agent_id: z.string(),
+    number: z.int().gte(1),
+  });
+
+export const zRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostQuery =
+  z.object({
+    skip_missing: z.boolean().optional().default(false),
+  });
+
+/**
+ * Successful Response
+ */
+export const zRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse =
+  zAgentResponse;
 
 export const zListAgentTasksV1AgentsAgentIdTasksGetPath = z.object({
   agent_id: z.uuid(),
@@ -9337,6 +9533,57 @@ export const zVerifyConnectionV1ConnectionsConnectionIdVerifyPostPath =
     connection_id: z.uuid(),
   });
 
+export const zDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeletePath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse =
+  z.void();
+
+export const zAddConnectionFilesV1ConnectionsConnectionIdFilesPostBody =
+  z.string();
+
+export const zAddConnectionFilesV1ConnectionsConnectionIdFilesPostPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse =
+  z.void();
+
+export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutBody =
+  z.string();
+
+export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse =
+  z.void();
+
+export const zKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostPath =
+  z.object({
+    connection_id: z.uuid(),
+    task_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse =
+  z.void();
+
 export const zProbeConnectionV1ConnectionsConnectionIdProbePostPath = z.object({
   connection_id: z.uuid(),
 });
@@ -9567,21 +9814,6 @@ export const zRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeletePath =
 export const zRevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse =
   z.void();
 
-/**
- * Successful Response
- */
-export const zGetDataplaneExecutionV1DataplanesExecutionGetResponse =
-  zDataplaneExecution;
-
-export const zPutDataplaneExecutionV1DataplanesExecutionPutBody =
-  zDataplaneExecution;
-
-/**
- * Successful Response
- */
-export const zPutDataplaneExecutionV1DataplanesExecutionPutResponse =
-  zDataplaneExecution;
-
 export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
   dataplane_id: z.uuid(),
 });
@@ -9590,21 +9822,6 @@ export const zRevokeDataplaneV1DataplanesDataplaneIdDeletePath = z.object({
  * Successful Response
  */
 export const zRevokeDataplaneV1DataplanesDataplaneIdDeleteResponse = z.void();
-
-export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutBody =
-  zDataplaneLabels;
-
-export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutPath = z.object(
-  {
-    dataplane_id: z.uuid(),
-  }
-);
-
-/**
- * Successful Response
- */
-export const zPutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse =
-  zDataplaneResponse;
 
 /**
  * Response List Dataplane Registry Credentials V1 Dataplanes Registry Credentials Get

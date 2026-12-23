@@ -13,8 +13,10 @@ import (
 )
 
 const agentSkillRows = `-- name: AgentSkillRows :many
-SELECT s.id, s.name, s.description, s.source_type, s.s3_path, s.registry_item_id
-FROM agent_skills a JOIN skills s ON s.id = a.skill_id
+SELECT s.id, s.name, s.description, s.source_type, s.registry_item_id,
+    s.s3_path, p.id AS held_id, p.s3_path AS held_path,
+    COALESCE((SELECT v.id::text FROM skill_versions v WHERE v.skill_id = s.id ORDER BY v.created_at DESC, v.id DESC LIMIT 1), '')::text AS latest_id
+FROM agent_skills a JOIN skills s ON s.id = a.skill_id LEFT JOIN skill_versions p ON p.id = a.skill_version_id
 WHERE a.agent_id = $1 AND s.workspace_id = $2
 ORDER BY s.created_at
 `
@@ -29,8 +31,11 @@ type AgentSkillRowsRow struct {
 	Name           string
 	Description    pgtype.Text
 	SourceType     string
-	S3Path         pgtype.Text
 	RegistryItemID uuid.NullUUID
+	S3Path         pgtype.Text
+	HeldID         uuid.NullUUID
+	HeldPath       pgtype.Text
+	LatestID       string
 }
 
 func (q *Queries) AgentSkillRows(ctx context.Context, arg AgentSkillRowsParams) ([]AgentSkillRowsRow, error) {
@@ -47,8 +52,11 @@ func (q *Queries) AgentSkillRows(ctx context.Context, arg AgentSkillRowsParams) 
 			&i.Name,
 			&i.Description,
 			&i.SourceType,
-			&i.S3Path,
 			&i.RegistryItemID,
+			&i.S3Path,
+			&i.HeldID,
+			&i.HeldPath,
+			&i.LatestID,
 		); err != nil {
 			return nil, err
 		}
@@ -135,11 +143,16 @@ func (q *Queries) DeleteAgent(ctx context.Context, arg DeleteAgentParams) (int64
 }
 
 const deleteAgentSkills = `-- name: DeleteAgentSkills :exec
-DELETE FROM agent_skills WHERE agent_id = $1
+DELETE FROM agent_skills WHERE agent_id = $1 AND skill_id <> ALL($2::uuid[])
 `
 
-func (q *Queries) DeleteAgentSkills(ctx context.Context, agentID uuid.UUID) error {
-	_, err := q.db.Exec(ctx, deleteAgentSkills, agentID)
+type DeleteAgentSkillsParams struct {
+	AgentID uuid.UUID
+	Keep    []uuid.UUID
+}
+
+func (q *Queries) DeleteAgentSkills(ctx context.Context, arg DeleteAgentSkillsParams) error {
+	_, err := q.db.Exec(ctx, deleteAgentSkills, arg.AgentID, arg.Keep)
 	return err
 }
 
@@ -383,6 +396,7 @@ func (q *Queries) InsertAgent(ctx context.Context, arg InsertAgentParams) error 
 
 const insertAgentSkill = `-- name: InsertAgentSkill :exec
 INSERT INTO agent_skills (agent_id, skill_id, created_at) VALUES ($1, $2, $3)
+ON CONFLICT (agent_id, skill_id) DO NOTHING
 `
 
 type InsertAgentSkillParams struct {
@@ -539,12 +553,96 @@ func (q *Queries) ListAgentsByHarnessClient(ctx context.Context, arg ListAgentsB
 	return items, nil
 }
 
+const lockAgent = `-- name: LockAgent :one
+SELECT id, workspace_id, created_by, name, slug, status, description, instruction, model_id, client_id, harness_client_id,
+    tools, planning, a2ui_enabled, reasoning_effort, reasoning_max_tokens, answer_check, agent_type, registry_item_id
+FROM agents WHERE workspace_id = $1 AND id = $2 FOR NO KEY UPDATE
+`
+
+type LockAgentParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+type LockAgentRow struct {
+	ID                 uuid.UUID
+	WorkspaceID        string
+	CreatedBy          string
+	Name               string
+	Slug               string
+	Status             string
+	Description        pgtype.Text
+	Instruction        pgtype.Text
+	ModelID            pgtype.Text
+	ClientID           uuid.NullUUID
+	HarnessClientID    uuid.NullUUID
+	Tools              []byte
+	Planning           pgtype.Bool
+	A2uiEnabled        pgtype.Bool
+	ReasoningEffort    pgtype.Text
+	ReasoningMaxTokens pgtype.Int4
+	AnswerCheck        []byte
+	AgentType          string
+	RegistryItemID     pgtype.Text
+}
+
+func (q *Queries) LockAgent(ctx context.Context, arg LockAgentParams) (LockAgentRow, error) {
+	row := q.db.QueryRow(ctx, lockAgent, arg.WorkspaceID, arg.ID)
+	var i LockAgentRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.CreatedBy,
+		&i.Name,
+		&i.Slug,
+		&i.Status,
+		&i.Description,
+		&i.Instruction,
+		&i.ModelID,
+		&i.ClientID,
+		&i.HarnessClientID,
+		&i.Tools,
+		&i.Planning,
+		&i.A2uiEnabled,
+		&i.ReasoningEffort,
+		&i.ReasoningMaxTokens,
+		&i.AnswerCheck,
+		&i.AgentType,
+		&i.RegistryItemID,
+	)
+	return i, err
+}
+
+const moveAgentStatus = `-- name: MoveAgentStatus :exec
+UPDATE agents SET status = $1, updated_at = $2
+WHERE workspace_id = $3 AND id = $4 AND status = $5
+`
+
+type MoveAgentStatusParams struct {
+	ToStatus    string
+	Now         pgtype.Timestamp
+	WorkspaceID string
+	ID          uuid.UUID
+	FromStatus  string
+}
+
+func (q *Queries) MoveAgentStatus(ctx context.Context, arg MoveAgentStatusParams) error {
+	_, err := q.db.Exec(ctx, moveAgentStatus,
+		arg.ToStatus,
+		arg.Now,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.FromStatus,
+	)
+	return err
+}
+
 const updateAgent = `-- name: UpdateAgent :exec
 UPDATE agents SET name = $1, description = $2, instruction = $3, model_id = $4,
     client_id = $5, tools = $6, planning = $7, a2ui_enabled = $8,
     reasoning_effort = $9, reasoning_max_tokens = $10, answer_check = $11,
-    agent_type = $12, status = $13, updated_at = $14
-WHERE workspace_id = $15 AND id = $16
+    agent_type = $12, updated_at = $13
+WHERE workspace_id = $14 AND id = $15
 `
 
 type UpdateAgentParams struct {
@@ -560,7 +658,6 @@ type UpdateAgentParams struct {
 	ReasoningMaxTokens pgtype.Int4
 	AnswerCheck        []byte
 	AgentType          string
-	Status             string
 	Now                pgtype.Timestamp
 	WorkspaceID        string
 	ID                 uuid.UUID
@@ -580,7 +677,6 @@ func (q *Queries) UpdateAgent(ctx context.Context, arg UpdateAgentParams) error 
 		arg.ReasoningMaxTokens,
 		arg.AnswerCheck,
 		arg.AgentType,
-		arg.Status,
 		arg.Now,
 		arg.WorkspaceID,
 		arg.ID,

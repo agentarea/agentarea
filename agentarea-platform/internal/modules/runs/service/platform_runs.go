@@ -170,6 +170,9 @@ func (p PlatformRuns) Start(ctx context.Context, c authn.Caller, in api.RunStart
 	if in.ProjectID != nil {
 		meta["project_id"] = *in.ProjectID
 	}
+	if err := p.s.addSteps(ctx, c, meta, in.Steps); err != nil {
+		return api.RunStarted{}, toolText(err)
+	}
 	sp := runSpec{
 		TaskID: uuid.NewString(), AgentID: in.AgentID, Description: in.Description, Parameters: params,
 		UserID: c.UserID, RequiresHumanApproval: in.RequiresHumanApproval, Metadata: meta,
@@ -674,11 +677,9 @@ func (p PlatformRuns) Events(ctx context.Context, c authn.Caller, runID string, 
 			}
 		}
 	}
-	var bodies *feedBodies
-	if revealed {
-		if bodies, err = readBodies(ctx, q, c.Workspace, id, rows, true); err != nil {
-			return api.RunEventsPage{}, err
-		}
+	bodies, err := p.s.readBodies(ctx, q, c.Workspace, id, rows, revealed)
+	if err != nil {
+		return api.RunEventsPage{}, err
 	}
 	events := []any{}
 	for _, r := range rows {

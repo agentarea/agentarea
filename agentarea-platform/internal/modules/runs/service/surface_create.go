@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -77,6 +78,8 @@ type CreateRequest struct {
 	EndUserID             *string
 	Webhook               *Webhook
 	ScheduledAt           *time.Time
+	// Steps is a list of the agents module's TaskStep, done in place of AgentID; empty for none.
+	Steps json.RawMessage
 }
 
 // CreateMounted is whether the ports starting a run are wired.
@@ -198,6 +201,9 @@ func (s *Surface) Create(ctx context.Context, req CreateRequest) (Created, error
 	if req.ProjectID != nil {
 		meta["project_id"] = *req.ProjectID
 	}
+	if err := s.addSteps(ctx, c, meta, req.Steps); err != nil {
+		return out, err
+	}
 	if len(req.Attachments) > 0 {
 		descriptors, err := s.stageAttachments(ctx, c, taskID, req.Attachments)
 		if err != nil {
@@ -235,6 +241,22 @@ func (s *Surface) Create(ctx context.Context, req CreateRequest) (Created, error
 	}
 	out.Task = t
 	return out, nil
+}
+
+// addSteps puts the steps a task starts with into its metadata.
+func (s *Surface) addSteps(ctx context.Context, c authn.Caller, meta map[string]any, raw json.RawMessage) error {
+	if len(raw) == 0 {
+		return nil
+	}
+	if s.d.Steps == nil {
+		return errors.New("a task with steps needs the agents module's steps")
+	}
+	steps, err := s.d.Steps(ctx, c, raw)
+	if err != nil || len(steps) == 0 {
+		return err
+	}
+	meta[api.StepsMetadataKey], err = api.StepsMetadata(steps)
+	return err
 }
 
 // TaskResponse is TaskResponse.from_agent_task for the caller.

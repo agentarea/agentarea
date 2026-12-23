@@ -186,6 +186,9 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		if d.Redis != nil {
 			cd.RateLimit = clusterhttpx.NewRateLimiter(d.Redis)
 		}
+		if d.Dataplanes != nil && d.Dataplanes.Enabled() {
+			cd.Machines = d.Dataplanes.Choices()
+		}
 		return cd
 	}())
 	gd := governance.Deps{DB: d.DB, Workspace: e.Workspace, Admin: e.Admin, Log: d.Log, Owners: governance.OwnersFrom(secrets.ResolveOwnerNames),
@@ -255,6 +258,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 	m.runsSurface = newRunsSurface(e, d, runsProviders{Agents: m.agents, Governance: m.governance, Models: m.models, Sandbox: m.sandbox})
 	m.connections.UseHeldCalls(m.runsSurface.HeldCalls())
 	m.connections.UseTaskFiles(m.runsSurface.TaskFileURLs())
+	m.connections.UseTaskAccess(m.runsSurface.MayActOnTask)
 	m.agents.UseA2A(m.runsSurface.A2A(), a2aPushSecrets{db: d.DB, f: d.Secrets}, func(ctx context.Context, rawURL string) error {
 		_, err := d.Outbound.Guard().CheckURL(ctx, rawURL)
 		return err
@@ -367,6 +371,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 			"remote_agent": remoteAgentCaller{t: m.connections.RemoteAgents()},
 		},
 		RemoteTasks: remoteAgentCaller{t: m.connections.RemoteAgents()},
+		Servers:     mcpCaller{t: m.connections.MCPTools()},
 		Graph:       d.Graph,
 		Settings:    d.RunSettings, Telemetry: d.Telemetry, ToolMetrics: d.ToolMetrics, Log: d.Log,
 		Definitions: newRunDefinitions(runTools{t: m.connections.RunTools()}, runSkillsPort{s: m.agents.RunSkills()},

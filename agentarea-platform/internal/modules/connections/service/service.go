@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	walletapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet/api"
 )
@@ -62,10 +63,16 @@ type Deps struct {
 	ClientCalls runsapi.ClientToolCalls
 	// TaskFiles signs downloads of a runner turn's task files; nil offers no download tool.
 	TaskFiles runsapi.TaskFileURLs
+	// TaskAccess is nil when the caller in ctx may act on a task of its
+	// workspace (runs' rule); unset refuses every call made for a task.
+	TaskAccess func(ctx context.Context, taskID string) error
 	// EgressExits is governance's binding check; nil where the edition has
 	// no egress exits, so no instance binds one and no server requires one.
 	EgressExits EgressExitBinding
-	Config      Config
+	// Machines is dataplanes' choice of the machine a connection runs on;
+	// nil where the deployment has no data planes, so none names one.
+	Machines dataplanesapi.Choices
+	Config   Config
 	// Stamps is the queue of last-dispatch stamps and Verdicts the MCP era
 	// verdict cache; the module owns both and hands them to every Service it builds.
 	Stamps   *Stamps

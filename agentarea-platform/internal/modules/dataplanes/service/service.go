@@ -1,5 +1,6 @@
 // Package service of dataplanes: managing a workspace's own machines, the
-// join that admits one, and where the workspace's workloads go (ADR-0075).
+// join that admits one, and which of them a connection may name (ADR-0075,
+// ADR-0077).
 package service
 
 import (
@@ -33,17 +34,15 @@ type Store interface {
 	UseJoinToken(ctx context.Context, s db.Session, id string) (bool, error)
 	LockJoins(ctx context.Context, s db.Session) error
 	LiveDataplanes(ctx context.Context, s db.Session, now time.Time) (int, error)
-	SetLabels(ctx context.Context, s db.Session, id string, l map[string]string) (bool, error)
 	InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error
 	ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error)
 	Dataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
 	LockedDataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
+	Named(ctx context.Context, s db.Session, name string) ([]string, error)
 	DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) (domain.Dataplane, bool, error)
 	RevokeDataplane(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
 	Seen(ctx context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error)
-	Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
-	Settings(ctx context.Context, s db.Session) (domain.Settings, error)
-	PutSettings(ctx context.Context, s db.Session, st domain.Settings, by string, now time.Time) error
+	Touch(ctx context.Context, s db.Session, id string, c *api.Capacity, now time.Time) (bool, error)
 	InsertRegistryCredential(ctx context.Context, s db.Session, c domain.RegistryCredential) error
 	ListRegistryCredentials(ctx context.Context, s db.Session) ([]domain.RegistryCredential, error)
 	RegistryCredentialFor(ctx context.Context, s db.Session, registry string) (domain.RegistryCredential, bool, error)
@@ -84,11 +83,17 @@ type Deps struct {
 	// MaxMachines caps a workspace's live machines.
 	MaxMachines int
 	// Off: the deployment has no data planes; no join token is created and
-	// no workspace moves onto its machines.
+	// no connection names a machine.
 	Off bool
+	// Only are the ids of the workspaces that may have data planes; empty:
+	// every workspace may.
+	Only []string
 	// Reconnect is how long after it was last seen alive a machine without a
 	// socket may still come back before it is lost.
 	Reconnect time.Duration
+	// CapacityFresh is how old a machine's capacity report may be for
+	// placement to go by it.
+	CapacityFresh time.Duration
 	// Secrets binds the workspace's secret catalog to a caller; nil refuses
 	// registry credential writes.
 	Secrets func(ws scope.Workspace, actor ksecrets.Actor) SecretUse
@@ -103,6 +108,7 @@ type Service struct{ d Deps }
 
 var (
 	_ api.Machines   = (*Service)(nil)
+	_ api.Choices    = (*Service)(nil)
 	_ api.Identities = (*Service)(nil)
 )
 
@@ -115,6 +121,17 @@ func New(d Deps) *Service {
 		d.Log = slog.Default()
 	}
 	return &Service{d: d}
+}
+
+// off is why a workspace may have no data planes; nil when it may.
+func (s *Service) off(workspaceID string) error {
+	switch {
+	case s.d.Off:
+		return domain.ErrOff
+	case len(s.d.Only) > 0 && !slices.Contains(s.d.Only, workspaceID):
+		return domain.ErrOffHere
+	}
+	return nil
 }
 
 // Machine is a data plane as its managers see it.
@@ -147,14 +164,13 @@ func (s *Service) requireManage(ctx context.Context, c authn.Caller) error {
 	return nil
 }
 
-// CreateJoinToken issues a join token; its secret is returned once. Every
-// machine it admits carries its labels.
+// CreateJoinToken issues a join token; its secret is returned once.
 func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domain.NewJoinToken) (domain.JoinToken, string, error) {
 	if err := s.requireManage(ctx, c); err != nil {
 		return domain.JoinToken{}, "", err
 	}
-	if s.d.Off {
-		return domain.JoinToken{}, "", domain.ErrOff
+	if err := s.off(c.Workspace.ID()); err != nil {
+		return domain.JoinToken{}, "", err
 	}
 	name := strings.TrimSpace(req.Name)
 	now := s.d.Now().UTC()
@@ -166,18 +182,12 @@ func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domai
 	case req.MaxUses != nil && *req.MaxUses < 1:
 		return domain.JoinToken{}, "", &domain.InvalidError{Msg: "a join token admits at least one machine"}
 	}
-	if err := domain.ValidateLabels(req.Labels); err != nil {
-		return domain.JoinToken{}, "", err
-	}
 	secret, prefix, hash, err := domain.NewSecret(domain.JoinTokenKind)
 	if err != nil {
 		return domain.JoinToken{}, "", err
 	}
 	t := domain.JoinToken{ID: uuid.NewString(), WorkspaceID: c.Workspace.ID(), Name: name, Prefix: prefix,
-		CreatedBy: c.UserID, CreatedAt: now, ExpiresAt: req.ExpiresAt, Labels: req.Labels, MaxUses: req.MaxUses}
-	if t.Labels == nil {
-		t.Labels = map[string]string{}
-	}
+		CreatedBy: c.UserID, CreatedAt: now, ExpiresAt: req.ExpiresAt, MaxUses: req.MaxUses}
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
 		return s.d.Store.InsertJoinToken(ctx, ss, t, hash)
 	}); err != nil {
@@ -298,96 +308,13 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	return nil
 }
 
-// SetDataplaneLabels replaces the labels placement selects a machine by.
-func (s *Service) SetDataplaneLabels(ctx context.Context, c authn.Caller, id string, labels map[string]string) (Machine, error) {
-	if _, err := uuid.Parse(id); err != nil {
-		return Machine{}, domain.ErrDataplaneNotFound
-	}
-	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, id)
-	if err != nil {
-		return Machine{}, err
-	}
-	if !ok {
-		return Machine{}, domain.ErrDataplaneNotFound
-	}
-	if err := domain.ValidateLabels(labels); err != nil {
-		return Machine{}, err
-	}
-	if labels == nil {
-		labels = map[string]string{}
-	}
-	var d domain.Dataplane
-	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
-		found, err := s.d.Store.SetLabels(ctx, ss, id, labels)
-		if err != nil {
-			return err
-		}
-		if !found {
-			return domain.ErrDataplaneNotFound
-		}
-		d, found, err = s.d.Store.Dataplane(ctx, ss, id)
-		if err == nil && !found {
-			return domain.ErrDataplaneNotFound
-		}
-		return err
-	}); err != nil {
-		return Machine{}, err
-	}
-	connected, err := s.d.Links.Connected(ctx, []string{id})
-	if err != nil {
-		return Machine{}, fmt.Errorf("read data plane connections: %w", err)
-	}
-	s.d.Log.InfoContext(ctx, "data plane labels set", "dataplane_id", id, "workspace_id", c.Workspace.ID(), "by", c.UserID)
-	return Machine{Dataplane: d, Connected: connected[id]}, nil
-}
-
-// Settings is where the workspace's workloads run.
-func (s *Service) Settings(ctx context.Context, c authn.Caller) (domain.Settings, error) {
-	if err := s.requireManage(ctx, c); err != nil {
-		return domain.Settings{}, err
-	}
-	return s.settings(ctx, c.Workspace)
-}
-
-func (s *Service) settings(ctx context.Context, ws scope.Workspace) (domain.Settings, error) {
-	ss, done, err := s.d.DB.Read(ctx, ws)
-	if err != nil {
-		return domain.Settings{}, err
-	}
-	defer done()
-	return s.d.Store.Settings(ctx, ss)
-}
-
-// PutSettings changes where the workspace's workloads run. Running workloads
-// stay where they are until they stop.
-func (s *Service) PutSettings(ctx context.Context, c authn.Caller, st domain.Settings) (domain.Settings, error) {
-	if err := s.requireManage(ctx, c); err != nil {
-		return domain.Settings{}, err
-	}
-	if st.Selector == nil {
-		st.Selector = domain.Selector{}
-	}
-	if err := st.Validate(); err != nil {
-		return domain.Settings{}, err
-	}
-	if s.d.Off && st.Execution == domain.ExecutionDataplanes {
-		return domain.Settings{}, domain.ErrOff
-	}
-	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
-		return s.d.Store.PutSettings(ctx, ss, st, c.UserID, s.d.Now().UTC())
-	}); err != nil {
-		return domain.Settings{}, err
-	}
-	return st, nil
-}
-
 // Join trades a join token for a new machine's own key. Any token that does
 // not admit is domain.ErrJoinRefused, whatever the reason.
 func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Joined, error) {
 	if !domain.IsSecret(req.Token, domain.JoinTokenKind) {
 		return domain.Joined{}, domain.ErrJoinRefused
 	}
-	if err := validMachine(req.Name, req.Labels); err != nil {
+	if err := validMachine(req.Name); err != nil {
 		return domain.Joined{}, err
 	}
 	t, err := s.joinToken(ctx, domain.HashSecret(req.Token))
@@ -396,6 +323,10 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 	}
 	now := s.d.Now().UTC()
 	if err := t.Usable(now); err != nil {
+		s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", err.Error())
+		return domain.Joined{}, domain.ErrJoinRefused
+	}
+	if err := s.off(t.WorkspaceID); err != nil {
 		s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", err.Error())
 		return domain.Joined{}, domain.ErrJoinRefused
 	}
@@ -408,7 +339,7 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 		return domain.Joined{}, err
 	}
 	d := domain.Dataplane{ID: uuid.NewString(), WorkspaceID: t.WorkspaceID, JoinTokenID: t.ID, Name: strings.TrimSpace(req.Name),
-		Labels: t.Labels, ReportedLabels: req.Labels, Version: req.Version, Backend: req.Backend, CreatedAt: now}
+		Version: req.Version, Backend: req.Backend, CreatedAt: now}
 	if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
 		if err := s.d.Store.LockJoins(ctx, ss); err != nil {
 			return err
@@ -443,11 +374,11 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 	return domain.Joined{ID: d.ID, WorkspaceID: d.WorkspaceID, Key: key}, nil
 }
 
-func validMachine(name string, labels map[string]string) error {
+func validMachine(name string) error {
 	if n := strings.TrimSpace(name); n == "" || len(n) > 255 {
 		return &domain.InvalidError{Msg: "a data plane needs a name of at most 255 characters"}
 	}
-	return domain.ValidateLabels(labels)
+	return nil
 }
 
 func (s *Service) joinToken(ctx context.Context, hash string) (domain.JoinToken, error) {
@@ -497,6 +428,10 @@ func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello)
 	if err != nil {
 		return err
 	}
+	if h.Capacity != nil && !h.Capacity.Sane() {
+		s.d.Log.WarnContext(ctx, "a data plane's hello reports an impossible capacity; keeping none", "dataplane_id", d.ID, "capacity", *h.Capacity)
+		h.Capacity = nil
+	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
 		ok, err := s.d.Store.Seen(ctx, ss, d.ID, h, s.d.Now().UTC())
 		if err == nil && !ok {
@@ -506,15 +441,16 @@ func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello)
 	})
 }
 
-// Alive records that a machine's socket still lives; domain.ErrRevoked once
-// it is revoked, which closes the socket as revoked.
-func (s *Service) Alive(ctx context.Context, workspaceID, machineID string) error {
+// Alive records that a machine's socket still lives, with the capacity it
+// reports now (nil keeps the last); domain.ErrRevoked once it is revoked,
+// which closes the socket as revoked.
+func (s *Service) Alive(ctx context.Context, workspaceID, machineID string, c *api.Capacity) error {
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return err
 	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
-		ok, err := s.d.Store.Touch(ctx, ss, machineID, s.d.Now().UTC())
+		ok, err := s.d.Store.Touch(ctx, ss, machineID, c, s.d.Now().UTC())
 		if err == nil && !ok {
 			return fmt.Errorf("%w: %s", domain.ErrRevoked, machineID)
 		}
@@ -522,79 +458,120 @@ func (s *Service) Alive(ctx context.Context, workspaceID, machineID string) erro
 	})
 }
 
-// Placement is where workspaceID's workloads go: on its machines when it
-// chose them, those connected, its selector admits and the graph binds to it.
-func (s *Service) Placement(ctx context.Context, workspaceID string) (api.Placement, error) {
-	ws, err := scope.NewWorkspace(workspaceID, "")
+// Choose is nil when c may name machineID for a workload of its workspace
+// (ADR-0077): the graph lets c manage the machine, and it is the
+// workspace's and not revoked. Placement asks the graph again on every start.
+func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) error {
+	if err := s.off(c.Workspace.ID()); err != nil {
+		return fmt.Errorf("%w: %w", api.ErrNotChoosable, err)
+	}
+	if _, err := uuid.Parse(machineID); err != nil {
+		return fmt.Errorf("%w: %q is not a machine id", api.ErrNotChoosable, machineID)
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, machineID)
 	if err != nil {
-		return api.Placement{}, err
+		return err
 	}
-	st, all, err := s.placementRead(ctx, ws)
+	if !ok {
+		s.d.Log.WarnContext(ctx, "a connection may not name a data plane the caller may not manage",
+			"subject", c.GraphSubject(), "workspace_id", c.Workspace.ID(), "dataplane_id", machineID)
+		return fmt.Errorf("%w: %s", api.ErrNotChoosable, machineID)
+	}
+	ss, done, err := s.d.DB.Read(ctx, c.Workspace)
 	if err != nil {
-		return api.Placement{}, err
+		return err
 	}
-	if st.Execution != domain.ExecutionDataplanes {
-		return api.Placement{}, nil
-	}
-	var ids []string
-	for _, d := range all {
-		if slices.Contains(d.Roles, api.RoleMCP) && st.Selector.Matches(d.Labels) {
-			ids = append(ids, d.ID)
-		}
-	}
-	connected, err := s.d.Links.Connected(ctx, ids)
+	d, found, err := s.d.Store.Dataplane(ctx, ss, machineID)
+	done()
 	if err != nil {
-		return api.Placement{}, fmt.Errorf("read data plane connections: %w", err)
+		return err
 	}
-	live := make([]string, 0, len(ids))
-	for _, id := range ids {
-		if connected[id] {
-			live = append(live, id)
-		}
+	if !found || d.RevokedAt != nil {
+		return fmt.Errorf("%w: %s is revoked or gone", api.ErrNotChoosable, machineID)
 	}
-	bound, err := authz.AllowedOf(ctx, s.d.Graph, workspaceSubject(workspaceID), authz.RelWorkspace, authz.TypeDataplane, live)
-	if err != nil {
-		return api.Placement{}, err
+	if !d.Has(api.RoleMCP) {
+		return fmt.Errorf("%w: %s runs no MCP servers", api.ErrNotChoosable, machineID)
 	}
-	return api.Placement{OnMachines: true, Connected: bound}, nil
+	return nil
 }
 
-// placementRead is the workspace's execution and, when it runs on its
-// machines, those not revoked: one read, as it runs on every start.
-func (s *Service) placementRead(ctx context.Context, ws scope.Workspace) (domain.Settings, []domain.Dataplane, error) {
+// ChooseAny is nil when c may run a connection on any of its workspace's
+// machines (ADR-0077): the graph lets c manage them. Placement asks the
+// graph of each candidate machine on every start.
+func (s *Service) ChooseAny(ctx context.Context, c authn.Caller) error {
+	if err := s.off(c.Workspace.ID()); err != nil {
+		return fmt.Errorf("%w: %w", api.ErrNotChoosable, err)
+	}
+	if err := s.requireManage(ctx, c); err != nil {
+		return fmt.Errorf("run a connection on any of the workspace's machines: %w", err)
+	}
+	return nil
+}
+
+// Leave is nil when c may move a connection off machineID, or, "", off any
+// of its workspace's machines (ADR-0077): who may not put a connection
+// there may not take it away either. It asks the graph whether or not the
+// deployment runs data planes now.
+func (s *Service) Leave(ctx context.Context, c authn.Caller, machineID string) error {
+	if machineID == "" {
+		if err := s.requireManage(ctx, c); err != nil {
+			return fmt.Errorf("move a connection off the workspace's machines: %w", err)
+		}
+		return nil
+	}
+	if _, err := uuid.Parse(machineID); err != nil {
+		return nil
+	}
+	ss, done, err := s.d.DB.Read(ctx, c.Workspace)
+	if err != nil {
+		return err
+	}
+	d, found, err := s.d.Store.Dataplane(ctx, ss, machineID)
+	done()
+	if err != nil {
+		return err
+	}
+	if !found || d.RevokedAt != nil {
+		return nil
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, machineID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.d.Log.WarnContext(ctx, "a connection may not leave a data plane the caller may not manage",
+			"subject", c.GraphSubject(), "workspace_id", c.Workspace.ID(), "dataplane_id", machineID)
+		return fmt.Errorf("move a connection off machine %s: %w", machineID, authz.ErrDenied)
+	}
+	return nil
+}
+
+// Named are the ids of ws's machines, not revoked, called name.
+func (s *Service) Named(ctx context.Context, ws scope.Workspace, name string) ([]string, error) {
 	ss, done, err := s.d.DB.Read(ctx, ws)
 	if err != nil {
-		return domain.Settings{}, nil, err
+		return nil, err
 	}
 	defer done()
-	st, err := s.d.Store.Settings(ctx, ss)
-	if err != nil {
-		return domain.Settings{}, nil, fmt.Errorf("read the workspace's execution: %w", err)
-	}
-	if st.Execution != domain.ExecutionDataplanes {
-		return st, nil, nil
-	}
-	all, err := s.d.Store.ListDataplanes(ctx, ss)
-	return st, all, err
+	return s.d.Store.Named(ctx, ss, name)
 }
 
-// Stranded is, on a deployment without data planes, whether a workspace's
-// workloads run on its machines, which it then cannot start: one read of its
-// execution on every start.
-func (s *Service) Stranded(ctx context.Context, workspaceID string) (bool, error) {
-	ws, err := scope.NewWorkspace(workspaceID, "")
+// Name is the name of ws's machine id, revoked or not.
+func (s *Service) Name(ctx context.Context, ws scope.Workspace, id string) (string, bool, error) {
+	ss, done, err := s.d.DB.Read(ctx, ws)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	st, err := s.settings(ctx, ws)
-	if err != nil {
-		return false, fmt.Errorf("read the workspace's execution: %w", err)
-	}
-	return st.Execution == domain.ExecutionDataplanes, nil
+	defer done()
+	d, found, err := s.d.Store.Dataplane(ctx, ss, id)
+	return d.Name, found, err
 }
 
 // Usable is nil when workspaceID may send machineID a workload now.
 func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) error {
+	if err := s.off(workspaceID); err != nil {
+		return fmt.Errorf("%w: %w", api.ErrUnavailable, err)
+	}
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return err
@@ -611,8 +588,8 @@ func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) err
 	if !found || d.RevokedAt != nil {
 		return fmt.Errorf("%w: data plane %s is revoked or gone", api.ErrUnavailable, machineID)
 	}
-	if !slices.Contains(d.Roles, api.RoleMCP) {
-		return fmt.Errorf("%w: data plane %s hosts no MCP workloads", api.ErrUnavailable, machineID)
+	if !d.Has(api.RoleMCP) {
+		return fmt.Errorf("%w: data plane %s runs no MCP servers", api.ErrUnavailable, machineID)
 	}
 	connected, err := s.d.Links.Connected(ctx, []string{machineID})
 	if err != nil {

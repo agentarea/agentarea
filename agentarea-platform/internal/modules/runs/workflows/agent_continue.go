@@ -59,6 +59,8 @@ func (r *agentRun) continuedState(runID string) ContinuedState {
 		ContinuationCount: r.continuationCount, Status: r.status, Success: r.success, FinalResponse: r.finalResponse,
 		FailureReason: r.failureReason, ErrorMessage: r.errorMessage, BlockedReason: r.blockedReason,
 		ValidationState: r.validationState, ValidationRepairs: r.validationRepairs, ValidationTerminal: r.validationTerminal,
+		AcceptanceRepairs: r.acceptanceRepairs, AcceptanceChecks: r.acceptanceChecks, AcceptanceOver: r.acceptanceOver, AcceptanceNotes: r.acceptanceNotes, AcceptanceAsked: r.acceptanceAsked,
+		Steps:         r.steps,
 		PendingEvents: r.pending, BudgetWarningSent: r.budgetWarningSent, Currency: r.currency,
 		ContextWarningSent: r.contextWarningSent, CompactionCount: r.compactionCount, ConversationSeeded: true,
 		MonthlyCapMessage: r.monthlyCapMessage, RecordedTurnCalls: r.recordedTurnCalls, RecordedTurnAnswered: r.recordedTurnAnswered,

@@ -139,10 +139,7 @@ func validHello(h domain.Hello) error {
 	case h.Name == "" || len(h.Name) > 255:
 		return errors.New("the hello must name the machine in at most 255 characters")
 	}
-	if err := h.ValidateRoles(); err != nil {
-		return err
-	}
-	return domain.ValidateLabels(h.Labels)
+	return h.ValidateRoles()
 }
 
 // readError is a short reading of a refused HTTP answer.

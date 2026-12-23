@@ -22,7 +22,7 @@ import (
 var ErrTaskNotFound = errors.New("task not found in workspace")
 
 // Runs reads and writes a run's record (tasks, task_conversation_entries,
-// task_events, cost_entries) inside the session's workspace.
+// cost_entries) inside the session's workspace.
 type Runs struct{}
 
 // TaskRef is what a run's writes copy from its task row.
@@ -58,6 +58,8 @@ type NewTask struct {
 	CausationID    string
 	ParentTaskID   string
 	SourceIdentity string
+	// TaskDefinitionID is the saved task a step runs; empty for none.
+	TaskDefinitionID string
 }
 
 func text(s string) pgtype.Text {
@@ -166,6 +168,17 @@ func (Runs) MergeMetadata(ctx context.Context, s db.Session, taskID string, patc
 	return n > 0, err
 }
 
+// SetAgentVersion records the agent version the task's run started on; false when the task is gone.
+func (Runs) SetAgentVersion(ctx context.Context, s db.Session, taskID string, version int, now time.Time) (bool, error) {
+	id, err := parseUUID("task id", taskID)
+	if err != nil {
+		return false, err
+	}
+	n, err := New(s.Q()).SetTaskAgentVersion(ctx, SetTaskAgentVersionParams{
+		AgentVersion: pgtype.Int4{Int32: int32(version), Valid: true}, Now: naive(now), ID: id, WorkspaceID: s.Workspace().ID()})
+	return n > 0, err
+}
+
 // Origin is what a delegated task copies from its parent; ErrTaskNotFound when gone.
 func (Runs) Origin(ctx context.Context, s db.Session, taskID string) (TaskOrigin, error) {
 	id, err := parseUUID("task id", taskID)
@@ -196,6 +209,10 @@ func (Runs) CreateTask(ctx context.Context, s db.Session, t NewTask, now time.Ti
 	if err != nil {
 		return err
 	}
+	definition, err := nullUUID(t.TaskDefinitionID)
+	if err != nil {
+		return err
+	}
 	params, err := json.Marshal(domain.Storable(t.Parameters))
 	if err != nil {
 		return err
@@ -213,7 +230,7 @@ func (Runs) CreateTask(ctx context.Context, s db.Session, t NewTask, now time.Ti
 		ExecutionID: text(t.ExecutionID), TaskMetadata: string(meta), WorkspaceID: s.Workspace().ID(),
 		CreatedBy: t.CreatedBy, Now: naive(now), OriginType: text(t.OriginType), OriginID: text(t.OriginID),
 		CorrelationID: text(correlation), CausationID: text(t.CausationID), ParentTaskID: parent,
-		SourceIdentity: text(t.SourceIdentity),
+		SourceIdentity: text(t.SourceIdentity), TaskDefinitionID: definition,
 	})
 }
 
@@ -332,30 +349,6 @@ func (Runs) LatestFeed(ctx context.Context, s db.Session, taskID string, types [
 		out = append(out, e)
 	}
 	return out, nil
-}
-
-// InsertTaskEvent stores a workflow event in task_events once under its id.
-func (Runs) InsertTaskEvent(ctx context.Context, s db.Session, taskID string, e domain.StoredEvent, createdBy string, now time.Time) error {
-	id, err := parseUUID("event id", e.ID)
-	if err != nil {
-		return err
-	}
-	task, err := parseUUID("task id", taskID)
-	if err != nil {
-		return err
-	}
-	data, err := json.Marshal(domain.StorableMap(e.Data))
-	if err != nil {
-		return err
-	}
-	meta, err := json.Marshal(map[string]any{"source": "workflow", "created_at": now.UTC().Format("2006-01-02T15:04:05.999999+00:00")})
-	if err != nil {
-		return err
-	}
-	return New(s.Q()).InsertTaskEvent(ctx, InsertTaskEventParams{
-		ID: id, TaskID: task, EventType: e.Type, OccurredAt: tstz(e.Timestamp), Data: string(data),
-		EventMetadata: string(meta), WorkspaceID: s.Workspace().ID(), CreatedBy: createdBy,
-	})
 }
 
 // InsertCostLine stores a ledger line once per (event, category); true when it was new.

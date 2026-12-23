@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"path"
 	"reflect"
 	"regexp"
 	"slices"
@@ -20,6 +21,7 @@ const (
 	ContextSecretMaxLength = 512
 	EgressExitSpecKey      = "egress_exit"
 	EgressSpecKey          = "egress"
+	StateSpecKey           = "state"
 	ToolTimeoutKey         = "tool_timeout_seconds"
 	MaxToolTimeoutSeconds  = 1800
 )
@@ -373,6 +375,25 @@ func PGTextProblem(v any, path string) string {
 	return ""
 }
 
+// StateSpecError is why json_spec.state names no directory a server's files
+// can be kept in; "" when it does or is absent.
+func StateSpecError(spec map[string]any) string {
+	raw, has := spec[StateSpecKey]
+	if !has || raw == nil {
+		return ""
+	}
+	m, _ := raw.(map[string]any)
+	p, ok := m["path"].(string)
+	if len(m) != 1 || !ok {
+		return `json_spec.state must be exactly {"path": "/directory"}`
+	}
+	if !path.IsAbs(p) || path.Clean(p) != p || p == "/" || strings.ContainsAny(p, ":,") ||
+		slices.Contains([]string{"proc", "sys", "dev", "etc"}, strings.Split(p, "/")[1]) {
+		return "json_spec.state.path must be an absolute path to a directory of the server's own"
+	}
+	return ""
+}
+
 func exactlyEnabled(v any) bool {
 	m, ok := v.(map[string]any)
 	return ok && len(m) == 1 && m["enabled"] == true
@@ -400,6 +421,14 @@ func JSONSpecError(spec map[string]any, kind SpecKind) string {
 	}
 	if c, has := spec[ContextSpecKey]; has && c != nil && !exactlyEnabled(c) {
 		return `json_spec.context must be exactly {"enabled": true}`
+	}
+	if v, has := spec["per_task"]; has && v != nil {
+		if _, ok := v.(bool); !ok {
+			return "json_spec.per_task must be true or false"
+		}
+	}
+	if e := StateSpecError(spec); e != "" {
+		return e
 	}
 	if e, has := spec[EgressExitSpecKey]; has && e != nil {
 		s, ok := e.(string)

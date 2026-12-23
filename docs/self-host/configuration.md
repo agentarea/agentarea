@@ -10,7 +10,7 @@ related:
   - /self-host/docker-compose
   - /self-host/secrets-backends
   - /self-host/networking
-last_updated: 2026-10-06
+last_updated: 2026-12-21
 ---
 
 The environment variables each service reads, grouped by service, with the Helm
@@ -146,6 +146,7 @@ without them, and refuses them while RustFS is enabled.
 | `PORT` | fixed | `8000` |
 | `AGENTAREA_LOG_LEVEL` | fixed in `config.yaml` | `info` |
 | `AGENTAREA_API_URL` | `global.api.publicUrl`, else derived from `ingress.hosts.backend.host`, else the ClusterIP service URL | derived |
+| `AGENTAREA_MCP_URL` | `global.envVars.AGENTAREA_MCP_URL` | empty (MCP is served on `AGENTAREA_API_URL` only) |
 | `AGENTAREA_MCP_MANAGER_URL` | the MCP Manager service and `mcpManager.service.port` | derived |
 | `AGENTAREA_MCP_STORAGE_URL` | `mcpManager.workloadUrl`, else the MCP Manager service | derived |
 | `AGENTAREA_MCP_TIMEOUT` | fixed | `30` |
@@ -186,6 +187,15 @@ the API and the worker at startup.
 `AGENTAREA_API_URL` is the URL the backend advertises for itself — provider icon URLs,
 OAuth protected-resource metadata, and the MCP `WWW-Authenticate` header. It must
 be reachable by the client, not by the pod.
+
+`AGENTAREA_MCP_URL` is the origin of a second host that serves only MCP, such as
+`https://mcp.example.com`; the `/mcp` addresses on `AGENTAREA_API_URL` keep working.
+Requests to that host get OAuth metadata and a `WWW-Authenticate` header that name
+it, because MCP clients check that the metadata describes the address they called.
+The deployment provides the DNS record and the certificate, and routes these paths of
+the host to the backend: `/` rewritten to `/mcp`, `/mcp` and everything under it, and
+`/.well-known/`. The value must be an http(s) origin without a path; anything else
+stops the API at startup.
 
 `AGENTAREA_A2A_AGENT_URL` is where each agent is served over A2A: one host per agent, with
 the agent id as the host's first label, so the agent card sits at
@@ -418,10 +428,10 @@ worker and the MCP Manager. To turn them on, add a random value of at least 32
 characters as the `mcp-tunnel-token` key of the runtime credentials Secret
 (`global.runtimeCredentials.existingSecret`) and restart the three; in Compose,
 set it in `.env`. Without it no machine can join or connect (`404`), creating a
-join token or choosing `dataplanes` execution answers `409` "data planes are not
-enabled on this deployment", and a workspace that already chose its machines
-fails its MCP server starts with the same reason; none of its servers run on the
-platform.
+join token answers `409` "data planes are not enabled on this deployment",
+a connection that names a machine or runs on any machine is refused with `422`,
+and one that already does fails its starts with the same reason; it never runs
+on the platform.
 
 The backend, the worker and the MCP Manager read the cap; set it through each
 one's `extraEnv`, the same value on all three.
@@ -429,6 +439,7 @@ one's `extraEnv`, the same value on all three.
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `AGENTAREA_DATAPLANE_MAX_MACHINES` | integer | `50` | Machines one workspace may have joined and not revoked, seen within 30 days (or, never connected, joined within 24 hours). A join past it answers `409`; revoking a machine frees its place. |
+| `AGENTAREA_DATAPLANE_WORKSPACES` | list | unset (every workspace) | Comma-separated ids of the only workspaces that may have machines. Any other workspace cannot create a join token, join a machine or run a connection on one. Set it to the same value on every role. |
 
 On the machine itself, `agentarea dataplane` reads:
 

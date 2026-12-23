@@ -30,6 +30,7 @@ const (
 type llmScript func(req LLMCallRequest, attempt int32) (LLMCallResult, error)
 
 type fakeRun struct {
+	released   []string
 	mu         sync.Mutex
 	cfg        api.RunConfig
 	rows       map[string][]LogRow
@@ -41,13 +42,18 @@ type fakeRun struct {
 	toolCalls  []ToolCallRequest
 	tool       func(ToolCallRequest) (ToolCallResult, error)
 	created    []CreateDelegationTaskRequest
+	opened     []string
+	// refuse answers why a subtask is not created, by the step it does.
+	refuse map[string]string
+	// room is how many steps may run at once, 0 for any number.
+	room int
 	continued  []ContinueDelegationTaskRequest
 	handedOver []HandOverFilesRequest
 	// closed are the subtasks a parent closed after their run left them open.
 	closed []CloseStoppedTaskRequest
 	// handOverErr fails handing a subtask its parent's files, before its run starts.
 	handOverErr error
-	delivered  []DeliverFilesRequest
+	delivered   []DeliverFilesRequest
 	// deliver is what a child's outputs/ delivery answers, by child task.
 	deliver map[string][]DeliveredFile
 	// files is each task's store when a test keeps one: validation then finds only what is there.
@@ -210,7 +216,34 @@ func (f *fakeRun) createDelegation(_ context.Context, req CreateDelegationTaskRe
 	f.mu.Lock()
 	f.created = append(f.created, req)
 	f.mu.Unlock()
+	if req.Step != nil {
+		if why := f.refuse[req.Step.Key]; why != "" {
+			return CreateDelegationTaskResult{Status: "failed", Error: why}, nil
+		}
+		if f.room > 0 && f.openSteps() >= f.room {
+			return CreateDelegationTaskResult{Status: "failed", Error: "3 tasks already run", NoRoom: true}, nil
+		}
+		policy := testPolicy()
+		policy.Budget.RunBudget = req.RunBudget
+		f.mu.Lock()
+		f.opened = append(f.opened, stepTask(req.Step.Key))
+		f.mu.Unlock()
+		return CreateDelegationTaskResult{Status: "created", TaskID: stepTask(req.Step.Key), Policy: policy}, nil
+	}
 	return CreateDelegationTaskResult{Status: "created", TaskID: childTask, Policy: testPolicy(), RunnerClientID: f.client}, nil
+}
+
+// openSteps are the steps' tasks that were created and did not end.
+func (f *fakeRun) openSteps() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n := 0
+	for _, task := range f.opened {
+		if s := f.statuses[task]; len(s) == 0 || (s[len(s)-1].Status != "completed" && s[len(s)-1].Status != StatusFailed) {
+			n++
+		}
+	}
+	return n
 }
 
 func (f *fakeRun) continueDelegation(_ context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
@@ -322,11 +355,19 @@ func (f *fakeRun) lastStatus(task string) TaskStatus {
 	return s[len(s)-1]
 }
 
+func (f *fakeRun) releaseServers(_ context.Context, req ReleaseTaskServersRequest) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.released = append(f.released, req.TaskID)
+	return nil
+}
+
 func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 	t.Helper()
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
 	env.RegisterWorkflowWithOptions(AgentExecutionWorkflow, workflow.RegisterOptions{Name: api.WorkflowAgentExecution})
+	env.RegisterWorkflowWithOptions(ReleaseTaskServersWorkflow, workflow.RegisterOptions{Name: api.WorkflowReleaseTaskServers})
 	env.RegisterWorkflowWithOptions(RemoteDelegationWorkflow, workflow.RegisterOptions{Name: api.WorkflowRemoteDelegation})
 	for name, fn := range map[string]any{
 		api.ActivityResolveRunConfig: f.resolve, api.ActivityRecord: f.record, api.ActivityCallLLM: f.callLLM,
@@ -334,9 +375,10 @@ func newEnv(t *testing.T, f *fakeRun) *testsuite.TestWorkflowEnvironment {
 		api.ActivityCheckMonthlySpendCap: f.spendCap, api.ActivityCompactMessages: f.compact,
 		api.ActivityCreateDelegationTask: f.createDelegation, api.ActivityDelegatedTaskSpend: f.delegatedSpend,
 		api.ActivityContinueDelegationTask: f.continueDelegation, api.ActivityCloseStoppedTask: f.closeStopped,
-		api.ActivityHandOverFiles:          f.handOver, api.ActivityDeliverFiles: f.deliverFiles,
+		api.ActivityHandOverFiles: f.handOver, api.ActivityDeliverFiles: f.deliverFiles,
 		api.ActivityUpdateGovernanceSnapshot: f.updateSnapshot,
 		api.ActivityGetRemoteTask:            f.getRemoteTask, api.ActivityCancelRemoteTask: f.cancelRemoteTask,
+		api.ActivityReleaseTaskServers: f.releaseServers,
 	} {
 		env.RegisterActivityWithOptions(fn, activity.RegisterOptions{Name: name})
 	}

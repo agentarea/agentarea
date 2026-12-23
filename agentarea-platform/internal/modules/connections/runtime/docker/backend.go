@@ -71,7 +71,7 @@ func (b *Backend) Create(ctx context.Context, spec workload.Spec) (workload.Stat
 		return workload.Status{}, err
 	}
 	if occupied >= b.cfg.MaxContainers {
-		return workload.Status{}, fmt.Errorf("maximum container limit reached (%d)", b.cfg.MaxContainers)
+		return workload.Status{}, &workload.NoRoomError{Limit: b.cfg.MaxContainers}
 	}
 	if err := b.ensureImage(ctx, ct.image, spec.PullAuth); err != nil {
 		return workload.Status{}, err
@@ -110,7 +110,7 @@ func (b *Backend) Delete(ctx context.Context, instanceID string) error {
 	if err := info.ownedBy(instanceID); err != nil {
 		return err
 	}
-	if _, stderr, err := b.run.Run(ctx, "rm", "-f", name); err != nil && !containerAlreadyGone(stderr) {
+	if _, stderr, err := b.run.Run(ctx, "rm", "-f", "-v", name); err != nil && !containerAlreadyGone(stderr) {
 		return fmt.Errorf("removing container %s: %w: %s", name, err, strings.TrimSpace(string(stderr)))
 	}
 	b.log.InfoContext(ctx, "MCP container removed", "container", name, "instance_id", instanceID)
@@ -269,7 +269,7 @@ func (b *Backend) clearContainerName(ctx context.Context, name, owner string) er
 	if info.Config.Labels[ownerLabel] != owner {
 		return fmt.Errorf("container %s exists and was not created for %s", name, owner)
 	}
-	if _, stderr, err := b.run.Run(ctx, "rm", "-f", name); err != nil && !containerAlreadyGone(stderr) {
+	if _, stderr, err := b.run.Run(ctx, "rm", "-f", "-v", name); err != nil && !containerAlreadyGone(stderr) {
 		return fmt.Errorf("removing stale container %s: %w: %s", name, err, strings.TrimSpace(string(stderr)))
 	}
 	b.log.InfoContext(ctx, "removed a stale container holding the name of a new workload", "container", name)

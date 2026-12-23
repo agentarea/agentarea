@@ -1,6 +1,5 @@
 // Package domain of dataplanes: a workspace's own machines (ADR-0075), their
-// join tokens and keys, and where the workspace's workloads run; standard
-// library and this module only.
+// join tokens and keys; standard library and this module only.
 package domain
 
 import (
@@ -10,7 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"sort"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,12 +29,6 @@ const (
 const (
 	SeenWithin   = 30 * 24 * time.Hour
 	JoinedWithin = 24 * time.Hour
-)
-
-// Executions say where a workspace's workloads run.
-const (
-	ExecutionPlatform   = "platform"
-	ExecutionDataplanes = "dataplanes"
 )
 
 // InternalSuffix names a machine's host to the control plane's transport.
@@ -61,6 +54,8 @@ var (
 	ErrMachineLimit = errors.New("the workspace has its maximum number of data planes; revoke one first")
 	// ErrOff is a deployment that has no data planes (no tunnel secret).
 	ErrOff = errors.New("data planes are not enabled on this deployment")
+	// ErrOffHere is a workspace the deployment does not let have data planes.
+	ErrOffHere = errors.New("data planes are not enabled for this workspace")
 	// ErrNotConnected is a machine with no live socket to the control plane.
 	ErrNotConnected = api.ErrNotConnected
 )
@@ -81,8 +76,6 @@ type JoinToken struct {
 	CreatedAt   time.Time
 	ExpiresAt   *time.Time
 	RevokedAt   *time.Time
-	// Labels are given to every machine that joins with the token.
-	Labels map[string]string
 	// MaxUses caps the machines the token admits; nil: the workspace's cap only.
 	MaxUses *int
 	Uses    int
@@ -92,7 +85,6 @@ type JoinToken struct {
 type NewJoinToken struct {
 	Name      string
 	ExpiresAt *time.Time
-	Labels    map[string]string
 	MaxUses   *int
 }
 
@@ -113,64 +105,34 @@ type Dataplane struct {
 	WorkspaceID string
 	JoinTokenID string
 	Name        string
-	// Labels are set by the workspace's admins, and placement selects by them.
-	Labels map[string]string
-	// ReportedLabels are what the machine says of itself; they select nothing.
-	ReportedLabels map[string]string
-	Version        string
-	Backend        string
+	Version     string
+	Backend     string
 	// Roles and Harnesses are what the machine reported in its last hello.
 	Roles      []string
 	Harnesses  []string
 	CreatedAt  time.Time
 	LastSeenAt *time.Time
 	RevokedAt  *time.Time
+	// Capacity is what the machine last reported, at CapacityAt; nil when it
+	// reported none.
+	Capacity   *api.Capacity
+	CapacityAt *time.Time
 }
 
-// Selector narrows a workspace's machines by label; empty selects all.
-type Selector map[string]string
-
-// Matches reports whether labels carry every label the selector names.
-func (s Selector) Matches(labels map[string]string) bool {
-	for k, v := range s {
-		if got, ok := labels[k]; !ok || got != v {
-			return false
-		}
-	}
-	return true
-}
-
-// Settings say where a workspace's workloads run.
-type Settings struct {
-	Execution string
-	Selector  Selector
-}
-
-// DefaultSettings are a workspace that never chose: the platform.
-func DefaultSettings() Settings { return Settings{Execution: ExecutionPlatform, Selector: Selector{}} }
-
-// Validate refuses an unknown execution and a selector the platform would ignore.
-func (s Settings) Validate() error {
-	switch s.Execution {
-	case ExecutionPlatform:
-		if len(s.Selector) > 0 {
-			return &InvalidError{Msg: "a selector applies to execution on data planes only"}
-		}
-	case ExecutionDataplanes:
-	default:
-		return &InvalidError{Msg: fmt.Sprintf("execution must be %q or %q", ExecutionPlatform, ExecutionDataplanes)}
-	}
-	return validateLabels(s.Selector)
+// Has reports whether the machine reported role.
+func (d Dataplane) Has(role string) bool {
+	return slices.Contains(d.Roles, role)
 }
 
 // Hello is what a machine says when its socket opens: who it is as its own
 // configuration says, and the token its host API answers to.
 type Hello struct {
-	Name      string            `json:"name"`
-	Labels    map[string]string `json:"labels"`
-	Version   string            `json:"version"`
-	Backend   string            `json:"backend"`
-	HostToken string            `json:"host_token"`
+	Name      string `json:"name"`
+	Version   string `json:"version"`
+	Backend   string `json:"backend"`
+	HostToken string `json:"host_token"`
+	// Capacity is the machine's memory and CPUs; an older machine sends none.
+	Capacity *api.Capacity `json:"capacity,omitempty"`
 	// Roles are what the machine does; none is RoleMCP, what every machine
 	// did before it could say.
 	Roles []string `json:"roles,omitempty"`
@@ -220,11 +182,10 @@ func (h Hello) ValidateRoles() error {
 
 // JoinRequest is what a machine sends with a join token.
 type JoinRequest struct {
-	Token   string            `json:"token"`
-	Name    string            `json:"name"`
-	Labels  map[string]string `json:"labels"`
-	Version string            `json:"version"`
-	Backend string            `json:"backend"`
+	Token   string `json:"token"`
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Backend string `json:"backend"`
 }
 
 // Joined is the machine's own identity, its key shown once.
@@ -261,58 +222,7 @@ func IsSecret(s, kind string) bool {
 	return err == nil
 }
 
-var (
-	labelKeyRE   = regexp.MustCompile(`^([a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$`)
-	labelValueRE = regexp.MustCompile(`^[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$`)
-	machineIDRE  = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-)
-
-const (
-	maxLabelPart = 63
-	maxLabels    = 32
-	// reservedLabels are the platform's own label keys.
-	reservedLabels = "agentarea.io/"
-)
-
-// ParseLabels reads k=v pairs; a key appears once.
-func ParseLabels(pairs []string) (map[string]string, error) {
-	out := make(map[string]string, len(pairs))
-	for _, p := range pairs {
-		k, v, ok := strings.Cut(p, "=")
-		if !ok {
-			return nil, &InvalidError{Msg: fmt.Sprintf("label %q is not key=value", p)}
-		}
-		if _, dup := out[k]; dup {
-			return nil, &InvalidError{Msg: fmt.Sprintf("label %q is given twice", k)}
-		}
-		out[k] = v
-	}
-	return out, validateLabels(out)
-}
-
-// ValidateLabels refuses labels a machine or a selector may not carry.
-func ValidateLabels(labels map[string]string) error { return validateLabels(labels) }
-
-func validateLabels(labels map[string]string) error {
-	if len(labels) > maxLabels {
-		return &InvalidError{Msg: fmt.Sprintf("at most %d labels", maxLabels)}
-	}
-	for k, v := range labels {
-		name := k
-		if i := strings.LastIndex(k, "/"); i >= 0 {
-			name = k[i+1:]
-		}
-		switch {
-		case !labelKeyRE.MatchString(k) || len(name) > maxLabelPart:
-			return &InvalidError{Msg: fmt.Sprintf("label key %q is not a valid label key", k)}
-		case strings.HasPrefix(k, reservedLabels):
-			return &InvalidError{Msg: fmt.Sprintf("label key %q is reserved", k)}
-		case !labelValueRE.MatchString(v) || len(v) > maxLabelPart:
-			return &InvalidError{Msg: fmt.Sprintf("label %q has a value that is not a valid label value", k)}
-		}
-	}
-	return nil
-}
+var machineIDRE = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
 
 // InternalHost is the host the control plane addresses machine id's host API at.
 func InternalHost(id string) string { return id + "." + InternalSuffix }
@@ -327,28 +237,6 @@ func MachineOfHost(host string) (string, bool) {
 		return "", false
 	}
 	return id, true
-}
-
-// LeastLoaded is the machine of ids with the fewest workloads, the first of
-// equals; "" for none.
-func LeastLoaded(ids []string, load map[string]int64) string {
-	best, bestLoad := "", int64(-1)
-	for _, id := range ids {
-		if n := load[id]; bestLoad < 0 || n < bestLoad {
-			best, bestLoad = id, n
-		}
-	}
-	return best
-}
-
-// SortedKeys are a label map's keys in order.
-func SortedKeys(m map[string]string) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }
 
 // LeaseValue is what the lease of a machine's socket holds: the internal

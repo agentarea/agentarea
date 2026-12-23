@@ -677,6 +677,199 @@ export type AgentUpdate = {
 };
 
 /**
+ * AgentVersionSummary
+ *
+ * One saved version of an agent, without its state.
+ */
+export type AgentVersionSummary = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Current
+   */
+  current: boolean;
+  /**
+   * Origin
+   *
+   * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+   */
+  origin: "create" | "edit" | "skill" | "restore" | "migration";
+  /**
+   * Changes
+   *
+   * What differs from the version before.
+   */
+  changes: Array<
+    | "instruction"
+    | "model"
+    | "reasoning"
+    | "tools"
+    | "approvals"
+    | "skills"
+    | "behaviour"
+  >;
+  /**
+   * Restored From
+   */
+  restored_from?: number | null;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Acting Agent Id
+   *
+   * The agent that made the change on the user's behalf.
+   */
+  acting_agent_id?: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+};
+
+/**
+ * AgentVersionSkill
+ *
+ * A skill an agent version had, and which version of the skill.
+ */
+export type AgentVersionSkill = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Version Id
+   */
+  version_id?: string | null;
+};
+
+/**
+ * AgentVersionMissing
+ *
+ * Something a version used that the workspace no longer has.
+ */
+export type AgentVersionMissing = {
+  /**
+   * Kind
+   */
+  kind: "model" | "client" | "connection" | "agent" | "tool" | "skill";
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+};
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export type AgentVersionDetail = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Current
+   */
+  current: boolean;
+  /**
+   * Origin
+   *
+   * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+   */
+  origin: "create" | "edit" | "skill" | "restore" | "migration";
+  /**
+   * Changes
+   *
+   * What differs from the version before.
+   */
+  changes: Array<
+    | "instruction"
+    | "model"
+    | "reasoning"
+    | "tools"
+    | "approvals"
+    | "skills"
+    | "behaviour"
+  >;
+  /**
+   * Restored From
+   */
+  restored_from?: number | null;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Acting Agent Id
+   *
+   * The agent that made the change on the user's behalf.
+   */
+  acting_agent_id?: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Instruction
+   */
+  instruction?: string | null;
+  /**
+   * Model Id
+   */
+  model_id?: string | null;
+  /**
+   * Client Id
+   */
+  client_id?: string | null;
+  /**
+   * Agent Type
+   */
+  agent_type: string;
+  /**
+   * Planning
+   */
+  planning: boolean;
+  /**
+   * A2Ui Enabled
+   */
+  a2ui_enabled: boolean;
+  /**
+   * Reasoning Effort
+   */
+  reasoning_effort?: string | null;
+  /**
+   * Reasoning Max Tokens
+   */
+  reasoning_max_tokens?: number | null;
+  answer_check?: AnswerCheckPolicy | null;
+  /**
+   * Tools
+   */
+  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+  /**
+   * Skills
+   */
+  skills: Array<AgentVersionSkill>;
+  /**
+   * Missing
+   */
+  missing: Array<AgentVersionMissing>;
+};
+
+/**
  * AnalyticsResponse
  */
 export type AnalyticsResponse = {
@@ -2326,6 +2519,10 @@ export type BundleToolsetModel = {
  */
 export type BundleTriggerOn = {
   /**
+   * The window a 'digest' automation fires per: {"window": "1d"} or {"max_events": 50}, whichever comes first when both are set.
+   */
+  batch?: TriggerBatchWindow | null;
+  /**
    * Conditions
    *
    * The trigger's conditions an event must meet (rule, llm or combined); strings may hold ${setup.<key>}, and an LLM condition's model_id may name a chat or decision model instance by name.
@@ -2341,6 +2538,12 @@ export type BundleTriggerOn = {
   filter?: {
     [key: string]: unknown;
   };
+  /**
+   * Mode
+   *
+   * How the automation fires: 'each' runs once per event (a reaction to each event; no batch), 'digest' once per batch window and needs batch (a summary of the events of a period; a summary at fixed times is a cron automation). A new automation states it; left out, a redeploy keeps how its trigger fires.
+   */
+  mode?: "each" | "digest";
   /**
    * Stream
    *
@@ -5236,6 +5439,18 @@ export type McpServerInstanceCreate = {
    */
   context_secret?: string | null;
   /**
+   * Run On
+   *
+   * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+   */
+  run_on?: "platform" | "machine" | "machines" | null;
+  /**
+   * Dataplane Id
+   *
+   * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+   */
+  dataplane_id?: string | null;
+  /**
    * Description
    *
    * Optional human-readable description of the instance.
@@ -5278,6 +5493,18 @@ export type McpServerInstanceCreateWithoutSpec = {
    */
   context_secret?: string | null;
   /**
+   * Run On
+   *
+   * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+   */
+  run_on?: "platform" | "machine" | "machines" | null;
+  /**
+   * Dataplane Id
+   *
+   * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+   */
+  dataplane_id?: string | null;
+  /**
    * Description
    */
   description?: string | null;
@@ -5311,6 +5538,18 @@ export type McpServerInstanceResponse = {
    * Created At
    */
   created_at: string;
+  /**
+   * Run On
+   *
+   * Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's machines has the most free memory that covers the server's memory limit when it starts).
+   */
+  run_on?: "platform" | "machine" | "machines";
+  /**
+   * Dataplane Id
+   *
+   * The workspace's machine (data plane) the server runs on; null when it runs on AgentArea.
+   */
+  dataplane_id?: string | null;
   /**
    * Description
    */
@@ -5396,6 +5635,18 @@ export type McpServerInstanceUpdate = {
   cost?: {
     [key: string]: unknown;
   } | null;
+  /**
+   * Run On
+   *
+   * Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine and null on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+   */
+  run_on?: "platform" | "machine" | "machines" | null;
+  /**
+   * Dataplane Id
+   *
+   * Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null moves it back to AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+   */
+  dataplane_id?: string | null;
   /**
    * Description
    */
@@ -8817,6 +9068,12 @@ export type ScheduleTaskCreate = {
    * Scheduled At
    */
   scheduled_at: string;
+  /**
+   * Steps
+   *
+   * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+   */
+  steps?: Array<TaskStep> | null;
   task_policy?: PolicyDocument | null;
   /**
    * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
@@ -10687,6 +10944,12 @@ export type TaskCreate = {
    * Requires Human Approval
    */
   requires_human_approval?: boolean | null;
+  /**
+   * Steps
+   *
+   * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+   */
+  steps?: Array<TaskStep> | null;
   task_policy?: PolicyDocument | null;
   /**
    * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
@@ -10695,11 +10958,37 @@ export type TaskCreate = {
 };
 
 /**
+ * TaskAcceptance
+ *
+ * A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
+ */
+export type TaskAcceptance = {
+  /**
+   * Agent Id
+   *
+   * UUID of the agent that checks the result.
+   */
+  agent_id: string;
+  /**
+   * Repairs
+   *
+   * How many times the executor may continue after a failed check before the task goes to a human.
+   */
+  repairs?: number;
+};
+
+/**
  * TaskDefinitionCreate
  *
  * A saved task: the agent, what to ask it, and the parameters to ask with.
  */
 export type TaskDefinitionCreate = {
+  /**
+   * Acceptance
+   *
+   * Optional check of each run's result.
+   */
+  acceptance?: TaskAcceptance | null;
   /**
    * Agent Id
    *
@@ -10726,12 +11015,22 @@ export type TaskDefinitionCreate = {
   parameters?: {
     [key: string]: unknown;
   };
+  /**
+   * Steps
+   *
+   * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+   */
+  steps?: Array<TaskStep> | null;
 };
 
 /**
  * TaskDefinitionResponse
  */
 export type TaskDefinitionResponse = {
+  /**
+   * Acceptance
+   */
+  acceptance?: TaskAcceptance | null;
   /**
    * Agent Id
    */
@@ -10763,6 +11062,10 @@ export type TaskDefinitionResponse = {
     [key: string]: unknown;
   };
   /**
+   * Steps
+   */
+  steps?: Array<TaskStep> | null;
+  /**
    * Updated At
    */
   updated_at: string;
@@ -10791,6 +11094,12 @@ export type TaskDefinitionRun = {
  */
 export type TaskDefinitionUpdate = {
   /**
+   * Acceptance
+   *
+   * Null removes the check.
+   */
+  acceptance?: TaskAcceptance | null;
+  /**
    * Agent Id
    */
   agent_id?: string | null;
@@ -10808,6 +11117,12 @@ export type TaskDefinitionUpdate = {
   parameters?: {
     [key: string]: unknown;
   } | null;
+  /**
+   * Steps
+   *
+   * Null or an empty list removes the steps.
+   */
+  steps?: Array<TaskStep> | null;
 };
 
 /**
@@ -11036,6 +11351,12 @@ export type TaskResponse = {
    * Total Tokens
    */
   total_tokens?: number | null;
+  /**
+   * Agent Version
+   *
+   * Version of the agent the task last started on; null when it was not recorded.
+   */
+  agent_version?: number | null;
 };
 
 /**
@@ -11226,6 +11547,12 @@ export type TaskWithAgent = {
    * Total Tokens
    */
   total_tokens?: number | null;
+  /**
+   * Agent Version
+   *
+   * Version of the agent the task last started on; null when it was not recorded.
+   */
+  agent_version?: number | null;
 };
 
 /**
@@ -11596,7 +11923,7 @@ export type TriggerCreate = {
    */
   agent_id: string;
   /**
-   * Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+   * The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
    */
   batch?: TriggerBatchWindow | null;
   /**
@@ -11639,6 +11966,12 @@ export type TriggerCreate = {
    * Auto-disable after this many consecutive failed executions.
    */
   failure_threshold?: number;
+  /**
+   * Mode
+   *
+   * How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+   */
+  mode?: "each" | "digest" | null;
   /**
    * Name
    *
@@ -11842,6 +12175,12 @@ export type TriggerResponse = {
    */
   last_execution_at?: string | null;
   /**
+   * Mode
+   *
+   * How a stream trigger fires: 'each' once per event, 'digest' once per batch window; null for a cron trigger.
+   */
+  mode?: "each" | "digest" | null;
+  /**
    * Name
    */
   name: string;
@@ -11962,7 +12301,7 @@ export type TriggerSession = {
  */
 export type TriggerSpec = {
   /**
-   * Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+   * The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
    */
   batch?: TriggerBatchWindow | null;
   /**
@@ -12005,6 +12344,12 @@ export type TriggerSpec = {
    * Auto-disable after this many consecutive failed executions.
    */
   failure_threshold?: number;
+  /**
+   * Mode
+   *
+   * How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+   */
+  mode?: "each" | "digest" | null;
   /**
    * Name
    *
@@ -13711,14 +14056,6 @@ export type DataplaneJoinTokenCreate = {
    */
   expires_at?: string | null;
   /**
-   * Labels
-   *
-   * Labels every machine joined with the token carries; placement selects by them.
-   */
-  labels?: {
-    [key: string]: string;
-  };
-  /**
    * Max Uses
    *
    * The most machines the token admits; null: no limit but the workspace's.
@@ -13750,14 +14087,6 @@ export type DataplaneJoinTokenResponse = {
    * Id
    */
   id: string;
-  /**
-   * Labels
-   *
-   * Labels every machine joined with the token carries.
-   */
-  labels: {
-    [key: string]: string;
-  };
   /**
    * Max Uses
    */
@@ -13804,14 +14133,6 @@ export type DataplaneJoinTokenCreated = {
    * Id
    */
   id: string;
-  /**
-   * Labels
-   *
-   * Labels every machine joined with the token carries.
-   */
-  labels: {
-    [key: string]: string;
-  };
   /**
    * Max Uses
    */
@@ -13871,14 +14192,6 @@ export type DataplaneResponse = {
    */
   join_token_id: string | null;
   /**
-   * Labels
-   *
-   * The labels placement selects the machine by, set by the workspace's admins: from its join token, or later.
-   */
-  labels: {
-    [key: string]: string;
-  };
-  /**
    * Last Seen At
    */
   last_seen_at: string | null;
@@ -13886,14 +14199,6 @@ export type DataplaneResponse = {
    * Name
    */
   name: string;
-  /**
-   * Reported Labels
-   *
-   * The labels the machine reports of itself. They select nothing.
-   */
-  reported_labels: {
-    [key: string]: string;
-  };
   /**
    * Revoked At
    */
@@ -13914,40 +14219,6 @@ export type DataplaneResponse = {
    * The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.
    */
   harnesses: Array<string>;
-};
-
-/**
- * DataplaneLabels
- */
-export type DataplaneLabels = {
-  /**
-   * Labels
-   *
-   * The labels placement selects the machine by; they replace its current ones.
-   */
-  labels: {
-    [key: string]: string;
-  };
-};
-
-/**
- * DataplaneExecution
- */
-export type DataplaneExecution = {
-  /**
-   * Execution
-   *
-   * platform runs the workspace's MCP workloads on the platform; dataplanes on the workspace's own machines only.
-   */
-  execution: "platform" | "dataplanes";
-  /**
-   * Selector
-   *
-   * With dataplanes: only machines carrying every one of these labels.
-   */
-  selector?: {
-    [key: string]: string;
-  };
 };
 
 /**
@@ -14000,6 +14271,58 @@ export type DataplaneRegistryCredentialResponse = {
    * Username
    */
   username: string;
+};
+
+/**
+ * TaskStep
+ *
+ * One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+ */
+export type TaskStep = {
+  /**
+   * Key
+   *
+   * The step's name within this task.
+   */
+  key: string;
+  /**
+   * Task Definition Id
+   *
+   * UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.
+   */
+  task_definition_id?: string | null;
+  /**
+   * Agent Id
+   *
+   * UUID of the agent that does the step.
+   */
+  agent_id?: string | null;
+  /**
+   * Description
+   *
+   * What that agent is asked.
+   */
+  description?: string | null;
+  /**
+   * Parameters
+   *
+   * The step's task parameters, as on a run.
+   */
+  parameters?: {
+    [key: string]: unknown;
+  } | null;
+  /**
+   * Acceptance
+   *
+   * Optional check of the step's result; the steps after it wait until it passes.
+   */
+  acceptance?: TaskAcceptance | null;
+  /**
+   * After
+   *
+   * Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.
+   */
+  after?: Array<string>;
 };
 
 /**
@@ -14323,6 +14646,105 @@ export type AgentUpdateWritable = {
   tools?: Array<
     CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable
   > | null;
+};
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export type AgentVersionDetailWritable = {
+  /**
+   * Number
+   */
+  number: number;
+  /**
+   * Current
+   */
+  current: boolean;
+  /**
+   * Origin
+   *
+   * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+   */
+  origin: "create" | "edit" | "skill" | "restore" | "migration";
+  /**
+   * Changes
+   *
+   * What differs from the version before.
+   */
+  changes: Array<
+    | "instruction"
+    | "model"
+    | "reasoning"
+    | "tools"
+    | "approvals"
+    | "skills"
+    | "behaviour"
+  >;
+  /**
+   * Restored From
+   */
+  restored_from?: number | null;
+  /**
+   * Created By
+   */
+  created_by: string;
+  /**
+   * Acting Agent Id
+   *
+   * The agent that made the change on the user's behalf.
+   */
+  acting_agent_id?: string | null;
+  /**
+   * Created At
+   */
+  created_at: string;
+  /**
+   * Instruction
+   */
+  instruction?: string | null;
+  /**
+   * Model Id
+   */
+  model_id?: string | null;
+  /**
+   * Client Id
+   */
+  client_id?: string | null;
+  /**
+   * Agent Type
+   */
+  agent_type: string;
+  /**
+   * Planning
+   */
+  planning: boolean;
+  /**
+   * A2Ui Enabled
+   */
+  a2ui_enabled: boolean;
+  /**
+   * Reasoning Effort
+   */
+  reasoning_effort?: string | null;
+  /**
+   * Reasoning Max Tokens
+   */
+  reasoning_max_tokens?: number | null;
+  answer_check?: AnswerCheckPolicy | null;
+  /**
+   * Tools
+   */
+  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+  /**
+   * Skills
+   */
+  skills: Array<AgentVersionSkill>;
+  /**
+   * Missing
+   */
+  missing: Array<AgentVersionMissing>;
 };
 
 /**
@@ -15816,6 +16238,119 @@ export type RestoreAgentV1AgentsAgentIdRestorePostResponses = {
 
 export type RestoreAgentV1AgentsAgentIdRestorePostResponse =
   RestoreAgentV1AgentsAgentIdRestorePostResponses[keyof RestoreAgentV1AgentsAgentIdRestorePostResponses];
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions";
+};
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetError =
+  ListAgentVersionsV1AgentsAgentIdVersionsGetErrors[keyof ListAgentVersionsV1AgentsAgentIdVersionsGetErrors];
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetResponses = {
+  /**
+   * Response List Agent Versions V1 Agents  Agent Id  Versions Get
+   *
+   * Successful Response
+   */
+  200: Array<AgentVersionSummary>;
+};
+
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetResponse =
+  ListAgentVersionsV1AgentsAgentIdVersionsGetResponses[keyof ListAgentVersionsV1AgentsAgentIdVersionsGetResponses];
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Number
+     */
+    number: number;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}";
+};
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetError =
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors[keyof GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors];
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: AgentVersionDetail;
+};
+
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse =
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses[keyof GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses];
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData = {
+  body?: never;
+  path: {
+    /**
+     * Agent Id
+     */
+    agent_id: string;
+    /**
+     * Number
+     */
+    number: number;
+  };
+  query?: {
+    /**
+     * Skip Missing
+     */
+    skip_missing?: boolean;
+  };
+  url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore";
+};
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostError =
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors[keyof RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors];
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    200: AgentResponse;
+  };
+
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse =
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses[keyof RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses];
 
 export type ListAgentTasksV1AgentsAgentIdTasksGetData = {
   body?: never;
@@ -25679,6 +26214,142 @@ export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses = {
   200: unknown;
 };
 
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
+};
+
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteError =
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors[keyof DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors];
+
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse =
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses[keyof DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses];
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostData = {
+  body: Blob | File;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
+};
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostError =
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors[keyof AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors];
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse =
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses[keyof AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses];
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutData = {
+  body: Blob | File;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/files";
+};
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutError =
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors[keyof PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors];
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses = {
+  /**
+   * Successful Response
+   */
+  204: void;
+};
+
+export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse =
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses[keyof PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses];
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+      /**
+       * Task Id
+       */
+      task_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}";
+  };
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors =
+  {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostError =
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors[keyof KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors];
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse =
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses[keyof KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses];
+
 export type ProbeConnectionV1ConnectionsConnectionIdProbePostData = {
   body?: never;
   path: {
@@ -26470,60 +27141,6 @@ export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses
 export type RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponse =
   RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses[keyof RevokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDeleteResponses];
 
-export type GetDataplaneExecutionV1DataplanesExecutionGetData = {
-  body?: never;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/dataplanes/execution";
-};
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetError =
-  GetDataplaneExecutionV1DataplanesExecutionGetErrors[keyof GetDataplaneExecutionV1DataplanesExecutionGetErrors];
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetResponses = {
-  /**
-   * Successful Response
-   */
-  200: DataplaneExecution;
-};
-
-export type GetDataplaneExecutionV1DataplanesExecutionGetResponse =
-  GetDataplaneExecutionV1DataplanesExecutionGetResponses[keyof GetDataplaneExecutionV1DataplanesExecutionGetResponses];
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutData = {
-  body: DataplaneExecution;
-  path?: never;
-  query?: never;
-  url: "/v1/workspaces/{workspace}/dataplanes/execution";
-};
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutError =
-  PutDataplaneExecutionV1DataplanesExecutionPutErrors[keyof PutDataplaneExecutionV1DataplanesExecutionPutErrors];
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutResponses = {
-  /**
-   * Successful Response
-   */
-  200: DataplaneExecution;
-};
-
-export type PutDataplaneExecutionV1DataplanesExecutionPutResponse =
-  PutDataplaneExecutionV1DataplanesExecutionPutResponses[keyof PutDataplaneExecutionV1DataplanesExecutionPutResponses];
-
 export type RevokeDataplaneV1DataplanesDataplaneIdDeleteData = {
   body?: never;
   path: {
@@ -26555,38 +27172,6 @@ export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses = {
 
 export type RevokeDataplaneV1DataplanesDataplaneIdDeleteResponse =
   RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses[keyof RevokeDataplaneV1DataplanesDataplaneIdDeleteResponses];
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData = {
-  body: DataplaneLabels;
-  path: {
-    /**
-     * Dataplane Id
-     */
-    dataplane_id: string;
-  };
-  query?: never;
-  url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels";
-};
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors = {
-  /**
-   * Validation Error
-   */
-  422: HttpValidationError;
-};
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutError =
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors[keyof PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors];
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses = {
-  /**
-   * Successful Response
-   */
-  200: DataplaneResponse;
-};
-
-export type PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponse =
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses[keyof PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses];
 
 export type ListDataplaneRegistryCredentialsV1DataplanesRegistryCredentialsGetData =
   {

@@ -181,7 +181,7 @@ func runAgent(t *testing.T, ctx context.Context, api string, key string) chan er
 	done := make(chan error, 1)
 	go func() {
 		done <- Connect(ctx, ConnectConfig{API: u, Key: key, Handler: host(), Log: quiet(), RetryBase: 20 * time.Millisecond,
-			Hello: domain.Hello{Name: "box-1", Labels: map[string]string{"region": "eu"}, HostToken: hostToken, Backend: "docker"}})
+			Hello: domain.Hello{Name: "box-1", HostToken: hostToken, Backend: "docker"}})
 	}()
 	return done
 }

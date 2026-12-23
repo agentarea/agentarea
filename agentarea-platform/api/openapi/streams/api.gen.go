@@ -111,6 +111,24 @@ func (e SourceKind) Valid() bool {
 	}
 }
 
+// Defines values for TriggerCreateMode.
+const (
+	TriggerCreateModeDigest TriggerCreateMode = "digest"
+	TriggerCreateModeEach   TriggerCreateMode = "each"
+)
+
+// Valid indicates whether the value is a known member of the TriggerCreateMode enum.
+func (e TriggerCreateMode) Valid() bool {
+	switch e {
+	case TriggerCreateModeDigest:
+		return true
+	case TriggerCreateModeEach:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TriggerCreateTriggerType.
 const (
 	TriggerCreateTriggerTypeCron   TriggerCreateTriggerType = "cron"
@@ -123,6 +141,24 @@ func (e TriggerCreateTriggerType) Valid() bool {
 	case TriggerCreateTriggerTypeCron:
 		return true
 	case TriggerCreateTriggerTypeStream:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TriggerResponseMode.
+const (
+	TriggerResponseModeDigest TriggerResponseMode = "digest"
+	TriggerResponseModeEach   TriggerResponseMode = "each"
+)
+
+// Valid indicates whether the value is a known member of the TriggerResponseMode enum.
+func (e TriggerResponseMode) Valid() bool {
+	switch e {
+	case TriggerResponseModeDigest:
+		return true
+	case TriggerResponseModeEach:
 		return true
 	default:
 		return false
@@ -822,7 +858,7 @@ type TriggerCreate struct {
 	// AgentId UUID of the agent to invoke when the trigger fires.
 	AgentId openapi_types.UUID `json:"agent_id"`
 
-	// Batch Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+	// Batch The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
 	Batch *TriggerBatchWindow `json:"batch"`
 
 	// Conditions Optional conditions evaluated against event data before firing. An LLM condition ({"type": "llm", "description": ...}) must name the chat or decision model instance that evaluates it in "model_id"; each sub-condition of a combined condition names its own.
@@ -842,6 +878,9 @@ type TriggerCreate struct {
 
 	// FailureThreshold Auto-disable after this many consecutive failed executions.
 	FailureThreshold *int `json:"failure_threshold,omitempty"`
+
+	// Mode How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+	Mode *TriggerCreateMode `json:"mode"`
 
 	// Name Human-readable trigger name.
 	Name string `json:"name"`
@@ -864,6 +903,9 @@ type TriggerCreate struct {
 	// TriggerType 'cron' for scheduled, 'stream' to run on the events of a stream (a webhook or a polled provider is a source of a stream).
 	TriggerType TriggerCreateTriggerType `json:"trigger_type"`
 }
+
+// TriggerCreateMode defines model for TriggerCreate.Mode.
+type TriggerCreateMode string
 
 // TriggerCreateTriggerType 'cron' for scheduled, 'stream' to run on the events of a stream (a webhook or a polled provider is a source of a stream).
 type TriggerCreateTriggerType string
@@ -920,9 +962,12 @@ type TriggerResponse struct {
 	// LastEventAt When the trigger's stream last recorded an event.
 	LastEventAt     *time.Time `json:"last_event_at"`
 	LastExecutionAt *time.Time `json:"last_execution_at"`
-	Name            string     `json:"name"`
-	NeedsNewOwnerAt *time.Time `json:"needs_new_owner_at"`
-	NextRunTime     *time.Time `json:"next_run_time"`
+
+	// Mode How a stream trigger fires: 'each' once per event, 'digest' once per batch window; null for a cron trigger.
+	Mode            *TriggerResponseMode `json:"mode"`
+	Name            string               `json:"name"`
+	NeedsNewOwnerAt *time.Time           `json:"needs_new_owner_at"`
+	NextRunTime     *time.Time           `json:"next_run_time"`
 
 	// Session What the next event of the same session does; null takes the defaults.
 	Session *TriggerSession `json:"session"`
@@ -940,6 +985,9 @@ type TriggerResponse struct {
 	TriggerType      string                 `json:"trigger_type"`
 	UpdatedAt        time.Time              `json:"updated_at"`
 }
+
+// TriggerResponseMode defines model for TriggerResponse.Mode.
+type TriggerResponseMode string
 
 // TriggerResponseStatus 'needs_owner' when the person who configured it can no longer run its agent; the trigger stays stopped until it is enabled again, and the next event re-checks that person's access.
 type TriggerResponseStatus string

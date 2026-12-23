@@ -257,6 +257,10 @@ func (w *workspace) streamNamed(ctx context.Context, name string) (*string, erro
 	return &id, nil
 }
 
+func (w *workspace) tasksWithStep(ctx context.Context, id string) ([]catalogapi.BundleTaskHolder, error) {
+	return w.b.d.Tasks.TasksWithStep(ctx, w.c, id)
+}
+
 func (w *workspace) taskNamed(ctx context.Context, name string) ([]catalogapi.BundleTaskRef, error) {
 	return w.b.d.Tasks.TaskNamed(ctx, w.c, name)
 }
@@ -456,6 +460,7 @@ func automationSchedule(b *Bundle, a BundleAutomation, agentID, streamID string,
 	}
 	if a.On != nil {
 		out.StreamID, out.Filter, out.Conditions = &streamID, plainObject(a.On.Filter), conditions
+		out.Mode, out.Batch = a.On.Mode, a.On.Batch.plain()
 		return out
 	}
 	out.Cron, out.Timezone = a.Cron, a.Timezone
@@ -469,7 +474,8 @@ func automationDescription(a BundleAutomation) string {
 	return fmt.Sprintf("Runs %s (%s)", a.Cron, a.Timezone)
 }
 
-func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object) (string, error) {
+// automationProblem is why a's trigger is refused; creates is false for a redeploy that updates it.
+func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object, creates bool) (string, error) {
 	var task *string
 	if a.Task != nil {
 		task = strp(placeholderSubjectID)
@@ -481,7 +487,12 @@ func (w *workspace) automationProblem(ctx context.Context, b *Bundle, a BundleAu
 	if len(setupRefsIn(conditions)) > 0 {
 		conditions = nil
 	}
-	return w.b.d.Triggers.ScheduleProblem(ctx, automationSchedule(b, a, placeholderSubjectID, placeholderSubjectID, task, conditions))
+	s := automationSchedule(b, a, placeholderSubjectID, placeholderSubjectID, task, conditions)
+	if !creates && s.StreamID != nil && s.Mode == "" {
+		// A redeploy that states no mode keeps the trigger firing per event, as every bundle trigger did.
+		s.Mode = catalogapi.TriggerModeEach
+	}
+	return w.b.d.Triggers.ScheduleProblem(ctx, s)
 }
 
 // automationConditions are the conditions of a's trigger: its on.conditions with setup
@@ -631,6 +642,14 @@ func (w *workspace) existing(ctx context.Context, kind EntityKind, name string) 
 		return "", fmt.Sprintf("names %d %ss called '%s' (%s); rename one in the workspace", len(ids), label, name, strings.Join(ids, ", ")), nil
 	}
 	return ids[0], "", nil
+}
+
+func (w *workspace) machine(ctx context.Context, name string) (string, string, error) {
+	return w.b.d.MCPs.MachineNamed(ctx, w.c, name)
+}
+
+func (w *workspace) anyMachine(ctx context.Context) (string, error) {
+	return w.b.d.MCPs.AnyMachine(ctx, w.c)
 }
 
 func (w *workspace) secretProblem(ctx context.Context, name string) (string, error) {

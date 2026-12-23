@@ -135,7 +135,12 @@ type ResponseError struct {
 	// Reason is what the data plane classified the failure as, for the
 	// workload's caller; empty when it did not.
 	Reason string
+	// Full: the data plane has no room for the workload until another stops.
+	Full bool
 }
+
+// NoCapacity: only room is missing.
+func (e *ResponseError) NoCapacity() bool { return e.Full }
 
 func (e *ResponseError) Error() string {
 	return fmt.Sprintf("data plane %s %s returned %d: %s", e.Method, e.Path, e.Status, e.Body)
@@ -194,10 +199,12 @@ func (c *Client) send(ctx context.Context, method, path string, body, out any) e
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		re := &ResponseError{Status: resp.StatusCode, Method: method, Path: path, Body: strings.TrimSpace(string(payload))}
 		var classified struct {
-			Reason string `json:"reason"`
+			Reason     string `json:"reason"`
+			NoCapacity bool   `json:"no_capacity"`
 		}
 		if json.Unmarshal(payload, &classified) == nil {
 			re.Reason = classified.Reason[:min(len(classified.Reason), maxReason)]
+			re.Full = classified.NoCapacity
 		}
 		return re
 	}

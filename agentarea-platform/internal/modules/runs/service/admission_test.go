@@ -122,7 +122,7 @@ func TestADelegationOverTheLimitIsReportedToTheParent(t *testing.T) {
 	}
 	out, err := s.CreateDelegationTask(context.Background(), p, DelegationInput{ParentTaskID: parent, TargetAgentID: child,
 		TargetAgentName: "helper", RunBudget: dec("1")})
-	if err != nil || out.Status != "failed" || out.Error != limitDetail {
+	if err != nil || out.Status != "failed" || out.Error != limitDetail || !out.NoRoom {
 		t.Fatalf("second child %+v %v", out, err)
 	}
 	if n := count(t, d, p, `SELECT count(*) FROM tasks WHERE parent_task_id = $1`, parent); n != 1 {

@@ -20,6 +20,11 @@ Do not use a budget to stop an agent doing something specific; that is a
 [tool rule](/guides/governance/authorize-a-tool-call). And do not expect a
 tightened budget to interrupt a task that is already running.
 
+Spend ceilings count money only. A model on a subscription plan, such as a
+ChatGPT sign-in, costs nothing per call: it spends the plan's usage windows,
+which each call logs as `plan_quota` on `llm.call.completed`. Only the token
+and loop limits bound such a run.
+
 New workspaces are seeded with a baseline: 500.00 USD per month, 50.00 USD per
 run, 20,000,000 tokens total and 100,000 tokens per call. You are usually
 adjusting those rather than creating them from nothing.

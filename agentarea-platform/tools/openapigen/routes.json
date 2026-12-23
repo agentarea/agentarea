@@ -220,6 +220,18 @@
   "router_file": "agents"
  },
  {
+  "operation_id": "list_agent_versions_v1_agents__agent_id__versions_get",
+  "router_file": "agents"
+ },
+ {
+  "operation_id": "get_agent_version_v1_agents__agent_id__versions__number__get",
+  "router_file": "agents"
+ },
+ {
+  "operation_id": "restore_agent_version_v1_agents__agent_id__versions__number__restore_post",
+  "router_file": "agents"
+ },
+ {
   "operation_id": "list_agent_tasks_v1_agents__agent_id__tasks__get",
   "router_file": "agents_tasks"
  },
@@ -633,6 +645,22 @@
  },
  {
   "operation_id": "verify_connection_v1_connections__connection_id__verify_post",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "add_connection_files_v1_connections__connection_id__files_post",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "delete_connection_files_v1_connections__connection_id__files_delete",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "push_connection_files_v1_connections__connection_id__files_put",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "keep_task_files_v1_connections__connection_id__files_from_task__task_id__post",
   "router_file": "mcp_server_instances"
  },
  {
@@ -1448,19 +1476,7 @@
   "router_file": "dataplanes"
  },
  {
-  "operation_id": "get_dataplane_execution_v1_dataplanes_execution_get",
-  "router_file": "dataplanes"
- },
- {
-  "operation_id": "put_dataplane_execution_v1_dataplanes_execution_put",
-  "router_file": "dataplanes"
- },
- {
   "operation_id": "revoke_dataplane_v1_dataplanes__dataplane_id__delete",
-  "router_file": "dataplanes"
- },
- {
-  "operation_id": "put_dataplane_labels_v1_dataplanes__dataplane_id__labels_put",
   "router_file": "dataplanes"
  },
  {

@@ -86,6 +86,11 @@ func (Skills) Lock(ctx context.Context, s db.Session, id uuid.UUID) (domain.Skil
 	return sk, true, nil
 }
 
+// Hold keeps the skills from changing or going until the transaction ends.
+func (Skills) Hold(ctx context.Context, s db.Session, ids []uuid.UUID) error {
+	return New(s.Q()).SkillsHold(ctx, SkillsHoldParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+}
+
 // SlugTaken reports whether the workspace has a skill with this slug.
 func (Skills) SlugTaken(ctx context.Context, s db.Session, slug string) (bool, error) {
 	return New(s.Q()).SkillSlugTaken(ctx, SkillSlugTakenParams{WorkspaceID: s.Workspace().ID(), Slug: slug})

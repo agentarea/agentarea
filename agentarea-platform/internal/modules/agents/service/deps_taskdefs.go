@@ -6,6 +6,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 )
 
 // TaskDefTriggers counts the triggers that run a saved task (streams module, TriggerRepository.count).
@@ -22,7 +23,14 @@ type TaskDefRun struct {
 	Parameters wirejson.Object
 	// CreatedVia is "api" or "mcp".
 	CreatedVia string
+	// Acceptance is the check of the run's result; nil for none.
+	Acceptance *TaskAcceptance
+	// Steps run before AgentID; nil for none.
+	Steps []api.ResolvedTaskStep
 }
+
+// TaskAcceptance is the saved task's check: the agent that reads the result and how many repairs the executor gets.
+type TaskAcceptance = api.TaskAcceptance
 
 // TaskDefRunner starts runs (runs module, TaskService.start_run).
 type TaskDefRunner interface {

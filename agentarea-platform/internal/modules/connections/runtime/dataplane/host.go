@@ -17,6 +17,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 )
 
 // OwnerLabel marks every workload this data plane created; anything without
@@ -35,6 +36,8 @@ type HostConfig struct {
 	ID    string
 	Token string
 	Addr  string
+	// Capacity reports the host's memory and CPUs; nil: the host reports none.
+	Capacity func(ctx context.Context) (dataplanesapi.Capacity, error)
 }
 
 // LoadHostConfig reads AGENTAREA_MCP_DATAPLANE_TOKEN, AGENTAREA_MCP_DATAPLANE_ID
@@ -81,8 +84,14 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 		r.Handle("POST /instances", http.HandlerFunc(h.create))
 		r.Handle("GET /instances", http.HandlerFunc(h.list))
 		r.Handle("GET /reservation", http.HandlerFunc(h.reservation))
+		if cfg.Capacity != nil {
+			r.Handle("GET /capacity", http.HandlerFunc(h.capacity))
+		}
 		r.Handle("GET /instances/{id}", http.HandlerFunc(h.get))
 		r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
+		r.Handle("PUT /instances/{id}/state", http.HandlerFunc(h.restore))
+		r.Handle("POST /instances/{id}/state/save", http.HandlerFunc(h.save))
+		r.Handle("GET /instances/{id}/state", http.HandlerFunc(h.peek))
 		r.Handle("/instances/{id}/proxy/{path...}", http.HandlerFunc(h.proxy))
 	}
 	if extra != nil {
@@ -168,10 +177,13 @@ func (h *host) create(w http.ResponseWriter, r *http.Request) {
 	st, err := h.backend.Create(r.Context(), spec)
 	if err != nil {
 		h.log.Error("data plane failed to create instance", "instance_id", spec.InstanceID, "error", err)
-		body := map[string]string{"error": err.Error()}
+		body := map[string]any{"error": err.Error()}
 		var classified interface{ FailureReason() string }
 		if errors.As(err, &classified) {
 			body["reason"] = classified.FailureReason()
+		}
+		if errors.As(err, new(*workload.NoRoomError)) {
+			body["no_capacity"] = true
 		}
 		writeJSON(w, http.StatusInternalServerError, body)
 		return

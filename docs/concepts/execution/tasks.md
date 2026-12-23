@@ -181,7 +181,11 @@ error is not waited out, since it may have acted; that error goes to the model.
 ### Waiting out a usage limit
 
 A model provider on a plan, such as a ChatGPT subscription, refuses calls once
-the plan's usage limit is reached, and says when the limit resets. The call is
+the plan's usage limit is reached, and says when the limit resets. Until
+then each answer reports how much of the plan's windows is spent, which the
+run logs as `plan_quota` on `llm.call.completed`: `used_percent`,
+`window_minutes` and `resets_at` for the short window (`primary`) and the
+weekly one (`secondary`). The call is
 not retried then. The workflow writes `waiting_for_infrastructure`, emits
 `task.awaiting_infrastructure` with `reason` `usage_limit` and the reset time
 in `resume_at`, sleeps until that time and calls the model again; the wait

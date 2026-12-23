@@ -165,6 +165,21 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 	b.Tasks = append([]BundleTask{}, p.bundle.Tasks...)
 	for i, t := range b.Tasks {
 		b.Tasks[i].Key, b.Tasks[i].Agent = key(KindTask, t.Key), key(KindAgent, t.Agent)
+		if t.Acceptance != nil {
+			b.Tasks[i].Acceptance = &BundleAcceptance{Agent: key(KindAgent, t.Acceptance.Agent), Repairs: t.Acceptance.Repairs}
+		}
+		b.Tasks[i].Steps = nil
+		for _, s := range t.Steps {
+			if s.Task != "" {
+				s.Task = key(KindTask, s.Task)
+			} else {
+				s.Agent = key(KindAgent, s.Agent)
+			}
+			if s.Acceptance != nil {
+				s.Acceptance = &BundleAcceptance{Agent: key(KindAgent, s.Acceptance.Agent), Repairs: s.Acceptance.Repairs}
+			}
+			b.Tasks[i].Steps = append(b.Tasks[i].Steps, s)
+		}
 	}
 	b.Projects = append([]BundleProject{}, p.bundle.Projects...)
 	for i, pr := range b.Projects {

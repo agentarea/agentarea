@@ -130,6 +130,42 @@ func TestSurfaceInboxListsWhatWaitsOnAPerson(t *testing.T) {
 	}
 }
 
+func TestABlockedTaskOfAnAppsEndUserIsTheAppsNotTheInboxes(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s := workspace(t, pool)
+	q := New(s.Q())
+	agent := uuid.New()
+	add := func(status string, meta map[string]any) uuid.UUID {
+		id := uuid.New()
+		if err := (Runs{}).CreateTask(ctx, s, NewTask{
+			ID: id.String(), AgentID: agent.String(), Description: status, Status: status, CreatedBy: "user-1", Metadata: meta,
+		}, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	endUser := map[string]any{"created_via": "api", "end_user_id": "customer-42"}
+	add("blocked", endUser)
+	approval := add("waiting_for_approval", endUser)
+	own := add("blocked", map[string]any{"created_via": "api", "end_user_id": nil})
+	rows, err := q.SurfaceInboxPage(ctx, SurfaceInboxPageParams{WorkspaceID: s.Workspace().ID(), Statuses: runsapi.InboxStatuses(), MaxRows: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := q.SurfaceInboxCount(ctx, SurfaceInboxCountParams{WorkspaceID: s.Workspace().ID(), Statuses: runsapi.InboxStatuses()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[uuid.UUID]bool{}
+	for _, r := range rows {
+		got[r.ID] = true
+	}
+	if len(rows) != 2 || n != 2 || !got[approval] || !got[own] {
+		t.Fatalf("inbox %v total %d: want the approval and the team's own blocked task", got, n)
+	}
+}
+
 func TestSurfaceDismissTakesABlockedTaskOffTheInboxUntilItBlocksAgain(t *testing.T) {
 	ctx := context.Background()
 	pool := openPool(t)

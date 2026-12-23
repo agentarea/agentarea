@@ -77,6 +77,9 @@ func (s *Service) Model(ctx context.Context, p api.Principal, modelID string) (a
 		SupportsVision: m.SupportsVision != nil && *m.SupportsVision, ReasoningLevels: m.ReasoningEfforts, ResponsesLite: m.ResponsesLite,
 		Provider: providerProfile(*v.Provider), ProviderConfigID: v.Config.ID,
 	}
+	if signsIn(v.Provider.Auth) {
+		out.Prices = api.ModelPrices{}
+	}
 	if v.Config.APIKey != nil {
 		out.APIKeySecret = *v.Config.APIKey
 	}
@@ -236,11 +239,15 @@ func (s *Service) call(ctx context.Context, p api.Principal, call api.Call) (api
 		}
 		key, accountID, endpoint = t.AccessToken, t.AccountID, ""
 	}
+	prices := transport.Prices{
+		Input: m.Prices.Input, Output: m.Prices.Output, CachedInput: m.Prices.CachedInput, CacheCreation: m.Prices.CacheCreation,
+	}
+	if signsIn(profile.Auth) {
+		prices = transport.Prices{}
+	}
 	model := transport.Model{
 		ProviderType: m.ProviderType, ModelName: m.ModelName, APIKey: key, EndpointURL: s.localEndpoint(endpoint),
-		Prices: transport.Prices{
-			Input: m.Prices.Input, Output: m.Prices.Output, CachedInput: m.Prices.CachedInput, CacheCreation: m.Prices.CacheCreation,
-		},
+		Prices:  prices,
 		Profile: profile, Transport: s.roundTripper(m.ManagedBy), AccountID: accountID, ResponsesLite: m.ResponsesLite,
 	}
 	return Complete(ctx, model, transport.Request{
@@ -282,6 +289,9 @@ func Complete(ctx context.Context, m transport.Model, r transport.Request, onChu
 		}
 		if d.FinishReason != "" {
 			reply.FinishReason = d.FinishReason
+		}
+		if d.Quota != nil {
+			reply.Quota = d.Quota
 		}
 		if d.Cost.Sign() > 0 && (!positive || d.Cost.Cmp(cost) > 0) {
 			cost, positive = d.Cost, true

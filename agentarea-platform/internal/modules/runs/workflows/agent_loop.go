@@ -61,21 +61,10 @@ func (r *agentRun) mainLoop(ctx workflow.Context) error {
 			return nil
 		}
 		if r.awaitingInput {
-			if r.isDelegationChild() {
-				return nil
-			}
-			if err := r.awaitFollowUp(ctx); err != nil {
+			if again, err := r.nextAssignment(ctx); err != nil || !again {
 				return err
 			}
-			if !r.awaitingInput {
-				r.resetForFollowUp()
-				r.startAssignment(ctx)
-				if err := r.checkMonthlySpendCap(ctx); err != nil {
-					return err
-				}
-				continue
-			}
-			return nil
+			continue
 		}
 		if cont, reason, msg := r.shouldContinue(); !cont {
 			again, err := r.stopOrContinue(ctx, reason, msg)
@@ -99,6 +88,19 @@ func (r *agentRun) mainLoop(ctx workflow.Context) error {
 			}
 		}
 	}
+}
+
+// nextAssignment waits, once the run has answered, for the next message; false when none came.
+func (r *agentRun) nextAssignment(ctx workflow.Context) (bool, error) {
+	if r.isDelegationChild() {
+		return false, nil
+	}
+	if err := r.awaitFollowUp(ctx); err != nil || r.awaitingInput {
+		return false, err
+	}
+	r.resetForFollowUp(ctx)
+	r.startAssignment(ctx)
+	return true, r.checkMonthlySpendCap(ctx)
 }
 
 // stopOrContinue waits for a continuation grant at a limit; false ends the loop.
@@ -267,7 +269,7 @@ func (r *agentRun) awaitFollowUp(ctx workflow.Context) error {
 	if !ok {
 		return nil
 	}
-	got, err := workflow.AwaitWithTimeout(ctx, window, func() bool { return len(r.messageQueue) > 0 || len(r.a2uiQueue) > 0 })
+	got, err := r.awaitMessage(ctx, window)
 	if err != nil || !got {
 		return err
 	}
@@ -281,7 +283,7 @@ func (r *agentRun) awaitFollowUp(ctx workflow.Context) error {
 	return r.reloadConfig(ctx)
 }
 
-func (r *agentRun) resetForFollowUp() {
+func (r *agentRun) resetForFollowUp(ctx workflow.Context) {
 	r.completionPublished = false
 	r.success = false
 	r.status = StatusExecuting
@@ -292,6 +294,7 @@ func (r *agentRun) resetForFollowUp() {
 	r.validationState = "pending"
 	r.validationRepairs = 0
 	r.validationTerminal = false
+	r.acceptanceOfFollowUp(ctx)
 }
 
 // accountInference adds a paid model call to the run's spend and tokens.

@@ -111,6 +111,12 @@ type BundleInstance struct {
 	Name          string
 	JSONSpec      map[string]any
 	ContextSecret *string
+	// RunOn "machines" runs it on any of the workspace's machines and
+	// "platform" on the platform; nil runs it on the machine DataplaneID
+	// names. Neither set: a new connection runs on the platform, an updated
+	// one where it runs now.
+	RunOn       *string
+	DataplaneID *string
 }
 
 // BundleMCPCreated is a connected instance and the spec it runs from.
@@ -166,6 +172,13 @@ type BundleMCPs interface {
 	ContextSecretLength() (minimum, maximum int)
 	// SpecTransport is the transport an instance of spec gets; false when it declares none.
 	SpecTransport(spec MCPSpec) (string, bool)
+	// MachineNamed is the machine of the workspace called name that the
+	// caller may run an MCP server on; problem, read after "mcp 'key' ", when
+	// the workspace has none or several, or the caller may not use it.
+	MachineNamed(ctx context.Context, c authn.Caller, name string) (id, problem string, err error)
+	// AnyMachine is "" when the caller may run an MCP server on any of the
+	// workspace's machines; else the problem, read after "mcp 'key' ".
+	AnyMachine(ctx context.Context, c authn.Caller) (problem string, err error)
 }
 
 // BundleTrigger is a trigger as a deploy matches it.
@@ -175,14 +188,29 @@ type BundleTrigger struct {
 	StreamID          *string
 }
 
+// How a stream trigger fires: once per event, or once per batch window.
+const (
+	TriggerModeEach   = "each"
+	TriggerModeDigest = "digest"
+)
+
+// BundleBatch is the window a "digest" stream trigger fires per: when Window
+// has passed or MaxEvents joined, whichever comes first.
+type BundleBatch struct {
+	Window    *string
+	MaxEvents *int
+}
+
 // BundleSchedule is the trigger an automation creates: on Cron in Timezone,
 // or, when StreamID is set, on that stream's events matching Filter and meeting
-// Conditions. It asks AgentID Text, or, when TaskDefinitionID is set, runs that
-// saved task with Parameters.
+// Conditions, firing as Mode says (per Batch for a digest). It asks AgentID
+// Text, or, when TaskDefinitionID is set, runs that saved task with Parameters.
 type BundleSchedule struct {
 	Name, Description, AgentID, Cron, Timezone, Text string
 	StreamID                                         *string
 	Filter                                           map[string]any
+	Mode                                             string
+	Batch                                            *BundleBatch
 	// Conditions are the trigger's conditions (rule, llm, combined), nil for none.
 	Conditions       map[string]any
 	TaskDefinitionID *string
@@ -209,6 +237,9 @@ type BundleTriggerUpdate struct {
 	Description, AgentID, Text string
 	Cron, Timezone             *string
 	Filter                     map[string]any
+	// Mode, when set, replaces how a stream trigger fires and Batch its window; "" keeps both.
+	Mode  string
+	Batch *BundleBatch
 	// Conditions replace the trigger's; nil keeps them, empty clears them.
 	Conditions        map[string]any
 	TaskDefinitionSet bool
@@ -326,7 +357,30 @@ type BundleOpenAPIs interface {
 type BundleTaskSpec struct {
 	Name, Prompt, AgentID string
 	Parameters            map[string]any
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *BundleTaskAcceptance
+	// Steps run before AgentID; nil for none.
+	Steps []BundleTaskStep
 }
+
+// BundleTaskStep is a step of a task, run after the steps whose keys After names: the saved task
+// TaskID, or, when that is "", AgentID asked Prompt with Parameters and its own check.
+type BundleTaskStep struct {
+	Key, TaskID, AgentID, Prompt string
+	Parameters                   map[string]any
+	Acceptance                   *BundleTaskAcceptance
+	After                        []string
+}
+
+// BundleTaskAcceptance is a task's check: the agent that reads the result and how many times the
+// executor may continue after a failed check.
+type BundleTaskAcceptance struct {
+	AgentID string
+	Repairs int
+}
+
+// BundleTaskHolder is a saved task that has another as a step.
+type BundleTaskHolder struct{ ID, Name string }
 
 // BundleTaskRef is a saved task of the workspace and the agent it runs.
 type BundleTaskRef struct{ ID, AgentID string }
@@ -337,6 +391,8 @@ type BundleTasks interface {
 	TaskName(ctx context.Context, c authn.Caller, id string) (string, bool, error)
 	// TaskNamed are the workspace's saved tasks called name.
 	TaskNamed(ctx context.Context, c authn.Caller, name string) ([]BundleTaskRef, error)
+	// TasksWithStep are the workspace's saved tasks that have task id as a step.
+	TasksWithStep(ctx context.Context, c authn.Caller, id string) ([]BundleTaskHolder, error)
 	CreateTask(ctx context.Context, c authn.Caller, spec BundleTaskSpec) (string, error)
 	// UpdateTask writes spec over the saved task; moving it to another agent is
 	// refused while triggers run it.

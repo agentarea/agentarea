@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // TaskCost is a task's spend as the trigger history shows it (result own_cost, else total_cost).
@@ -29,6 +30,17 @@ type StoredTask struct {
 type TaskDefinition struct {
 	Description string
 	Parameters  map[string]any
+	// Acceptance is the check of each run's result; nil for none.
+	Acceptance *TaskAcceptance
+	// Steps are what the task is made of; nil for a task its agent does alone.
+	Steps []runsapi.TaskStep
+}
+
+// TaskAcceptance is a saved task's check: the agent that reads the result and how many times the
+// executor may continue after a failed check.
+type TaskAcceptance struct {
+	AgentID string
+	Repairs int
 }
 
 // FiringTasks is what TriggerService.fire reads of tasks beside starting one.

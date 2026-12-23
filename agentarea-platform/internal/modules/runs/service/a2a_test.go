@@ -53,6 +53,33 @@ func TestA2AStartAsksExecuteOfEveryKey(t *testing.T) {
 	}
 }
 
+func TestAnA2AClientCannotSteerTheRunWithItsMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	steers := map[string]any{"steps": []any{map[string]any{"key": "a", "agent_id": uuid.NewString(), "ask": "x"}}, "steps_state": map[string]any{"complete": true},
+		"acceptance": map[string]any{"agent_id": uuid.NewString()}, "runner_client_id": "x", "runner_session_id": "x", "runner_lost_outputs": true, "workspace_task_id": uuid.NewString()}
+	sent := map[string]any{"chat": "c1"}
+	for k, v := range steers {
+		sent[k] = v
+	}
+	id, err := s.A2A().Start(ctx, agentsapi.A2AStart{AgentID: p.AgentID, Description: "go", Metadata: sent})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, ok, err := s.loadTask(ctx, c.Workspace, id)
+	if err != nil || !ok {
+		t.Fatalf("load %v %v", ok, err)
+	}
+	for k := range steers {
+		if v, kept := tk.Metadata.Get(k); kept {
+			t.Errorf("the client set %s = %v", k, v)
+		}
+	}
+	if v, _ := tk.Metadata.Get("chat"); v != "c1" || len(sent) != len(steers)+1 {
+		t.Fatalf("the client's own metadata = %v", v)
+	}
+}
+
 func TestA2AAgentTasksRefusesAnOffsetPastInt32(t *testing.T) {
 	s, p, _, _, _, ctx := createSurface(t)
 	_, _, err := s.A2A().AgentTasks(ctx, p.AgentID, 10, math.MaxInt32+1)

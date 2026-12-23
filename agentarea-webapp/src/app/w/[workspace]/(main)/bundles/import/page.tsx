@@ -14,10 +14,13 @@ export const metadata: Metadata = {
 export default async function ImportBundlePage({
   searchParams,
 }: {
-  searchParams: Promise<{ src?: string | string[] }>;
+  searchParams: Promise<{ src?: string | string[]; run?: string | string[] }>;
 }) {
-  const { src } = await searchParams;
+  const { src, run } = await searchParams;
   const initialSrc = Array.isArray(src) ? src[0] : src;
+  // A link to one of the bundle's tasks (the landing's "Run it"): the task
+  // starts once the bundle is installed.
+  const runTask = Array.isArray(run) ? run[0] : run;
   const slug = await getRequestWorkspaceSlug();
   // A linked bundle may belong in another of the caller's workspaces.
   const { workspaces, active } = initialSrc
@@ -40,6 +43,7 @@ export default async function ImportBundlePage({
             workspaces={workspaces}
             current={active.slug}
             src={initialSrc}
+            run={runTask}
           />
         )}
         {/* Keyed by workspace, so moving the link to another one starts over
@@ -47,6 +51,7 @@ export default async function ImportBundlePage({
         <ImportWizard
           key={`${slug}:${initialSrc ?? ""}`}
           initialSrc={initialSrc}
+          runTask={runTask}
         />
       </div>
     </ContentBlock>

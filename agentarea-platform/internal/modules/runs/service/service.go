@@ -80,7 +80,11 @@ func (s *Service) putText(ctx context.Context, key, body, contentType string) er
 }
 
 func (s *Service) getText(ctx context.Context, key string) (string, error) {
-	r, _, err := s.d.Blob.Get(ctx, key)
+	return readText(ctx, s.d.Blob, key)
+}
+
+func readText(ctx context.Context, store blob.Store, key string) (string, error) {
+	r, _, err := store.Get(ctx, key)
 	if err != nil {
 		return "", err
 	}

@@ -53,6 +53,14 @@ func TestCheckSchemaErrorsAreLocatedUnderTheTriggerIndex(t *testing.T) {
 	if locs := fieldLocs(t, err); len(locs) != 1 || len(locs[0]) != 3 {
 		t.Fatalf("model-level loc = %v", locs)
 	}
+	err = a.Check(context.Background(), c, specs(`{"name":"x","trigger_type":"stream","stream_id":"`+uuid.NewString()+`","mode":"daily"}`))
+	if locs := fieldLocs(t, err); len(locs) != 1 || locs[0][3] != "mode" {
+		t.Fatalf("mode loc = %v", locs)
+	}
+	err = a.Check(context.Background(), c, specs(`{"name":"x","trigger_type":"cron","cron_expression":"* * * * *","mode":"each"}`))
+	if locs := fieldLocs(t, err); len(locs) != 1 || len(locs[0]) != 3 {
+		t.Fatalf("cron mode loc = %v", locs)
+	}
 	err = a.Check(context.Background(), c, specs(`{"name":"x","trigger_type":"cron","cron_expression":"* * * * *","task_parameters":{"session":"s"}}`))
 	if locs := fieldLocs(t, err); len(locs) != 1 || locs[0][3] != "task_parameters" {
 		t.Fatalf("reserved loc = %v", locs)
@@ -92,7 +100,7 @@ func TestCheckRefusesWhatCreateWould(t *testing.T) {
 		t.Fatalf("bad cron = %v", err)
 	}
 	missing := uuid.NewString()
-	err = g.a.Check(g.ctx, g.c, specs(`{"name":"s","trigger_type":"stream","stream_id":"`+missing+`"}`))
+	err = g.a.Check(g.ctx, g.c, specs(`{"name":"s","trigger_type":"stream","mode":"each","stream_id":"`+missing+`"}`))
 	if !errors.As(err, &he) || he.Status != http.StatusBadRequest {
 		t.Fatalf("missing stream = %v", err)
 	}
@@ -105,9 +113,24 @@ func TestCheckRefusesWhatCreateWould(t *testing.T) {
 		ID string `json:"id"`
 	}
 	_ = json.Unmarshal(raw, &made)
-	doc := `{"name":"s","trigger_type":"stream","stream_id":"` + made.ID + `","task_parameters":{"text":"t"}}`
+	doc := `{"name":"s","trigger_type":"stream","mode":"each","stream_id":"` + made.ID + `","task_parameters":{"text":"t"}}`
 	if err := g.a.Check(g.ctx, g.c, specs(doc)); err != nil {
 		t.Fatalf("readable stream = %v", err)
+	}
+	for _, c := range []struct{ mode, want string }{
+		{``, `Trigger 's': a stream trigger states how it fires: mode "each" runs once per event, mode "digest" once per batch window (set batch)`},
+		{`,"mode":"digest"`, `Trigger 's': mode "digest" runs once per batch window: set batch with a window or max_events`},
+		{`,"mode":"each","batch":{"window":"1d"}`, `Trigger 's': mode "each" runs once per event and takes no batch; a batch window is mode "digest"`},
+	} {
+		noMode := `{"name":"s","trigger_type":"stream","stream_id":"` + made.ID + `","task_parameters":{"text":"t"}` + c.mode + `}`
+		err = g.a.Check(g.ctx, g.c, specs(noMode))
+		if !errors.As(err, &he) || he.Status != http.StatusBadRequest || he.Detail != c.want {
+			t.Fatalf("mode %q = %v", c.mode, err)
+		}
+	}
+	digest := `{"name":"s","trigger_type":"stream","stream_id":"` + made.ID + `","mode":"digest","batch":{"window":"1d"},"task_parameters":{"text":"t"}}`
+	if err := g.a.Check(g.ctx, g.c, specs(digest)); err != nil {
+		t.Fatalf("digest = %v", err)
 	}
 	g.graph.AllowAll = false
 	err = g.a.Check(g.ctx, g.c, specs(doc))
@@ -120,7 +143,7 @@ func TestCreateRollsBackTheFirstWhenTheSecondFails(t *testing.T) {
 	g := newAgentTrigRig(t)
 	err := g.a.Create(g.ctx, g.c, g.agent, specs(
 		`{"name":"first","trigger_type":"cron","cron_expression":"0 9 * * *","task_parameters":{"text":"t"}}`,
-		`{"name":"second","trigger_type":"stream","stream_id":"`+uuid.NewString()+`"}`,
+		`{"name":"second","trigger_type":"stream","mode":"each","stream_id":"`+uuid.NewString()+`"}`,
 	))
 	var he *httpx.Error
 	if !errors.As(err, &he) || he.Status != http.StatusBadRequest {
@@ -181,7 +204,7 @@ func TestCreateRollsBackAfterTheClientLeft(t *testing.T) {
 	ctx, c := storetest.Caller(ctx, ws, "u1")
 	err := handlers.NewAgentTriggers(svc, nil).Create(ctx, c, agent, specs(
 		`{"name":"first","trigger_type":"cron","cron_expression":"0 9 * * *","task_parameters":{"text":"t"}}`,
-		`{"name":"second","trigger_type":"stream","stream_id":"`+stream+`"}`,
+		`{"name":"second","trigger_type":"stream","mode":"each","stream_id":"`+stream+`"}`,
 	))
 	if err == nil {
 		t.Fatal("the second trigger was made")

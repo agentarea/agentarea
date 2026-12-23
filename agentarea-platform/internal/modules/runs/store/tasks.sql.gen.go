@@ -16,33 +16,34 @@ const insertTask = `-- name: InsertTask :exec
 INSERT INTO tasks (
     id, agent_id, description, parameters, status, execution_id, task_metadata,
     workspace_id, created_by, created_at, updated_at, origin_type, origin_id,
-    correlation_id, causation_id, parent_task_id, depth, source_identity
+    correlation_id, causation_id, parent_task_id, depth, source_identity, task_definition_id
 ) VALUES (
     $1, $2, $3, $4::text::json, $5, $6,
     $7::text::json, $8, $9, $10::timestamp,
     $10::timestamp, $11, $12, $13,
-    $14, $15, $16, $17
+    $14, $15, $16, $17, $18
 )
 `
 
 type InsertTaskParams struct {
-	ID             uuid.UUID
-	AgentID        uuid.UUID
-	Description    string
-	Parameters     string
-	Status         string
-	ExecutionID    pgtype.Text
-	TaskMetadata   string
-	WorkspaceID    string
-	CreatedBy      string
-	Now            pgtype.Timestamp
-	OriginType     pgtype.Text
-	OriginID       pgtype.Text
-	CorrelationID  pgtype.Text
-	CausationID    pgtype.Text
-	ParentTaskID   uuid.NullUUID
-	Depth          int32
-	SourceIdentity pgtype.Text
+	ID               uuid.UUID
+	AgentID          uuid.UUID
+	Description      string
+	Parameters       string
+	Status           string
+	ExecutionID      pgtype.Text
+	TaskMetadata     string
+	WorkspaceID      string
+	CreatedBy        string
+	Now              pgtype.Timestamp
+	OriginType       pgtype.Text
+	OriginID         pgtype.Text
+	CorrelationID    pgtype.Text
+	CausationID      pgtype.Text
+	ParentTaskID     uuid.NullUUID
+	Depth            int32
+	SourceIdentity   pgtype.Text
+	TaskDefinitionID uuid.NullUUID
 }
 
 func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) error {
@@ -64,6 +65,7 @@ func (q *Queries) InsertTask(ctx context.Context, arg InsertTaskParams) error {
 		arg.ParentTaskID,
 		arg.Depth,
 		arg.SourceIdentity,
+		arg.TaskDefinitionID,
 	)
 	return err
 }
@@ -87,6 +89,31 @@ type MergeTaskMetadataParams struct {
 func (q *Queries) MergeTaskMetadata(ctx context.Context, arg MergeTaskMetadataParams) (int64, error) {
 	result, err := q.db.Exec(ctx, mergeTaskMetadata,
 		arg.Patch,
+		arg.Now,
+		arg.ID,
+		arg.WorkspaceID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setTaskAgentVersion = `-- name: SetTaskAgentVersion :execrows
+UPDATE tasks SET agent_version = $1, updated_at = $2::timestamp
+WHERE id = $3 AND workspace_id = $4
+`
+
+type SetTaskAgentVersionParams struct {
+	AgentVersion pgtype.Int4
+	Now          pgtype.Timestamp
+	ID           uuid.UUID
+	WorkspaceID  string
+}
+
+func (q *Queries) SetTaskAgentVersion(ctx context.Context, arg SetTaskAgentVersionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setTaskAgentVersion,
+		arg.AgentVersion,
 		arg.Now,
 		arg.ID,
 		arg.WorkspaceID,

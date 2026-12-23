@@ -2,6 +2,7 @@ package mcpclient
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -38,7 +39,7 @@ func (g *gatewayRetry) RoundTrip(req *http.Request) (*http.Response, error) {
 		}
 		if d := strings.TrimSpace(resp.Header.Get(StartFailureHeader)); d != "" {
 			_ = resp.Body.Close()
-			return nil, &StartupFailureError{Detail: d}
+			return nil, &StartupFailureError{Detail: d, NoCapacity: resp.Header.Get(noCapacityHeader) != ""}
 		}
 		if resp.Header.Get(StartingHeader) != "1" {
 			return resp, nil
@@ -78,7 +79,9 @@ type handlerTransport struct{ h http.Handler }
 
 func (t handlerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	ctx, cancel := context.WithCancel(req.Context())
-	in := req.Clone(ctx)
+	// A ReverseProxy aborts a broken copy with ErrAbortHandler only under a server; without one it
+	// logs the error and returns, and the caller reads a cut-off body as a complete one.
+	in := req.Clone(context.WithValue(ctx, http.ServerContextKey, &http.Server{}))
 	if in.Body == nil {
 		in.Body = http.NoBody
 	}
@@ -95,6 +98,11 @@ func (t handlerTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	go func() {
 		defer func() {
 			if p := recover(); p != nil {
+				if err, ok := p.(error); ok && errors.Is(err, http.ErrAbortHandler) {
+					w.commit(http.StatusBadGateway)
+					pw.CloseWithError(io.ErrUnexpectedEOF)
+					return
+				}
 				w.commit(http.StatusInternalServerError)
 				pw.CloseWithError(fmt.Errorf("in-process handler panicked: %v", p))
 				return

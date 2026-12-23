@@ -37,6 +37,8 @@ type RunResume struct {
 	// Message reopens the conversation: a delegating agent's next message to its child.
 	Message string            `json:"message,omitempty"`
 	Sender  map[string]string `json:"sender,omitempty"`
+	// Reopened is the message that reopens the conversation when it comes as the run's first signal.
+	Reopened *QueuedMessage `json:"reopened,omitempty"`
 }
 
 // message is q as the conversation keeps it: who sent it rides in Meta, so
@@ -168,6 +170,12 @@ type ContinuedState struct {
 	ValidationState      string                         `json:"validation_state"`
 	ValidationRepairs    int                            `json:"validation_repair_attempts"`
 	ValidationTerminal   bool                           `json:"validation_terminal"`
+	AcceptanceRepairs    int                            `json:"acceptance_repairs,omitempty"`
+	AcceptanceChecks     int                            `json:"acceptance_checks,omitempty"`
+	AcceptanceOver       bool                           `json:"acceptance_over,omitempty"`
+	AcceptanceNotes      []string                       `json:"acceptance_notes,omitempty"`
+	AcceptanceAsked      string                         `json:"acceptance_asked,omitempty"`
+	Steps                *domain.StepsState             `json:"steps,omitempty"`
 	PendingEvents        []Event                        `json:"pending_events"`
 	BudgetWarningSent    bool                           `json:"budget_warning_sent"`
 	Currency             string                         `json:"currency"`

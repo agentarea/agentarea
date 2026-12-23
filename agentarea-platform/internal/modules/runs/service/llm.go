@@ -50,6 +50,8 @@ type LLMResult struct {
 	Billing           ChargeLine
 	Interrupted       bool
 	FinishReason      string
+	// Quota is the subscription plan's usage the provider reported; nil for a paid call.
+	Quota *modelsapi.PlanQuota
 }
 
 // ErrStoppedWithoutUsage: a reply cut short before the provider reported usage stays a cancellation.
@@ -241,7 +243,7 @@ func (s *Service) callLLM(ctx context.Context, p Principal, in LLMCall) (LLMResu
 	return LLMResult{
 		Content: reply.Content, Thinking: reply.Thinking, ToolCalls: replyToolCalls(reply.ToolCalls), Cost: charge.Amount,
 		ProviderCostUSD: reply.ProviderCostUSD, Currency: charge.Currency, ManagedBy: in.Model.ManagedBy,
-		Usage: reply.Usage, Billing: charge, Interrupted: reply.Interrupted, FinishReason: reply.FinishReason,
+		Usage: reply.Usage, Billing: charge, Interrupted: reply.Interrupted, FinishReason: reply.FinishReason, Quota: reply.Quota,
 	}, nil
 }
 

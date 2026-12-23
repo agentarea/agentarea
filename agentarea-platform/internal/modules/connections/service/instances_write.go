@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -18,6 +19,7 @@ import (
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
@@ -30,6 +32,11 @@ type InstanceCreate struct {
 	JSONSpec      map[string]any
 	AuthConfigID  *string
 	ContextSecret *string
+	// RunOn is where the connection runs (domain.RunOn*); nil: on the
+	// machine DataplaneID names, or the platform when it names none
+	// (ADR-0077).
+	RunOn       *string
+	DataplaneID *string
 }
 
 // InstancePatchIn is MCPServerInstanceUpdate: only the fields set change.
@@ -42,6 +49,12 @@ type InstancePatchIn struct {
 	ContextSecretSet bool
 	Cost             map[string]any
 	CostSet          bool
+	// RunOn changes where the connection runs. DataplaneIDSet changes the
+	// machine to DataplaneID; alone, a machine moves it there and nil to
+	// the platform.
+	RunOn          *string
+	DataplaneID    *string
+	DataplaneIDSet bool
 }
 
 // autoSpec is _auto_create_spec_for_instance: the spec an instance created
@@ -102,6 +115,7 @@ type createPlan struct {
 	stored    map[string]any
 	secrets   map[string]string
 	refs      []ksecrets.Reference
+	placement placement
 }
 
 // checkSpec runs create_instance's refusals in Python's order.
@@ -128,6 +142,14 @@ func (s *Service) checkSpec(ctx context.Context, c authn.Caller, spec catalogapi
 	}
 	if in.ContextSecret != nil && *in.ContextSecret != "" && t != domain.TransportURL {
 		return createPlan{}, domain.Refused("context_secret applies to URL instances only")
+	}
+	runOn, machineID, err := wantedPlacement(in.RunOn, in.DataplaneID, in.DataplaneID != nil, domain.RunOnPlatform, nil)
+	if err != nil {
+		return createPlan{}, err
+	}
+	place, err := s.placementChoice(ctx, c, t, runOn, machineID)
+	if err != nil {
+		return createPlan{}, err
 	}
 	if err := s.egressExitRefusal(ctx, c, submitted, t); err != nil {
 		return createPlan{}, err
@@ -164,7 +186,150 @@ func (s *Service) checkSpec(ctx context.Context, c authn.Caller, spec catalogapi
 	if in.ContextSecret != nil && *in.ContextSecret != "" {
 		stored[domain.ContextSigningFlag] = true
 	}
-	return createPlan{spec: spec, transport: t, stored: stored, secrets: secrets, refs: refs}, nil
+	return createPlan{spec: spec, transport: t, stored: stored, secrets: secrets, refs: refs, placement: place}, nil
+}
+
+// placement is where a connection runs (ADR-0077).
+type placement struct {
+	runOn   string
+	machine *uuid.UUID
+}
+
+// wantedPlacement is where a write puts a connection, from the run_on and
+// dataplane_id it gives and where the connection runs now: a dataplane_id
+// without run_on names a machine, or, null, the platform.
+func wantedPlacement(runOn, id *string, idSet bool, curRunOn string, curID *string) (string, *string, error) {
+	if id != nil && *id == "" {
+		id = nil
+	}
+	if runOn == nil {
+		switch {
+		case idSet && id != nil:
+			return domain.RunOnMachine, id, nil
+		case idSet:
+			return domain.RunOnPlatform, nil, nil
+		}
+		return curRunOn, curID, nil
+	}
+	switch *runOn {
+	case domain.RunOnPlatform, domain.RunOnMachines:
+		if id != nil {
+			return "", nil, domain.Refused("dataplane_id goes with run_on machine only")
+		}
+		return *runOn, nil, nil
+	case domain.RunOnMachine:
+		if !idSet && curRunOn == domain.RunOnMachine {
+			id = curID
+		}
+		if id == nil {
+			return "", nil, domain.Refused("run_on machine needs a dataplane_id")
+		}
+		return domain.RunOnMachine, id, nil
+	}
+	return "", nil, domain.Refused("run_on is platform, machine or machines")
+}
+
+// placementChoice is where a connection may run: the platform; one of its
+// workspace's machines the graph lets the caller use; or any of them, when
+// the graph lets the caller manage them. Only a container server runs on a
+// machine, and only on a deployment with data planes.
+func (s *Service) placementChoice(ctx context.Context, c authn.Caller, transport, runOn string, id *string) (placement, error) {
+	switch runOn {
+	case domain.RunOnMachine:
+		m, err := s.machineChoice(ctx, c, transport, *id)
+		return placement{runOn: runOn, machine: m}, err
+	case domain.RunOnMachines:
+		if !domain.IsContainer(transport) {
+			return placement{}, domain.Refused("run_on machines applies to docker and command servers only")
+		}
+		if s.d.Machines == nil {
+			return placement{}, domain.Refused("machines are not enabled on this deployment")
+		}
+		if err := s.d.Machines.ChooseAny(ctx, c); errors.Is(err, dataplanesapi.ErrNotChoosable) {
+			return placement{}, domain.Refused("machines are not enabled on this deployment")
+		} else if err != nil {
+			return placement{}, err
+		}
+	}
+	return placement{runOn: runOn}, nil
+}
+
+// leaveChoice is whether c may move a connection off where it runs: off a
+// machine, or any of the workspace's machines, the graph must let c manage
+// them, as it must to put the connection there. Without data planes now, it
+// takes managing the workspace's machines.
+func (s *Service) leaveChoice(ctx context.Context, c authn.Caller, inst domain.Instance) error {
+	from := ""
+	switch inst.RunOn {
+	case domain.RunOnMachine:
+		if inst.DataplaneID != nil {
+			from = *inst.DataplaneID
+		}
+	case domain.RunOnMachines:
+	default:
+		return nil
+	}
+	if s.d.Machines != nil {
+		return s.d.Machines.Leave(ctx, c, from)
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.DataplanesManage, authz.TypeWorkspace, c.Workspace.ID())
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("move a connection off the workspace's machines: %w", authz.ErrDenied)
+	}
+	return nil
+}
+
+// ErrRunsOnAnothersMachine refuses a change of what a connection runs on a
+// machine to who may not run connections there (403).
+var ErrRunsOnAnothersMachine = &domain.Forbidden{Msg: "This connection runs on a machine you may not run MCP servers on: only who may can change what it runs."}
+
+// mayChangeWhatRuns takes, to change what a connection on a machine runs
+// (its server, or the environment it starts with), what putting it there
+// takes: either way the caller chooses what the machine runs.
+func (s *Service) mayChangeWhatRuns(ctx context.Context, c authn.Caller, inst domain.Instance) error {
+	var err error
+	switch {
+	case !domain.IsContainer(inst.Transport) || inst.RunOn != domain.RunOnMachine && inst.RunOn != domain.RunOnMachines:
+		return nil
+	case s.d.Machines == nil:
+		return domain.Refused("machines are not enabled on this deployment")
+	case inst.RunOn == domain.RunOnMachines:
+		err = s.d.Machines.ChooseAny(ctx, c)
+	case inst.DataplaneID == nil:
+		return fmt.Errorf("instance %s runs on a machine and names none", inst.ID)
+	default:
+		err = s.d.Machines.Choose(ctx, c, *inst.DataplaneID)
+	}
+	if errors.Is(err, dataplanesapi.ErrNotChoosable) || errors.Is(err, authz.ErrDenied) {
+		return ErrRunsOnAnothersMachine
+	}
+	return err
+}
+
+// machineChoice is the machine a connection may name: a container server's,
+// on a deployment with data planes, one of its workspace's machines the
+// graph lets the caller use.
+func (s *Service) machineChoice(ctx context.Context, c authn.Caller, transport string, id string) (*uuid.UUID, error) {
+	if !domain.IsContainer(transport) {
+		return nil, domain.Refused("dataplane_id applies to docker and command servers only")
+	}
+	if s.d.Machines == nil {
+		return nil, domain.Refused("machines are not enabled on this deployment")
+	}
+	notFound := domain.Refused("Machine " + id + " was not found in this workspace")
+	m, err := uuid.Parse(id)
+	if err != nil {
+		return nil, notFound
+	}
+	if err := s.d.Machines.Choose(ctx, c, m.String()); errors.Is(err, dataplanesapi.ErrNotChoosable) {
+		return nil, notFound
+	} else if err != nil {
+		return nil, err
+	}
+	return &m, nil
 }
 
 // egressExitRefusal is _assert_may_bind_egress_exit: an instance leaves
@@ -285,7 +450,7 @@ func (s *Service) createInstance(ctx context.Context, c authn.Caller, in Instanc
 		}
 		inst, err := s.d.Instances.Insert(ctx, tx, store.InstanceNew{ID: id, CreatedBy: c.UserID, Name: in.Name,
 			Description: in.Description, ServerSpecID: spec.ID, Transport: plan.transport, JSONSpec: plan.stored,
-			AuthConfigID: authID, Now: s.d.Now()})
+			AuthConfigID: authID, RunOn: plan.placement.runOn, DataplaneID: plan.placement.machine, Now: s.d.Now()})
 		if err != nil {
 			return err
 		}
@@ -457,12 +622,34 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 		}
 		upd, changed = &u, ch
 	}
-	if changed || p.ContextSecretSet {
+	// A change of where it runs moves the workload and its credentials: it
+	// is checked like the spec, and the workload stops so its next start
+	// places it anew.
+	runOn, machineID, err := wantedPlacement(p.RunOn, p.DataplaneID, p.DataplaneIDSet, inst.RunOn, inst.DataplaneID)
+	if err != nil {
+		return InstanceView{}, err
+	}
+	moved := runOn != inst.RunOn || !sameMachine(machineID, inst.DataplaneID)
+	var place placement
+	if moved {
+		if err := s.leaveChoice(ctx, c, inst); err != nil {
+			return InstanceView{}, err
+		}
+		if place, err = s.placementChoice(ctx, c, inst.Transport, runOn, machineID); err != nil {
+			return InstanceView{}, err
+		}
+	}
+	if changed && !moved {
+		if err := s.mayChangeWhatRuns(ctx, c, inst); err != nil {
+			return InstanceView{}, err
+		}
+	}
+	if changed || moved || p.ContextSecretSet {
 		if err := s.requireCredentialOwner(ctx, c, inst.ID); err != nil {
 			return InstanceView{}, err
 		}
 	}
-	if changed && domain.IsContainer(inst.Transport) {
+	if (changed || moved) && domain.IsContainer(inst.Transport) {
 		if err := s.retire(ctx, inst.ID); err != nil {
 			return InstanceView{}, err
 		}
@@ -510,7 +697,17 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 				return err
 			}
 		}
-		patch := store.InstancePatch{Name: cur.Name, Description: cur.Description, JSONSpec: spec, Cost: cur.Cost, Now: s.d.Now()}
+		patch := store.InstancePatch{Name: cur.Name, Description: cur.Description, JSONSpec: spec, Cost: cur.Cost, RunOn: cur.RunOn, Now: s.d.Now()}
+		if cur.DataplaneID != nil {
+			m, err := uuid.Parse(*cur.DataplaneID)
+			if err != nil {
+				return fmt.Errorf("instance %s: machine %q: %w", cur.ID, *cur.DataplaneID, err)
+			}
+			patch.DataplaneID = &m
+		}
+		if moved {
+			patch.RunOn, patch.DataplaneID = place.runOn, place.machine
+		}
 		if p.Name != nil {
 			patch.Name = *p.Name
 		}
@@ -536,6 +733,17 @@ func (s *Service) UpdateInstance(ctx context.Context, c authn.Caller, id uuid.UU
 		return InstanceView{}, err
 	}
 	return s.InstanceViewOf(ctx, c, id, false)
+}
+
+func sameMachine(a, b *string) bool {
+	x, y := "", ""
+	if a != nil {
+		x = *a
+	}
+	if b != nil {
+		y = *b
+	}
+	return strings.EqualFold(x, y)
 }
 
 // DeleteInstance is delete_instance: the runtime is retired first, then the
@@ -600,6 +808,11 @@ func (s *Service) DeleteInstance(ctx context.Context, c authn.Caller, id uuid.UU
 	})
 	if err != nil {
 		return err
+	}
+	if rt, ok := s.d.Runtime.(RuntimeFiles); ok && domain.IsContainer(inst.Transport) {
+		if err := rt.DropState(ctx, inst.WorkspaceID, inst.ID); err != nil {
+			s.d.Log.Error("a deleted MCP server's files were not deleted yet; a later sweep deletes them", "instance_id", inst.ID, "error", err)
+		}
 	}
 	for _, a := range owned {
 		if err := s.d.Catalog(c.Workspace, actor(c)).ClearReferences(ctx, "mcp_auth_config", a.ID); err != nil {

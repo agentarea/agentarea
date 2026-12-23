@@ -9,7 +9,7 @@ related:
   - /guides/agents/attach-skills
   - /guides/triggers/schedule-an-agent
   - /guides/governance/set-a-budget
-last_updated: 2026-11-26
+last_updated: 2026-12-21
 ---
 
 A bundle folder is a directory with `agentarea.yaml` at its root. That file
@@ -209,6 +209,20 @@ change the object; changing its `name` does — see
     `python3`, `node`, `bunx` or `deno`; any other command shows as
     `unsupported` in the plan and its agents deploy without it.
 
+    A docker or command server runs on AgentArea unless it names one of the
+    workspace's [own machines](/guides/mcp/run-servers-on-your-machines) by its
+    name, `machine: office-1`, or runs on any of them, `run_on: machines`;
+    give one or the other. The plan blocks when the workspace has no machine
+    by that name, or several, or you may not use it (only workspace admins
+    may), and on a URL server. A redeploy that changes `machine` or `run_on`
+    moves the server, which stops and starts there on its next call; the plan
+    shows it as an update. A redeploy that gives neither leaves the server
+    where it runs, so `run_on: platform` is how a bundle moves one back to
+    AgentArea. An export writes the machine's name, `run_on: machines`, or,
+    for a machine no bundle can find by its name (revoked, or sharing its name
+    with another), `run_on: machine` without one, which the plan refuses until
+    you name the machine.
+
     To give agents a server the workspace already has (one connected by
     hand, or through OAuth), name it and mark it `existing`:
 
@@ -222,7 +236,7 @@ change the object; changing its `name` does — see
 
     The deploy links that server and never creates, updates or deletes it:
     its credentials stay as they are. It takes no `catalog`, `json_spec`,
-    `bindings` or `context_secret`. The plan shows it as `already_exists`, and
+    `bindings`, `context_secret`, `machine` or `run_on`. The plan shows it as `already_exists`, and
     blocks when the workspace has no server by that name, or several. The same
     `existing: true` works for an [OpenAPI connection](#openapi-connections).
   </Step>
@@ -481,14 +495,19 @@ creating one.
 ---
 name: triage-error
 agent: lead
-on: {stream: triage}
+on: {stream: triage, mode: each}
 enabled: true
 ---
 Triage the error in the event and say who should fix it.
 ```
 
 `on.stream` is a stream key of the bundle or a workspace stream name, and
-`on.filter` an optional event filter. See
+`on.filter` an optional event filter. `on.mode` says how it fires: `each` runs
+the agent once per event, `digest` once per `on.batch` window
+(`{window: 1d}`, `{max_events: 50}` or both, whichever comes first), to sum up
+the events of a period. A new schedule on a stream states it and the plan
+blocks one that does not; a redeploy that leaves it out keeps the trigger
+firing as it does. A summary at fixed times is a `cron` schedule. See
 [collect events into a stream](/guides/triggers/collect-events-into-a-stream)
 and [transform a stream with a processor](/guides/triggers/transform-a-stream-with-a-processor).
 
@@ -542,6 +561,7 @@ file per task; the body is the prompt.
 name: weekly-report
 agent: lead
 parameters: {period: week}
+acceptance: {agent: reviewer, repairs: 2}
 ---
 Write the weekly pipeline report.
 ```
@@ -550,6 +570,62 @@ Write the weekly pipeline report.
 error. The deploy saves the task; it does not run it. A schedule can run it
 with [`task`](#steps). See
 [save a task and run it again](/guides/triggers/save-a-task).
+
+`acceptance` is optional and names an agent of the bundle, by key, that checks
+the result of every run of the task. `repairs` (0 to 5, 2 when left out) says
+how many times the result may go back to be fixed.
+
+- The checking agent gets the task, the reported result and a copy of the
+  task's files. Nothing it changes comes back. It ends its reply with
+  `{"pass": true or false, "notes": "..."}`.
+- Put what to check in its instructions or skills. The agent doing the task
+  knows from the start that there is a check, and gets the notes of a result
+  that did not pass. A later check is told the notes of the earlier ones.
+- When the repairs run out, or the check gives no verdict, the task is blocked
+  and waits in the inbox.
+- Once someone of the workspace writes into the finished or stopped task, the
+  answer to them is not checked. An answer to a customer still is: to whoever
+  writes in a channel, and in a task an app started with an `end_user_id`. The
+  checking agent is told what the customer wrote, and `repairs` starts over.
+- The checking agent must run on the platform, not on a Codex or Claude Code
+  client. The agent doing the task may run on either.
+
+`steps` makes a task out of several. They do the work, and what the last ones
+give is the task's result; the body of the file is the goal every step is told.
+A step is an agent of the bundle and its `prompt`, or another task of the bundle.
+
+```markdown
+<!-- tasks/market-report.md -->
+---
+name: market-report
+agent: lead
+steps:
+  - collect-sources
+  - {task: analyse-prices, after: [collect-sources]}
+  - key: reviews
+    agent: analyst
+    prompt: Analyse what buyers say in the reviews.
+    after: [collect-sources]
+  - key: report
+    agent: writer
+    prompt: Write the report from the two analyses.
+    after: [analyse-prices, reviews]
+---
+A market report for the sales team, two pages at most.
+```
+
+Here `collect-sources` runs first, the two analyses run at the same time after
+it, and `report` ends the task. Without `report` the two analyses would be the
+result. `agent` is whose task it is: it answers messages into the task and
+revises a result that the task's `acceptance` sent back.
+
+- A step with an `agent` needs a `key` and a `prompt`, and may have `parameters`
+  and `acceptance`, as a task does.
+- A step with a `task` runs that task, which has no steps of its own. Its key is
+  the task's; set `key` to use one task twice.
+
+See
+[tasks made of steps](/guides/triggers/save-a-task#tasks-made-of-steps).
 
 ## Projects
 

@@ -59,6 +59,8 @@ func triggerJSON(t domain.Trigger) gen.TriggerResponse {
 	if t.Type == domain.TypeStream {
 		out.Session = session(t.Session)
 		out.Batch = batch(t.Batch)
+		m := gen.TriggerResponseMode(t.Mode())
+		out.Mode = &m
 	}
 	if t.Binding != nil {
 		sid, _ := uuid.Parse(t.Binding.StreamID)
@@ -162,6 +164,9 @@ func (s *Server) CreateTriggerV1TriggersPost(ctx context.Context, req gen.Create
 	}
 	if b.Batch != nil {
 		n.Batch = &domain.Batch{MaxEvents: b.Batch.MaxEvents, Window: b.Batch.Window}
+	}
+	if b.Mode != nil {
+		n.Mode = string(*b.Mode)
 	}
 	c, err := caller(ctx)
 	if err != nil {

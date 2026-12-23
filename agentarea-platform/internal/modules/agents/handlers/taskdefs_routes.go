@@ -31,6 +31,7 @@ func mapTaskDefError(err error) (*httpx.Error, bool) {
 		nf    *service.TaskDefNotFoundError
 		inv   *service.TaskDefInvalidError
 		inUse *service.TaskDefInUseError
+		step  *service.TaskDefStepOfError
 	)
 	switch {
 	case errors.As(err, &nf):
@@ -39,6 +40,8 @@ func mapTaskDefError(err error) (*httpx.Error, bool) {
 		return httpx.HTTPError(http.StatusBadRequest, inv.Msg), true
 	case errors.As(err, &inUse):
 		return httpx.HTTPError(http.StatusConflict, inUse.Error()), true
+	case errors.As(err, &step):
+		return httpx.HTTPError(http.StatusConflict, step.Error()), true
 	}
 	return nil, false
 }

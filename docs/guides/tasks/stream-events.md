@@ -185,6 +185,11 @@ below.
     There is no such event type. A blocked task emits `task.failed` on the feed
     while its row reads `blocked` . Read `failure_reason` from the task to tell
     them apart.
+
+    A blocked task started with an `end_user_id` is your app's to handle: it
+    does not appear in the workspace inbox. Your app learns of it from the
+    `task.failed` webhook or by reading the task. An approval such a task waits
+    for still goes to the inbox, where your team decides it.
   </Accordion>
 </AccordionGroup>
 

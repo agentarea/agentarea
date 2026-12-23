@@ -205,6 +205,11 @@ func (s *Service) UpdateSpec(ctx context.Context, c authn.Caller, ident string, 
 		if err := s.assertMayRedirectSecretRefs(ctx, c, id, insts); err != nil {
 			return catalogapi.MCPSpec{}, err
 		}
+		for _, inst := range insts {
+			if err := s.mayChangeWhatRuns(ctx, c, inst); err != nil {
+				return catalogapi.MCPSpec{}, err
+			}
+		}
 	}
 	specs, _ := s.specs()
 	var out catalogapi.MCPSpec

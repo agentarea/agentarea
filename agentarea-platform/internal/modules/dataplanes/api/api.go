@@ -1,6 +1,7 @@
-// Package api is what other modules may import from dataplanes: where a
-// workspace's workloads run and how its own machines are reached (ADR-0075).
-// Nothing else of dataplanes is importable.
+// Package api is what other modules may import from dataplanes: whether a
+// workload may go to a workspace's own machine, which machine a connection
+// may name, and how a machine is reached (ADR-0075, ADR-0077). Nothing else
+// of dataplanes is importable.
 package api
 
 import (
@@ -10,7 +11,9 @@ import (
 	"net/http"
 	"slices"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
 
 // InternalSuffix names a machine's host API to the control plane: the host
@@ -43,22 +46,56 @@ var ErrNotConnected = fmt.Errorf("%w: not connected", ErrUnavailable)
 // still come back before it is lost: its workloads stay bound to it.
 var ErrReconnecting = fmt.Errorf("%w: reconnecting", ErrNotConnected)
 
-// Placement is where a workspace's workloads go.
-type Placement struct {
-	// OnMachines: the workspace runs its workloads on its own machines only.
-	OnMachines bool
-	// Connected are the machines the workspace may use now: connected,
-	// admitted by its selector and by the graph, oldest first.
-	Connected []string
+// ErrNotChoosable is a machine a connection may not name: not the
+// workspace's, revoked, gone, one that runs no MCP servers, or one the graph
+// does not let the caller manage.
+var ErrNotChoosable = errors.New("the workspace has no such machine")
+
+// ErrNoMachine is a workload that none of its workspace's machines can take
+// now; the wrapping error says why.
+var ErrNoMachine = errors.New("no machine of the workspace can take this MCP server")
+
+// ErrNoRoom is the ErrNoMachine that ends when another workload stops: every
+// connected machine is too full.
+var ErrNoRoom error = noRoom{}
+
+type noRoom struct{}
+
+func (noRoom) Error() string        { return ErrNoMachine.Error() }
+func (noRoom) Is(target error) bool { return target == ErrNoMachine }
+
+// CapacityPath is where a machine's host API reports its Capacity.
+const CapacityPath = "/dataplane/v1/capacity"
+
+// Capacity is a machine's memory and CPUs as it reports them, in its hello
+// and while it is connected.
+type Capacity struct {
+	MemoryTotalBytes     int64 `json:"memory_total_bytes"`
+	MemoryAvailableBytes int64 `json:"memory_available_bytes"`
+	// DefaultMemoryBytes is the memory limit of a workload that sets none.
+	DefaultMemoryBytes int64 `json:"default_memory_bytes"`
+	CPUs               int   `json:"cpus,omitempty"`
 }
 
-// Machines answers where workloads run.
+// Sane is a report placement can go by: some memory, none of it negative,
+// no more free than there is.
+func (c Capacity) Sane() bool {
+	return c.MemoryTotalBytes > 0 && c.MemoryAvailableBytes >= 0 && c.MemoryAvailableBytes <= c.MemoryTotalBytes &&
+		c.DefaultMemoryBytes >= 0 && c.CPUs >= 0
+}
+
+// Machines answers whether a workload may go to a machine.
 type Machines interface {
-	Placement(ctx context.Context, workspaceID string) (Placement, error)
 	// Usable is nil when the workspace may send machineID a workload now;
 	// ErrUnavailable (wrapped) when it may not, any other error when that
 	// could not be decided.
 	Usable(ctx context.Context, workspaceID, machineID string) error
+	// Candidates are the workspace's machines a workload that runs on any
+	// of them may go to now: connected, running MCP servers, bound to the
+	// workspace in the graph, and with a recent capacity report. Fittest
+	// chooses among them. ErrNoMachine (wrapped, saying why) when there are
+	// none.
+	Candidates(ctx context.Context, workspaceID string) ([]Candidate, error)
 	// PullAuth is the credential the workspace registered for image's
 	// registry, resolved now; nil when it registered none, and the image is
 	// pulled anonymously. Only a workload on the workspace's own machine is
@@ -116,4 +153,27 @@ type Held struct {
 // Holder is told each time this process starts holding a machine's socket.
 type Holder interface {
 	Held(ctx context.Context, h Held)
+}
+
+// Choices is how an MCP connection names the machine it runs on (ADR-0077).
+type Choices interface {
+	// Choose is nil when c may name machineID for a workload of its
+	// workspace: a machine of that workspace, not revoked, which the graph
+	// lets c manage. ErrNotChoosable (wrapped) when not, any other error when
+	// that could not be decided.
+	Choose(ctx context.Context, c authn.Caller, machineID string) error
+	// ChooseAny is nil when c may run a connection on any of its
+	// workspace's machines: the graph lets c manage them. authz.ErrDenied
+	// (wrapped) when not, ErrNotChoosable on a deployment without them.
+	ChooseAny(ctx context.Context, c authn.Caller) error
+	// Leave is nil when c may move a connection off machineID, or, "", off
+	// any of its workspace's machines: the graph lets c manage that machine,
+	// or the workspace's machines. A machine revoked or gone holds nothing to
+	// keep. authz.ErrDenied (wrapped) when not, any other error when that
+	// could not be decided.
+	Leave(ctx context.Context, c authn.Caller, machineID string) error
+	// Named are the ids of ws's machines, not revoked, called name.
+	Named(ctx context.Context, ws scope.Workspace, name string) ([]string, error)
+	// Name is the name of ws's machine id, revoked or not; false when ws has none by id.
+	Name(ctx context.Context, ws scope.Workspace, id string) (string, bool, error)
 }

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"time"
 
@@ -143,6 +144,27 @@ func (e ConnectionToolPolicyEffective) Valid() bool {
 	case ConnectionToolPolicyEffectiveApproval:
 		return true
 	case ConnectionToolPolicyEffectiveDeny:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MCPServerInstanceCreateWithoutSpecRunOn.
+const (
+	MCPServerInstanceCreateWithoutSpecRunOnMachine  MCPServerInstanceCreateWithoutSpecRunOn = "machine"
+	MCPServerInstanceCreateWithoutSpecRunOnMachines MCPServerInstanceCreateWithoutSpecRunOn = "machines"
+	MCPServerInstanceCreateWithoutSpecRunOnPlatform MCPServerInstanceCreateWithoutSpecRunOn = "platform"
+)
+
+// Valid indicates whether the value is a known member of the MCPServerInstanceCreateWithoutSpecRunOn enum.
+func (e MCPServerInstanceCreateWithoutSpecRunOn) Valid() bool {
+	switch e {
+	case MCPServerInstanceCreateWithoutSpecRunOnMachine:
+		return true
+	case MCPServerInstanceCreateWithoutSpecRunOnMachines:
+		return true
+	case MCPServerInstanceCreateWithoutSpecRunOnPlatform:
 		return true
 	default:
 		return false
@@ -539,11 +561,20 @@ type MCPServerInstanceCreateWithoutSpec struct {
 	AuthConfigId *string `json:"auth_config_id"`
 
 	// ContextSecret URL instances only. Shared secret (at least 32 characters) AgentArea signs each tool call's context token with, so the server can trust which task, workspace and end user the call is for. Write-only: stored in the secret manager; the instance's json_spec shows context_signing: true instead.
-	ContextSecret *string                 `json:"context_secret"`
-	Description   *string                 `json:"description"`
-	JsonSpec      *map[string]interface{} `json:"json_spec,omitempty"`
-	Name          string                  `json:"name"`
+	ContextSecret *string `json:"context_secret"`
+
+	// DataplaneId Docker and command servers only. The workspace's machine (data plane) the server runs on, with run_on machine or none; null runs it on AgentArea. The caller must be allowed to manage that machine. A change stops the running server; the next call starts it where the connection now says.
+	DataplaneId *openapi_types.UUID     `json:"dataplane_id"`
+	Description *string                 `json:"description"`
+	JsonSpec    *map[string]interface{} `json:"json_spec,omitempty"`
+	Name        string                  `json:"name"`
+
+	// RunOn Docker and command servers only. Where the server runs: platform (AgentArea), machine (the one dataplane_id names) or machines (whichever of the workspace's connected machines has the most free memory that covers the server's memory limit when it starts; never AgentArea). Omitted, a dataplane_id runs it on that machine, and none on AgentArea. machines needs the right to manage the workspace's machines. A change stops the running server; the next call starts it where the connection now says.
+	RunOn *MCPServerInstanceCreateWithoutSpecRunOn `json:"run_on"`
 }
+
+// MCPServerInstanceCreateWithoutSpecRunOn defines model for MCPServerInstanceCreateWithoutSpec.RunOn.
+type MCPServerInstanceCreateWithoutSpecRunOn string
 
 // OAuthAuthorizeRequest Start a sign-in for one MCP instance or one catalog API.
 //
@@ -1083,6 +1114,18 @@ type ServerInterface interface {
 	// GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet Get Connection Environment
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/environment)
 	GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete Delete Connection Files
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// AddConnectionFilesV1ConnectionsConnectionIdFilesPost Add Connection Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
+	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost Keep Task Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id})
+	KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, taskId openapi_types.UUID)
 	// ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 	ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
@@ -1353,6 +1396,30 @@ func (_ Unimplemented) DiscoverConnectionToolsV1ConnectionsConnectionIdDiscoverT
 // GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet Get Connection Environment
 // (GET /v1/workspaces/{workspace}/connections/{connection_id}/environment)
 func (_ Unimplemented) GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete Delete Connection Files
+// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/files)
+func (_ Unimplemented) DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// AddConnectionFilesV1ConnectionsConnectionIdFilesPost Add Connection Files
+// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files)
+func (_ Unimplemented) AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
+// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
+func (_ Unimplemented) PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost Keep Task Files
+// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id})
+func (_ Unimplemented) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, taskId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2472,6 +2539,155 @@ func (siw *ServerInterfaceWrapper) GetConnectionEnvironmentV1ConnectionsConnecti
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete operation middleware
+func (siw *ServerInterfaceWrapper) DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddConnectionFilesV1ConnectionsConnectionIdFilesPost operation middleware
+func (siw *ServerInterfaceWrapper) AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PushConnectionFilesV1ConnectionsConnectionIdFilesPut operation middleware
+func (siw *ServerInterfaceWrapper) PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost operation middleware
+func (siw *ServerInterfaceWrapper) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "task_id" -------------
+	var taskId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "task_id", chi.URLParam(r, "task_id"), &taskId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "task_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w, r, workspace, connectionId, taskId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet operation middleware
 func (siw *ServerInterfaceWrapper) ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w http.ResponseWriter, r *http.Request) {
 
@@ -3404,6 +3620,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/environment", wrapper.GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.AddConnectionFilesV1ConnectionsConnectionIdFilesPost)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files", wrapper.PushConnectionFilesV1ConnectionsConnectionIdFilesPut)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}", wrapper.KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/oauth-links", wrapper.ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet)
@@ -4676,6 +4904,133 @@ func (response GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet42
 	return err
 }
 
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+}
+
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponseObject interface {
+	VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w http.ResponseWriter) error
+}
+
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete204Response struct {
+}
+
+func (response DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete204Response) VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete422JSONResponse HTTPValidationError
+
+func (response DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete422JSONResponse) VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Body         io.Reader
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponseObject interface {
+	VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w http.ResponseWriter) error
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPost204Response struct {
+}
+
+func (response AddConnectionFilesV1ConnectionsConnectionIdFilesPost204Response) VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AddConnectionFilesV1ConnectionsConnectionIdFilesPost422JSONResponse HTTPValidationError
+
+func (response AddConnectionFilesV1ConnectionsConnectionIdFilesPost422JSONResponse) VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PushConnectionFilesV1ConnectionsConnectionIdFilesPutRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Body         io.Reader
+}
+
+type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponseObject interface {
+	VisitPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse(w http.ResponseWriter) error
+}
+
+type PushConnectionFilesV1ConnectionsConnectionIdFilesPut204Response struct {
+}
+
+func (response PushConnectionFilesV1ConnectionsConnectionIdFilesPut204Response) VisitPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PushConnectionFilesV1ConnectionsConnectionIdFilesPut422JSONResponse HTTPValidationError
+
+func (response PushConnectionFilesV1ConnectionsConnectionIdFilesPut422JSONResponse) VisitPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	TaskId       openapi_types.UUID `json:"task_id"`
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponseObject interface {
+	VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w http.ResponseWriter) error
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost204Response struct {
+}
+
+func (response KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost204Response) VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost422JSONResponse HTTPValidationError
+
+func (response KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost422JSONResponse) VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetRequestObject struct {
 	Workspace    string             `json:"workspace"`
 	ConnectionId openapi_types.UUID `json:"connection_id"`
@@ -5476,6 +5831,18 @@ type StrictServerInterface interface {
 	// GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet Get Connection Environment
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/environment)
 	GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGet(ctx context.Context, request GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetRequestObject) (GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponseObject, error)
+	// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete Delete Connection Files
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(ctx context.Context, request DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject) (DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponseObject, error)
+	// AddConnectionFilesV1ConnectionsConnectionIdFilesPost Add Connection Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	AddConnectionFilesV1ConnectionsConnectionIdFilesPost(ctx context.Context, request AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject) (AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponseObject, error)
+	// PushConnectionFilesV1ConnectionsConnectionIdFilesPut Push Connection Files
+	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/files)
+	PushConnectionFilesV1ConnectionsConnectionIdFilesPut(ctx context.Context, request PushConnectionFilesV1ConnectionsConnectionIdFilesPutRequestObject) (PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponseObject, error)
+	// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost Keep Task Files
+	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id})
+	KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(ctx context.Context, request KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject) (KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponseObject, error)
 	// ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 	ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(ctx context.Context, request ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetRequestObject) (ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponseObject, error)
@@ -6542,6 +6909,119 @@ func (sh *strictHandler) GetConnectionEnvironmentV1ConnectionsConnectionIdEnviro
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponseObject); ok {
 		if err := validResponse.VisitGetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete operation middleware
+func (sh *strictHandler) DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete(ctx, request.(DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteConnectionFilesV1ConnectionsConnectionIdFilesDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponseObject); ok {
+		if err := validResponse.VisitDeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddConnectionFilesV1ConnectionsConnectionIdFilesPost operation middleware
+func (sh *strictHandler) AddConnectionFilesV1ConnectionsConnectionIdFilesPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddConnectionFilesV1ConnectionsConnectionIdFilesPost(ctx, request.(AddConnectionFilesV1ConnectionsConnectionIdFilesPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddConnectionFilesV1ConnectionsConnectionIdFilesPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponseObject); ok {
+		if err := validResponse.VisitAddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PushConnectionFilesV1ConnectionsConnectionIdFilesPut operation middleware
+func (sh *strictHandler) PushConnectionFilesV1ConnectionsConnectionIdFilesPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request PushConnectionFilesV1ConnectionsConnectionIdFilesPutRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PushConnectionFilesV1ConnectionsConnectionIdFilesPut(ctx, request.(PushConnectionFilesV1ConnectionsConnectionIdFilesPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PushConnectionFilesV1ConnectionsConnectionIdFilesPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponseObject); ok {
+		if err := validResponse.VisitPushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost operation middleware
+func (sh *strictHandler) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, taskId openapi_types.UUID) {
+	var request KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+	request.TaskId = taskId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost(ctx, request.(KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponseObject); ok {
+		if err := validResponse.VisitKeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

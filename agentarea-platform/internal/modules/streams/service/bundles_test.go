@@ -148,6 +148,14 @@ func TestBundleScheduleOnAStreamBindsTheTrigger(t *testing.T) {
 	b := service.BundleTriggers{S: svc}
 	n := catalogapi.BundleSchedule{Name: "ops:on-lead", Description: "Runs on stream leads", AgentID: agent, Text: "Qualify",
 		StreamID: &st.ID, Filter: map[string]any{"kinds": []any{"lead.created"}}, Enabled: true}
+	if problem, err := b.ScheduleProblem(ctx, n); err != nil ||
+		problem != `a stream trigger states how it fires: mode "each" runs once per event, mode "digest" once per batch window (set batch)` {
+		t.Fatalf("no mode: problem = %q, %v", problem, err)
+	}
+	if _, err := b.CreateSchedule(ctx, n); err == nil {
+		t.Fatal("a stream trigger with no mode was created")
+	}
+	n.Mode = catalogapi.TriggerModeEach
 	if problem, err := b.ScheduleProblem(ctx, n); problem != "" || err != nil {
 		t.Fatalf("problem = %q, %v", problem, err)
 	}
@@ -164,8 +172,28 @@ func TestBundleScheduleOnAStreamBindsTheTrigger(t *testing.T) {
 		t.Fatal(err)
 	}
 	tr, err := svc.Get(ctx, id)
-	if err != nil || tr.Binding == nil || !sameKinds(tr.Binding.Filter, "lead.updated") {
+	if err != nil || tr.Binding == nil || !sameKinds(tr.Binding.Filter, "lead.updated") || tr.Mode() != domain.ModeEach {
 		t.Fatalf("trigger after = %+v, %v", tr.Binding, err)
+	}
+	day := "1d"
+	digest := catalogapi.BundleTriggerUpdate{Description: "d", AgentID: agent, Text: "Sum up", Mode: catalogapi.TriggerModeDigest,
+		Batch: &catalogapi.BundleBatch{Window: &day}}
+	if err := b.UpdateTrigger(ctx, id, digest); err != nil {
+		t.Fatal(err)
+	}
+	if tr, err = svc.Get(ctx, id); err != nil || tr.Mode() != domain.ModeDigest || *tr.Batch.Window != "1d" {
+		t.Fatalf("digest = %+v, %v", tr.Batch, err)
+	}
+	if err := b.UpdateTrigger(ctx, id, catalogapi.BundleTriggerUpdate{Description: "d", AgentID: agent, Text: "Sum up"}); err != nil {
+		t.Fatal(err)
+	}
+	if tr, err = svc.Get(ctx, id); err != nil || tr.Mode() != domain.ModeDigest {
+		t.Fatalf("no mode stated = %+v, %v", tr.Batch, err)
+	}
+	digest.Batch = nil
+	var invalid *domain.ValidationError
+	if err := b.UpdateTrigger(ctx, id, digest); !errors.As(err, &invalid) {
+		t.Fatalf("digest without batch = %v", err)
 	}
 }
 

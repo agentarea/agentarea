@@ -268,27 +268,31 @@ WITH event_rows(sequence, event_type, data) AS (
             'status', 'completed'
         ))
 )
-INSERT INTO task_events (
+INSERT INTO task_conversation_entries (
     id,
+    event_id,
     task_id,
-    event_type,
-    timestamp,
-    data,
-    event_metadata,
+    seq,
+    kind,
+    role,
+    content,
+    name,
+    created_at,
+    meta,
     workspace_id,
     created_by
 )
 SELECT
     gen_random_uuid(),
+    gen_random_uuid(),
     seed.task_id,
+    event_rows.sequence,
+    'event',
+    'event',
+    '',
     event_rows.event_type,
     seed.base_time + event_rows.sequence * interval '80 milliseconds',
-    event_rows.data,
-    jsonb_build_object(
-        'demo', true,
-        'fixture', 'chat-component-showcase-v1',
-        'sequence', event_rows.sequence
-    ),
+    event_rows.data || jsonb_build_object('demo', true, 'fixture', 'chat-component-showcase-v1'),
     seed.workspace_id,
     seed.creator_id
 FROM event_rows

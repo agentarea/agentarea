@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -59,10 +61,9 @@ type tokenRow struct {
 }
 
 type fakeStore struct {
-	tokens   []tokenRow
-	planes   []row
-	settings map[string]domain.Settings
-	creds    []domain.RegistryCredential
+	tokens []tokenRow
+	planes []row
+	creds  []domain.RegistryCredential
 }
 
 func (f *fakeStore) InsertJoinToken(_ context.Context, s db.Session, t domain.JoinToken, hash string) error {
@@ -125,16 +126,6 @@ func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session, now time.Tim
 	return n, nil
 }
 
-func (f *fakeStore) SetLabels(_ context.Context, s db.Session, id string, l map[string]string) (bool, error) {
-	for i := range f.planes {
-		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
-			f.planes[i].d.Labels = l
-			return true, nil
-		}
-	}
-	return false, nil
-}
-
 func (f *fakeStore) InsertDataplane(_ context.Context, s db.Session, d domain.Dataplane, keyHash, _ string) error {
 	// The column's default: a machine is an MCP host until its hello says otherwise.
 	d.WorkspaceID, d.Roles = s.Workspace().ID(), []string{api.RoleMCP}
@@ -165,6 +156,16 @@ func (f *fakeStore) LockedDataplane(ctx context.Context, s db.Session, id string
 	return f.Dataplane(ctx, s, id)
 }
 
+func (f *fakeStore) Named(_ context.Context, s db.Session, name string) ([]string, error) {
+	var out []string
+	for _, r := range f.planes {
+		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil && r.d.Name == name {
+			out = append(out, r.d.ID)
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeStore) DataplaneByKeyHash(_ context.Context, _ db.Querier, hash string) (domain.Dataplane, bool, error) {
 	for _, r := range f.planes {
 		if r.hash == hash {
@@ -187,7 +188,8 @@ func (f *fakeStore) RevokeDataplane(_ context.Context, s db.Session, id string, 
 func (f *fakeStore) Seen(_ context.Context, s db.Session, id string, h domain.Hello, now time.Time) (bool, error) {
 	for i := range f.planes {
 		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
-			f.planes[i].d.ReportedLabels, f.planes[i].d.LastSeenAt = h.Labels, &now
+			f.planes[i].d.LastSeenAt = &now
+			f.planes[i].d.Capacity, f.planes[i].d.CapacityAt = h.Capacity, &now
 			f.planes[i].d.Roles, f.planes[i].d.Harnesses = h.RolesOrMCP(), h.Harnesses
 			return true, nil
 		}
@@ -195,29 +197,17 @@ func (f *fakeStore) Seen(_ context.Context, s db.Session, id string, h domain.He
 	return false, nil
 }
 
-func (f *fakeStore) Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+func (f *fakeStore) Touch(_ context.Context, _ db.Session, id string, c *api.Capacity, now time.Time) (bool, error) {
 	for i := range f.planes {
 		if f.planes[i].d.ID == id && f.planes[i].d.RevokedAt == nil {
 			f.planes[i].d.LastSeenAt = &now
+			if c != nil {
+				f.planes[i].d.Capacity, f.planes[i].d.CapacityAt = c, &now
+			}
 			return true, nil
 		}
 	}
 	return false, nil
-}
-
-func (f *fakeStore) Settings(_ context.Context, s db.Session) (domain.Settings, error) {
-	if st, ok := f.settings[s.Workspace().ID()]; ok {
-		return st, nil
-	}
-	return domain.DefaultSettings(), nil
-}
-
-func (f *fakeStore) PutSettings(_ context.Context, s db.Session, st domain.Settings, _ string, _ time.Time) error {
-	if f.settings == nil {
-		f.settings = map[string]domain.Settings{}
-	}
-	f.settings[s.Workspace().ID()] = st
-	return nil
 }
 
 // fakeGraph holds tuples; admins of a workspace manage it and its machines.
@@ -340,7 +330,8 @@ func (t *fakeTurns) StopClientTurns(_ context.Context, ws scope.Workspace, clien
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}}, clients: &fakeClients{}, turns: &fakeTurns{},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, Turns: f.turns, MaxMachines: maxMachines, Reconnect: reconnect, Now: func() time.Time { return f.now },
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, Turns: f.turns, MaxMachines: maxMachines, Reconnect: reconnect, CapacityFresh: capacityFresh,
+		Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
 }
@@ -358,10 +349,12 @@ const maxMachines = 8
 
 const reconnect = 40 * time.Second
 
-// join admits a machine with a token whose admins gave it labels.
-func (f *fixture) join(t *testing.T, name string, labels map[string]string) domain.Joined {
+const capacityFresh = 30 * time.Second
+
+// join admits a machine into ws1.
+func (f *fixture) join(t *testing.T, name string) domain.Joined {
 	t.Helper()
-	_, secret, err := f.svc.CreateJoinToken(context.Background(), caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet", Labels: labels})
+	_, secret, err := f.svc.CreateJoinToken(context.Background(), caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -441,7 +434,7 @@ func TestAJoinTokenAdmitsMachinesUntilRevokedOrExpired(t *testing.T) {
 func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	j := f.join(t, "box-1", nil)
+	j := f.join(t, "box-1")
 	d, err := f.svc.Authenticate(ctx, j.Key)
 	if err != nil || d.ID != j.ID {
 		t.Fatalf("%+v %v", d, err)
@@ -460,7 +453,7 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	if f.graph.tuples[boundTuple(ws1, j.ID)] || len(f.links.dropped) != 1 {
 		t.Fatalf("revoking left the binding or the socket: %v %v", f.graph.tuples, f.links.dropped)
 	}
-	if err := f.svc.Alive(ctx, ws1, j.ID); !errors.Is(err, domain.ErrRevoked) {
+	if err := f.svc.Alive(ctx, ws1, j.ID, nil); !errors.Is(err, domain.ErrRevoked) {
 		t.Fatalf("a revoked machine stays alive: %v", err)
 	}
 	if len(f.clients.unbound) != 1 || f.clients.unbound[0] != j.ID {
@@ -473,12 +466,12 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 }
 
 // TestOnlyAMachineThatHostsMCPTakesWorkloads pins ADR-0076's roles: a machine that said it runs
-// only harness turns is neither placed on nor usable for an MCP workload, and reads as what it said.
+// only harness turns is not usable for an MCP workload, and reads as what it said.
 func TestOnlyAMachineThatHostsMCPTakesWorkloads(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	both := f.join(t, "both", nil)
-	turns := f.join(t, "turns", nil)
+	both := f.join(t, "both")
+	turns := f.join(t, "turns")
 	for id, h := range map[string]domain.Hello{
 		both.ID:  {Roles: []string{api.RoleMCP, api.RoleHarness}, Harnesses: []string{"codex"}},
 		turns.ID: {Roles: []string{api.RoleHarness}, Harnesses: []string{"claude"}},
@@ -489,13 +482,6 @@ func TestOnlyAMachineThatHostsMCPTakesWorkloads(t *testing.T) {
 				f.store.planes[i].d.Roles, f.store.planes[i].d.Harnesses = h.RolesOrMCP(), h.Harnesses
 			}
 		}
-	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
-		t.Fatal(err)
-	}
-	p, err := f.svc.Placement(ctx, ws1)
-	if err != nil || len(p.Connected) != 1 || p.Connected[0] != both.ID {
-		t.Fatalf("placement %+v %v", p, err)
 	}
 	if err := f.svc.Usable(ctx, ws1, turns.ID); !errors.Is(err, api.ErrUnavailable) {
 		t.Fatalf("a harness-only machine was usable for a workload: %v", err)
@@ -508,7 +494,7 @@ func TestOnlyAMachineThatHostsMCPTakesWorkloads(t *testing.T) {
 
 func TestAMachineIsRevokedOnlyByItsWorkspacesManagers(t *testing.T) {
 	f := newFixture()
-	j := f.join(t, "box-1", nil)
+	j := f.join(t, "box-1")
 	f.graph.admins["admin-2"] = ws2
 	if err := f.svc.RevokeDataplane(context.Background(), caller(t, "admin-2", ws2), j.ID); !errors.Is(err, domain.ErrDataplaneNotFound) {
 		t.Fatalf("another workspace's admin revoked it: %v", err)
@@ -520,8 +506,8 @@ func TestAMachineIsRevokedOnlyByItsWorkspacesManagers(t *testing.T) {
 
 func TestListingMachinesChecksEachAndTellsWhichAreConnected(t *testing.T) {
 	f := newFixture()
-	a := f.join(t, "box-1", nil)
-	b := f.join(t, "box-2", nil)
+	a := f.join(t, "box-1")
+	b := f.join(t, "box-2")
 	f.links.up[a.ID] = true
 	delete(f.graph.tuples, boundTuple(ws1, b.ID))
 	got, err := f.svc.ListDataplanes(context.Background(), caller(t, admin, ws1))
@@ -533,65 +519,14 @@ func TestListingMachinesChecksEachAndTellsWhichAreConnected(t *testing.T) {
 	}
 }
 
-func TestPlacementIsThePlatformUntilTheWorkspaceChoosesItsMachines(t *testing.T) {
-	f := newFixture()
-	ctx := context.Background()
-	j := f.join(t, "box-1", nil)
-	f.links.up[j.ID] = true
-	p, err := f.svc.Placement(ctx, ws1)
-	if err != nil || p.OnMachines {
-		t.Fatalf("%+v %v", p, err)
-	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
-		t.Fatal(err)
-	}
-	p, err = f.svc.Placement(ctx, ws1)
-	if err != nil || !p.OnMachines || len(p.Connected) != 1 || p.Connected[0] != j.ID {
-		t.Fatalf("%+v %v", p, err)
-	}
-}
-
-func TestPlacementOffersOnlyConnectedBoundMachinesTheSelectorAdmits(t *testing.T) {
-	f := newFixture()
-	ctx := context.Background()
-	eu := f.join(t, "eu-1", map[string]string{"region": "eu"})
-	us := f.join(t, "us-1", map[string]string{"region": "us"})
-	offline := f.join(t, "eu-2", map[string]string{"region": "eu"})
-	unbound := f.join(t, "eu-3", map[string]string{"region": "eu"})
-	revoked := f.join(t, "eu-4", map[string]string{"region": "eu"})
-	for _, id := range []string{eu.ID, us.ID, unbound.ID, revoked.ID} {
-		f.links.up[id] = true
-	}
-	_ = offline
-	delete(f.graph.tuples, boundTuple(ws1, unbound.ID))
-	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), revoked.ID); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes, Selector: domain.Selector{"region": "eu"}}); err != nil {
-		t.Fatal(err)
-	}
-	p, err := f.svc.Placement(ctx, ws1)
-	if err != nil || !p.OnMachines || len(p.Connected) != 1 || p.Connected[0] != eu.ID {
-		t.Fatalf("%+v %v", p, err)
-	}
-	f.links.up = map[string]bool{}
-	p, err = f.svc.Placement(ctx, ws1)
-	if err != nil || !p.OnMachines || len(p.Connected) != 0 {
-		t.Fatalf("with none connected the workspace still runs on its machines only: %+v %v", p, err)
-	}
-}
-
 func TestPlacementFailsClosedWhenTheGraphIsDown(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	j := f.join(t, "box-1", nil)
+	j := f.join(t, "box-1")
 	f.links.up[j.ID] = true
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
-		t.Fatal(err)
-	}
 	f.graph.down = true
-	if _, err := f.svc.Placement(ctx, ws1); err == nil {
-		t.Fatal("placement answered without the graph")
+	if err := f.svc.Choose(ctx, caller(t, admin, ws1), j.ID); err == nil || errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("a machine was chosen without the graph: %v", err)
 	}
 	if err := f.svc.Usable(ctx, ws1, j.ID); err == nil || errors.Is(err, api.ErrUnavailable) {
 		t.Fatalf("usable answered without the graph: %v", err)
@@ -601,7 +536,7 @@ func TestPlacementFailsClosedWhenTheGraphIsDown(t *testing.T) {
 func TestAMachineIsUsableOnlyByItsWorkspaceWhileConnected(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	j := f.join(t, "box-1", nil)
+	j := f.join(t, "box-1")
 	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrUnavailable) {
 		t.Fatalf("an unconnected machine was usable: %v", err)
 	}
@@ -615,62 +550,6 @@ func TestAMachineIsUsableOnlyByItsWorkspaceWhileConnected(t *testing.T) {
 	delete(f.graph.tuples, boundTuple(ws1, j.ID))
 	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrUnavailable) {
 		t.Fatalf("a machine the graph does not bind was usable: %v", err)
-	}
-}
-
-func TestSettingsRefuseASelectorOnThePlatform(t *testing.T) {
-	f := newFixture()
-	_, err := f.svc.PutSettings(context.Background(), caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionPlatform, Selector: domain.Selector{"a": "b"}})
-	var invalid *domain.InvalidError
-	if !errors.As(err, &invalid) {
-		t.Fatalf("%v", err)
-	}
-}
-
-func TestPlacementSelectsByTheLabelsAdminsGaveNotThoseAMachineClaims(t *testing.T) {
-	f := newFixture()
-	ctx := context.Background()
-	c := caller(t, admin, ws1)
-	_, secret, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "dev boxes", Labels: map[string]string{"env": "dev"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	j, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box-1", Labels: map[string]string{"env": "prod"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := f.svc.Authenticate(ctx, j.Key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.svc.Hello(ctx, d, domain.Hello{Name: "box-1", Labels: map[string]string{"env": "prod"}}); err != nil {
-		t.Fatal(err)
-	}
-	f.links.up[j.ID] = true
-	if _, err := f.svc.PutSettings(ctx, c, domain.Settings{Execution: domain.ExecutionDataplanes, Selector: domain.Selector{"env": "prod"}}); err != nil {
-		t.Fatal(err)
-	}
-	p, err := f.svc.Placement(ctx, ws1)
-	if err != nil || len(p.Connected) != 0 {
-		t.Fatalf("a machine that calls itself prod was placed on: %+v %v", p, err)
-	}
-	machines, err := f.svc.ListDataplanes(ctx, c)
-	if err != nil || len(machines) != 1 || machines[0].Labels["env"] != "dev" || machines[0].ReportedLabels["env"] != "prod" {
-		t.Fatalf("labels %+v %v", machines, err)
-	}
-	if _, err := f.svc.SetDataplaneLabels(ctx, caller(t, "member-1", ws1), j.ID, map[string]string{"env": "prod"}); !errors.Is(err, domain.ErrDataplaneNotFound) {
-		t.Fatalf("a member set a machine's labels: %v", err)
-	}
-	if _, err := f.svc.SetDataplaneLabels(ctx, c, j.ID, map[string]string{"bad key!": "x"}); err == nil {
-		t.Fatal("an invalid label was set")
-	}
-	m, err := f.svc.SetDataplaneLabels(ctx, c, j.ID, map[string]string{"env": "prod"})
-	if err != nil || m.Labels["env"] != "prod" {
-		t.Fatalf("%+v %v", m, err)
-	}
-	p, err = f.svc.Placement(ctx, ws1)
-	if err != nil || len(p.Connected) != 1 || p.Connected[0] != j.ID {
-		t.Fatalf("the admin's label did not place: %+v %v", p, err)
 	}
 }
 
@@ -725,29 +604,9 @@ func TestAWorkspaceHoldsAtMostItsCapOfLiveMachines(t *testing.T) {
 	}
 }
 
-// Placement runs on every start of every workload, the platform's too: one
-// read of the workspace, whichever way it runs.
-func TestPlacementReadsTheWorkspaceOnce(t *testing.T) {
-	f := newFixture()
-	ctx := context.Background()
-	j := f.join(t, "box-1", nil)
-	f.links.up[j.ID] = true
-	f.reads = 0
-	if p, err := f.svc.Placement(ctx, ws1); err != nil || p.OnMachines || f.reads != 1 {
-		t.Fatalf("platform: %+v %v, %d reads", p, err, f.reads)
-	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
-		t.Fatal(err)
-	}
-	f.reads = 0
-	if p, err := f.svc.Placement(ctx, ws1); err != nil || len(p.Connected) != 1 || f.reads != 1 {
-		t.Fatalf("machines: %+v %v, %d reads", p, err, f.reads)
-	}
-}
-
-// A deployment without data planes admits no machine and moves no workspace
-// onto its machines; a workspace may still go back to the platform.
-func TestWithoutDataPlanesNoTokenIsCreatedAndNoWorkspaceMovesOntoMachines(t *testing.T) {
+// A deployment without data planes admits no machine, and no connection
+// names one.
+func TestWithoutDataPlanesNoTokenIsCreatedAndNoMachineIsChosen(t *testing.T) {
 	f := newFixture()
 	f.svc.d.Off = true
 	ctx := context.Background()
@@ -757,39 +616,52 @@ func TestWithoutDataPlanesNoTokenIsCreatedAndNoWorkspaceMovesOntoMachines(t *tes
 	if _, _, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet"}); !errors.Is(err, domain.ErrOff) {
 		t.Fatalf("join token: %v", err)
 	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); !errors.Is(err, domain.ErrOff) {
-		t.Fatalf("execution on machines: %v", err)
+	if len(f.store.tokens) != 0 {
+		t.Fatalf("stored: %+v", f.store.tokens)
 	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionPlatform}); err != nil {
-		t.Fatalf("execution on the platform: %v", err)
-	}
-	if len(f.store.tokens) != 0 || f.store.settings[ws1].Execution != domain.ExecutionPlatform {
-		t.Fatalf("stored: %+v %+v", f.store.tokens, f.store.settings)
+	f.store.planes = append(f.store.planes, row{d: domain.Dataplane{ID: uuid.NewString(), WorkspaceID: ws1, Name: "box-1"}})
+	f.graph.tuples[boundTuple(ws1, f.store.planes[0].d.ID)] = true
+	if err := f.svc.Choose(ctx, caller(t, admin, ws1), f.store.planes[0].d.ID); !errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("a machine was chosen on a deployment without data planes: %v", err)
 	}
 }
 
-// Without data planes a workspace that chose its machines is stranded: each
-// start reads the workspace's execution once, so a change on any process
-// counts at the next start.
-func TestWithoutDataPlanesAWorkspaceOnItsMachinesIsStranded(t *testing.T) {
+// A deployment may let only some workspaces have machines: any other gets no
+// token, admits no machine and sends none a workload, one it had before too.
+func TestAWorkspaceNotOnTheListHasNoMachines(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionDataplanes}); err != nil {
+	c := caller(t, admin, ws1)
+	_, secret, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "fleet"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	f.svc.d.Off = true
-	f.reads = 0
-	if on, err := f.svc.Stranded(ctx, ws2); err != nil || on || f.reads != 1 {
-		t.Fatalf("a workspace on the platform: %v %v, %d reads", on, err, f.reads)
+	id := f.machine(t, "box", 8*gib)
+	f.svc.d.Only = []string{ws1}
+	if err := errors.Join(f.svc.Choose(ctx, c, id), f.svc.ChooseAny(ctx, c), f.svc.Usable(ctx, ws1, id)); err != nil {
+		t.Fatalf("a listed workspace: %v", err)
 	}
-	if on, err := f.svc.Stranded(ctx, ws1); err != nil || !on || f.reads != 2 {
-		t.Fatalf("a workspace on its machines: %v %v, %d reads", on, err, f.reads)
+	f.svc.d.Only = []string{"another"}
+	if _, _, err := f.svc.CreateJoinToken(ctx, c, domain.NewJoinToken{Name: "fleet"}); !errors.Is(err, domain.ErrOffHere) {
+		t.Errorf("join token: %v", err)
 	}
-	if _, err := f.svc.PutSettings(ctx, caller(t, admin, ws1), domain.Settings{Execution: domain.ExecutionPlatform}); err != nil {
-		t.Fatal(err)
+	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box-2"}); !errors.Is(err, domain.ErrJoinRefused) {
+		t.Errorf("join: %v", err)
 	}
-	if on, err := f.svc.Stranded(ctx, ws1); err != nil || on {
-		t.Fatalf("a workspace back on the platform: %v %v", on, err)
+	if err := f.svc.Choose(ctx, c, id); !errors.Is(err, api.ErrNotChoosable) {
+		t.Errorf("choose: %v", err)
+	}
+	if err := f.svc.ChooseAny(ctx, c); !errors.Is(err, api.ErrNotChoosable) {
+		t.Errorf("choose any: %v", err)
+	}
+	if err := f.svc.Usable(ctx, ws1, id); !errors.Is(err, api.ErrUnavailable) {
+		t.Errorf("usable: %v", err)
+	}
+	if _, err := f.svc.Candidates(ctx, ws1); !errors.Is(err, api.ErrNoMachine) {
+		t.Errorf("candidates: %v", err)
+	}
+	if err := f.svc.Leave(ctx, c, id); err != nil {
+		t.Errorf("a connection cannot be moved back to the platform: %v", err)
 	}
 }
 
@@ -798,12 +670,12 @@ func TestWithoutDataPlanesAWorkspaceOnItsMachinesIsStranded(t *testing.T) {
 func TestAMachineSeenWithinTheGraceIsReconnecting(t *testing.T) {
 	f := newFixture()
 	ctx := context.Background()
-	j := f.join(t, "box-1", nil)
+	j := f.join(t, "box-1")
 	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrNotConnected) || errors.Is(err, api.ErrReconnecting) {
 		t.Fatalf("a machine never connected: %v", err)
 	}
 	f.links.up[j.ID] = true
-	if err := f.svc.Alive(ctx, ws1, j.ID); err != nil {
+	if err := f.svc.Alive(ctx, ws1, j.ID, nil); err != nil {
 		t.Fatal(err)
 	}
 	delete(f.links.up, j.ID)
@@ -814,5 +686,62 @@ func TestAMachineSeenWithinTheGraceIsReconnecting(t *testing.T) {
 	f.now = f.now.Add(2 * time.Second)
 	if err := f.svc.Usable(ctx, ws1, j.ID); !errors.Is(err, api.ErrNotConnected) || errors.Is(err, api.ErrReconnecting) {
 		t.Fatalf("past the grace: %v", err)
+	}
+}
+
+// A connection names a machine of its own workspace, not revoked, that the
+// graph lets the caller manage (ADR-0077).
+func TestAConnectionMayNameOnlyAMachineTheCallerManagesInItsWorkspace(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	j := f.join(t, "box-1")
+	if err := f.svc.Choose(ctx, caller(t, admin, ws1), j.ID); err != nil {
+		t.Fatalf("the workspace's admin: %v", err)
+	}
+	if err := f.svc.Choose(ctx, caller(t, "member-1", ws1), j.ID); !errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("a member who may not manage the machine: %v", err)
+	}
+	f.graph.admins["admin-2"] = ws2
+	if err := f.svc.Choose(ctx, caller(t, "admin-2", ws2), j.ID); !errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("another workspace's admin: %v", err)
+	}
+	if err := f.svc.Choose(ctx, caller(t, admin, ws1), "not-an-id"); !errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("not an id: %v", err)
+	}
+	if err := f.svc.Choose(ctx, caller(t, admin, ws1), uuid.NewString()); !errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("no such machine: %v", err)
+	}
+	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), j.ID); err != nil {
+		t.Fatal(err)
+	}
+	f.graph.tuples[boundTuple(ws1, j.ID)] = true
+	if err := f.svc.Choose(ctx, caller(t, admin, ws1), j.ID); !errors.Is(err, api.ErrNotChoosable) {
+		t.Fatalf("a revoked machine: %v", err)
+	}
+}
+
+func TestMachinesAreFoundByNameAndNamedByID(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	a := f.join(t, "box")
+	b := f.join(t, "box")
+	other := f.join(t, "vps")
+	ws, _ := scope.NewWorkspace(ws1, ws1)
+	ids, err := f.svc.Named(ctx, ws, "box")
+	if err != nil || len(ids) != 2 || ids[0] != a.ID || ids[1] != b.ID {
+		t.Fatalf("%v %v", ids, err)
+	}
+	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), other.ID); err != nil {
+		t.Fatal(err)
+	}
+	if ids, err := f.svc.Named(ctx, ws, "vps"); err != nil || len(ids) != 0 {
+		t.Fatalf("a revoked machine was found by its name: %v %v", ids, err)
+	}
+	if name, ok, err := f.svc.Name(ctx, ws, other.ID); err != nil || !ok || name != "vps" {
+		t.Fatalf("a revoked machine keeps its name: %q %v %v", name, ok, err)
+	}
+	ws2scope, _ := scope.NewWorkspace(ws2, ws2)
+	if _, ok, err := f.svc.Name(ctx, ws2scope, a.ID); err != nil || ok {
+		t.Fatalf("another workspace read the machine's name: %v %v", ok, err)
 	}
 }

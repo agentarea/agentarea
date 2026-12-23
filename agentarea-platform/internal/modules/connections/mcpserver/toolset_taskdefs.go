@@ -15,10 +15,17 @@ type definitionArgs struct {
 }
 
 func taskDefOutput(d agentsapi.TaskDef) map[string]any {
-	return map[string]any{
+	out := map[string]any{
 		"id": d.ID, "name": d.Name, "description": d.Description, "agent_id": d.AgentID,
 		"parameters": d.Parameters, "created_by": d.CreatedBy, "updated_at": d.UpdatedAt,
 	}
+	if d.Acceptance != nil {
+		out["acceptance"] = d.Acceptance
+	}
+	if len(d.Steps) > 0 {
+		out["steps"] = d.Steps
+	}
+	return out
 }
 
 func taskDefNotFound(err error, id string) error {
@@ -77,6 +84,8 @@ func taskDefTools(t agentsapi.TaskDefs) map[string]toolDef {
 				AgentID     string          `json:"agent_id"`
 				Description string          `json:"description"`
 				Parameters  json.RawMessage `json:"parameters"`
+				Acceptance  json.RawMessage `json:"acceptance"`
+				Steps       json.RawMessage `json:"steps"`
 			}](args)
 			if err != nil {
 				return nil, err
@@ -85,7 +94,14 @@ func taskDefTools(t agentsapi.TaskDefs) map[string]toolDef {
 			if len(params) == 0 || string(params) == "null" {
 				params = json.RawMessage(`{}`)
 			}
-			doc, err := json.Marshal(map[string]any{"name": in.Name, "agent_id": in.AgentID, "description": in.Description, "parameters": params})
+			body := map[string]any{"name": in.Name, "agent_id": in.AgentID, "description": in.Description, "parameters": params}
+			if len(in.Acceptance) > 0 && string(in.Acceptance) != "null" {
+				body["acceptance"] = in.Acceptance
+			}
+			if len(in.Steps) > 0 && string(in.Steps) != "null" {
+				body["steps"] = in.Steps
+			}
+			doc, err := json.Marshal(body)
 			if err != nil {
 				return nil, err
 			}

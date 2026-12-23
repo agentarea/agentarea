@@ -30,9 +30,11 @@ import {
 import { ToolbarButton } from "@/components/ui/toolbar";
 import {
   ALL,
+  EXPLORE_TABS,
   PROTOCOL_LABELS,
   TYPE_KEYS,
   type CatalogType,
+  type ExploreTab,
 } from "./catalog-data";
 import type { CategoryFacet } from "./catalog-paging";
 import { useExplorePending } from "./explore-pending";
@@ -65,10 +67,10 @@ function CountedLabel({ name, count }: { name: string; count: number }) {
  * to the URL; the explore Server Component reads it and refetches page 1.
  * Hidden while a detail is open — there is no list to search then.
  */
-export function ExploreSearch({ initialType }: { initialType: CatalogType }) {
+export function ExploreSearch({ initialType }: { initialType: ExploreTab }) {
   const [type] = useQueryState(
     "type",
-    parseAsStringLiteral(TYPE_KEYS).withDefault(initialType)
+    parseAsStringLiteral(EXPLORE_TABS).withDefault(initialType)
   );
   const [itemId] = useQueryState("item", parseAsString);
   const t = useTranslations("CatalogPage.search");
@@ -77,7 +79,7 @@ export function ExploreSearch({ initialType }: { initialType: CatalogType }) {
     <SearchInput
       urlParamName="q"
       urlPath="/explore"
-      resetParamNames={["item"]}
+      resetParamNames={["item", "run"]}
       delay={400}
       placeholder={t(type)}
     />

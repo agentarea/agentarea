@@ -121,6 +121,32 @@ type Runtime interface {
 	ImportPackage(ctx context.Context, instanceID string) (ImportedPackage, error)
 }
 
+// RuntimeTasks is a Runtime that runs a copy of a server per task
+// (json_spec.per_task).
+type RuntimeTasks interface {
+	// ReleaseTask stops the copies of a task that ended.
+	ReleaseTask(ctx context.Context, workspaceID, taskID string) error
+	// TaskRuns is whether the server a task's calls to a connection go to
+	// runs now: its copy, or the connection's own.
+	TaskRuns(ctx context.Context, instanceID, taskID string) (bool, error)
+}
+
+// RuntimeFiles is a Runtime that keeps the files an MCP server has between
+// runs. None gives them out: they may hold logins, and a copy outside would
+// work past every policy. *domain.Invalid is an archive or a connection it refuses.
+type RuntimeFiles interface {
+	// PushState replaces them, stopping the server first; a
+	// *RuntimeRetirementError means nothing changed. AddState adds to them
+	// and ClearState deletes them the same way.
+	PushState(ctx context.Context, instanceID string, archive []byte) error
+	AddState(ctx context.Context, instanceID string, archive []byte) error
+	ClearState(ctx context.Context, instanceID string) error
+	// KeepTaskState replaces them with those of a task's running copy.
+	KeepTaskState(ctx context.Context, instanceID, taskID string) error
+	// DropState deletes them with their connection.
+	DropState(ctx context.Context, workspaceID, instanceID string) error
+}
+
 // RuntimeHealth is one workload's health report.
 type RuntimeHealth struct {
 	Healthy bool

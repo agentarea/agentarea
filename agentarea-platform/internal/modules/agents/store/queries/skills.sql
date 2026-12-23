@@ -8,6 +8,9 @@ SELECT id, name, slug, description, source_type, source_url, network_scope, work
        created_at, updated_at, registry_item_id, s3_path, content
 FROM skills WHERE workspace_id = @workspace_id AND id = @id FOR UPDATE;
 
+-- name: SkillsHold :exec
+SELECT id FROM skills WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[]) ORDER BY id FOR SHARE;
+
 -- name: SkillSlugTaken :one
 SELECT EXISTS (SELECT 1 FROM skills WHERE workspace_id = @workspace_id AND slug = @slug)::bool;
 
@@ -122,6 +125,8 @@ ORDER BY workspace_id, id;
 SELECT concat('skills/', workspace_id, '/', id::text, '/')::text AS prefix FROM skills
 WHERE id IN (SELECT v.skill_id FROM skill_versions v WHERE v.reason = 'migrate' AND v.created_at < sqlc.arg(moved_before)::timestamp)
   AND s3_path IS DISTINCT FROM concat('skills/', workspace_id, '/', id::text, '/')
+  AND NOT EXISTS (SELECT 1 FROM agent_skills l JOIN skill_versions h ON h.id = l.skill_version_id
+    WHERE h.skill_id = skills.id AND h.s3_path = concat('skills/', skills.workspace_id, '/', skills.id::text, '/'))
 ORDER BY workspace_id, id;
 
 -- name: SkillAgentCounts :many

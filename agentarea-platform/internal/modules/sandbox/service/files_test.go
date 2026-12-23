@@ -209,6 +209,7 @@ func TestPlanUploads(t *testing.T) {
 		{Path: "bad.txt", SHA256: "nope"},
 		{Path: "../x", SHA256: sha("x")},
 		{Path: "apps/x", SHA256: sha("x")},
+		{Path: strings.Repeat("я", 128) + ".pdf", SHA256: sha("x")},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +218,7 @@ func TestPlanUploads(t *testing.T) {
 	for _, p := range out {
 		got = append(got, p.Status)
 	}
-	if want := []string{"unchanged", "upload", "error", "error", "error"}; !reflect.DeepEqual(got, want) {
+	if want := []string{"unchanged", "upload", "error", "error", "error", "error"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("statuses = %v", got)
 	}
 	up := out[1]

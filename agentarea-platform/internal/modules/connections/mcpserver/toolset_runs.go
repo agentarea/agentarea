@@ -42,19 +42,23 @@ func runsTools(r runsapi.PlatformRuns) map[string]toolDef {
 	return map[string]toolDef{
 		"start": {title: "Start run", effect: effectWrite, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
-				AgentID               string         `json:"agent_id"`
-				Description           string         `json:"description"`
-				Parameters            map[string]any `json:"parameters"`
-				RequiresHumanApproval bool           `json:"requires_human_approval"`
-				ProjectID             *string        `json:"project_id"`
-				ScheduledAt           *string        `json:"scheduled_at"`
+				AgentID               string          `json:"agent_id"`
+				Description           string          `json:"description"`
+				Parameters            map[string]any  `json:"parameters"`
+				RequiresHumanApproval bool            `json:"requires_human_approval"`
+				ProjectID             *string         `json:"project_id"`
+				ScheduledAt           *string         `json:"scheduled_at"`
+				Steps                 json.RawMessage `json:"steps"`
 			}](args)
 			if err != nil {
 				return nil, err
 			}
+			if string(in.Steps) == "null" {
+				in.Steps = nil
+			}
 			return r.Start(ctx, c, runsapi.RunStart{
 				AgentID: in.AgentID, Description: in.Description, Parameters: in.Parameters,
-				RequiresHumanApproval: in.RequiresHumanApproval, ProjectID: in.ProjectID, ScheduledAt: in.ScheduledAt,
+				RequiresHumanApproval: in.RequiresHumanApproval, ProjectID: in.ProjectID, ScheduledAt: in.ScheduledAt, Steps: in.Steps,
 			})
 		}},
 		"list": {title: "List runs", effect: effectRead, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {

@@ -81,7 +81,7 @@ func (r *agentRun) onRunnerUpdate(u RunnerTurnUpdate) {
 
 func senderActor(queued []QueuedMessage, fallback *RunnerActor) *RunnerActor {
 	for i := len(queued) - 1; i >= 0; i-- {
-		if s := queued[i].Sender; len(s) > 0 && s["type"] != api.SenderStream {
+		if s := queued[i].Sender; len(s) > 0 && s["type"] != api.SenderStream && s["type"] != api.SenderPlatform {
 			return &RunnerActor{Type: s["type"], ID: s["id"]}
 		}
 	}
@@ -121,7 +121,7 @@ func (r *agentRun) executeRunnerTurn(ctx workflow.Context) error {
 		return nonRetryable("A turn on a runner has no message to send; send the task a message instead", "RunnerTurnWithoutMessage")
 	}
 	for _, m := range queued {
-		r.messages = append(r.messages, Message{Role: "user", Content: m.Content})
+		r.messages = append(r.messages, m.message())
 	}
 	res, err := r.runRunnerTurn(ctx, joinContents(queued), senderActor(queued, nil))
 	if err != nil {
@@ -557,6 +557,9 @@ func (r *agentRun) settleRunnerTurn() {
 }
 
 func (r *agentRun) completeRunnerTurn(ctx workflow.Context, response string) error {
+	if accepted, err := r.acceptedRunnerTurn(ctx, response); err != nil || !accepted {
+		return err
+	}
 	r.success = true
 	r.finalResponse = response
 	r.status = StatusCompleted

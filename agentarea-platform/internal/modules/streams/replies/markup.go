@@ -57,6 +57,25 @@ func (m Markup) bold(s string) string   { return m.Flavour.Strong(m.esc(s)) }
 func (m Markup) italic(s string) string { return m.Flavour.Emphasis(m.esc(s)) }
 func (m Markup) quoted(s string) string { return m.Flavour.Quote(m.esc(s)) }
 
+// notAccepted is why a task failed when its acceptance check let no result through, else "". The
+// check's notes are its team's rules, and a channel's reader may be the team's customer: they
+// are on the task, not in the reply.
+func notAccepted(d map[string]any) string {
+	switch d["failure_reason"] {
+	case "acceptance_failed", "acceptance_unavailable":
+		return "The result is not ready yet."
+	}
+	return ""
+}
+
+// failureText is what a reply says of a failed task.
+func failureText(d map[string]any) string {
+	if text := notAccepted(d); text != "" {
+		return text
+	}
+	return pyStr(get(d, "error"), "Unknown error")
+}
+
 // FormatEvent is format_event: one task event as one chat line.
 func FormatEvent(m Markup, e Event, presentation string) string {
 	em := m.Emojis
@@ -65,7 +84,7 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 	case "task.completed":
 		return RenderMarkdown(m, pyStr(firstTruthy(d, "final_response", "result"), ""))
 	case "task.failed":
-		return fmt.Sprintf("%s %s — %s", em["cross"], m.bold("Failed"), m.esc(pyStr(get(d, "error"), "Unknown error")))
+		return fmt.Sprintf("%s %s — %s", em["cross"], m.bold("Failed"), m.esc(failureText(d)))
 	case "task.cancelled":
 		return em["stop"] + " " + m.esc("Task was cancelled.")
 	case "approval.requested":

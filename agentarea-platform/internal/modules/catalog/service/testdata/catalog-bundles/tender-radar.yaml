@@ -11,7 +11,6 @@ description: >-
   buyer.
   Try it: run the saved task "Try: oil and gas services tenders", or ask "Find
   open tenders for offshore inspection services in Norway, Denmark and the UK".
-  Optional upgrades: a free SAM.gov key adds US federal tenders.
 metadata:
   developer: AgentArea
   category: tasks
@@ -53,7 +52,7 @@ policies:
   subject: scout
   target: tool:*send*
   effect: approval
-  message: Nothing leaves the workspace without your approval.
+  message: Any tool that sends a message or email waits for your approval.
 setup:
 - key: model
   label: Model

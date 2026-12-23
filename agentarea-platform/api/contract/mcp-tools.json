@@ -929,7 +929,7 @@
    },
    {
     "name": "runs_start",
-    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.",
+    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -992,6 +992,87 @@
        "default": null,
        "description": "Run once at this future time instead of now: ISO 8601 with a UTC offset, e.g. 2026-09-01T09:00:00+03:00.",
        "title": "Scheduled At"
+      },
+      "steps": {
+       "anyOf": [
+        {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "key": {
+            "description": "The step's name within this task: lower-case letters, digits, '-' and '_'.",
+            "type": "string"
+           },
+           "agent_id": {
+            "description": "Agent id (UUID) of the agent that does the step, with `description`.",
+            "type": "string"
+           },
+           "description": {
+            "description": "What that agent is asked, at most 20000 characters.",
+            "type": "string"
+           },
+           "parameters": {
+            "additionalProperties": true,
+            "description": "The step's task parameters, as for `runs_start`.",
+            "type": "object"
+           },
+           "acceptance": {
+            "anyOf": [
+             {
+              "additionalProperties": false,
+              "properties": {
+               "agent_id": {
+                "description": "Agent id (UUID) of the agent that checks the step's result.",
+                "type": "string"
+               },
+               "repairs": {
+                "default": 2,
+                "maximum": 5,
+                "minimum": 0,
+                "type": "integer",
+                "description": "How many times a rejected result goes back before a person decides."
+               }
+              },
+              "required": [
+               "agent_id"
+              ],
+              "type": "object"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "default": null,
+            "description": "Optional check of the step's result by another agent."
+           },
+           "task_definition_id": {
+            "description": "Instead of `agent_id` and the rest: the saved task (UUID) the step runs, from `task_definitions_list`; one without steps.",
+            "type": "string"
+           },
+           "after": {
+            "default": [],
+            "description": "Keys of the steps that must finish first.",
+            "items": {
+             "type": "string"
+            },
+            "type": "array"
+           }
+          },
+          "required": [
+           "key"
+          ],
+          "type": "object"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
+       "title": "Steps"
       }
      },
      "required": [
@@ -1006,7 +1087,7 @@
    },
    {
     "name": "task_definitions_create",
-    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.",
+    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.\n\nA task can be made of `steps`: they run in the order their `after` gives, at the\nsame time where nothing makes them wait, and what the last ones give is the\ntask's result. A step is an agent and what it is asked, or another saved task.\nThis task's agent then does none of the work: it revises a result the check sent\nback and answers messages into the task.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -1042,6 +1123,117 @@
        "default": null,
        "description": "Task parameters every run starts with, as for `runs_start`.",
        "title": "Parameters"
+      },
+      "acceptance": {
+       "anyOf": [
+        {
+         "additionalProperties": false,
+         "properties": {
+          "agent_id": {
+           "description": "Agent id (UUID) of the agent that checks each run's result.",
+           "type": "string"
+          },
+          "repairs": {
+           "default": 2,
+           "maximum": 5,
+           "minimum": 0,
+           "type": "integer",
+           "description": "How many times a rejected result goes back before a person decides."
+          }
+         },
+         "required": [
+          "agent_id"
+         ],
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional check of each run's result by another agent.",
+       "title": "Acceptance"
+      },
+      "steps": {
+       "anyOf": [
+        {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "key": {
+            "description": "The step's name within this task: lower-case letters, digits, '-' and '_'.",
+            "type": "string"
+           },
+           "agent_id": {
+            "description": "Agent id (UUID) of the agent that does the step, with `description`.",
+            "type": "string"
+           },
+           "description": {
+            "description": "What that agent is asked, at most 20000 characters.",
+            "type": "string"
+           },
+           "parameters": {
+            "additionalProperties": true,
+            "description": "The step's task parameters, as for `runs_start`.",
+            "type": "object"
+           },
+           "acceptance": {
+            "anyOf": [
+             {
+              "additionalProperties": false,
+              "properties": {
+               "agent_id": {
+                "description": "Agent id (UUID) of the agent that checks the step's result.",
+                "type": "string"
+               },
+               "repairs": {
+                "default": 2,
+                "maximum": 5,
+                "minimum": 0,
+                "type": "integer",
+                "description": "How many times a rejected result goes back before a person decides."
+               }
+              },
+              "required": [
+               "agent_id"
+              ],
+              "type": "object"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "default": null,
+            "description": "Optional check of the step's result by another agent."
+           },
+           "task_definition_id": {
+            "description": "Instead of `agent_id` and the rest: the saved task (UUID) the step runs, from `task_definitions_list`; one without steps.",
+            "type": "string"
+           },
+           "after": {
+            "default": [],
+            "description": "Keys of the steps that must finish first.",
+            "items": {
+             "type": "string"
+            },
+            "type": "array"
+           }
+          },
+          "required": [
+           "key"
+          ],
+          "type": "object"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
+       "title": "Steps"
       }
      },
      "required": [
@@ -3076,7 +3268,7 @@
    },
    {
     "name": "triggers_create_stream",
-    "description": "Create a trigger that fires the agent on events of an existing stream.\n\nA webhook or a polled provider is a source of a stream\n(``streams_create_source``); this is what runs the agent on its events.\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty fires on every event. Only events that arrive after the\ntrigger is created fire it.",
+    "description": "Create a trigger that fires the agent on events of an existing stream.\n\nA webhook or a polled provider is a source of a stream\n(``streams_create_source``); this is what runs the agent on its events.\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty fires on every event. Only events that arrive after the\ntrigger is created fire it.\n\n``mode`` says how it fires: \"each\" starts one run per event, to react to\neach event; \"digest\" starts one run per ``batch`` window, to sum up the\nevents of a period. A report at fixed times (daily, weekly) is a cron\ntrigger (``triggers_create_cron``).",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -3186,6 +3378,15 @@
        "description": "{\"continue\": true, \"idle_timeout\": \"30m\"}: the next event of the same session joins the running task; null takes the source type's default.",
        "title": "Session"
       },
+      "mode": {
+       "description": "How it fires: \"each\" runs once per event (a reaction to each event; no batch); \"digest\" runs once per batch window and needs batch (a summary of the events of a period).",
+       "enum": [
+        "each",
+        "digest"
+       ],
+       "title": "Mode",
+       "type": "string"
+      },
       "batch": {
        "anyOf": [
         {
@@ -3197,7 +3398,7 @@
         }
        ],
        "default": null,
-       "description": "{\"window\": \"1h\", \"max_events\": 50}: fire once for the events of a batch, when the window has passed or max_events joined, whichever comes first; either may be left out. The task gets every event of the batch and needs task_parameters.text. Null fires on every event.",
+       "description": "{\"window\": \"1d\", \"max_events\": 50}: with mode \"digest\", fire once for the events of a batch, when the window has passed or max_events joined, whichever comes first; either may be left out. The task gets every event of the batch and needs task_parameters.text. Null with mode \"each\".",
        "title": "Batch"
       }
      },
@@ -3205,7 +3406,8 @@
       "workspace",
       "name",
       "agent_id",
-      "stream_id"
+      "stream_id",
+      "mode"
      ],
      "title": "create_streamArguments",
      "type": "object"
@@ -6528,7 +6730,7 @@
    },
    {
     "name": "runs_start",
-    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.",
+    "description": "Start a new agent run, now or once at a future moment.\n\nRoutes through ``TaskService.start_run`` so REST, MCP and A2A share the\nsame execution path (channel routing, metadata defaults, workflow\nsubmission). Kwargs mirror the ``RunCreate`` REST DTO.\n\n``scheduled_at`` defers the run to an absolute time: ISO-8601 including\na UTC offset, e.g. ``2026-09-01T09:00:00+03:00``. It must be in the\nfuture, and it fires exactly once. To have an agent run repeatedly,\ncreate a cron trigger instead.\n\nA task can be made of ``steps``: they run in the order their ``after``\ngives, at the same time where nothing makes them wait, and what the last\nones give is the task's result. The agent of ``agent_id`` then does none of\nthe work: it revises a result the check sent back and answers messages.",
     "inputSchema": {
      "properties": {
       "agent_id": {
@@ -6586,6 +6788,87 @@
        "default": null,
        "description": "Run once at this future time instead of now: ISO 8601 with a UTC offset, e.g. 2026-09-01T09:00:00+03:00.",
        "title": "Scheduled At"
+      },
+      "steps": {
+       "anyOf": [
+        {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "key": {
+            "description": "The step's name within this task: lower-case letters, digits, '-' and '_'.",
+            "type": "string"
+           },
+           "agent_id": {
+            "description": "Agent id (UUID) of the agent that does the step, with `description`.",
+            "type": "string"
+           },
+           "description": {
+            "description": "What that agent is asked, at most 20000 characters.",
+            "type": "string"
+           },
+           "parameters": {
+            "additionalProperties": true,
+            "description": "The step's task parameters, as for `runs_start`.",
+            "type": "object"
+           },
+           "acceptance": {
+            "anyOf": [
+             {
+              "additionalProperties": false,
+              "properties": {
+               "agent_id": {
+                "description": "Agent id (UUID) of the agent that checks the step's result.",
+                "type": "string"
+               },
+               "repairs": {
+                "default": 2,
+                "maximum": 5,
+                "minimum": 0,
+                "type": "integer",
+                "description": "How many times a rejected result goes back before a person decides."
+               }
+              },
+              "required": [
+               "agent_id"
+              ],
+              "type": "object"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "default": null,
+            "description": "Optional check of the step's result by another agent."
+           },
+           "task_definition_id": {
+            "description": "Instead of `agent_id` and the rest: the saved task (UUID) the step runs, from `task_definitions_list`; one without steps.",
+            "type": "string"
+           },
+           "after": {
+            "default": [],
+            "description": "Keys of the steps that must finish first.",
+            "items": {
+             "type": "string"
+            },
+            "type": "array"
+           }
+          },
+          "required": [
+           "key"
+          ],
+          "type": "object"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
+       "title": "Steps"
       }
      },
      "required": [
@@ -6599,7 +6882,7 @@
    },
    {
     "name": "task_definitions_create",
-    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.",
+    "description": "Save a task: an agent, what to ask it, and the parameters.\n\nRun it with `task_definitions_run`, or point a trigger at it with\n`task_definition_id` so each firing asks this.\n\nA task can be made of `steps`: they run in the order their `after` gives, at the\nsame time where nothing makes them wait, and what the last ones give is the\ntask's result. A step is an agent and what it is asked, or another saved task.\nThis task's agent then does none of the work: it revises a result the check sent\nback and answers messages into the task.",
     "inputSchema": {
      "properties": {
       "name": {
@@ -6630,6 +6913,117 @@
        "default": null,
        "description": "Task parameters every run starts with, as for `runs_start`.",
        "title": "Parameters"
+      },
+      "acceptance": {
+       "anyOf": [
+        {
+         "additionalProperties": false,
+         "properties": {
+          "agent_id": {
+           "description": "Agent id (UUID) of the agent that checks each run's result.",
+           "type": "string"
+          },
+          "repairs": {
+           "default": 2,
+           "maximum": 5,
+           "minimum": 0,
+           "type": "integer",
+           "description": "How many times a rejected result goes back before a person decides."
+          }
+         },
+         "required": [
+          "agent_id"
+         ],
+         "type": "object"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "Optional check of each run's result by another agent.",
+       "title": "Acceptance"
+      },
+      "steps": {
+       "anyOf": [
+        {
+         "items": {
+          "additionalProperties": false,
+          "properties": {
+           "key": {
+            "description": "The step's name within this task: lower-case letters, digits, '-' and '_'.",
+            "type": "string"
+           },
+           "agent_id": {
+            "description": "Agent id (UUID) of the agent that does the step, with `description`.",
+            "type": "string"
+           },
+           "description": {
+            "description": "What that agent is asked, at most 20000 characters.",
+            "type": "string"
+           },
+           "parameters": {
+            "additionalProperties": true,
+            "description": "The step's task parameters, as for `runs_start`.",
+            "type": "object"
+           },
+           "acceptance": {
+            "anyOf": [
+             {
+              "additionalProperties": false,
+              "properties": {
+               "agent_id": {
+                "description": "Agent id (UUID) of the agent that checks the step's result.",
+                "type": "string"
+               },
+               "repairs": {
+                "default": 2,
+                "maximum": 5,
+                "minimum": 0,
+                "type": "integer",
+                "description": "How many times a rejected result goes back before a person decides."
+               }
+              },
+              "required": [
+               "agent_id"
+              ],
+              "type": "object"
+             },
+             {
+              "type": "null"
+             }
+            ],
+            "default": null,
+            "description": "Optional check of the step's result by another agent."
+           },
+           "task_definition_id": {
+            "description": "Instead of `agent_id` and the rest: the saved task (UUID) the step runs, from `task_definitions_list`; one without steps.",
+            "type": "string"
+           },
+           "after": {
+            "default": [],
+            "description": "Keys of the steps that must finish first.",
+            "items": {
+             "type": "string"
+            },
+            "type": "array"
+           }
+          },
+          "required": [
+           "key"
+          ],
+          "type": "object"
+         },
+         "maxItems": 20,
+         "type": "array"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "default": null,
+       "description": "The steps the task is made of, done by the agents they name. What the last ones give is the task's result.",
+       "title": "Steps"
       }
      },
      "required": [
@@ -8354,7 +8748,7 @@
    },
    {
     "name": "triggers_create_stream",
-    "description": "Create a trigger that fires the agent on events of an existing stream.\n\nA webhook or a polled provider is a source of a stream\n(``streams_create_source``); this is what runs the agent on its events.\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty fires on every event. Only events that arrive after the\ntrigger is created fire it.",
+    "description": "Create a trigger that fires the agent on events of an existing stream.\n\nA webhook or a polled provider is a source of a stream\n(``streams_create_source``); this is what runs the agent on its events.\n``event_filter`` picks events: {\"kinds\": [\"push\"], \"fields\": {\"body.action\":\n\"opened\"}}; empty fires on every event. Only events that arrive after the\ntrigger is created fire it.\n\n``mode`` says how it fires: \"each\" starts one run per event, to react to\neach event; \"digest\" starts one run per ``batch`` window, to sum up the\nevents of a period. A report at fixed times (daily, weekly) is a cron\ntrigger (``triggers_create_cron``).",
     "inputSchema": {
      "properties": {
       "name": {
@@ -8459,6 +8853,15 @@
        "description": "{\"continue\": true, \"idle_timeout\": \"30m\"}: the next event of the same session joins the running task; null takes the source type's default.",
        "title": "Session"
       },
+      "mode": {
+       "description": "How it fires: \"each\" runs once per event (a reaction to each event; no batch); \"digest\" runs once per batch window and needs batch (a summary of the events of a period).",
+       "enum": [
+        "each",
+        "digest"
+       ],
+       "title": "Mode",
+       "type": "string"
+      },
       "batch": {
        "anyOf": [
         {
@@ -8470,14 +8873,15 @@
         }
        ],
        "default": null,
-       "description": "{\"window\": \"1h\", \"max_events\": 50}: fire once for the events of a batch, when the window has passed or max_events joined, whichever comes first; either may be left out. The task gets every event of the batch and needs task_parameters.text. Null fires on every event.",
+       "description": "{\"window\": \"1d\", \"max_events\": 50}: with mode \"digest\", fire once for the events of a batch, when the window has passed or max_events joined, whichever comes first; either may be left out. The task gets every event of the batch and needs task_parameters.text. Null with mode \"each\".",
        "title": "Batch"
       }
      },
      "required": [
       "name",
       "agent_id",
-      "stream_id"
+      "stream_id",
+      "mode"
      ],
      "title": "create_streamArguments",
      "type": "object"

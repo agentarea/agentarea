@@ -196,6 +196,9 @@ func (f firer) fire(ctx context.Context) (Firing, error) {
 			return Firing{}, ErrFiringTasksNotWired
 		}
 		d, ok, err := f.s.d.FiringTasks.Definition(ctx, f.ws, *t.TaskDefinitionID)
+		if Permanent(err) {
+			return f.failed(ctx, Firing{}, err, 0)
+		}
 		if err != nil {
 			return Firing{}, err
 		}
@@ -204,7 +207,7 @@ func (f firer) fire(ctx context.Context) (Firing, error) {
 			ex, err := f.record(ctx, ExecFailed, reason, "", 0)
 			return Firing{Outcome: OutcomeError, Reason: reason, Execution: ex}, err
 		}
-		def = &TaskDefinitionText{Description: d.Description, Parameters: d.Parameters}
+		def = &TaskDefinitionText{Description: d.Description, Parameters: d.Parameters, Acceptance: d.Acceptance, Steps: d.Steps}
 	}
 	if r.TaskID != "" {
 		if done, firing, err := f.retried(ctx, def); done || err != nil {
@@ -355,11 +358,18 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText, answers map[
 	if t.TaskDefinitionID != nil {
 		prov.TaskDefinitionID = *t.TaskDefinitionID
 	}
-	sub, err := f.s.d.Tasks.Submit(ctx, f.ws, runsapi.TaskRequest{
+	req := runsapi.TaskRequest{
 		TaskID: taskID, AgentID: t.AgentID, Description: in.message,
 		UserID: firstOf(r.FiredBy, r.Caller, t.CreatedBy), Parameters: params, Provenance: prov, Claim: r.Claim,
 		Attachments: files,
-	})
+	}
+	if def != nil && def.Acceptance != nil {
+		req.Acceptance = &runsapi.Acceptance{AgentID: def.Acceptance.AgentID, Repairs: def.Acceptance.Repairs}
+	}
+	if def != nil {
+		req.Steps = def.Steps
+	}
+	sub, err := f.s.d.Tasks.Submit(ctx, f.ws, req)
 	if err != nil {
 		return Firing{}, err
 	}
@@ -466,7 +476,7 @@ func (f firer) write(ctx context.Context, status, reason, taskID string, took ti
 		if !tracked {
 			return nil
 		}
-		disabled, err = f.s.track(ctx, sess, t, status, firstOf(r.Actor, t.CreatedBy), now)
+		disabled, err = f.s.track(ctx, sess, t, status, firstOf(r.Actor, t.CreatedBy), failure{reason: reason, taskID: taskID, firedBy: r.FiredBy}, now)
 		return err
 	})
 	if err != nil {
@@ -479,22 +489,37 @@ func (f firer) write(ctx context.Context, status, reason, taskID string, took ti
 }
 
 // track is _update_trigger_execution_tracking: stamp the run, count a failure, switch off at the threshold.
-func (s *Service) track(ctx context.Context, sess db.Session, t domain.Trigger, status, actor string, now time.Time) (*domain.Trigger, error) {
+func (s *Service) track(ctx context.Context, sess db.Session, t domain.Trigger, status, actor string, why failure, now time.Time) (*domain.Trigger, error) {
 	if err := (store.Router{}).StampExecuted(ctx, sess, t.ID, now); err != nil {
 		return nil, err
 	}
 	if status == ExecSuccess {
 		return nil, nil
 	}
-	return s.countFailure(ctx, sess, t.ID, actor, now)
+	return s.countFailure(ctx, sess, t.ID, actor, why, now)
 }
 
-// countFailure is _count_failure: one more consecutive failure; at the threshold the trigger is
-// switched off (its open batches closed, trigger.auto_disabled written) and returned.
-func (s *Service) countFailure(ctx context.Context, sess db.Session, triggerID, actor string, now time.Time) (*domain.Trigger, error) {
+// failure is why a firing or its task failed, the task when one started, and who ran it by hand.
+type failure struct{ reason, taskID, firedBy string }
+
+// countFailure is _count_failure: one more consecutive failure. The first of a run writes
+// trigger.failing; at the threshold the trigger is switched off (its open batches closed,
+// trigger.auto_disabled written) and returned.
+func (s *Service) countFailure(ctx context.Context, sess db.Session, triggerID, actor string, why failure, now time.Time) (*domain.Trigger, error) {
 	count, ok, err := store.Router{}.CountFailure(ctx, sess, triggerID, now)
-	if err != nil || !ok || !count.Active || count.Failures < count.Threshold {
+	if err != nil || !ok || !count.Active {
 		return nil, err
+	}
+	data := map[string]any{
+		"trigger_id": triggerID, "workspace_id": sess.Workspace().ID(), "consecutive_failures": count.Failures,
+		"error": why.reason, "task_id": why.taskID, "fired_by": why.firedBy,
+		"aggregate_id": triggerID, "aggregate_type": "trigger",
+	}
+	if count.Failures < count.Threshold {
+		if count.Failures > 1 {
+			return nil, nil
+		}
+		return nil, events.Publish(ctx, sess, actor, events.NewEnvelope(events.TriggerFailing, data))
 	}
 	s.log.WarnContext(ctx, "Disabling trigger after consecutive failures, its failure threshold",
 		"trigger_id", triggerID, "failures", count.Failures)
@@ -511,10 +536,8 @@ func (s *Service) countFailure(ctx context.Context, sess db.Session, triggerID, 
 			return nil, err
 		}
 	}
-	if err := events.Publish(ctx, sess, actor, events.NewEnvelope("trigger.auto_disabled", map[string]any{
-		"trigger_id": triggerID, "consecutive_failures": count.Failures, "disabled_at": naiveISO(now),
-		"reason": "consecutive_failures_threshold_exceeded", "aggregate_id": triggerID, "aggregate_type": "trigger",
-	})); err != nil {
+	data["disabled_at"], data["reason"] = naiveISO(now), "consecutive_failures_threshold_exceeded"
+	if err := events.Publish(ctx, sess, actor, events.NewEnvelope(events.TriggerAutoDisabled, data)); err != nil {
 		return nil, err
 	}
 	return &cur, nil

@@ -22,7 +22,7 @@ func TestRunnerSocketsNeedTheGatewaySecret(t *testing.T) {
 	if got := NewRunnerSurface(RunnerDeps{Tokens: &tokens{}}).hostMissing(); slices.Contains(got, "turn tokens (AGENTAREA_MCP_GATEWAY_SECRET)") {
 		t.Fatalf("a token issuer counts as missing: %v", got)
 	}
-	if got := NewRunnerSurface(RunnerDeps{}).Missing(); slices.Contains(got, "live turns") {
-		t.Fatalf("the upload route asks for what only the sockets need: %v", got)
+	if got := NewRunnerSurface(RunnerDeps{}).Missing(); slices.Contains(got, "temporal workers") || !slices.Contains(got, "live turns") {
+		t.Fatalf("the upload route needs live turns and nothing only the sockets need: %v", got)
 	}
 }

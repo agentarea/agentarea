@@ -71,6 +71,7 @@ import {
   TaskFileLinkContext,
   TaskFileOpenContext,
   TaskFileUrlContext,
+  TaskLinkOpenContext,
   TaskPublishedFileUrlContext,
 } from "@/lib/events/parts/TaskFileUrl";
 import { useTaskEvents } from "@/lib/events/useTaskEvents";
@@ -127,6 +128,9 @@ interface TaskConversationProps {
   /** Open a file of the task beside the conversation; without it a file link
    * goes to the task's Files tab. */
   onOpenFile?: (path: string) => void;
+  /** Open a web link in the task's browser; without it a link opens a tab of
+   * the reader's own. */
+  onOpenLink?: (url: string) => void;
   /** Stop on the send button while the agent works, for a host with no
    * header to hold the task's controls. */
   withControls?: boolean;
@@ -144,6 +148,7 @@ export function TaskConversation({
   onA2UIAction,
   onDecideApproval,
   onOpenFile,
+  onOpenLink,
   withControls = false,
   continuous = false,
 }: TaskConversationProps) {
@@ -487,46 +492,57 @@ export function TaskConversation({
             <TaskFileUrlContext.Provider value={taskFileUrl}>
               <TaskFileLinkContext.Provider value={taskFileLink}>
                 <TaskFileOpenContext.Provider value={onOpenFile ?? null}>
-                  <TaskPublishedFileUrlContext.Provider
-                    value={publishedFileUrl}
-                  >
-                    {activitySegments.map((segment, index) => {
-                      const run = segmentOwners[index];
-                      const linked =
-                        segment.kind === "answer" &&
-                        typeof segment.part.data.content === "string"
-                          ? linkedTaskFiles(segment.part.data.content)
-                          : null;
-                      // A file the message links to shows there already.
-                      const files =
-                        run && runEndIndexes.has(index)
-                          ? (filesByRun.get(run.id) ?? []).filter(
-                              (file) => !linked?.has(file.path)
-                            )
-                          : [];
-                      return (
-                        <Fragment
-                          key={
-                            segment.kind === "work"
-                              ? segment.run.id
-                              : segment.part.partId
-                          }
-                        >
-                          {segment.kind === "work" ? (
-                            <ActivityGroup
-                              run={segment.run}
-                              onFormSubmit={handleFormSubmit}
-                              isInteractionClosed={isInteractionClosed}
-                              onA2UIAction={dispatchA2UIAction}
-                              paused={streamStatus === "paused"}
-                            />
-                          ) : segment.kind === "answer" && run ? (
-                            // The answer's links open the files as its run left them.
-                            <TaskPublishedFileUrlContext.Provider
-                              value={(path) =>
-                                publishedFileUrl(path, run.endedAt)
-                              }
-                            >
+                  <TaskLinkOpenContext.Provider value={onOpenLink ?? null}>
+                    <TaskPublishedFileUrlContext.Provider
+                      value={publishedFileUrl}
+                    >
+                      {activitySegments.map((segment, index) => {
+                        const run = segmentOwners[index];
+                        const linked =
+                          segment.kind === "answer" &&
+                          typeof segment.part.data.content === "string"
+                            ? linkedTaskFiles(segment.part.data.content)
+                            : null;
+                        // A file the message links to shows there already.
+                        const files =
+                          run && runEndIndexes.has(index)
+                            ? (filesByRun.get(run.id) ?? []).filter(
+                                (file) => !linked?.has(file.path)
+                              )
+                            : [];
+                        return (
+                          <Fragment
+                            key={
+                              segment.kind === "work"
+                                ? segment.run.id
+                                : segment.part.partId
+                            }
+                          >
+                            {segment.kind === "work" ? (
+                              <ActivityGroup
+                                run={segment.run}
+                                onFormSubmit={handleFormSubmit}
+                                isInteractionClosed={isInteractionClosed}
+                                onA2UIAction={dispatchA2UIAction}
+                                paused={streamStatus === "paused"}
+                              />
+                            ) : segment.kind === "answer" && run ? (
+                              // The answer's links open the files as its run left them.
+                              <TaskPublishedFileUrlContext.Provider
+                                value={(path) =>
+                                  publishedFileUrl(path, run.endedAt)
+                                }
+                              >
+                                <PartRenderer
+                                  part={segment.part}
+                                  interactionClosed={isInteractionClosed(
+                                    segment.part
+                                  )}
+                                  onFormSubmit={handleFormSubmit}
+                                  onA2UIAction={dispatchA2UIAction}
+                                />
+                              </TaskPublishedFileUrlContext.Provider>
+                            ) : (
                               <PartRenderer
                                 part={segment.part}
                                 interactionClosed={isInteractionClosed(
@@ -534,38 +550,29 @@ export function TaskConversation({
                                 )}
                                 onFormSubmit={handleFormSubmit}
                                 onA2UIAction={dispatchA2UIAction}
+                                appFolded={
+                                  segment.kind === "app" && segment.folded
+                                }
                               />
-                            </TaskPublishedFileUrlContext.Provider>
-                          ) : (
-                            <PartRenderer
-                              part={segment.part}
-                              interactionClosed={isInteractionClosed(
-                                segment.part
-                              )}
-                              onFormSubmit={handleFormSubmit}
-                              onA2UIAction={dispatchA2UIAction}
-                              appFolded={
-                                segment.kind === "app" && segment.folded
-                              }
-                            />
-                          )}
-                          {files.length > 0 && (
-                            <ArtifactFileList
-                              className="px-2"
-                              label={tc("publishedFiles", {
-                                count: files.length,
-                              })}
-                              files={files.map((file) => ({
-                                path: file.path,
-                                href: apiProxyUrl(file.download_url),
-                                mimeType: file.content_type,
-                              }))}
-                            />
-                          )}
-                        </Fragment>
-                      );
-                    })}
-                  </TaskPublishedFileUrlContext.Provider>
+                            )}
+                            {files.length > 0 && (
+                              <ArtifactFileList
+                                className="px-2"
+                                label={tc("publishedFiles", {
+                                  count: files.length,
+                                })}
+                                files={files.map((file) => ({
+                                  path: file.path,
+                                  href: apiProxyUrl(file.download_url),
+                                  mimeType: file.content_type,
+                                }))}
+                              />
+                            )}
+                          </Fragment>
+                        );
+                      })}
+                    </TaskPublishedFileUrlContext.Provider>
+                  </TaskLinkOpenContext.Provider>
                 </TaskFileOpenContext.Provider>
               </TaskFileLinkContext.Provider>
             </TaskFileUrlContext.Provider>

@@ -85,7 +85,7 @@ func (r *Runtime) beforeCommit(ctx context.Context, q db.Querier, id uuid.UUID, 
 		return err
 	}
 	data := map[string]any{
-		"instance_id": change.InstanceID, "workspace_id": change.WorkspaceID, "generation": change.Generation,
+		"instance_id": row.ConnectionID.String(), "workspace_id": change.WorkspaceID, "generation": change.Generation,
 		"state": change.State, "transition": string(t), "reason": reason,
 	}
 	if lastError != "" {
@@ -106,6 +106,19 @@ func (r *Runtime) markStarting(ctx context.Context, id uuid.UUID) error {
 
 func (r *Runtime) markFailed(ctx context.Context, id uuid.UUID, cause error) error {
 	return r.setState(ctx, id, "failed", TransitionFailed, ReasonActivation, cause.Error())
+}
+
+// markStartFailed records a failed start and gives back the memory committed
+// for it once its machine says the workload is not there. One that may still
+// run keeps its memory; both stay bound, so the next start clears the machine.
+func (r *Runtime) markStartFailed(ctx context.Context, id uuid.UUID, inst *instance, cause error) error {
+	if err := r.markFailed(ctx, id, cause); err != nil || !onMachine(inst) {
+		return err
+	}
+	if _, err := r.backendOf(inst).Status(ctx, inst.ID); !errors.Is(err, workload.ErrNotFound) {
+		return nil
+	}
+	return r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error { return store.New(q).ReleaseMemory(ctx, id) })
 }
 
 func (r *Runtime) markReadyAndBeginRequest(ctx context.Context, id, requestID uuid.UUID) error {
@@ -175,6 +188,14 @@ func (r *Runtime) setState(ctx context.Context, id uuid.UUID, state string, t Tr
 	})
 }
 
+// copyIdle is the idle timeout of tasks' copies.
+func (r *Runtime) copyIdle() time.Duration {
+	if r.d.Config.IdleTimeout > 0 {
+		return r.d.Config.IdleTimeout
+	}
+	return copyIdleTimeout
+}
+
 func (r *Runtime) idleCandidates(ctx context.Context) ([]uuid.UUID, error) {
 	var ids []uuid.UUID
 	err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
@@ -182,8 +203,11 @@ func (r *Runtime) idleCandidates(ctx context.Context) ([]uuid.UUID, error) {
 		if err := s.DeleteExpiredLeases(ctx); err != nil {
 			return err
 		}
+		if err := s.DeleteOldDormantCopies(ctx, r.copyIdle().Seconds()); err != nil {
+			return err
+		}
 		var err error
-		ids, err = s.IdleCandidates(ctx, r.d.Config.IdleTimeout.Seconds())
+		ids, err = s.IdleCandidates(ctx, store.IdleCandidatesParams{IdleSeconds: r.d.Config.IdleTimeout.Seconds(), CopySeconds: r.copyIdle().Seconds()})
 		return err
 	})
 	return ids, err
@@ -204,7 +228,7 @@ func (r *Runtime) reapIfIdle(ctx context.Context, id uuid.UUID) (bool, error) {
 		var previous string
 		err := r.readQ(ctx, func(s *store.Queries) error {
 			var err error
-			if eligible, err = s.IdleEligible(ctx, store.IdleEligibleParams{InstanceID: id, IdleSeconds: r.d.Config.IdleTimeout.Seconds()}); err != nil || !eligible {
+			if eligible, err = s.IdleEligible(ctx, store.IdleEligibleParams{InstanceID: id, IdleSeconds: r.d.Config.IdleTimeout.Seconds(), CopySeconds: r.copyIdle().Seconds()}); err != nil || !eligible {
 				return err
 			}
 			previous, err = s.InstanceState(ctx, id)
@@ -230,7 +254,7 @@ func (r *Runtime) reapIfIdle(ctx context.Context, id uuid.UUID) (bool, error) {
 			return err
 		}
 		removed = true
-		return nil
+		return r.forgetCopy(ctx, inst)
 	})
 	return removed, err
 }
@@ -273,19 +297,25 @@ func (r *Runtime) retireForDeletion(ctx context.Context, instanceID string) erro
 		if active {
 			return gateway.ErrInstanceBusy
 		}
-		if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
-			if err := store.New(q).BeginRetirement(ctx, id); err != nil {
-				return err
-			}
-			return r.beforeCommit(ctx, q, id, TransitionRetiring, ReasonDeletion, "")
-		}); err != nil {
+		return r.retireNow(ctx, id, inst, ReasonDeletion)
+	})
+}
+
+// retireNow removes an instance's workload, under its lock, and leaves it
+// dormant.
+func (r *Runtime) retireNow(ctx context.Context, id uuid.UUID, inst *instance, reason string) error {
+	if err := r.d.DB.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+		if err := store.New(q).BeginRetirement(ctx, id); err != nil {
 			return err
 		}
-		if err := r.remove(ctx, inst); err != nil {
-			return errors.Join(err, r.setState(ctx, id, "failed", TransitionRetirementFailed, ReasonDeletion, err.Error()))
-		}
-		return r.setState(ctx, id, "dormant", TransitionRetired, ReasonDeletion, "")
-	})
+		return r.beforeCommit(ctx, q, id, TransitionRetiring, reason, "")
+	}); err != nil {
+		return err
+	}
+	if err := r.remove(ctx, inst); err != nil {
+		return errors.Join(err, r.setState(ctx, id, "failed", TransitionRetirementFailed, reason, err.Error()))
+	}
+	return r.setState(ctx, id, "dormant", TransitionRetired, reason, "")
 }
 
 func (r *Runtime) countByState(ctx context.Context) (map[string]int64, error) {

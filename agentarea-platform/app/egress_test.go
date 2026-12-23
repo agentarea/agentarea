@@ -20,12 +20,14 @@ import (
 func TestAWorkloadHookSeesTheExitTheInstanceLeavesThrough(t *testing.T) {
 	var seen ext.MCPWorkload
 	var rd runtime.Deps
-	applyWorkloadHooks(&rd, []ext.WorkloadHooks{{MCPWorkload: func(_ context.Context, _, _ string, w *ext.MCPWorkload) error {
+	if err := applyWorkloadHooks(&rd, []ext.WorkloadHooks{{MCPWorkload: func(_ context.Context, _, _ string, w *ext.MCPWorkload) error {
 		seen = *w
 		w.Environment = map[string]string{"HTTPS_PROXY": "http://mcp:t@proxy:3128"}
 		w.Labels = map[string]string{"agentarea.io/egress": "exit"}
 		return nil
-	}}})
+	}}}); err != nil {
+		t.Fatal(err)
+	}
 	spec := workload.Spec{EgressExit: "exit-1", EgressRequired: true, Environment: map[string]string{}}
 	if err := rd.SpecHook(context.Background(), "inst", "ws", &spec); err != nil {
 		t.Fatal(err)

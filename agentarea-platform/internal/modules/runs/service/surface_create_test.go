@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -14,9 +15,11 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
@@ -454,6 +457,129 @@ func TestStartDefinitionStoresProvenanceAndMergedParameters(t *testing.T) {
 	}
 	if _, err := s.StartDefinition(ctx, c, api.DefinitionRun{DefinitionID: defID, AgentID: uuid.NewString()}); err == nil {
 		t.Fatal("an unknown agent must refuse")
+	}
+}
+
+func TestStartDefinitionCarriesTheAcceptanceInMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	checker := uuid.NewString()
+	start := func(acceptance *api.Acceptance) wirejson.Object {
+		body, err := s.StartDefinition(ctx, c, api.DefinitionRun{
+			DefinitionID: uuid.NewString(), AgentID: p.AgentID, Description: "from def", CreatedVia: "api", Acceptance: acceptance,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := body.Get("id")
+		tk, ok, err := s.loadTask(ctx, c.Workspace, id.(string))
+		if err != nil || !ok {
+			t.Fatalf("load %v %v", ok, err)
+		}
+		return tk.Metadata
+	}
+	got, ok := start(&api.Acceptance{AgentID: checker, Repairs: 3}).Get(api.AcceptanceMetadataKey)
+	if !ok {
+		t.Fatal("the run carries no acceptance")
+	}
+	raw, err := wirejson.Marshal(got, wirejson.Dumps)
+	if err != nil || string(raw) != `{"agent_id": "`+checker+`", "repairs": 3}` {
+		t.Fatalf("acceptance = %s, %v", raw, err)
+	}
+	if _, ok := start(nil).Get(api.AcceptanceMetadataKey); ok {
+		t.Fatal("a definition without acceptance gave its run one")
+	}
+}
+
+func TestSubmitCarriesTheAcceptanceInMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	checker := uuid.NewString()
+	out, err := s.Submit(ctx, ws, api.TaskRequest{AgentID: p.AgentID, Description: "hi", UserID: p.UserID,
+		Metadata: map[string]any{"created_via": "trigger"}, Acceptance: &api.Acceptance{AgentID: checker, Repairs: 0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tk, ok, err := s.loadTask(ctx, ws, out.TaskID)
+	if err != nil || !ok {
+		t.Fatalf("load %v %v", ok, err)
+	}
+	got, _ := tk.Metadata.Get(api.AcceptanceMetadataKey)
+	raw, err := wirejson.Marshal(got, wirejson.Dumps)
+	if err != nil || string(raw) != `{"agent_id": "`+checker+`", "repairs": 0}` {
+		t.Fatalf("acceptance = %s, %v", raw, err)
+	}
+	if v, _ := tk.Metadata.Get("created_via"); v != "trigger" {
+		t.Fatalf("created_via %v", v)
+	}
+}
+
+func TestARunCarriesItsStepsInMetadata(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	steps := []api.TaskStep{{Key: "facts", Ask: "Find", AgentID: "a1", Parameters: map[string]any{"n": "1"}},
+		{Key: "text", Ask: "Write", After: []string{"facts"}, Acceptance: &api.Acceptance{AgentID: "a2", Repairs: 1}}}
+	body, err := s.StartDefinition(ctx, c, api.DefinitionRun{DefinitionID: uuid.NewString(), AgentID: p.AgentID, Description: "Join", CreatedVia: "api", Steps: steps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, _ := body.Get("id")
+	out, err := s.Submit(ctx, c.Workspace, api.TaskRequest{AgentID: p.AgentID, Description: "Join", UserID: p.UserID, Steps: steps})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{started.(string), out.TaskID} {
+		var stored store.StoredTask
+		if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) (err error) {
+			stored, err = store.Runs{}.TaskToLaunch(ctx, tx, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := api.StepsOf(stored.Metadata); err != nil || !reflect.DeepEqual(got, steps) {
+			t.Fatalf("steps = %+v, %v", got, err)
+		}
+	}
+}
+
+func TestATaskStartsWithStepsWithoutBeingSaved(t *testing.T) {
+	s, p, _, _, _, ctx := createSurface(t)
+	c, _ := authn.CallerFrom(ctx)
+	steps := []api.TaskStep{{Key: "facts", Name: "facts", Ask: "Find", AgentID: "a1"}}
+	raw := json.RawMessage(`[{"key":"facts"}]`)
+	refusal := error(nil)
+	s.d.Steps = func(_ context.Context, got authn.Caller, in json.RawMessage) ([]api.TaskStep, error) {
+		if got.UserID != c.UserID || string(in) != string(raw) {
+			t.Errorf("asked for %s by %s", in, got.UserID)
+		}
+		return steps, refusal
+	}
+	created, err := s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "Join", Steps: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	started, err := s.PlatformRuns().Start(ctx, c, api.RunStart{AgentID: p.AgentID, Description: "Join", Steps: raw})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{created.Task.ID, started.RunID} {
+		var stored store.StoredTask
+		if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) (err error) {
+			stored, err = store.Runs{}.TaskToLaunch(ctx, tx, id)
+			return err
+		}); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := api.StepsOf(stored.Metadata); err != nil || !reflect.DeepEqual(got, steps) {
+			t.Fatalf("steps = %+v, %v", got, err)
+		}
+	}
+	refusal = authz.ErrDenied
+	if _, err := s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "Join", Steps: raw}); !errors.Is(err, authz.ErrDenied) {
+		t.Fatalf("steps the caller may not run: %v", err)
+	}
+	if _, err := s.PlatformRuns().Start(ctx, c, api.RunStart{AgentID: p.AgentID, Description: "Join", Steps: raw}); err == nil || err.Error() != "Permission denied" {
+		t.Fatalf("steps the caller may not run: %v", err)
 	}
 }
 

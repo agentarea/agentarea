@@ -18,7 +18,12 @@ type Origin = { source: string } | { sourceUrl: string };
 
 export default function ImportWizard({
   initialSrc,
-}: { initialSrc?: string } = {}) {
+  runTask,
+}: {
+  initialSrc?: string;
+  /** A task of the linked bundle to start once it is installed. */
+  runTask?: string;
+} = {}) {
   const t = useTranslations("BundleInstall");
   const router = useWorkspaceRouter();
   const [text, setText] = useState("");
@@ -67,6 +72,7 @@ export default function ImportWizard({
           configuring
           onCancel={back}
           onLoaded={setPreview}
+          runTask={initialSrc ? runTask : undefined}
         />
       </div>
     );

@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	agentsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs"
@@ -17,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams"
 	streamsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/api"
+	streamsdomain "github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
 // runsProviders are the modules runs' surface reads. Models and Sandbox serve
@@ -43,6 +46,17 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 			Permissions: func(ctx context.Context, c authn.Caller, permission, resourceType, resourceID string) error {
 				return authz.NewPermissions(d.Graph, d.Log).Require(ctx, c, permission, resourceType, resourceID)
 			},
+			Steps: func(ctx context.Context, c authn.Caller, raw json.RawMessage) ([]runsapi.TaskStep, error) {
+				defs := p.Agents.TaskDefsToolset()
+				if defs == nil {
+					return nil, errors.New("a task with steps needs the agents module's full graph")
+				}
+				steps, err := defs.ResolveSteps(ctx, c, raw)
+				if err != nil {
+					return nil, err
+				}
+				return runSteps(steps)
+			},
 			WebhookURL: func(ctx context.Context, rawURL string) error {
 				_, err := d.Outbound.Guard().CheckURL(ctx, rawURL)
 				return err
@@ -54,6 +68,9 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 		sd.Enter = func(ctx context.Context, p authn.Principal, workspaceID string) (authn.Caller, error) {
 			return e.gate.EnterWorkspace(ctx, p, workspaceID)
 		}
+	}
+	if d.Blob != nil {
+		sd.Service.Blob = d.Blob.Artifacts()
 	}
 	if p.Models != nil {
 		sd.Service.Models = p.Models.Resolver()
@@ -120,6 +137,9 @@ func (f streamsFiringTasks) OpenRunFrom(ctx context.Context, ws scope.Workspace,
 
 func (f streamsFiringTasks) Definition(ctx context.Context, ws scope.Workspace, id string) (streamsapi.TaskDefinition, bool, error) {
 	d, ok, err := f.saved.TaskDefinition(ctx, ws, id)
+	if invalid, isInvalid := errors.AsType[*agentsservice.TaskDefInvalidError](err); isInvalid {
+		return streamsapi.TaskDefinition{}, false, streamsdomain.Invalid(invalid.Msg)
+	}
 	if err != nil || !ok {
 		return streamsapi.TaskDefinition{}, false, err
 	}
@@ -127,7 +147,14 @@ func (f streamsFiringTasks) Definition(ctx context.Context, ws scope.Workspace, 
 	if json.Unmarshal(d.Parameters, &params) != nil || params == nil {
 		params = map[string]any{}
 	}
-	return streamsapi.TaskDefinition{Description: d.Description, Parameters: params}, true, nil
+	out := streamsapi.TaskDefinition{Description: d.Description, Parameters: params}
+	if d.Acceptance != nil {
+		out.Acceptance = &streamsapi.TaskAcceptance{AgentID: d.Acceptance.AgentID, Repairs: d.Acceptance.Repairs}
+	}
+	if out.Steps, err = runSteps(d.Resolved); err != nil {
+		return streamsapi.TaskDefinition{}, false, err
+	}
+	return out, true, nil
 }
 
 func (f streamsFiringTasks) Origin(ctx context.Context, ws scope.Workspace, taskID string) (streamsapi.TaskOrigin, bool, error) {

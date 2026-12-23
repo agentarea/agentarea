@@ -22,7 +22,11 @@ RUN mkdir -p /opt/browser-home \
     && test -x /opt/browser-home/.cache/camoufox/camoufox-bin \
     && chown -R mcp /opt/browser-home
 
-COPY settings.json settings.noauth.json settings.direct.json run.sh ./
+COPY settings.json settings.noauth.json settings.direct.json run.sh start.mjs view.mjs guard.mjs ./
+
+# What the server keeps between runs (json_spec.state); a volume mounted here
+# takes this directory's owner.
+RUN mkdir /state && chown mcp /state
 
 USER mcp
 ENTRYPOINT ["/opt/stealth-browser/run.sh"]

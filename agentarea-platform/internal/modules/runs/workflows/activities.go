@@ -62,6 +62,7 @@ func (a *Activities) byName() map[string]any {
 		api.ActivityExecuteTool:              a.ExecuteTool,
 		api.ActivityGetRemoteTask:            a.GetRemoteTask,
 		api.ActivityCancelRemoteTask:         a.CancelRemoteTask,
+		api.ActivityReleaseTaskServers:       a.ReleaseTaskServers,
 	}
 }
 
@@ -260,7 +261,7 @@ func statusUpdate(s *TaskStatus) *domain.StatusUpdate {
 	u := &domain.StatusUpdate{
 		Status: s.Status, Response: s.Response, Artifacts: s.Artifacts, ValidationState: s.ValidationState,
 		ErrorMessage: s.ErrorMessage, FailureReason: s.FailureReason, Fault: s.Fault, TotalCost: cost(s.TotalCost),
-		OwnCost: cost(s.OwnCost), TokensUsed: s.TokensUsed, RunStartedAt: s.RunStartedAt,
+		OwnCost: cost(s.OwnCost), TokensUsed: s.TokensUsed, RunStartedAt: s.RunStartedAt, Steps: s.Steps,
 	}
 	if s.Resume != nil {
 		r := domain.ResumePoint(*s.Resume)
@@ -301,7 +302,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 	out, err := a.svc.CreateDelegationTask(ctx, principal(req.Principal), service.DelegationInput{
 		ParentTaskID: req.ParentTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
 		Message: req.Message, ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
-		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles,
+		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles, Acceptance: req.Acceptance, Step: req.Step,
 	})
 	return CreateDelegationTaskResult(out), err
 }
@@ -415,7 +416,7 @@ func (a *Activities) CallLLM(ctx context.Context, req LLMCallRequest) (LLMCallRe
 	return LLMCallResult{
 		Role: "assistant", Content: out.Content, Thinking: out.Thinking, ToolCalls: fromToolCalls(out.ToolCalls),
 		Cost: out.Cost, ProviderCostUSD: out.ProviderCostUSD, Currency: out.Currency, ManagedBy: out.ManagedBy,
-		Usage: usageOf(out.Usage, &billing), Interrupted: out.Interrupted, FinishReason: out.FinishReason,
+		Usage: usageOf(out.Usage, &billing), Interrupted: out.Interrupted, FinishReason: out.FinishReason, Quota: out.Quota,
 	}, nil
 }
 
@@ -490,6 +491,17 @@ func (a *Activities) GetRemoteTask(ctx context.Context, req RemoteTaskRequest) (
 	return ToolCallResult{
 		Success: o.Success, Result: o.Result, Error: o.Error, Source: o.Source, Images: fromImageRefs(res.Images), RemoteTask: o.RemoteTask,
 	}, nil
+}
+
+// ReleaseTaskServersRequest names a task that ended.
+type ReleaseTaskServersRequest struct {
+	Principal Principal `json:"principal"`
+	TaskID    string    `json:"task_id"`
+}
+
+// ReleaseTaskServers stops the MCP servers that ran for the task alone.
+func (a *Activities) ReleaseTaskServers(ctx context.Context, req ReleaseTaskServersRequest) error {
+	return a.svc.ReleaseTaskServers(ctx, principal(req.Principal), req.TaskID)
 }
 
 // CancelRemoteTask asks the remote delegate to stop the task a call started.

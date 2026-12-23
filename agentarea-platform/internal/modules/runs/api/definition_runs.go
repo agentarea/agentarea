@@ -13,6 +13,10 @@ type DefinitionRun struct {
 	Parameters                         map[string]any
 	// CreatedVia is "api" or "mcp".
 	CreatedVia string
+	// Acceptance is the check of the run's result; nil for none.
+	Acceptance *Acceptance
+	// Steps run before AgentID; nil for none.
+	Steps []TaskStep
 }
 
 // DefinitionRuns starts a run for a task definition (TaskService.start_run).

@@ -152,6 +152,37 @@ export const restoreAgent = async (agentId: string) => {
   return withStatus(result);
 };
 
+/** Every saved version of the agent, newest first. */
+export const listAgentVersions = async (agentId: string) => {
+  const result = await sdk.listAgentVersionsV1AgentsAgentIdVersionsGet({
+    client: serverClient,
+    path: { agent_id: agentId },
+  });
+  return withStatus(result);
+};
+
+export const getAgentVersion = async (agentId: string, number: number) => {
+  const result = await sdk.getAgentVersionV1AgentsAgentIdVersionsNumberGet({
+    client: serverClient,
+    path: { agent_id: agentId, number },
+  });
+  return withStatus(result);
+};
+
+export const restoreAgentVersion = async (
+  agentId: string,
+  number: number,
+  skipMissing: boolean
+) => {
+  const result =
+    await sdk.restoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost({
+      client: serverClient,
+      path: { agent_id: agentId, number },
+      query: { skip_missing: skipMissing },
+    });
+  return withStatus(result);
+};
+
 export const installAgent = async (agentId: string) => {
   const result = await sdk.installAgentV1AgentsAgentIdInstallPost({
     client: serverClient,
@@ -245,6 +276,15 @@ export const syncWorkspaceRegistry = async (registryId: string) => {
 // through getEgressExits (@/lib/egress-exits), which says so.
 export const listEgressExits = async () => {
   const result = await sdk.listEgressExitsV1EgressExitsGet({
+    client: serverClient,
+  });
+  return withStatus(result);
+};
+
+// A workspace's own machines (data planes): only its admins may list them, so
+// a member is answered 403.
+export const listDataplanes = async () => {
+  const result = await sdk.listDataplanesV1DataplanesGet({
     client: serverClient,
   });
   return withStatus(result);
@@ -2238,14 +2278,6 @@ export const setClientDataplane = async (
     client: serverClient,
     path: { client_id: clientId },
     body: { dataplane_id: dataplaneId },
-  });
-  return withStatus(result);
-};
-
-/** The workspace's machines; only its admins may list them. */
-export const listDataplanes = async () => {
-  const result = await sdk.listDataplanesV1DataplanesGet({
-    client: serverClient,
   });
   return withStatus(result);
 };

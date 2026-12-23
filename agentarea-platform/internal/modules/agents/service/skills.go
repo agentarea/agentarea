@@ -336,6 +336,8 @@ type skillNew struct {
 	name, sourceType    string
 	description, srcURL *string
 	files               domain.SkillFiles
+	// commit is the repository commit the files were read at, nil when unknown.
+	commit *string
 }
 
 // create is _create_with_package plus the owner grant and the skill.create audit.
@@ -358,7 +360,7 @@ func (k *Skills) create(ctx context.Context, c authn.Caller, n skillNew) (SkillV
 		if err != nil {
 			return err
 		}
-		if ok, err := k.setPackage(ctx, sess, c.UserID, id, s3, "create", nil, nil, false); err != nil || !ok {
+		if ok, err := k.setPackage(ctx, sess, c.UserID, id, s3, "create", n.commit, nil, false); err != nil || !ok {
 			if err == nil {
 				err = errors.New("failed to update skill package path")
 			}
@@ -466,7 +468,8 @@ func (k *Skills) CreateFromGitHub(ctx context.Context, c authn.Caller, githubURL
 	if err != nil {
 		return SkillView{}, err
 	}
-	return k.create(ctx, c, skillNew{name: n, description: d, sourceType: domain.SkillSourceGitHub, srcURL: &githubURL, files: files})
+	return k.create(ctx, c, skillNew{name: n, description: d, sourceType: domain.SkillSourceGitHub, srcURL: &githubURL, files: files,
+		commit: domain.SkillRepoCommit(repoZip)})
 }
 
 // writeOwnPackage is _write_own_package: files as a new package of the workspace's own, recorded as an edit.
@@ -564,6 +567,9 @@ func (k *Skills) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) error
 func (k *Skills) delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bool, error) {
 	var deleted bool
 	err := k.s.write(ctx, c.Workspace, func(sess db.Session) error {
+		if _, ok, err := skills().Lock(ctx, sess, id); err != nil || !ok {
+			return err
+		}
 		sk, ok, err := k.get(ctx, sess, id)
 		if err != nil || !ok {
 			return err
@@ -573,7 +579,14 @@ func (k *Skills) delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bool
 				k.warn(ctx, "Failed to delete S3 package for skill", "skill_id", id.String(), "error", err.Error())
 			}
 		}
+		agents, err := versions().AgentsWithSkill(ctx, sess, id)
+		if err != nil {
+			return err
+		}
 		if deleted, err = skills().Delete(ctx, sess, id); err != nil {
+			return err
+		}
+		if err := k.s.recordVersions(ctx, sess, agents, versionChange{origin: domain.VersionSkill, userID: c.UserID}); err != nil {
 			return err
 		}
 		k.s.Audit(ctx, sess, c, "skill.delete", "skill", id.String())

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -18,7 +19,19 @@ type fakeBundleTasks struct {
 	names map[string]string
 	// agents are the agent of each saved task the workspace had before the deploy.
 	agents map[string]string
-	n      int
+	// steps are the tasks each saved task has as steps.
+	steps map[string][]string
+	n     int
+}
+
+func (f *fakeBundleTasks) TasksWithStep(_ context.Context, _ authn.Caller, id string) ([]catalogapi.BundleTaskHolder, error) {
+	var out []catalogapi.BundleTaskHolder
+	for holder, steps := range f.steps {
+		if slices.Contains(steps, id) {
+			out = append(out, catalogapi.BundleTaskHolder{ID: holder, Name: f.names[holder]})
+		}
+	}
+	return out, nil
 }
 
 func (f *fakeBundleTasks) TaskNamed(_ context.Context, _ authn.Caller, name string) ([]catalogapi.BundleTaskRef, error) {
@@ -40,6 +53,16 @@ func (f *fakeBundleTasks) CreateTask(_ context.Context, _ authn.Caller, s catalo
 	id := fmt.Sprintf("task-%d", f.n)
 	f.names[id] = s.Name
 	f.log.add("create task %s %s for %s prompt=%q params=%v", id, s.Name, s.AgentID, s.Prompt, s.Parameters)
+	if s.Acceptance != nil {
+		f.log.add("task %s acceptance %s repairs=%d", id, s.Acceptance.AgentID, s.Acceptance.Repairs)
+	}
+	for _, st := range s.Steps {
+		if st.TaskID == "" {
+			f.log.add("task %s step %s asks %s prompt=%q params=%v check=%+v after %v", id, st.Key, st.AgentID, st.Prompt, st.Parameters, st.Acceptance, st.After)
+			continue
+		}
+		f.log.add("task %s step %s runs %s after %v", id, st.Key, st.TaskID, st.After)
+	}
 	return id, nil
 }
 func (f *fakeBundleTasks) UpdateTask(_ context.Context, _ authn.Caller, id string, s catalogapi.BundleTaskSpec) error {
@@ -325,5 +348,266 @@ func TestTaskScheduleInstallsAndSwitchesModeInPlace(t *testing.T) {
 	u := f.triggers.updates[len(f.triggers.updates)-1]
 	if !u.TaskDefinitionSet || u.TaskDefinitionID != nil || u.Text != "Write it yourself" || u.AgentID != "agent-1" {
 		t.Fatalf("update = %+v", u)
+	}
+}
+
+func TestTaskAcceptanceFromAFolder(t *testing.T) {
+	load := func(front string) (Bundle, error) {
+		b, _, err := LoadBundleFolder(StrPairs{
+			{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n"},
+			{"agents/writer.md", "---\nname: writer\nmodel: m\n---\nWrite."},
+			{"agents/checker.md", "---\nname: checker\nmodel: m\n---\nCheck."},
+			{"tasks/t.md", "---\nname: t\nagent: writer\n" + front + "---\nGo\n"},
+		})
+		return b, err
+	}
+	b, err := load("acceptance: {agent: checker, repairs: 3}\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := b.Tasks[0].Acceptance; got == nil || got.Agent != "checker" || got.Repairs != 3 {
+		t.Fatalf("acceptance = %+v", got)
+	}
+	if b, err = load("acceptance: {agent: checker}\n"); err != nil || b.Tasks[0].Acceptance.Repairs != 2 {
+		t.Fatalf("repairs default = %+v %v", b.Tasks[0].Acceptance, err)
+	}
+	if b, err = load(""); err != nil || b.Tasks[0].Acceptance != nil {
+		t.Fatalf("no acceptance = %+v %v", b.Tasks[0].Acceptance, err)
+	}
+	for _, front := range []string{"acceptance: {repairs: 1}\n", "acceptance: {agent: checker, repairs: 6}\n",
+		"acceptance: {agent: checker, repairs: -1}\n", "acceptance: {agent: checker, extra: 1}\n", "acceptance: checker\n"} {
+		if _, err := load(front); err == nil {
+			t.Errorf("%q was accepted", front)
+		}
+	}
+}
+
+func TestTaskAcceptanceNamesAnAgentOfTheBundle(t *testing.T) {
+	f := newDeployFixture(t)
+	bad := strings.Replace(tasksBundle, `prompt: "Write the weekly report",`, `prompt: "Write the weekly report", acceptance: {agent: ghost},`, 1)
+	p := analyzeWith(t, f, bad, nil)
+	found := false
+	for _, i := range p.Issues {
+		found = found || strings.Contains(i.Message, "task 'weekly-report' names unknown acceptance agent 'ghost'")
+	}
+	if !found {
+		t.Fatalf("issues = %+v", p.Issues)
+	}
+	good := strings.Replace(tasksBundle, `prompt: "Write the weekly report",`, `prompt: "Write the weekly report", acceptance: {agent: triage, repairs: 1},`, 1)
+	if p := analyzeWith(t, f, good, nil); len(p.Issues) != 0 {
+		t.Fatalf("issues = %+v", p.Issues)
+	}
+}
+
+func TestTaskAcceptanceIsWrittenOnInstall(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, strings.Replace(tasksBundle, `prompt: "Write the weekly report",`, `prompt: "Write the weekly report", acceptance: {agent: triage, repairs: 1},`, 1))
+	if _, _, err := f.install(t, &b, nil); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.log.calls {
+		if strings.HasPrefix(c, "task task-1 acceptance") {
+			got = append(got, c)
+		}
+	}
+	if want := []string{"task task-1 acceptance agent-2 repairs=1"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls = %q", f.log.calls)
+	}
+}
+
+const steppedBundle = `
+name: ops
+agents:
+  - {key: writer, name: Writer, model: us-model}
+tasks:
+  - {key: report, name: Report, agent: writer, prompt: Join, steps: [facts, {task: draft, key: text, after: [facts]}]}
+  - {key: facts, name: Facts, agent: writer, prompt: Find}
+  - {key: draft, name: Draft, agent: writer, prompt: Write}
+`
+
+func TestATaskWithStepsInstallsAfterTheTasksItRuns(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, steppedBundle)
+	if p := analyzeWith(t, f, steppedBundle, nil); len(p.Issues) != 0 {
+		t.Fatalf("issues = %+v", p.Issues)
+	}
+	_, res, err := f.install(t, &b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.log.calls {
+		if strings.HasPrefix(c, "create task") {
+			c = strings.Join(strings.Fields(c)[:4], " ")
+		}
+		if strings.Contains(c, "task") {
+			got = append(got, c)
+		}
+	}
+	want := []string{"create task task-1 Facts", "create task task-2 Draft", "create task task-3 Report",
+		"task task-3 step facts runs task-1 after []", "task task-3 step text runs task-2 after [facts]"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls = %q", got)
+	}
+	f.log.calls = nil
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{}}
+	if _, err := in.install(context.Background(), &b, wirejson.Object{}, &priorInstall{bundle: b, result: res}, nil); err != nil || len(f.log.calls) != 0 {
+		t.Fatalf("deploying the same bundle again: %q, %v", f.log.calls, err)
+	}
+}
+
+const ownStepsBundle = `
+name: ops
+setup: [{key: city, label: City}]
+agents:
+  - {key: lead, name: Lead, model: us-model}
+  - {key: scout, name: Scout, model: us-model}
+  - {key: judge, name: Judge, model: us-model}
+tasks:
+  - key: report
+    name: Report
+    agent: lead
+    prompt: Join
+    steps:
+      - {key: facts, agent: scout, prompt: "Find in ${setup.city}", parameters: {n: 1}, acceptance: {agent: judge, repairs: 1}}
+      - {key: text, agent: scout, prompt: Write, after: [facts]}
+`
+
+func TestATaskWithStepsOfItsOwnInstalls(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, ownStepsBundle)
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{}}
+	res, err := in.install(context.Background(), &b, wirejson.Object{{Key: "city", Value: "Oslo"}}, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, c := range f.log.calls {
+		if strings.HasPrefix(c, "task task-1 step") {
+			got = append(got, c)
+		}
+	}
+	want := []string{`task task-1 step facts asks agent-2 prompt="Find in Oslo" params=map[n:1] check=&{AgentID:agent-3 Repairs:1} after []`,
+		`task task-1 step text asks agent-2 prompt="Write" params=map[] check=<nil> after [facts]`}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("calls = %q", f.log.calls)
+	}
+
+	raw, err := wirejson.Marshal(b.Tasks[0].dump(), wirejson.Compact)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := wirejson.Unmarshal(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var c checker
+	again, ok := bundleTaskFrom(&c, stored, nil)
+	reread, err := wirejson.Marshal(again.dump(), wirejson.Compact)
+	if !ok || err != nil || string(reread) != string(raw) {
+		t.Fatalf("read back = %s, %v; stored %s", reread, err, raw)
+	}
+	renamed := (&priorInstall{bundle: b, result: res}).renamed(map[entityRef]string{{KindAgent, "ranger"}: "scout", {KindAgent, "critic"}: "judge"})
+	if s := renamed.bundle.Tasks[0].Steps[0]; s.Agent != "ranger" || s.Acceptance.Agent != "critic" || s.Prompt == "" || b.Tasks[0].Steps[0].Agent != "scout" {
+		t.Fatalf("renamed = %+v", s)
+	}
+}
+
+func TestStepsOfATasksOwnAreChecked(t *testing.T) {
+	f := newDeployFixture(t)
+	for old, bad := range map[string][2]string{
+		"agent: scout, prompt: Write": {"agent: ghost, prompt: Write", "task 'report' step 'text' references unknown agent 'ghost'"},
+		"{agent: judge, repairs: 1}":  {"{agent: ghost}", "task 'report' step 'facts' names unknown acceptance agent 'ghost'"},
+		"after: [facts]":              {"after: [ghost]", "step 'text' runs after 'ghost'"},
+	} {
+		if got := blockMessages(analyzeWith(t, f, strings.Replace(ownStepsBundle, old, bad[0], 1), nil)); len(got) != 1 || !strings.Contains(got[0], bad[1]) {
+			t.Errorf("%s: blocks = %q", bad[0], got)
+		}
+	}
+	for old, bad := range map[string]string{
+		"key: text, agent: scout":     "agent: scout",
+		"agent: scout, prompt: Write": "agent: scout",
+		"prompt: Write":               "prompt: Write, task: report",
+		"prompt: Write, after":        "prompt: ' ', after",
+	} {
+		if _, err := ParseBundle(strings.Replace(ownStepsBundle, old, bad, 1)); err == nil {
+			t.Errorf("%s was accepted", bad)
+		}
+	}
+}
+
+func TestTaskStepsPlanRefusesAGraphThatCannotRun(t *testing.T) {
+	f := newDeployFixture(t)
+	for steps, want := range map[string]string{
+		"[ghost]":  "task 'report' has unknown task 'ghost' as a step",
+		"[report]": "task 'report' has task 'report' as a step, which has steps of its own",
+		"[{task: facts, after: [draft]}, {task: draft, after: [facts]}]": "task 'report': steps wait for each other: facts -> draft -> facts",
+	} {
+		p := analyzeWith(t, f, strings.Replace(steppedBundle, "[facts, {task: draft, key: text, after: [facts]}]", steps, 1), nil)
+		if got := blockMessages(p); len(got) != 1 || !strings.Contains(got[0], want) {
+			t.Errorf("%s: blocks = %q", steps, got)
+		}
+	}
+	for _, steps := range []string{"facts", "[{key: a}]", "[{task: facts, when: x}]", "[{task: facts, after: draft}]"} {
+		if _, err := ParseBundle(strings.Replace(steppedBundle, "[facts, {task: draft, key: text, after: [facts]}]", steps, 1)); err == nil {
+			t.Errorf("steps: %s was accepted", steps)
+		}
+	}
+}
+
+func TestTaskStepsFromAFolder(t *testing.T) {
+	b, _, err := LoadBundleFolder(StrPairs{
+		{EntryFile, "schema_version: 2\nname: ops\nagents:\n  include: agents/*.md\ntasks:\n  include: tasks/*.md\n"},
+		{"agents/writer.md", "---\nname: writer\nmodel: m\n---\nWrite."},
+		{"tasks/facts.md", "---\nname: facts\nagent: writer\n---\nFind\n"},
+		{"tasks/report.md", "---\nname: report\nagent: writer\nsteps:\n  - facts\n  - task: facts\n    key: again\n    after: [facts]\n---\nJoin\n"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []BundleStep{{Key: "facts", Task: "facts"}, {Key: "again", Task: "facts", After: []string{"facts"}}}
+	if got := b.Tasks[1].Steps; !reflect.DeepEqual(got, want) {
+		t.Fatalf("steps = %+v", got)
+	}
+}
+
+// A task that becomes one with steps while the task that had it as a step moves on is written
+// after that one, whatever their order in the bundle.
+func TestATaskGetsStepsOnlyOnceTheTaskThatRanItLetItGo(t *testing.T) {
+	const v1 = `
+name: ops
+agents: [{key: w, name: W, model: us-model}]
+tasks:
+  - {key: a, name: A, agent: w, prompt: go}
+  - {key: b, name: B, agent: w, prompt: go}
+  - {key: report, name: Report, agent: w, prompt: go, steps: [a]}
+`
+	v2 := strings.NewReplacer("{key: a, name: A, agent: w, prompt: go}", "{key: a, name: A, agent: w, prompt: go, steps: [b]}", "steps: [a]", "steps: [b]").Replace(v1)
+	f := newDeployFixture(t)
+	b := mustParse(t, v1)
+	_, res, err := f.install(t, &b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := &priorInstall{bundle: b, result: res}
+	next := mustParse(t, v2)
+	f.log.calls = nil
+	in := &bundleInstaller{w: f.w, approved: map[entityRef]bool{{KindTask, "a"}: true, {KindTask, "report"}: true}}
+	if _, err := in.install(context.Background(), &next, wirejson.Object{}, prior, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.log.calls; len(got) != 2 || !strings.Contains(got[0], "Report") || !strings.Contains(got[1], " A ") {
+		t.Fatalf("calls = %q", got)
+	}
+
+	f.tasks.names["task-other"] = "Theirs"
+	f.tasks.steps = map[string][]string{"task-1": nil, "task-other": {"task-1"}}
+	p, err := (&bundleAnalyzer{existence: f.w, checks: f.w, prior: prior, shapes: fakeShapes{}, supplied: wirejson.Object{}}).analyze(context.Background(), &next)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := blockMessages(p); len(got) != 1 || !strings.Contains(got[0], "saved task 'Theirs', which is not in this bundle, has it as a step") {
+		t.Fatalf("blocks = %q", got)
 	}
 }

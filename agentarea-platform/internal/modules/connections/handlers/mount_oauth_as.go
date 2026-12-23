@@ -34,7 +34,7 @@ func mountOAuthAS(g group) {
 	}
 	h := g.errs.Handler
 	g.r.Method(http.MethodGet, "/.well-known/oauth-protected-resource", h(func(w http.ResponseWriter, r *http.Request) error {
-		return writeProtectedResource(w, r, svc, "mcp")
+		return writeProtectedResource(w, r, svc, "")
 	}))
 	g.r.Method(http.MethodGet, "/.well-known/oauth-protected-resource/*", h(func(w http.ResponseWriter, r *http.Request) error {
 		path := chi.URLParam(r, "*")
@@ -103,7 +103,7 @@ func mountOAuthAS(g group) {
 }
 
 func writeProtectedResource(w http.ResponseWriter, r *http.Request, svc *service.Service, path string) error {
-	doc, err := svc.ProtectedResource(r.Context(), path)
+	doc, err := svc.ProtectedResource(r.Context(), r.Host, path)
 	if err != nil {
 		return httpx.HTTPError(http.StatusBadGateway, "Authorization server unavailable").Wrap(err)
 	}

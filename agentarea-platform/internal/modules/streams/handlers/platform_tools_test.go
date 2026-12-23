@@ -18,6 +18,7 @@ import (
 
 type platformRig struct {
 	c       authn.Caller
+	agent   string
 	graph   *storetest.Graph
 	streams api.PlatformStreams
 	events  api.PlatformStreamEvents
@@ -29,9 +30,10 @@ func newPlatformRig(t *testing.T) platformRig {
 	pool := storetest.Pool(t)
 	ws := storetest.Workspace(t, pool)
 	graph := &storetest.Graph{AllowAll: true}
-	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{}})
+	agent := uuid.NewString()
+	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}}})
 	return platformRig{
-		c:     authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: ws},
+		c: authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: ws}, agent: agent,
 		graph: graph, streams: handlers.NewPlatformStreams(svc, nil), events: handlers.NewPlatformStreamEvents(svc),
 		trigs: handlers.NewPlatformTriggers(svc),
 	}
@@ -121,6 +123,37 @@ func TestPlatformTriggersAnswerMissingTriggers(t *testing.T) {
 	_, err = g.trigs.Create(ctx, g.c, api.TriggerCreate{Type: "cron", AgentID: uuid.NewString(), CronExpression: &expr, FailureThreshold: 5})
 	wantErr(t, err, "name: String should have at least 1 character")
 	sid := "not-a-stream"
-	_, err = g.trigs.Create(ctx, g.c, api.TriggerCreate{Type: "stream", Name: "n", AgentID: uuid.NewString(), StreamID: &sid, FailureThreshold: 5})
+	_, err = g.trigs.Create(ctx, g.c, api.TriggerCreate{Type: "stream", Name: "n", AgentID: uuid.NewString(), StreamID: &sid, Mode: "each", FailureThreshold: 5})
 	wantErr(t, err, "stream_id must be a UUID")
+}
+
+func TestPlatformStreamTriggerStatesItsMode(t *testing.T) {
+	g := newPlatformRig(t)
+	ctx := context.Background()
+	made, err := g.streams.Create(ctx, g.c, "rss", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := json.Marshal(made)
+	var st struct {
+		ID string `json:"id"`
+	}
+	_ = json.Unmarshal(raw, &st)
+	in := api.TriggerCreate{Type: "stream", Name: "digest", AgentID: g.agent, StreamID: &st.ID, FailureThreshold: 5,
+		TaskParameters: map[string]any{"text": "sum up the day"}, Batch: map[string]any{"window": "1d"}}
+	_, err = g.trigs.Create(ctx, g.c, in)
+	wantErr(t, err, `a stream trigger states how it fires: mode "each" runs once per event, mode "digest" once per batch window (set batch)`)
+	in.Mode = "each"
+	_, err = g.trigs.Create(ctx, g.c, in)
+	wantErr(t, err, `mode "each" runs once per event and takes no batch`)
+	in.Mode = "digest"
+	v, err := g.trigs.Create(ctx, g.c, in)
+	if err != nil || v.Mode == nil || *v.Mode != "digest" {
+		t.Fatalf("digest = %+v, %v", v, err)
+	}
+	in.Mode, in.Batch = "each", nil
+	v, err = g.trigs.Create(ctx, g.c, in)
+	if err != nil || v.Mode == nil || *v.Mode != "each" {
+		t.Fatalf("each = %+v, %v", v, err)
+	}
 }

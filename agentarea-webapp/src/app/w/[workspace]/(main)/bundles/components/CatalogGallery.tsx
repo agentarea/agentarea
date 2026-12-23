@@ -10,7 +10,7 @@ import React, {
   useState,
 } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { ArrowDownAZ, BadgeCheck, Blocks, Bot, ExternalLink, FileText, Globe, LayoutGrid, Plug, Puzzle, Search, Sparkles, Star, TrendingUp } from "lucide-react";
+import { ArrowDownAZ, BadgeCheck, Blocks, Bot, ExternalLink, FileText, Globe, LayoutGrid, ListChecks, Plug, Puzzle, Search, Sparkles, Star, TrendingUp } from "lucide-react";
 import { parseAsString, parseAsStringLiteral, useQueryState } from "nuqs";
 import { Streamdown } from "streamdown";
 import DisplayMenu from "@/components/DisplayMenu";
@@ -90,11 +90,14 @@ import {
   SORT_KEYS,
   str,
   strArr,
+  DEFAULT_EXPLORE_TAB,
+  EXPLORE_TABS,
   TYPE_KEYS,
   type CatalogEntry,
   type CatalogHosting,
   type CatalogProtocol,
   type CatalogType,
+  type ExploreTab,
   type RawSpec,
   type RegistryItem,
   type SortMode,
@@ -125,7 +128,8 @@ import { PriceChip, PricingBadge, usePriceLabel } from "./PricingBadge";
 type LucideIcon = React.ComponentType<{ className?: string }>;
 
 // Labels live in the CatalogPage messages (`types.<key>`).
-const TYPES: { key: CatalogType; icon: LucideIcon }[] = [
+const TYPES: { key: ExploreTab; icon: LucideIcon }[] = [
+  { key: "tasks", icon: ListChecks },
   { key: "bundles", icon: Blocks },
   { key: "agents", icon: Bot },
   { key: "skills", icon: Puzzle },
@@ -199,17 +203,21 @@ async function fetchPage(params: BrowseParams) {
 // pattern as the agents / connections pages — so it no longer sits inside the
 // scrollable, padded content area. Shares the `type` URL state with the gallery
 // below (same nuqs key), so selecting a tab drives both in lock-step.
-export function ExploreTypeTabs({ initialType }: { initialType: CatalogType }) {
+export function ExploreTypeTabs() {
   // shallow:false re-runs the explore Server Component. The transition is owned
   // by ExplorePendingProvider (shared with the gallery) so its `isPending`
   // drives the gallery's content skeleton for the whole round-trip.
   const pending = useExplorePending();
   const [type, setType] = useQueryState(
     "type",
-    parseAsStringLiteral(TYPE_KEYS).withDefault(initialType).withOptions({
-      shallow: false,
-      startTransition: pending?.startTypeTransition,
-    })
+    // The server's default tab: nuqs drops a value equal to the default, and
+    // the server must then pick the same tab the control shows.
+    parseAsStringLiteral(EXPLORE_TABS)
+      .withDefault(DEFAULT_EXPLORE_TAB)
+      .withOptions({
+        shallow: false,
+        startTransition: pending?.startTypeTransition,
+      })
   );
   const [, setCategory] = useQueryState(
     "category",
@@ -219,6 +227,7 @@ export function ExploreTypeTabs({ initialType }: { initialType: CatalogType }) {
   const [, setHosting] = useQueryState("hosting", parseAsString);
   const [, setPricing] = useQueryState("pricing", parseAsString);
   const [, setItemId] = useQueryState("item", parseAsString);
+  const [, setRun] = useQueryState("run", parseAsString);
   const t = useTranslations("CatalogPage.types");
 
   return (
@@ -244,6 +253,7 @@ export function ExploreTypeTabs({ initialType }: { initialType: CatalogType }) {
         void setHosting(null);
         void setPricing(null);
         void setItemId(null);
+        void setRun(null);
       }}
       variant="solid"
       layoutId="catalog-type-control"
@@ -256,12 +266,22 @@ export function ExploreTypeTabs({ initialType }: { initialType: CatalogType }) {
 // Hidden while a detail item is open (?item=), where there's nothing to switch.
 export function ExploreViewToggle({
   initialView = "grid",
+  serverRendered = false,
 }: {
   initialView?: ViewMode;
+  /** The list is drawn by the Server Component, so a switch round-trips it. */
+  serverRendered?: boolean;
 }) {
+  const pending = useExplorePending();
   const [view, setView] = useQueryState(
     "view",
-    parseAsStringLiteral(VIEW_KEYS).withDefault(initialView)
+    parseAsStringLiteral(VIEW_KEYS)
+      .withDefault(initialView)
+      .withOptions(
+        serverRendered
+          ? { shallow: false, startTransition: pending?.startFilterTransition }
+          : {}
+      )
   );
   const [itemId] = useQueryState("item", parseAsString);
   const t = useTranslations("Common");
@@ -1308,6 +1328,18 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
   // Bundles open an inline configure-then-install step rather than installing on
   // the first click (pick model, skip connections, tune policies, then commit).
   const [configuring, setConfiguring] = useState(false);
+  // A task from the tasks tab that needed setup (?run=<task key>): the bundle
+  // opens configuring, and the task starts once it is installed.
+  const [runParam] = useQueryState("run", parseAsString);
+  const runTask =
+    entry.type === "bundles" &&
+    runParam &&
+    Array.isArray(entry.spec.tasks) &&
+    entry.spec.tasks.some(
+      (t) => (t as { key?: unknown } | null)?.key === runParam
+    )
+      ? runParam
+      : undefined;
 
   const spec = entry.spec;
   const rawMeta = (spec.raw_spec as RawSpec | undefined)?.metadata as
@@ -1339,7 +1371,8 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
   useEffect(() => {
     // Reset only when the selected item changes.
     setState({ phase: "idle" });
-    setConfiguring(false);
+    setConfiguring(Boolean(runTask));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the task is read once per item
   }, [entry.id]);
 
   async function installAgent() {
@@ -1510,6 +1543,7 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
             source={JSON.stringify(spec)}
             configuring={configuring}
             onCancel={() => setConfiguring(false)}
+            runTask={runTask}
           />
         )}
         {entry.type === "agents" && <PreferredModels models={entry.meta} />}

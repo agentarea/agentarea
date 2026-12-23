@@ -105,7 +105,7 @@ func TestCreateRefusesAtTheContainerLimitCountingOnlyLiveWorkloads(t *testing.T)
 		return reply{}, false
 	})
 	b, _ := newTestBackend(t, cfg, r)
-	if _, err := b.Create(context.Background(), spec("i-1")); err == nil || !strings.Contains(err.Error(), "maximum container limit") {
+	if _, err := b.Create(context.Background(), spec("i-1")); !errors.As(err, new(*workload.NoRoomError)) {
 		t.Fatalf("Create() error = %v, want the limit", err)
 	}
 	states = "running\nexited\nexited\nstopped\n"
@@ -201,7 +201,7 @@ func TestStaleNamesakeIsRemoved(t *testing.T) {
 	if err := b.clearContainerName(context.Background(), "mcp-i-1", "i-1"); err != nil {
 		t.Fatal(err)
 	}
-	if !r.called("rm -f mcp-i-1") {
+	if !r.called("rm -f -v mcp-i-1") {
 		t.Fatalf("the corpse stayed:\n%s", r.joined())
 	}
 }

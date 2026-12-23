@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -13,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 )
 
@@ -43,17 +45,6 @@ func parseID(id string) (uuid.UUID, bool) {
 	return u, err == nil
 }
 
-func labels(raw []byte) (map[string]string, error) {
-	out := map[string]string{}
-	if len(raw) == 0 {
-		return out, nil
-	}
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return nil, fmt.Errorf("decode data plane labels: %w", err)
-	}
-	return out, nil
-}
-
 func names(raw []byte) ([]string, error) {
 	out := []string{}
 	if len(raw) == 0 {
@@ -70,26 +61,15 @@ func encodeNames(v []string) ([]byte, error) {
 	return json.Marshal(v)
 }
 
-func encode(m map[string]string) ([]byte, error) {
-	if m == nil {
-		m = map[string]string{}
-	}
-	return json.Marshal(m)
-}
-
-func token(id uuid.UUID, ws, name, prefix, by string, created, expires, revoked pgtype.Timestamptz, rawLabels []byte,
-	maxUses pgtype.Int4, uses int32) (domain.JoinToken, error) {
-	l, err := labels(rawLabels)
-	if err != nil {
-		return domain.JoinToken{}, err
-	}
+func token(id uuid.UUID, ws, name, prefix, by string, created, expires, revoked pgtype.Timestamptz,
+	maxUses pgtype.Int4, uses int32) domain.JoinToken {
 	t := domain.JoinToken{ID: id.String(), WorkspaceID: ws, Name: name, Prefix: prefix, CreatedBy: by,
-		CreatedAt: created.Time, ExpiresAt: fromTS(expires), RevokedAt: fromTS(revoked), Labels: l, Uses: int(uses)}
+		CreatedAt: created.Time, ExpiresAt: fromTS(expires), RevokedAt: fromTS(revoked), Uses: int(uses)}
 	if maxUses.Valid {
 		n := int(maxUses.Int32)
 		t.MaxUses = &n
 	}
-	return t, nil
+	return t
 }
 
 // InsertJoinToken stores t under the session's workspace, by its secret's hash.
@@ -98,17 +78,13 @@ func (Store) InsertJoinToken(ctx context.Context, s db.Session, t domain.JoinTok
 	if !ok {
 		return fmt.Errorf("join token id %q is not a uuid", t.ID)
 	}
-	raw, err := encode(t.Labels)
-	if err != nil {
-		return err
-	}
 	var maxUses pgtype.Int4
 	if t.MaxUses != nil {
 		maxUses = pgtype.Int4{Int32: int32(*t.MaxUses), Valid: true}
 	}
 	return New(s.Q()).InsertJoinToken(ctx, InsertJoinTokenParams{ID: id, WorkspaceID: wsID(s), Name: t.Name,
 		TokenHash: hash, TokenPrefix: t.Prefix, CreatedBy: t.CreatedBy, CreatedAt: ts(t.CreatedAt), ExpiresAt: optTS(t.ExpiresAt),
-		Labels: raw, MaxUses: maxUses})
+		MaxUses: maxUses})
 }
 
 // ListJoinTokens is the workspace's tokens, newest first, revoked ones too.
@@ -119,11 +95,7 @@ func (Store) ListJoinTokens(ctx context.Context, s db.Session) ([]domain.JoinTok
 	}
 	out := make([]domain.JoinToken, 0, len(rows))
 	for _, r := range rows {
-		t, err := token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.Labels, r.MaxUses, r.Uses)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, t)
+		out = append(out, token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.MaxUses, r.Uses))
 	}
 	return out, nil
 }
@@ -148,8 +120,7 @@ func (Store) JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (do
 	if err != nil {
 		return domain.JoinToken{}, false, err
 	}
-	t, err := token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.Labels, r.MaxUses, r.Uses)
-	return t, err == nil, err
+	return token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.MaxUses, r.Uses), true, nil
 }
 
 // UseJoinToken counts one machine against the token; false when it is
@@ -177,20 +148,6 @@ func (Store) LiveDataplanes(ctx context.Context, s db.Session, now time.Time) (i
 	return int(n), err
 }
 
-// SetLabels replaces a machine's placement labels; false when it has none by id or it is revoked.
-func (Store) SetLabels(ctx context.Context, s db.Session, id string, l map[string]string) (bool, error) {
-	u, ok := parseID(id)
-	if !ok {
-		return false, nil
-	}
-	raw, err := encode(l)
-	if err != nil {
-		return false, err
-	}
-	n, err := New(s.Q()).SetDataplaneLabels(ctx, SetDataplaneLabelsParams{Labels: raw, WorkspaceID: wsID(s), ID: u})
-	return n == 1, err
-}
-
 // InsertDataplane stores a joined machine under the session's workspace, by its key's hash.
 func (Store) InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error {
 	id, ok := parseID(d.ID)
@@ -201,28 +158,12 @@ func (Store) InsertDataplane(ctx context.Context, s db.Session, d domain.Datapla
 	if u, ok := parseID(d.JoinTokenID); ok {
 		join = uuid.NullUUID{UUID: u, Valid: true}
 	}
-	raw, err := encode(d.Labels)
-	if err != nil {
-		return err
-	}
-	reported, err := encode(d.ReportedLabels)
-	if err != nil {
-		return err
-	}
 	return New(s.Q()).InsertDataplane(ctx, InsertDataplaneParams{ID: id, WorkspaceID: wsID(s), JoinTokenID: join, Name: d.Name,
-		Labels: raw, ReportedLabels: reported, KeyHash: keyHash, KeyPrefix: keyPrefix, Version: d.Version, Backend: d.Backend, CreatedAt: ts(d.CreatedAt)})
+		KeyHash: keyHash, KeyPrefix: keyPrefix, Version: d.Version, Backend: d.Backend, CreatedAt: ts(d.CreatedAt)})
 }
 
-func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name string, rawLabels, rawReported []byte, version, backend string,
+func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name, version, backend string,
 	created, seen, revoked pgtype.Timestamptz, rawRoles, rawHarnesses []byte) (domain.Dataplane, error) {
-	l, err := labels(rawLabels)
-	if err != nil {
-		return domain.Dataplane{}, err
-	}
-	reported, err := labels(rawReported)
-	if err != nil {
-		return domain.Dataplane{}, err
-	}
 	roles, err := names(rawRoles)
 	if err != nil {
 		return domain.Dataplane{}, fmt.Errorf("decode data plane roles: %w", err)
@@ -231,12 +172,23 @@ func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name string, rawLabe
 	if err != nil {
 		return domain.Dataplane{}, fmt.Errorf("decode data plane harnesses: %w", err)
 	}
-	d := domain.Dataplane{ID: id.String(), WorkspaceID: ws, Name: name, Labels: l, ReportedLabels: reported, Version: version, Backend: backend,
+	d := domain.Dataplane{ID: id.String(), WorkspaceID: ws, Name: name, Version: version, Backend: backend,
 		Roles: roles, Harnesses: harnesses, CreatedAt: created.Time, LastSeenAt: fromTS(seen), RevokedAt: fromTS(revoked)}
 	if join.Valid {
 		d.JoinTokenID = join.UUID.String()
 	}
 	return d, nil
+}
+
+// withCapacity is d with the capacity its machine last reported, if any.
+func withCapacity(d domain.Dataplane, total, available, def pgtype.Int8, cpus pgtype.Int4, at pgtype.Timestamptz) domain.Dataplane {
+	if !total.Valid || !available.Valid || !def.Valid {
+		return d
+	}
+	d.Capacity = &api.Capacity{MemoryTotalBytes: total.Int64, MemoryAvailableBytes: available.Int64, DefaultMemoryBytes: def.Int64,
+		CPUs: int(cpus.Int32)}
+	d.CapacityAt = fromTS(at)
+	return d
 }
 
 // ListDataplanes is the workspace's machines not revoked, oldest first.
@@ -247,11 +199,11 @@ func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Datapla
 	}
 	out := make([]domain.Dataplane, 0, len(rows))
 	for _, r := range rows {
-		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, d)
+		out = append(out, withCapacity(d, r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt))
 	}
 	return out, nil
 }
@@ -269,8 +221,11 @@ func (Store) Dataplane(ctx context.Context, s db.Session, id string) (domain.Dat
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
-	return d, err == nil, err
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	if err != nil {
+		return domain.Dataplane{}, false, err
+	}
+	return withCapacity(d, r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt), true, nil
 }
 
 // LockedDataplane is Dataplane held against a concurrent revoke until the session's
@@ -287,8 +242,24 @@ func (Store) LockedDataplane(ctx context.Context, s db.Session, id string) (doma
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
-	return d, err == nil, err
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	if err != nil {
+		return domain.Dataplane{}, false, err
+	}
+	return withCapacity(d, r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt), true, nil
+}
+
+// Named are the ids of the workspace's machines, not revoked, called name, oldest first.
+func (Store) Named(ctx context.Context, s db.Session, name string) ([]string, error) {
+	ids, err := New(s.Q()).DataplanesNamed(ctx, DataplanesNamedParams{WorkspaceID: wsID(s), Name: name})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(ids))
+	for i, id := range ids {
+		out[i] = id.String()
+	}
+	return out, nil
 }
 
 // DataplaneByKeyHash finds a machine of any workspace by its key's hash: a
@@ -301,8 +272,11 @@ func (Store) DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) 
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Labels, r.ReportedLabels, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
-	return d, err == nil, err
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	if err != nil {
+		return domain.Dataplane{}, false, err
+	}
+	return withCapacity(d, r.MemoryTotalBytes, r.MemoryAvailableBytes, r.DefaultMemoryBytes, r.Cpus, r.CapacityAt), true, nil
 }
 
 // RevokeDataplane revokes one of the workspace's machines; false when it has none by id.
@@ -321,9 +295,10 @@ func (Store) Seen(ctx context.Context, s db.Session, id string, h domain.Hello, 
 	if !ok {
 		return false, nil
 	}
-	raw, err := encode(h.Labels)
-	if err != nil {
-		return false, err
+	p := SeenDataplaneParams{Name: h.Name, Version: h.Version, Backend: h.Backend, Now: ts(now), WorkspaceID: wsID(s), ID: u}
+	if c := h.Capacity; c != nil {
+		p.MemoryTotalBytes, p.MemoryAvailableBytes, p.DefaultMemoryBytes = int8Of(c.MemoryTotalBytes), int8Of(c.MemoryAvailableBytes), int8Of(c.DefaultMemoryBytes)
+		p.Cpus = pgtype.Int4{Int32: int32(min(c.CPUs, math.MaxInt32)), Valid: c.CPUs > 0}
 	}
 	roles, err := encodeNames(h.RolesOrMCP())
 	if err != nil {
@@ -333,45 +308,28 @@ func (Store) Seen(ctx context.Context, s db.Session, id string, h domain.Hello, 
 	if err != nil {
 		return false, err
 	}
-	n, err := New(s.Q()).SeenDataplane(ctx, SeenDataplaneParams{Name: h.Name, ReportedLabels: raw, Version: h.Version,
-		Backend: h.Backend, Roles: roles, Harnesses: harnesses, Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	p.Roles, p.Harnesses = roles, harnesses
+	n, err := New(s.Q()).SeenDataplane(ctx, p)
 	return n == 1, err
 }
 
-// Touch records that the machine's socket still lives; false when it is revoked or gone.
-func (Store) Touch(ctx context.Context, s db.Session, id string, now time.Time) (bool, error) {
+func int8Of(v int64) pgtype.Int8 { return pgtype.Int8{Int64: v, Valid: true} }
+
+// Touch records that the machine's socket still lives, and the capacity it
+// reports now unless c is nil; false when it is revoked or gone.
+func (Store) Touch(ctx context.Context, s db.Session, id string, c *api.Capacity, now time.Time) (bool, error) {
 	u, ok := parseID(id)
 	if !ok {
 		return false, nil
 	}
-	n, err := New(s.Q()).TouchDataplane(ctx, TouchDataplaneParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+	if c == nil {
+		n, err := New(s.Q()).TouchDataplane(ctx, TouchDataplaneParams{Now: ts(now), WorkspaceID: wsID(s), ID: u})
+		return n == 1, err
+	}
+	n, err := New(s.Q()).TouchDataplaneCapacity(ctx, TouchDataplaneCapacityParams{Now: ts(now), MemoryTotalBytes: int8Of(c.MemoryTotalBytes),
+		MemoryAvailableBytes: int8Of(c.MemoryAvailableBytes), DefaultMemoryBytes: int8Of(c.DefaultMemoryBytes),
+		Cpus: pgtype.Int4{Int32: int32(min(c.CPUs, math.MaxInt32)), Valid: c.CPUs > 0}, WorkspaceID: wsID(s), ID: u})
 	return n == 1, err
-}
-
-// Settings is where the workspace's workloads run; the default when it never chose.
-func (Store) Settings(ctx context.Context, s db.Session) (domain.Settings, error) {
-	r, err := New(s.Q()).GetSettings(ctx, wsID(s))
-	if errors.Is(err, pgx.ErrNoRows) {
-		return domain.DefaultSettings(), nil
-	}
-	if err != nil {
-		return domain.Settings{}, err
-	}
-	sel, err := labels(r.Selector)
-	if err != nil {
-		return domain.Settings{}, err
-	}
-	return domain.Settings{Execution: r.Execution, Selector: sel}, nil
-}
-
-// PutSettings records where the workspace's workloads run.
-func (Store) PutSettings(ctx context.Context, s db.Session, st domain.Settings, by string, now time.Time) error {
-	raw, err := encode(st.Selector)
-	if err != nil {
-		return err
-	}
-	return New(s.Q()).PutSettings(ctx, PutSettingsParams{WorkspaceID: wsID(s), Execution: st.Execution, Selector: raw,
-		UpdatedBy: by, UpdatedAt: ts(now)})
 }
 
 func credential(r DataplaneRegistryCredential) domain.RegistryCredential {

@@ -2,7 +2,7 @@
 
 // Package dataplanes pins a workspace's own machines (ADR-0075): join tokens,
 // the join that trades one for a machine key, the machines list and revoke,
-// and where the workspace runs its MCP servers.
+// and the MCP connection that names the machine it runs on (ADR-0077).
 package dataplanes
 
 import (
@@ -48,11 +48,8 @@ func TestADeploymentWithoutDataPlanesAdmitsNoMachine(t *testing.T) {
 	}
 	off := h.Problem(http.StatusConflict, "http_error", "data planes are not enabled on this deployment")
 	w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Match(off)
-	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "dataplanes"}).Match(off)
-	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "platform"}).Expect(http.StatusOK)
-	if got := w.Owner.Get(t, w.Path("/dataplanes/execution")).Expect(http.StatusOK).Object(); got["execution"] != "platform" {
-		t.Fatalf("execution %v", got)
-	}
+	dockerConnection(t, w.Owner, w, "browser", "00000000-0000-0000-0000-000000000001").Expect(http.StatusUnprocessableEntity)
+	dockerConnection(t, w.Owner, w, "pool", "machines").Expect(http.StatusUnprocessableEntity)
 	if left := w.Owner.Get(t, w.Path("/dataplanes/join-tokens")).Expect(http.StatusOK).Array(); len(left) != 0 {
 		t.Fatalf("tokens %v", left)
 	}
@@ -63,7 +60,27 @@ func TestADeploymentWithoutDataPlanesAdmitsNoMachine(t *testing.T) {
 func join(t *testing.T, w *h.Workspace, token, name string) *h.Response {
 	t.Helper()
 	return w.Anonymous.Post(t, "/v1/dataplanes/join", map[string]any{
-		"token": token, "name": name, "labels": map[string]string{"zone": "office"}, "version": "suite", "backend": "docker",
+		"token": token, "name": name, "version": "suite", "backend": "docker",
+	})
+}
+
+// dockerConnection creates an image server and its connection, on machine
+// when it is not empty.
+// dockerConnection creates a docker connection on machine; "machines" runs
+// it on any of the workspace's machines, "" on the platform.
+func dockerConnection(t *testing.T, c *h.Client, w *h.Workspace, name, machine string) *h.Response {
+	t.Helper()
+	inst := map[string]any{"name": name}
+	switch machine {
+	case "":
+	case "machines":
+		inst["run_on"] = "machines"
+	default:
+		inst["dataplane_id"] = machine
+	}
+	return c.Post(t, w.Path("/connections/mcp/with-spec"), map[string]any{
+		"server":   map[string]any{"name": name + " server", "description": "suite server", "docker_image_url": "ghcr.io/acme/browser:1"},
+		"instance": inst,
 	})
 }
 
@@ -121,25 +138,53 @@ func TestOnlyWorkspaceAdminsManageMachines(t *testing.T) {
 	for _, c := range []*h.Client{w.Member, w.Outsider} {
 		c.Get(t, w.Path("/dataplanes/join-tokens")).Expect(http.StatusForbidden, http.StatusNotFound)
 		c.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "x"}).Expect(http.StatusForbidden, http.StatusNotFound)
-		c.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "dataplanes"}).Expect(http.StatusForbidden, http.StatusNotFound)
 	}
 	w.Member.Get(t, w.Path("/dataplanes")).Expect(http.StatusForbidden)
 }
 
-func TestTheWorkspaceChoosesWhereItsMCPServersRun(t *testing.T) {
+func TestAConnectionRunsOnAMachineOnlyItsAdminsName(t *testing.T) {
 	w := h.NewWorkspace(t)
 	withDataplanes(t, w)
-	got := w.Owner.Get(t, w.Path("/dataplanes/execution")).Expect(http.StatusOK).Object()
-	if got["execution"] != "platform" {
-		t.Fatalf("default %v", got)
+	token := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "office"}).Expect(http.StatusCreated).Object()["token"].(string)
+	machine := join(t, w, token, "box").Expect(http.StatusCreated).Object()["id"].(string)
+
+	created := dockerConnection(t, w.Owner, w, "browser", machine).Expect(http.StatusCreated).Object()
+	mcp := created["mcp"].(map[string]any)
+	if mcp["dataplane_id"] != machine || mcp["run_on"] != "machine" {
+		t.Fatalf("created %v", mcp)
 	}
-	put := w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{
-		"execution": "dataplanes", "selector": map[string]string{"zone": "office"},
-	}).Expect(http.StatusOK).Object()
-	if put["execution"] != "dataplanes" || put["selector"].(map[string]any)["zone"] != "office" {
-		t.Fatalf("put %v", put)
+	plain := dockerConnection(t, w.Owner, w, "plain", "").Expect(http.StatusCreated).Object()
+	if plain["mcp"].(map[string]any)["dataplane_id"] != nil || plain["mcp"].(map[string]any)["run_on"] != "platform" {
+		t.Fatalf("a connection naming no machine runs on one: %v", plain["mcp"])
 	}
-	w.Owner.Put(t, w.Path("/dataplanes/execution"), map[string]any{"execution": "elsewhere"}).Expect(http.StatusBadRequest, http.StatusUnprocessableEntity)
+	dockerConnection(t, w.Member, w, "theirs", machine).Expect(http.StatusUnprocessableEntity)
+	dockerConnection(t, w.Owner, w, "nowhere", "00000000-0000-0000-0000-000000000001").Expect(http.StatusUnprocessableEntity)
+
+	path := w.Path("/connections/" + created["id"].(string))
+	cleared := w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"dataplane_id": nil}}).Expect(http.StatusOK).Object()
+	if cleared["mcp"].(map[string]any)["dataplane_id"] != nil {
+		t.Fatalf("cleared %v", cleared["mcp"])
+	}
+	again := w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"dataplane_id": machine}}).Expect(http.StatusOK).Object()
+	if again["mcp"].(map[string]any)["dataplane_id"] != machine {
+		t.Fatalf("set again %v", again["mcp"])
+	}
+	anywhere := w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"run_on": "machines"}}).Expect(http.StatusOK).Object()
+	if m := anywhere["mcp"].(map[string]any); m["run_on"] != "machines" || m["dataplane_id"] != nil {
+		t.Fatalf("any machine %v", m)
+	}
+	w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"run_on": "machines", "dataplane_id": machine}}).Expect(http.StatusUnprocessableEntity)
+	w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"run_on": "cloud"}}).Expect(http.StatusUnprocessableEntity)
+}
+
+func TestAConnectionRunsOnAnyMachineOnlyWhenItsCallerManagesThem(t *testing.T) {
+	w := h.NewWorkspace(t)
+	withDataplanes(t, w)
+	created := dockerConnection(t, w.Owner, w, "pool", "machines").Expect(http.StatusCreated).Object()
+	if m := created["mcp"].(map[string]any); m["run_on"] != "machines" || m["dataplane_id"] != nil {
+		t.Fatalf("created %v", m)
+	}
+	dockerConnection(t, w.Member, w, "theirs", "machines").Expect(http.StatusForbidden)
 }
 
 func TestARegistryCredentialNamesASecretAndNeverShowsIt(t *testing.T) {
@@ -183,29 +228,19 @@ func TestOnlyWorkspaceAdminsManageRegistryCredentials(t *testing.T) {
 	w.Member.Delete(t, w.Path("/dataplanes/registry-credentials/"+created["id"].(string))).Expect(http.StatusForbidden)
 }
 
-func TestAMachineCarriesItsTokensLabelsAndOnlyAdminsChangeThem(t *testing.T) {
+func TestAJoinTokenAdmitsAsManyMachinesAsItsUses(t *testing.T) {
 	w := h.NewWorkspace(t)
 	withDataplanes(t, w)
-	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{
-		"name": "dev boxes", "labels": map[string]string{"env": "dev"}, "max_uses": 1,
-	}).Expect(http.StatusCreated).Object()
-	if created["labels"].(map[string]any)["env"] != "dev" || fmt.Sprint(created["max_uses"]) != "1" {
+	created := w.Owner.Post(t, w.Path("/dataplanes/join-tokens"), map[string]any{"name": "dev boxes", "max_uses": 1}).
+		Expect(http.StatusCreated).Object()
+	if fmt.Sprint(created["max_uses"]) != "1" || created["labels"] != nil {
 		t.Fatalf("created %v", created)
 	}
-	joined := join(t, w, created["token"].(string), "box-1").Expect(http.StatusCreated).Object()
+	join(t, w, created["token"].(string), "box-1").Expect(http.StatusCreated)
 	join(t, w, created["token"].(string), "box-2").Expect(http.StatusUnauthorized)
-
 	machines := w.Owner.Get(t, w.Path("/dataplanes")).Expect(http.StatusOK).Array()
-	m := machines[0].(map[string]any)
-	if m["labels"].(map[string]any)["env"] != "dev" || m["labels"].(map[string]any)["zone"] != nil ||
-		m["reported_labels"].(map[string]any)["zone"] != "office" {
-		t.Fatalf("a machine's own labels became its placement labels: %v", m)
-	}
-	path := w.Path("/dataplanes/" + joined["id"].(string) + "/labels")
-	w.Member.Put(t, path, map[string]any{"labels": map[string]string{"env": "prod"}}).Expect(http.StatusNotFound, http.StatusForbidden)
-	set := w.Owner.Put(t, path, map[string]any{"labels": map[string]string{"env": "prod"}}).Expect(http.StatusOK).Object()
-	if set["labels"].(map[string]any)["env"] != "prod" {
-		t.Fatalf("set %v", set)
+	if m := machines[0].(map[string]any); len(machines) != 1 || m["labels"] != nil || m["reported_labels"] != nil {
+		t.Fatalf("machines %v", machines)
 	}
 }
 

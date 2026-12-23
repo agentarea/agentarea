@@ -50,12 +50,13 @@ type Deps struct {
 	Backend workload.Backend
 	// Remote is set when Backend is the data plane.
 	Remote Remote
-	// Machines are the workspaces' own machines; nil runs every workload on Backend.
+	// Machines are the workspaces' own machines; nil on a deployment without
+	// data planes, which refuses a connection that names a machine.
 	Machines *Machines
-	// Stranded, on a deployment without data planes (Machines nil), is
-	// whether a workspace chose its own machines; its workloads are refused.
-	Stranded func(ctx context.Context, workspaceID string) (bool, error)
 	Storage  StorageIssuer
+	// State keeps the files of servers whose spec declares a state path; nil
+	// in an edition that keeps none.
+	State StateStore
 	// Validator is nil on backends without a dry run.
 	Validator Validator
 	// Packages builds the package importer over the runtime; nil leaves
@@ -144,8 +145,8 @@ func (r *Runtime) ServedGateway() (*gateway.Gateway, error) {
 }
 
 // Load resolves an instance for the gateway.
-func (r *Runtime) Load(ctx context.Context, instanceID string) (gateway.Target, error) {
-	l, err := r.load(ctx, instanceID)
+func (r *Runtime) Load(ctx context.Context, instanceID, taskID string) (gateway.Target, error) {
+	l, err := r.loadFor(ctx, instanceID, taskID)
 	if err != nil {
 		return gateway.Target{}, err
 	}
@@ -174,6 +175,9 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	if err != nil {
 		return gateway.Admission{}, fmt.Errorf("request id: %w", err)
 	}
+	if err := r.ensureCopy(ctx, t); err != nil {
+		return gateway.Admission{}, err
+	}
 	inst, err := r.loadContainer(ctx, t.InstanceID)
 	if err != nil {
 		return gateway.Admission{}, err
@@ -183,58 +187,63 @@ func (r *Runtime) Admit(ctx context.Context, t gateway.Target, requestID string,
 	var upstream string
 	err = r.withInstanceLock(startCtx, t.InstanceID, func(ctx context.Context) error {
 		defer func(began time.Time) { report.Total = time.Since(began) }(time.Now())
+		if err := r.ensureCopy(ctx, t); err != nil {
+			return err
+		}
+		var kept bool
 		var err error
-		for avoid := ""; ; {
-			if err := r.place(ctx, inst, avoid); err != nil {
+		for {
+			if err := r.place(ctx, inst); err != nil {
 				report.Fail(gateway.StepAdmission)
 				return err
 			}
 			// A workload that runs on its machine stays bound to it.
-			kept := onMachine(inst) && live(inst.State)
+			kept = onMachine(inst) && live(inst.State)
 			if err := r.markStarting(ctx, id); err != nil {
 				return err
 			}
 			upstream, err = r.ensureReady(ctx, inst, report)
-			if err == nil || !onMachine(inst) || !errors.Is(err, dataplanesapi.ErrUnavailable) {
+			if err == nil || !inst.anyMachine || !onMachine(inst) || !noCapacity(err) {
 				break
 			}
-			// A machine whose socket's holder cannot be reached is not
-			// connected, though its lease has yet to expire: it reconnects to
-			// another process, so its workload waits for it; a new one starts
-			// on another machine.
-			if kept {
-				r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; it stays bound while the machine reconnects",
-					"instance_id", inst.ID, "dataplane_id", inst.DataplaneID, "error", err.Error())
-				err = &NoDataplaneError{WorkspaceID: inst.WorkspaceID, Reconnecting: true}
-				break
-			}
-			if avoid != "" {
-				break
-			}
-			avoid = inst.DataplaneID
-			r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; placing it on another", "instance_id", inst.ID,
-				"dataplane_id", avoid, "error", err.Error())
-			if err := r.release(ctx, inst.ID); err != nil {
+			r.d.Log.InfoContext(ctx, "a data plane runs as many MCP workloads as it may; trying another", "instance_id", inst.ID,
+				"dataplane_id", inst.DataplaneID)
+			inst.full = append(inst.full, inst.DataplaneID)
+			if err := r.setState(ctx, id, "dormant", TransitionRetired, ReasonMachineFull, ""); err != nil {
 				return err
 			}
 		}
-		var reconnecting *NoDataplaneError
-		if errors.As(err, &reconnecting) && reconnecting.Reconnecting {
-			return err
+		if err != nil && onMachine(inst) && errors.Is(err, dataplanesapi.ErrUnavailable) {
+			// A machine whose socket's holder cannot be reached is not
+			// connected, though its lease has yet to expire: it reconnects to
+			// another process, so its workload waits for it. One just placed
+			// there is released, and the next call places it there again.
+			machine := inst.DataplaneID
+			if kept {
+				r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; it stays bound while the machine reconnects",
+					"instance_id", inst.ID, "dataplane_id", machine, "error", err.Error())
+				return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, MachineID: machine, Reconnecting: true}
+			}
+			r.d.Log.WarnContext(ctx, "an MCP workload's data plane cannot be reached; released until it can", "instance_id", inst.ID,
+				"dataplane_id", machine, "error", err.Error())
+			if err := r.release(ctx, inst.ID); err != nil {
+				return err
+			}
+			return &NoDataplaneError{WorkspaceID: inst.WorkspaceID, MachineID: machine, NotConnected: true}
 		}
 		if err != nil {
 			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
 			defer cancel()
-			if markErr := r.markFailed(fctx, id, err); markErr != nil {
+			if markErr := r.markStartFailed(fctx, id, inst, err); markErr != nil {
 				r.d.Log.Error("could not record MCP start failure", "instance_id", t.InstanceID, "error", markErr)
 			}
 			return err
 		}
 		if err := r.markReadyAndBeginRequest(ctx, id, rid); err != nil {
 			report.Fail(gateway.StepAdmission)
-			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), failureMarkTimeout)
+			fctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 			defer cancel()
-			return errors.Join(err, r.remove(fctx, inst), r.markFailed(fctx, id, err))
+			return errors.Join(err, r.remove(fctx, inst), r.markStartFailed(fctx, id, inst, err))
 		}
 		return nil
 	})
@@ -270,7 +279,10 @@ func (r *Runtime) URLHeaders(ctx context.Context, t gateway.Target) (map[string]
 // Retire stops the instance's workload (DELETE /mcp/{id}). service callers
 // get a *service.RuntimeRetirementError when the desired state is unchanged.
 func (r *Runtime) Retire(ctx context.Context, instanceID string) error {
-	err := r.retireForDeletion(ctx, instanceID)
+	err := r.retireCopies(ctx, instanceID, ReasonDeletion)
+	if err == nil {
+		err = r.retireForDeletion(ctx, instanceID)
+	}
 	switch {
 	case err == nil:
 		return nil
@@ -418,13 +430,13 @@ func (r *Runtime) Reservation(ctx context.Context) (workload.Reservation, error)
 	return r.d.Backend.Reservation(ctx)
 }
 
-// Run reaps idle workloads every sweep interval until ctx ends; an idle
-// timeout of zero disables reaping.
+// copyIdleTimeout is when a task's copy stops on a deployment that keeps
+// connections' own servers running: its task may have ended without a word.
+const copyIdleTimeout = 30 * time.Minute
+
+// Run reaps idle workloads and deletes expired files every sweep interval
+// until ctx ends; with an idle timeout of zero only tasks' copies are reaped.
 func (r *Runtime) Run(ctx context.Context) error {
-	if r.d.Config.IdleTimeout == 0 {
-		<-ctx.Done()
-		return nil
-	}
 	t := time.NewTicker(r.d.Config.SweepInterval)
 	defer t.Stop()
 	for {
@@ -434,6 +446,9 @@ func (r *Runtime) Run(ctx context.Context) error {
 		case <-t.C:
 			if _, err := r.Reap(ctx); err != nil && ctx.Err() == nil {
 				r.d.Log.Error("MCP idle sweep failed", "error", err)
+			}
+			if err := r.EraseExpiredFiles(ctx); err != nil && ctx.Err() == nil {
+				r.d.Log.Error("expired MCP server files were not deleted; the next sweep tries again", "error", err)
 			}
 		}
 	}

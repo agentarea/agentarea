@@ -1003,6 +1003,58 @@
       "versions": "Versions",
       "soon": "soon"
     },
+    "versionsPage": {
+      "title": "Version {number}",
+      "list": "Agent versions",
+      "current": "current",
+      "created": "Agent created",
+      "historyStart": "Start of history",
+      "skillChanged": "A skill changed",
+      "restored": "Back to version {number}",
+      "fields": {
+        "instruction": "Instruction",
+        "model": "Model",
+        "reasoning": "Reasoning",
+        "tools": "Tools",
+        "approvals": "Approvals",
+        "skills": "Skills",
+        "behaviour": "Behaviour"
+      },
+      "kinds": {
+        "model": "Model",
+        "client": "Client",
+        "connection": "Connection",
+        "agent": "Agent",
+        "skill": "Skill",
+        "reasoning": "Reasoning"
+      },
+      "behaviours": {
+        "planning": "Makes a plan",
+        "a2ui": "Answers with an interface",
+        "answerCheck": "Checks the answer before sending",
+        "stateless": "Standard agent",
+        "stateful": "Remembers past tasks"
+      },
+      "unnamed": "{kind} {id}",
+      "againstPrevious": "What changed",
+      "againstCurrent": "Compared to current",
+      "sameLines": "{count, plural, one {# unchanged line} other {# unchanged lines}}",
+      "marks": {
+        "added": "Added:",
+        "removed": "Removed:",
+        "changed": "Changed:"
+      },
+      "noDifference": "No differences.",
+      "firstVersion": "This is the first version, there is nothing to compare it with.",
+      "sameAsCurrent": "This is the current version.",
+      "empty": "No versions yet",
+      "emptyHint": "The first one appears when the agent is saved.",
+      "restore": "Restore this version",
+      "restoreTitle": "Restore version {number}?",
+      "restoreDescription": "The agent becomes what it was in this version. The current one stays in the history. Policies, schedule and channels do not change, and running tasks finish as they started.",
+      "restoreMissing": "These no longer exist, the agent comes back without:",
+      "restoreFailed": "Could not restore the version"
+    },
     "lastTask": "Last run",
     "noTasksYet": "No tasks yet",
     "fromBundle": "Bundle · {name}",
@@ -2383,6 +2435,7 @@
     "taskId": "Task ID",
     "agent": "Agent",
     "executionId": "Execution ID",
+    "agentVersion": "Agent version",
     "parentTask": "Parent Task",
     "agentInfo": "Agent info",
     "failedToLoadAgent": "Failed to load agent details.",
@@ -4599,12 +4652,14 @@
     "title": "Catalog",
     "description": "Browse the catalog. Filter by type, use case, or integration, then add to your workspace.",
     "types": {
+      "tasks": "Tasks",
       "bundles": "Bundles",
       "agents": "Agents",
       "skills": "Skills",
       "connections": "Connections"
     },
     "search": {
+      "tasks": "Search tasks…",
       "bundles": "Search bundles…",
       "agents": "Search agents…",
       "skills": "Search skills…",
@@ -4709,7 +4764,36 @@
       "category": "Category",
       "description": "Description"
     },
-    "found": "Found"
+    "found": "Found",
+    "tasks": {
+      "run": "Run",
+      "start": "Start",
+      "setUp": "Set up",
+      "topUp": "Top up",
+      "from": "From {bundle}",
+      "cap": "Paid from your balance as it runs, at most {cap} per run.",
+      "paidAsItRuns": "Paid from your balance as it runs.",
+      "capShort": "Up to {cap}",
+      "paidAsItRunsShort": "Pay as it runs",
+      "checking": "Checking your workspace…",
+      "starting": "Starting…",
+      "willInstall": "{agents, plural, one {# agent} other {# agents}} will be added to your workspace, then the task starts.",
+      "alreadyInstalled": "Everything it needs is already in your workspace.",
+      "needsSetup": "Set these up first:",
+      "savedTaskMissing": "The task is not in your workspace's copy of this bundle",
+      "balanceOut": "Your balance is out. Top it up to run the task.",
+      "balanceOutMember": "The workspace balance is out. Ask its owner to top it up.",
+      "checkFailed": "Could not check the task",
+      "runFailed": "Could not start the task",
+      "name": "Task",
+      "bundle": "Bundle",
+      "price": "Price",
+      "noMatchTitle": "No matching tasks",
+      "noMatchDescription": "Nothing matches “{query}”.",
+      "emptyTitle": "No tasks yet",
+      "emptyDescription": "Tasks come with the catalog's bundles, and none has one yet.",
+      "modelFor": "A model for {agent}"
+    }
   },
   "BundleInstall": {
     "modelsLoadFailed": "Couldn't load workspace models",
@@ -4768,7 +4852,8 @@
       "title": "{name} is already installed in this workspace",
       "detail": "Last deployed by {who}, {when}. Update it with this bundle, or rename the bundle to install it separately.",
       "update": "Update existing bundle"
-    }
+    },
+    "taskRunFailed": "Installed, but the task did not start"
   },
   "ProjectOverviewPage": {
     "loadFailed": "Couldn't load the project",
@@ -5089,6 +5174,62 @@
       "direct": "None: it reaches the internet directly.",
       "unknown": "An exit that is no longer listed ({id})"
     }
+  },
+  "ServerCopies": {
+    "title": "A copy for each task",
+    "description": "Each task runs its own copy of this server, so tasks at once don't share tabs or sessions. When there's no memory for another copy, the task waits.",
+    "filesHint": "Copies start with the saved files but don't change them.",
+    "saveFailed": "Couldn't change this setting"
+  },
+  "TaskBrowser": {
+    "title": "Browser",
+    "page": "The page the agent has open",
+    "address": "Address",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "opening": "Opening the browser…",
+    "closed": "No page is open in this browser. It shows here once the agent opens one, or type an address above.",
+    "starting": "Starting the browser…",
+    "closePage": "Close {name}",
+    "keep": "Keep login",
+    "keepHint": "Later tasks start signed in as you are here",
+    "keptNote": "Kept. New tasks of this connection start with these logins.",
+    "nothingToKeep": "There is no login to keep yet: open a page and sign in first."
+  },
+  "TaskSide": {
+    "title": "Beside the task",
+    "close": "Close the panel"
+  },
+  "ServerFiles": {
+    "title": "Files",
+    "description": "This server starts with these files and saves them when it stops, for example the browser's logins in launch.json. They stay with the machine and image they were made on, can't be downloaded, and are deleted after 30 days without use.",
+    "upload": "Upload",
+    "uploadHint": "A file with the same name is replaced. A running server stops, and the next call starts it with the new files.",
+    "uploaded": "Uploaded: {names}",
+    "cleared": "Files deleted.",
+    "clearTitle": "Delete this server's files",
+    "clearDescription": "The server will start from scratch: saved logins are deleted too. This can't be undone.",
+    "tooLarge": "A server keeps at most 40 MB.",
+    "nameTooLong": "The file name is too long: {name}",
+    "saveFailed": "Couldn't save the files"
+  },
+  "Machines": {
+    "section": {
+      "title": "Run on",
+      "save": "Save",
+      "saveFailed": "Couldn't change where this connection runs",
+      "restartHint": "A running server stops; the next call starts it where you chose.",
+      "anyHint": "Starts on the connected machine with the most free memory for it, never on AgentArea. A running server stays where it started until it stops.",
+      "platform": "AgentArea",
+      "any": "Any of my machines",
+      "unknown": "A machine of this workspace ({id})"
+    },
+    "picker": {
+      "platform": "AgentArea",
+      "any": "Any of my machines"
+    },
+    "loadFailed": "Couldn't load the workspace's machines"
   },
   "CatalogFetchErrors": {
     "removedUpstream": "Removed upstream",

@@ -52,7 +52,7 @@ func (m *Misc) ExportYAML(ctx context.Context, c authn.Caller) (string, error) {
 	for _, inst := range instances {
 		spec, _ := exportYAMLValue(inst.Spec).(domain.YAMLMap)
 		in.MCPs = append(in.MCPs, domain.ExportMCP{ID: inst.ID, Name: inst.Name, Builtin: inst.IsCatalog || inst.ManagedBy == "platform",
-			Spec: spec, EnvVars: inst.EnvVars, ContextSigning: inst.ContextSigning})
+			Spec: spec, EnvVars: inst.EnvVars, ContextSigning: inst.ContextSigning, Machine: inst.Machine, RunOn: inst.RunOn})
 	}
 	if in.OpenAPIs, err = m.d.ExportMCPs.ExportOpenAPIs(ctx, c); err != nil {
 		return "", err

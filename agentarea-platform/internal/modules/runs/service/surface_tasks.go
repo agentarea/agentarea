@@ -424,6 +424,7 @@ func inboxItem(t Task, agentName, cost, escID, escTool any) wirejson.Object {
 		{Key: "escalation_tool_name", Value: escTool},
 		{Key: "created_by", Value: t.CreatedBy},
 		{Key: "provenance", Value: provenanceJSON(t.Provenance)},
+		{Key: "agent_version", Value: versionOrNil(t.AgentVersion)},
 	}
 }
 

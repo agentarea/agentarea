@@ -70,6 +70,156 @@ func (e AgentUpdateAgentType) Valid() bool {
 	}
 }
 
+// Defines values for AgentVersionDetailChanges.
+const (
+	AgentVersionDetailChangesApprovals   AgentVersionDetailChanges = "approvals"
+	AgentVersionDetailChangesBehaviour   AgentVersionDetailChanges = "behaviour"
+	AgentVersionDetailChangesInstruction AgentVersionDetailChanges = "instruction"
+	AgentVersionDetailChangesModel       AgentVersionDetailChanges = "model"
+	AgentVersionDetailChangesReasoning   AgentVersionDetailChanges = "reasoning"
+	AgentVersionDetailChangesSkills      AgentVersionDetailChanges = "skills"
+	AgentVersionDetailChangesTools       AgentVersionDetailChanges = "tools"
+)
+
+// Valid indicates whether the value is a known member of the AgentVersionDetailChanges enum.
+func (e AgentVersionDetailChanges) Valid() bool {
+	switch e {
+	case AgentVersionDetailChangesApprovals:
+		return true
+	case AgentVersionDetailChangesBehaviour:
+		return true
+	case AgentVersionDetailChangesInstruction:
+		return true
+	case AgentVersionDetailChangesModel:
+		return true
+	case AgentVersionDetailChangesReasoning:
+		return true
+	case AgentVersionDetailChangesSkills:
+		return true
+	case AgentVersionDetailChangesTools:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentVersionDetailOrigin.
+const (
+	AgentVersionDetailOriginCreate    AgentVersionDetailOrigin = "create"
+	AgentVersionDetailOriginEdit      AgentVersionDetailOrigin = "edit"
+	AgentVersionDetailOriginMigration AgentVersionDetailOrigin = "migration"
+	AgentVersionDetailOriginRestore   AgentVersionDetailOrigin = "restore"
+	AgentVersionDetailOriginSkill     AgentVersionDetailOrigin = "skill"
+)
+
+// Valid indicates whether the value is a known member of the AgentVersionDetailOrigin enum.
+func (e AgentVersionDetailOrigin) Valid() bool {
+	switch e {
+	case AgentVersionDetailOriginCreate:
+		return true
+	case AgentVersionDetailOriginEdit:
+		return true
+	case AgentVersionDetailOriginMigration:
+		return true
+	case AgentVersionDetailOriginRestore:
+		return true
+	case AgentVersionDetailOriginSkill:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentVersionMissingKind.
+const (
+	AgentVersionMissingKindAgent      AgentVersionMissingKind = "agent"
+	AgentVersionMissingKindClient     AgentVersionMissingKind = "client"
+	AgentVersionMissingKindConnection AgentVersionMissingKind = "connection"
+	AgentVersionMissingKindModel      AgentVersionMissingKind = "model"
+	AgentVersionMissingKindSkill      AgentVersionMissingKind = "skill"
+	AgentVersionMissingKindTool       AgentVersionMissingKind = "tool"
+)
+
+// Valid indicates whether the value is a known member of the AgentVersionMissingKind enum.
+func (e AgentVersionMissingKind) Valid() bool {
+	switch e {
+	case AgentVersionMissingKindAgent:
+		return true
+	case AgentVersionMissingKindClient:
+		return true
+	case AgentVersionMissingKindConnection:
+		return true
+	case AgentVersionMissingKindModel:
+		return true
+	case AgentVersionMissingKindSkill:
+		return true
+	case AgentVersionMissingKindTool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentVersionSummaryChanges.
+const (
+	AgentVersionSummaryChangesApprovals   AgentVersionSummaryChanges = "approvals"
+	AgentVersionSummaryChangesBehaviour   AgentVersionSummaryChanges = "behaviour"
+	AgentVersionSummaryChangesInstruction AgentVersionSummaryChanges = "instruction"
+	AgentVersionSummaryChangesModel       AgentVersionSummaryChanges = "model"
+	AgentVersionSummaryChangesReasoning   AgentVersionSummaryChanges = "reasoning"
+	AgentVersionSummaryChangesSkills      AgentVersionSummaryChanges = "skills"
+	AgentVersionSummaryChangesTools       AgentVersionSummaryChanges = "tools"
+)
+
+// Valid indicates whether the value is a known member of the AgentVersionSummaryChanges enum.
+func (e AgentVersionSummaryChanges) Valid() bool {
+	switch e {
+	case AgentVersionSummaryChangesApprovals:
+		return true
+	case AgentVersionSummaryChangesBehaviour:
+		return true
+	case AgentVersionSummaryChangesInstruction:
+		return true
+	case AgentVersionSummaryChangesModel:
+		return true
+	case AgentVersionSummaryChangesReasoning:
+		return true
+	case AgentVersionSummaryChangesSkills:
+		return true
+	case AgentVersionSummaryChangesTools:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentVersionSummaryOrigin.
+const (
+	AgentVersionSummaryOriginCreate    AgentVersionSummaryOrigin = "create"
+	AgentVersionSummaryOriginEdit      AgentVersionSummaryOrigin = "edit"
+	AgentVersionSummaryOriginMigration AgentVersionSummaryOrigin = "migration"
+	AgentVersionSummaryOriginRestore   AgentVersionSummaryOrigin = "restore"
+	AgentVersionSummaryOriginSkill     AgentVersionSummaryOrigin = "skill"
+)
+
+// Valid indicates whether the value is a known member of the AgentVersionSummaryOrigin enum.
+func (e AgentVersionSummaryOrigin) Valid() bool {
+	switch e {
+	case AgentVersionSummaryOriginCreate:
+		return true
+	case AgentVersionSummaryOriginEdit:
+		return true
+	case AgentVersionSummaryOriginMigration:
+		return true
+	case AgentVersionSummaryOriginRestore:
+		return true
+	case AgentVersionSummaryOriginSkill:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CodeToolConfigType.
 const (
 	CodeToolConfigTypeCode CodeToolConfigType = "code"
@@ -105,13 +255,13 @@ func (e ConnectionToolConfigKind) Valid() bool {
 
 // Defines values for ConnectionToolConfigType.
 const (
-	Connection ConnectionToolConfigType = "connection"
+	ConnectionToolConfigTypeConnection ConnectionToolConfigType = "connection"
 )
 
 // Valid indicates whether the value is a known member of the ConnectionToolConfigType enum.
 func (e ConnectionToolConfigType) Valid() bool {
 	switch e {
-	case Connection:
+	case ConnectionToolConfigTypeConnection:
 		return true
 	default:
 		return false
@@ -228,34 +378,34 @@ func (e SkillUpdateResultResponseStatus) Valid() bool {
 
 // Defines values for SkillVersionResponseReason.
 const (
-	Create   SkillVersionResponseReason = "create"
-	Edit     SkillVersionResponseReason = "edit"
-	Install  SkillVersionResponseReason = "install"
-	Migrate  SkillVersionResponseReason = "migrate"
-	Refresh  SkillVersionResponseReason = "refresh"
-	Repin    SkillVersionResponseReason = "repin"
-	Rollback SkillVersionResponseReason = "rollback"
-	Update   SkillVersionResponseReason = "update"
+	SkillVersionResponseReasonCreate   SkillVersionResponseReason = "create"
+	SkillVersionResponseReasonEdit     SkillVersionResponseReason = "edit"
+	SkillVersionResponseReasonInstall  SkillVersionResponseReason = "install"
+	SkillVersionResponseReasonMigrate  SkillVersionResponseReason = "migrate"
+	SkillVersionResponseReasonRefresh  SkillVersionResponseReason = "refresh"
+	SkillVersionResponseReasonRepin    SkillVersionResponseReason = "repin"
+	SkillVersionResponseReasonRollback SkillVersionResponseReason = "rollback"
+	SkillVersionResponseReasonUpdate   SkillVersionResponseReason = "update"
 )
 
 // Valid indicates whether the value is a known member of the SkillVersionResponseReason enum.
 func (e SkillVersionResponseReason) Valid() bool {
 	switch e {
-	case Create:
+	case SkillVersionResponseReasonCreate:
 		return true
-	case Edit:
+	case SkillVersionResponseReasonEdit:
 		return true
-	case Install:
+	case SkillVersionResponseReasonInstall:
 		return true
-	case Migrate:
+	case SkillVersionResponseReasonMigrate:
 		return true
-	case Refresh:
+	case SkillVersionResponseReasonRefresh:
 		return true
-	case Repin:
+	case SkillVersionResponseReasonRepin:
 		return true
-	case Rollback:
+	case SkillVersionResponseReasonRollback:
 		return true
-	case Update:
+	case SkillVersionResponseReasonUpdate:
 		return true
 	default:
 		return false
@@ -370,6 +520,24 @@ func (e ToolResponseType) Valid() bool {
 	case ToolResponseTypeCode:
 		return true
 	case ToolResponseTypeMcp:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TriggerSpecMode.
+const (
+	Digest TriggerSpecMode = "digest"
+	Each   TriggerSpecMode = "each"
+)
+
+// Valid indicates whether the value is a known member of the TriggerSpecMode enum.
+func (e TriggerSpecMode) Valid() bool {
+	switch e {
+	case Digest:
+		return true
+	case Each:
 		return true
 	default:
 		return false
@@ -598,6 +766,87 @@ type AgentUpdateAgentType string
 type AgentUpdate_Tools_Item struct {
 	union json.RawMessage
 }
+
+// AgentVersionDetail A version with everything a run on it acted on.
+type AgentVersionDetail struct {
+	A2uiEnabled bool `json:"a2ui_enabled"`
+
+	// ActingAgentId The agent that made the change on the user's behalf.
+	ActingAgentId *string            `json:"acting_agent_id"`
+	AgentType     string             `json:"agent_type"`
+	AnswerCheck   *AnswerCheckPolicy `json:"answer_check"`
+
+	// Changes What differs from the version before.
+	Changes     []AgentVersionDetailChanges `json:"changes"`
+	ClientId    *string                     `json:"client_id"`
+	CreatedAt   time.Time                   `json:"created_at"`
+	CreatedBy   string                      `json:"created_by"`
+	Current     bool                        `json:"current"`
+	Instruction *string                     `json:"instruction"`
+	Missing     []AgentVersionMissing       `json:"missing"`
+	ModelId     *string                     `json:"model_id"`
+	Number      int                         `json:"number"`
+
+	// Origin What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+	Origin             AgentVersionDetailOrigin        `json:"origin"`
+	Planning           bool                            `json:"planning"`
+	ReasoningEffort    *string                         `json:"reasoning_effort"`
+	ReasoningMaxTokens *int                            `json:"reasoning_max_tokens"`
+	RestoredFrom       *int                            `json:"restored_from"`
+	Skills             []AgentVersionSkill             `json:"skills"`
+	Tools              []AgentVersionDetail_Tools_Item `json:"tools"`
+}
+
+// AgentVersionDetailChanges defines model for AgentVersionDetail.Changes.
+type AgentVersionDetailChanges string
+
+// AgentVersionDetailOrigin What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+type AgentVersionDetailOrigin string
+
+// AgentVersionDetail_Tools_Item defines model for AgentVersionDetail.tools.Item.
+type AgentVersionDetail_Tools_Item struct {
+	union json.RawMessage
+}
+
+// AgentVersionMissing Something a version used that the workspace no longer has.
+type AgentVersionMissing struct {
+	Id   string                  `json:"id"`
+	Kind AgentVersionMissingKind `json:"kind"`
+	Name string                  `json:"name"`
+}
+
+// AgentVersionMissingKind defines model for AgentVersionMissing.Kind.
+type AgentVersionMissingKind string
+
+// AgentVersionSkill A skill an agent version had, and which version of the skill.
+type AgentVersionSkill struct {
+	Id        string  `json:"id"`
+	Name      string  `json:"name"`
+	VersionId *string `json:"version_id"`
+}
+
+// AgentVersionSummary One saved version of an agent, without its state.
+type AgentVersionSummary struct {
+	// ActingAgentId The agent that made the change on the user's behalf.
+	ActingAgentId *string `json:"acting_agent_id"`
+
+	// Changes What differs from the version before.
+	Changes   []AgentVersionSummaryChanges `json:"changes"`
+	CreatedAt time.Time                    `json:"created_at"`
+	CreatedBy string                       `json:"created_by"`
+	Current   bool                         `json:"current"`
+	Number    int                          `json:"number"`
+
+	// Origin What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+	Origin       AgentVersionSummaryOrigin `json:"origin"`
+	RestoredFrom *int                      `json:"restored_from"`
+}
+
+// AgentVersionSummaryChanges defines model for AgentVersionSummary.Changes.
+type AgentVersionSummaryChanges string
+
+// AgentVersionSummaryOrigin What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+type AgentVersionSummaryOrigin string
 
 // AnswerCheckPolicy Check an agent's final answer and have the model rewrite it once if it leaks.
 //
@@ -1014,8 +1263,20 @@ type SkillVersionResponse struct {
 // SkillVersionResponseReason defines model for SkillVersionResponse.Reason.
 type SkillVersionResponseReason string
 
+// TaskAcceptance A check on a run's result: another agent reads the task's files and answers pass or fail; failing notes go back to the executor.
+type TaskAcceptance struct {
+	// AgentId UUID of the agent that checks the result.
+	AgentId openapi_types.UUID `json:"agent_id"`
+
+	// Repairs How many times the executor may continue after a failed check before the task goes to a human.
+	Repairs *int `json:"repairs,omitempty"`
+}
+
 // TaskDefinitionCreate A saved task: the agent, what to ask it, and the parameters to ask with.
 type TaskDefinitionCreate struct {
+	// Acceptance Optional check of each run's result.
+	Acceptance *TaskAcceptance `json:"acceptance"`
+
 	// AgentId UUID of the agent that runs the task.
 	AgentId openapi_types.UUID `json:"agent_id"`
 
@@ -1027,10 +1288,14 @@ type TaskDefinitionCreate struct {
 
 	// Parameters Task parameters every run of it starts with, as on a run.
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
+
+	// Steps The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+	Steps *[]TaskStep `json:"steps"`
 }
 
 // TaskDefinitionResponse defines model for TaskDefinitionResponse.
 type TaskDefinitionResponse struct {
+	Acceptance  *TaskAcceptance        `json:"acceptance"`
 	AgentId     openapi_types.UUID     `json:"agent_id"`
 	CreatedAt   time.Time              `json:"created_at"`
 	CreatedBy   string                 `json:"created_by"`
@@ -1038,6 +1303,7 @@ type TaskDefinitionResponse struct {
 	Id          openapi_types.UUID     `json:"id"`
 	Name        string                 `json:"name"`
 	Parameters  map[string]interface{} `json:"parameters"`
+	Steps       *[]TaskStep            `json:"steps"`
 	UpdatedAt   time.Time              `json:"updated_at"`
 }
 
@@ -1049,10 +1315,15 @@ type TaskDefinitionRun struct {
 
 // TaskDefinitionUpdate Changes to a saved task; a field left out stays as it is.
 type TaskDefinitionUpdate struct {
+	// Acceptance Null removes the check.
+	Acceptance  *TaskAcceptance         `json:"acceptance"`
 	AgentId     *openapi_types.UUID     `json:"agent_id"`
 	Description *string                 `json:"description"`
 	Name        *string                 `json:"name"`
 	Parameters  *map[string]interface{} `json:"parameters"`
+
+	// Steps Null or an empty list removes the steps.
+	Steps *[]TaskStep `json:"steps"`
 }
 
 // TaskProvenance Why a task exists: who or what started it, and the event that caused it.
@@ -1072,7 +1343,10 @@ type TaskProvenanceOriginType string
 
 // TaskResponse defines model for TaskResponse.
 type TaskResponse struct {
-	AgentId       openapi_types.UUID      `json:"agent_id"`
+	AgentId openapi_types.UUID `json:"agent_id"`
+
+	// AgentVersion Version of the agent the task last started on; null when it was not recorded.
+	AgentVersion  *int                    `json:"agent_version"`
 	CreatedAt     time.Time               `json:"created_at"`
 	CreatedBy     *string                 `json:"created_by"`
 	Description   string                  `json:"description"`
@@ -1102,6 +1376,30 @@ type TaskResponseResult1 = string
 // TaskResponse_Result defines model for TaskResponse.Result.
 type TaskResponse_Result struct {
 	union json.RawMessage
+}
+
+// TaskStep One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+type TaskStep struct {
+	// Acceptance Optional check of the step's result; the steps after it wait until it passes.
+	Acceptance *TaskAcceptance `json:"acceptance"`
+
+	// After Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.
+	After *[]string `json:"after,omitempty"`
+
+	// AgentId UUID of the agent that does the step.
+	AgentId *openapi_types.UUID `json:"agent_id"`
+
+	// Description What that agent is asked.
+	Description *string `json:"description"`
+
+	// Key The step's name within this task.
+	Key string `json:"key"`
+
+	// Parameters The step's task parameters, as on a run.
+	Parameters *map[string]interface{} `json:"parameters"`
+
+	// TaskDefinitionId UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.
+	TaskDefinitionId *openapi_types.UUID `json:"task_definition_id"`
 }
 
 // ToolMethodResponse One callable method of a code toolset.
@@ -1176,7 +1474,7 @@ type TriggerSession struct {
 // trigger on it. Creating an agent takes a list of these, because the agent
 // does not exist yet when they are written.
 type TriggerSpec struct {
-	// Batch Fire once for a batch of events instead of once per event: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null fires on every event.
+	// Batch The window a 'digest' trigger fires per: {"window": "1h", "max_events": 50} fires when the hour has passed or 50 events joined, whichever comes first. Null for mode 'each'.
 	Batch *TriggerBatchWindow `json:"batch"`
 
 	// Conditions Optional conditions evaluated against event data before firing. An LLM condition ({"type": "llm", "description": ...}) must name the chat or decision model instance that evaluates it in "model_id"; each sub-condition of a combined condition names its own.
@@ -1196,6 +1494,9 @@ type TriggerSpec struct {
 
 	// FailureThreshold Auto-disable after this many consecutive failed executions.
 	FailureThreshold *int `json:"failure_threshold,omitempty"`
+
+	// Mode How a stream trigger fires; every stream trigger states it, a cron trigger takes none. 'each' runs once per event: a reaction to each event, with no batch. 'digest' runs once per batch window and needs batch: a summary of the events of a period (a summary at fixed times is a cron trigger).
+	Mode *TriggerSpecMode `json:"mode"`
 
 	// Name Human-readable trigger name.
 	Name string `json:"name"`
@@ -1218,6 +1519,9 @@ type TriggerSpec struct {
 	// TriggerType 'cron' for scheduled, 'stream' to run on the events of a stream (a webhook or a polled provider is a source of a stream).
 	TriggerType TriggerSpecTriggerType `json:"trigger_type"`
 }
+
+// TriggerSpecMode defines model for TriggerSpec.Mode.
+type TriggerSpecMode string
 
 // TriggerSpecTriggerType 'cron' for scheduled, 'stream' to run on the events of a stream (a webhook or a polled provider is a source of a stream).
 type TriggerSpecTriggerType string
@@ -1249,6 +1553,11 @@ type GetAllToolsV1AgentsToolsGetParams struct {
 
 	// McpInstanceId Filter MCP tools by specific instance ID
 	McpInstanceId *openapi_types.UUID `form:"mcp_instance_id,omitempty" json:"mcp_instance_id,omitempty"`
+}
+
+// RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams defines parameters for RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost.
+type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams struct {
+	SkipMissing *bool `form:"skip_missing,omitempty" json:"skip_missing,omitempty"`
 }
 
 // ListClientsV1ClientsGetParams defines parameters for ListClientsV1ClientsGet.
@@ -1911,6 +2220,143 @@ func (t *AgentUpdate_Tools_Item) UnmarshalJSON(b []byte) error {
 	return err
 }
 
+// AsCodeToolConfig returns the union data inside the AgentVersionDetail_Tools_Item as a CodeToolConfig
+func (t AgentVersionDetail_Tools_Item) AsCodeToolConfig() (CodeToolConfig, error) {
+	var body CodeToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromCodeToolConfig overwrites any union data inside the AgentVersionDetail_Tools_Item as the provided CodeToolConfig
+func (t *AgentVersionDetail_Tools_Item) FromCodeToolConfig(v CodeToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"code"}`))
+	t.union = b
+	return err
+}
+
+// MergeCodeToolConfig performs a merge with any union data inside the AgentVersionDetail_Tools_Item, using the provided CodeToolConfig
+func (t *AgentVersionDetail_Tools_Item) MergeCodeToolConfig(v CodeToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"code"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAgentToolConfig returns the union data inside the AgentVersionDetail_Tools_Item as a AgentToolConfig
+func (t AgentVersionDetail_Tools_Item) AsAgentToolConfig() (AgentToolConfig, error) {
+	var body AgentToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAgentToolConfig overwrites any union data inside the AgentVersionDetail_Tools_Item as the provided AgentToolConfig
+func (t *AgentVersionDetail_Tools_Item) FromAgentToolConfig(v AgentToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent"}`))
+	t.union = b
+	return err
+}
+
+// MergeAgentToolConfig performs a merge with any union data inside the AgentVersionDetail_Tools_Item, using the provided AgentToolConfig
+func (t *AgentVersionDetail_Tools_Item) MergeAgentToolConfig(v AgentToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"agent"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsConnectionToolConfig returns the union data inside the AgentVersionDetail_Tools_Item as a ConnectionToolConfig
+func (t AgentVersionDetail_Tools_Item) AsConnectionToolConfig() (ConnectionToolConfig, error) {
+	var body ConnectionToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromConnectionToolConfig overwrites any union data inside the AgentVersionDetail_Tools_Item as the provided ConnectionToolConfig
+func (t *AgentVersionDetail_Tools_Item) FromConnectionToolConfig(v ConnectionToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"connection"}`))
+	t.union = b
+	return err
+}
+
+// MergeConnectionToolConfig performs a merge with any union data inside the AgentVersionDetail_Tools_Item, using the provided ConnectionToolConfig
+func (t *AgentVersionDetail_Tools_Item) MergeConnectionToolConfig(v ConnectionToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"connection"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AgentVersionDetail_Tools_Item) Discriminator() (string, error) {
+	var discriminator struct {
+		Discriminator string `json:"type"`
+	}
+	err := json.Unmarshal(t.union, &discriminator)
+	return discriminator.Discriminator, err
+}
+
+func (t AgentVersionDetail_Tools_Item) ValueByDiscriminator() (interface{}, error) {
+	discriminator, err := t.Discriminator()
+	if err != nil {
+		return nil, err
+	}
+	switch discriminator {
+	case "agent":
+		return t.AsAgentToolConfig()
+	case "code":
+		return t.AsCodeToolConfig()
+	case "connection":
+		return t.AsConnectionToolConfig()
+	default:
+		return nil, errors.New("unknown discriminator value: " + discriminator)
+	}
+}
+
+func (t AgentVersionDetail_Tools_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AgentVersionDetail_Tools_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsTaskResponseResult0 returns the union data inside the TaskResponse_Result as a TaskResponseResult0
 func (t TaskResponse_Result) AsTaskResponseResult0() (TaskResponseResult0, error) {
 	var body TaskResponseResult0
@@ -2085,6 +2531,15 @@ type ServerInterface interface {
 	// RestoreAgentV1AgentsAgentIdRestorePost Restore Agent
 	// (POST /v1/workspaces/{workspace}/agents/{agent_id}/restore)
 	RestoreAgentV1AgentsAgentIdRestorePost(w http.ResponseWriter, r *http.Request, workspace string, agentId string)
+	// ListAgentVersionsV1AgentsAgentIdVersionsGet List Agent Versions
+	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/versions)
+	ListAgentVersionsV1AgentsAgentIdVersionsGet(w http.ResponseWriter, r *http.Request, workspace string, agentId string)
+	// GetAgentVersionV1AgentsAgentIdVersionsNumberGet Get Agent Version
+	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/versions/{number})
+	GetAgentVersionV1AgentsAgentIdVersionsNumberGet(w http.ResponseWriter, r *http.Request, workspace string, agentId string, number int)
+	// RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost Restore Agent Version
+	// (POST /v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore)
+	RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(w http.ResponseWriter, r *http.Request, workspace string, agentId string, number int, params RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams)
 	// ListClientsV1ClientsGet List Clients
 	// (GET /v1/workspaces/{workspace}/clients/)
 	ListClientsV1ClientsGet(w http.ResponseWriter, r *http.Request, workspace string, params ListClientsV1ClientsGetParams)
@@ -2322,6 +2777,24 @@ func (_ Unimplemented) InstallAgentV1AgentsAgentIdInstallPost(w http.ResponseWri
 // RestoreAgentV1AgentsAgentIdRestorePost Restore Agent
 // (POST /v1/workspaces/{workspace}/agents/{agent_id}/restore)
 func (_ Unimplemented) RestoreAgentV1AgentsAgentIdRestorePost(w http.ResponseWriter, r *http.Request, workspace string, agentId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAgentVersionsV1AgentsAgentIdVersionsGet List Agent Versions
+// (GET /v1/workspaces/{workspace}/agents/{agent_id}/versions)
+func (_ Unimplemented) ListAgentVersionsV1AgentsAgentIdVersionsGet(w http.ResponseWriter, r *http.Request, workspace string, agentId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAgentVersionV1AgentsAgentIdVersionsNumberGet Get Agent Version
+// (GET /v1/workspaces/{workspace}/agents/{agent_id}/versions/{number})
+func (_ Unimplemented) GetAgentVersionV1AgentsAgentIdVersionsNumberGet(w http.ResponseWriter, r *http.Request, workspace string, agentId string, number int) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost Restore Agent Version
+// (POST /v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore)
+func (_ Unimplemented) RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(w http.ResponseWriter, r *http.Request, workspace string, agentId string, number int, params RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -3091,6 +3564,145 @@ func (siw *ServerInterfaceWrapper) RestoreAgentV1AgentsAgentIdRestorePost(w http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RestoreAgentV1AgentsAgentIdRestorePost(w, r, workspace, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAgentVersionsV1AgentsAgentIdVersionsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListAgentVersionsV1AgentsAgentIdVersionsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agent_id" -------------
+	var agentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agent_id", chi.URLParam(r, "agent_id"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agent_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAgentVersionsV1AgentsAgentIdVersionsGet(w, r, workspace, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAgentVersionV1AgentsAgentIdVersionsNumberGet operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentVersionV1AgentsAgentIdVersionsNumberGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agent_id" -------------
+	var agentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agent_id", chi.URLParam(r, "agent_id"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agent_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", chi.URLParam(r, "number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentVersionV1AgentsAgentIdVersionsNumberGet(w, r, workspace, agentId, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost operation middleware
+func (siw *ServerInterfaceWrapper) RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agent_id" -------------
+	var agentId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agent_id", chi.URLParam(r, "agent_id"), &agentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agent_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", chi.URLParam(r, "number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams
+
+	// ------------- Optional query parameter "skip_missing" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "skip_missing", r.URL.Query(), &params.SkipMissing, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "skip_missing"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "skip_missing", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(w, r, workspace, agentId, number, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5056,6 +5668,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/restore", wrapper.RestoreAgentV1AgentsAgentIdRestorePost)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/versions", wrapper.ListAgentVersionsV1AgentsAgentIdVersionsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}", wrapper.GetAgentVersionV1AgentsAgentIdVersionsNumberGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore", wrapper.RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/clients/", wrapper.ListClientsV1ClientsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -5771,6 +6392,120 @@ func (response RestoreAgentV1AgentsAgentIdRestorePost200JSONResponse) VisitResto
 type RestoreAgentV1AgentsAgentIdRestorePost422JSONResponse HTTPValidationError
 
 func (response RestoreAgentV1AgentsAgentIdRestorePost422JSONResponse) VisitRestoreAgentV1AgentsAgentIdRestorePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentVersionsV1AgentsAgentIdVersionsGetRequestObject struct {
+	Workspace string `json:"workspace"`
+	AgentId   string `json:"agent_id"`
+}
+
+type ListAgentVersionsV1AgentsAgentIdVersionsGetResponseObject interface {
+	VisitListAgentVersionsV1AgentsAgentIdVersionsGetResponse(w http.ResponseWriter) error
+}
+
+type ListAgentVersionsV1AgentsAgentIdVersionsGet200JSONResponse []AgentVersionSummary
+
+func (response ListAgentVersionsV1AgentsAgentIdVersionsGet200JSONResponse) VisitListAgentVersionsV1AgentsAgentIdVersionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAgentVersionsV1AgentsAgentIdVersionsGet422JSONResponse HTTPValidationError
+
+func (response ListAgentVersionsV1AgentsAgentIdVersionsGet422JSONResponse) VisitListAgentVersionsV1AgentsAgentIdVersionsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentVersionV1AgentsAgentIdVersionsNumberGetRequestObject struct {
+	Workspace string `json:"workspace"`
+	AgentId   string `json:"agent_id"`
+	Number    int    `json:"number"`
+}
+
+type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponseObject interface {
+	VisitGetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse(w http.ResponseWriter) error
+}
+
+type GetAgentVersionV1AgentsAgentIdVersionsNumberGet200JSONResponse AgentVersionDetail
+
+func (response GetAgentVersionV1AgentsAgentIdVersionsNumberGet200JSONResponse) VisitGetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAgentVersionV1AgentsAgentIdVersionsNumberGet422JSONResponse HTTPValidationError
+
+func (response GetAgentVersionV1AgentsAgentIdVersionsNumberGet422JSONResponse) VisitGetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostRequestObject struct {
+	Workspace string `json:"workspace"`
+	AgentId   string `json:"agent_id"`
+	Number    int    `json:"number"`
+	Params    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams
+}
+
+type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponseObject interface {
+	VisitRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse(w http.ResponseWriter) error
+}
+
+type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost200JSONResponse AgentResponse
+
+func (response RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost200JSONResponse) VisitRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost422JSONResponse HTTPValidationError
+
+func (response RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost422JSONResponse) VisitRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -7483,6 +8218,15 @@ type StrictServerInterface interface {
 	// RestoreAgentV1AgentsAgentIdRestorePost Restore Agent
 	// (POST /v1/workspaces/{workspace}/agents/{agent_id}/restore)
 	RestoreAgentV1AgentsAgentIdRestorePost(ctx context.Context, request RestoreAgentV1AgentsAgentIdRestorePostRequestObject) (RestoreAgentV1AgentsAgentIdRestorePostResponseObject, error)
+	// ListAgentVersionsV1AgentsAgentIdVersionsGet List Agent Versions
+	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/versions)
+	ListAgentVersionsV1AgentsAgentIdVersionsGet(ctx context.Context, request ListAgentVersionsV1AgentsAgentIdVersionsGetRequestObject) (ListAgentVersionsV1AgentsAgentIdVersionsGetResponseObject, error)
+	// GetAgentVersionV1AgentsAgentIdVersionsNumberGet Get Agent Version
+	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/versions/{number})
+	GetAgentVersionV1AgentsAgentIdVersionsNumberGet(ctx context.Context, request GetAgentVersionV1AgentsAgentIdVersionsNumberGetRequestObject) (GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponseObject, error)
+	// RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost Restore Agent Version
+	// (POST /v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore)
+	RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(ctx context.Context, request RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostRequestObject) (RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponseObject, error)
 	// ListClientsV1ClientsGet List Clients
 	// (GET /v1/workspaces/{workspace}/clients/)
 	ListClientsV1ClientsGet(ctx context.Context, request ListClientsV1ClientsGetRequestObject) (ListClientsV1ClientsGetResponseObject, error)
@@ -8098,6 +8842,90 @@ func (sh *strictHandler) RestoreAgentV1AgentsAgentIdRestorePost(w http.ResponseW
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RestoreAgentV1AgentsAgentIdRestorePostResponseObject); ok {
 		if err := validResponse.VisitRestoreAgentV1AgentsAgentIdRestorePostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAgentVersionsV1AgentsAgentIdVersionsGet operation middleware
+func (sh *strictHandler) ListAgentVersionsV1AgentsAgentIdVersionsGet(w http.ResponseWriter, r *http.Request, workspace string, agentId string) {
+	var request ListAgentVersionsV1AgentsAgentIdVersionsGetRequestObject
+
+	request.Workspace = workspace
+	request.AgentId = agentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAgentVersionsV1AgentsAgentIdVersionsGet(ctx, request.(ListAgentVersionsV1AgentsAgentIdVersionsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAgentVersionsV1AgentsAgentIdVersionsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAgentVersionsV1AgentsAgentIdVersionsGetResponseObject); ok {
+		if err := validResponse.VisitListAgentVersionsV1AgentsAgentIdVersionsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAgentVersionV1AgentsAgentIdVersionsNumberGet operation middleware
+func (sh *strictHandler) GetAgentVersionV1AgentsAgentIdVersionsNumberGet(w http.ResponseWriter, r *http.Request, workspace string, agentId string, number int) {
+	var request GetAgentVersionV1AgentsAgentIdVersionsNumberGetRequestObject
+
+	request.Workspace = workspace
+	request.AgentId = agentId
+	request.Number = number
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAgentVersionV1AgentsAgentIdVersionsNumberGet(ctx, request.(GetAgentVersionV1AgentsAgentIdVersionsNumberGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAgentVersionV1AgentsAgentIdVersionsNumberGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponseObject); ok {
+		if err := validResponse.VisitGetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost operation middleware
+func (sh *strictHandler) RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(w http.ResponseWriter, r *http.Request, workspace string, agentId string, number int, params RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostParams) {
+	var request RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostRequestObject
+
+	request.Workspace = workspace
+	request.AgentId = agentId
+	request.Number = number
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost(ctx, request.(RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponseObject); ok {
+		if err := validResponse.VisitRestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

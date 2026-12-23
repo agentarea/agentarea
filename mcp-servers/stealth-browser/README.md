@@ -24,6 +24,36 @@ connection as a secret `HTTPS_PROXY`.
 WebRTC is blocked, so a page cannot learn the host's address around the proxy.
 GeoIP is off: its database is not baked in.
 
+## What it keeps
+
+The session a page opens in by default starts from `/state/launch.json` and is
+written back there every 30 seconds and at a stop: cookies and localStorage in Playwright's
+`storageState` format. `/state` lasts between runs where the platform keeps a
+server's files; elsewhere it is empty at every start. Ask for it with
+`"state": {"path": "/state"}` in the spec of a connection that runs on a
+workspace's own machine: a platform host refuses to start a server with it. Sessions opened with `create_session` are not kept.
+
+## What the agent cannot do
+
+The kept logins are a file in the container, and a page can talk an agent into
+reading it. `guard.mjs` therefore refuses addresses other than `http`, `https`,
+`data` and `about`, closes a page that got to one anyway, and does not offer
+camoufox-mcp's tools that read or write files or settings (`save_session`,
+`inject_context`, `reload_settings` and the like). Scripts still read what the
+open site lets its own scripts read.
+
+When a page asks to sign in, the answer carries a note, once per site: ask the
+person to sign in through the task's **Browser** button instead of asking for a
+password.
+
+## Beside a task
+
+`browser_view` shows the active page and passes on a person's clicks, keys and
+address: the task's page in AgentArea opens it beside the conversation. Its
+action `new` opens an address in a page of its own and starts the browser when
+it is not running; `keep` writes the session to `/state/launch.json` now. It is
+marked for apps only (`_meta.ui.visibility`), so agents are not offered it.
+
 ## Spec
 
 `docker_image_url` = the image, json_spec

@@ -28,9 +28,12 @@ import type {
   EffectivePolicyResponse,
 } from "@/types/policies";
 import {
+  getTaskBrowsersAction,
   getTaskPolicySnapshotAction as getTaskPolicySnapshot,
   getTaskSummaryAction as getTaskSummary,
+  type TaskBrowser,
 } from "./actions";
+import { useTaskSide, type TaskSide } from "./useTaskSide";
 
 interface TaskData {
   id: string;
@@ -43,6 +46,7 @@ interface TaskData {
   /** Set on a one-shot run booked for a later moment. */
   scheduled_at?: string;
   execution_id?: string;
+  agent_version?: number | null;
   agent_name?: string;
   agent_description?: string;
   result?: Record<string, unknown>;
@@ -88,6 +92,9 @@ interface TaskContextType {
    * overview page; null on tabs without a live stream.
    */
   liveStatus: string | null;
+  /** The browsers the task can use; empty when it has none. */
+  browsers: TaskBrowser[];
+  side: TaskSide;
   setLiveStatus: (status: string | null) => void;
 }
 
@@ -153,6 +160,8 @@ export function TaskProvider({
   const [loading, setLoading] = useState(!initialTask && !initialError);
   const [error, setError] = useState<string | null>(initialError ?? null);
   const [liveStatus, setLiveStatus] = useState<string | null>(null);
+  const [browsers, setBrowsers] = useState<TaskBrowser[]>([]);
+  const side = useTaskSide();
 
   const loadTask = useCallback(async () => {
     if (!taskId) {
@@ -233,6 +242,25 @@ export function TaskProvider({
     };
   }, [statusAgentId, statusTaskId]);
 
+  const added = task?.parameters?.connections;
+  useEffect(() => {
+    if (!statusAgentId) return;
+    let live = true;
+    const ids = Array.isArray(added)
+      ? added.flatMap((ref: { id?: unknown } | null) =>
+          typeof ref?.id === "string" ? [ref.id] : []
+        )
+      : [];
+    getTaskBrowsersAction(statusAgentId, ids)
+      .then((found) => live && setBrowsers(found))
+      .catch((err: unknown) =>
+        console.error("Failed to look for the task's browsers", err)
+      );
+    return () => {
+      live = false;
+    };
+  }, [statusAgentId, added]);
+
   const policyTaskId = task?.id;
 
   // Tasks without a snapshot return 404, which means "no policy".
@@ -283,6 +311,8 @@ export function TaskProvider({
         error,
         refresh: loadTask,
         liveStatus,
+        browsers,
+        side,
         setLiveStatus,
       }}
     >

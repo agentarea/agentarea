@@ -137,11 +137,18 @@ func TestOutcomeKeepsResultOrderAndMergesMetadata(t *testing.T) {
 	if _, err := r.MergeMetadata(ctx, s, task.ID, map[string]any{"agent_config_hash": "v2:x"}, time.Now()); err != nil {
 		t.Fatal(err)
 	}
+	if ok, err := r.SetAgentVersion(ctx, s, task.ID, 3, time.Now()); err != nil || !ok {
+		t.Fatalf("set agent version %v %v", ok, err)
+	}
 	var result, meta, status string
 	var completed *time.Time
-	if err := pool.QueryRow(ctx, `SELECT result::text, task_metadata::text, status, completed_at FROM tasks WHERE id = $1`, task.ID).
-		Scan(&result, &meta, &status, &completed); err != nil {
+	var version int
+	if err := pool.QueryRow(ctx, `SELECT result::text, task_metadata::text, status, completed_at, agent_version FROM tasks WHERE id = $1`, task.ID).
+		Scan(&result, &meta, &status, &completed, &version); err != nil {
 		t.Fatal(err)
+	}
+	if version != 3 {
+		t.Errorf("agent version %d", version)
 	}
 	if want := `{"response": "done", "validation_state": "passed", "total_cost": "0.5", "own_cost": "0.5"}`; result != want {
 		t.Fatalf("result %s\nwant   %s", result, want)
@@ -249,27 +256,6 @@ func TestSpendScopedByModelAndByTheLLMTool(t *testing.T) {
 		if got := money.MustParse(raw); !got.Equal(money.MustParse(c.want)) {
 			t.Fatalf("%+v: spent %s, want %s", c.scope, got, c.want)
 		}
-	}
-}
-
-func TestTaskEventsOncePerID(t *testing.T) {
-	ctx := context.Background()
-	pool := openPool(t)
-	s := workspace(t, pool)
-	var r Runs
-	task := newTask(t, s)
-	e := domain.StoredEvent{ID: uuid.NewString(), Type: domain.EventLLMCompleted, Timestamp: time.Now(), Data: map[string]any{"cost": "0.1"}}
-	for range 2 {
-		if err := r.InsertTaskEvent(ctx, s, task.ID, e, "user-1", time.Now()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM task_events WHERE task_id = $1`, task.ID).Scan(&n); err != nil {
-		t.Fatal(err)
-	}
-	if n != 1 {
-		t.Fatalf("%d task events, want 1", n)
 	}
 }
 

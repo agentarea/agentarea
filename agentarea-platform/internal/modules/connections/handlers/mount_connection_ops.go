@@ -42,6 +42,7 @@ func mountConnectionOps(g group) {
 	base, admin := g.base, g.base.With(g.admin)
 	view := requires(g.s, g.errs, "view", "connection", "connection_id")
 	edit := editsConnection(g.s, g.errs, "connection_id")
+	manage := managesFiles(g.s, g.errs, "connection_id")
 	sends := sendsCredential(g.s, g.errs, "connection", "connection_id")
 	mcp := func(op string) func(http.Handler) http.Handler { return onlyKind(g.s, g.errs, api.KindMCP, op) }
 
@@ -52,6 +53,13 @@ func mountConnectionOps(g group) {
 	route(base, request{pathUUIDs: id, body: sharingBody}, http.MethodPut, one+"/sharing", setSharing, view)
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/environment", connectionEnvironment, mcp("environment"))
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/oauth-links", connectionOAuthLinks, mcp("oauth-links"))
+	if ports.Runtime {
+		route(base, request{pathUUIDs: id}, http.MethodPost, one+"/files", addFiles, manage, sends, mcp("files"))
+		route(base, request{pathUUIDs: id}, http.MethodPut, one+"/files", pushFiles, manage, sends, mcp("files"))
+		route(base, request{pathUUIDs: id}, http.MethodDelete, one+"/files", clearFiles, manage, sends, mcp("files"))
+		// Keeping a task's login hands nobody the files, so edit is enough.
+		route(base, request{pathUUIDs: append(id, "task_id")}, http.MethodPost, one+"/files/from-task/{task_id}", keepTaskFiles, edit, sends, mcp("files"))
+	}
 	if ports.Consumers {
 		route(base, request{pathUUIDs: id}, http.MethodGet, one+"/consumers", connectionConsumers, view)
 	}

@@ -190,8 +190,7 @@ flagged agents only once steps 1 to 12 exist. Steps 13 and 14 belong to phase
   (bodies over 64 KiB offloaded to blob), task status and result, spend
   ledger lines derived from event rows (`ACT/agent/cost_ledger.py`:
   `llm.call.completed` → inference line with the hold to capture; tool results
-  not `cost_metered`), audit rows keyed by event id, and the legacy
-  `task_events` rows the enterprise usage emitter reads. Then each event row
+  not `cost_metered`), and audit rows keyed by event id. Then each event row
   is published once to the `tasks.events` stream, and `live` events are
   broadcast. Idempotent by event id; retried without limit for 1 h.
   `TaskNotFound` and `TaskLogRejected` are non-retryable.
@@ -203,8 +202,7 @@ flagged agents only once steps 1 to 12 exist. Steps 13 and 14 belong to phase
 - Kind: control, because the status, ledger and audit lines must commit with
   the rows. It is written as two store calls behind two ports (content rows;
   index, ledger, audit) in one transaction, so a later split is two activities.
-- Deps: runs store (`tasks`, `task_conversation_entries`, `task_events`,
-  `cost_entries`), `governance/api` (audit sink, `ext.audit_sink`), kernel
+- Deps: runs store (`tasks`, `task_conversation_entries`, `cost_entries`), `governance/api` (audit sink, `ext.audit_sink`), kernel
   `events` (outbox + Redis streams, never Redis only), `blob`, `money`.
 - Billing: no call; writes the ledger lines with `hold_id` and
   `settle: capture` that the settlement worker captures through
@@ -305,6 +303,10 @@ billing installed and no hold is an error.
   `Void` on failure, ledger line with `settle: capture`; media model calls
   as step 11 (`model_billing`); wallet payments are the wallet's, not
   `tool_billing`.
+
+`release_task_servers_activity` runs once a run that called tools has ended,
+and stops the MCP servers that ran for that task alone
+(`json_spec.per_task`). A failure is logged; they stop at their idle timeout.
 
 ### Step 13. `start_undispatched_tasks_activity`, `sync_cron_schedules_activity` (control, phase 3)
 

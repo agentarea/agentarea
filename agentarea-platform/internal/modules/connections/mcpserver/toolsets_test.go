@@ -77,6 +77,9 @@ func (f fakeTaskDefs) Create(_ context.Context, _ authn.Caller, doc json.RawMess
 	f.saw("create %s", doc)
 	return agentsapi.TaskDef{ID: "d2", Name: "Daily", Parameters: json.RawMessage(`{}`), UpdatedAt: defAt}, nil
 }
+func (f fakeTaskDefs) ResolveSteps(context.Context, authn.Caller, json.RawMessage) ([]agentsapi.ResolvedTaskStep, error) {
+	return nil, nil
+}
 func (f fakeTaskDefs) Run(_ context.Context, _ authn.Caller, id string, params json.RawMessage) (any, error) {
 	f.saw("run %s %s", id, params)
 	return map[string]any{"id": "r1", "status": "pending", "scheduled_at": nil, "agent_id": "a1"}, nil
@@ -362,6 +365,7 @@ func TestTaskDefinitionsToolset(t *testing.T) {
 		{"task_definitions_list", `{"limit":0}`, "", "limit must be between 1 and 1000", true},
 		{"task_definitions_get", `{"definition_id":"d9"}`, "get d9", "Task definition d9 not found", true},
 		{"task_definitions_create", `{"name":"Daily","agent_id":"a1","description":"do it"}`, `create {"agent_id":"a1","description":"do it","name":"Daily","parameters":{}}`, `"updated_at":"2026-11-01T09:00:00Z"`, false},
+		{"task_definitions_create", `{"name":"Daily","agent_id":"a1","description":"do it","acceptance":{"agent_id":"a2","repairs":1}}`, `create {"acceptance":{"agent_id":"a2","repairs":1},"agent_id":"a1","description":"do it","name":"Daily","parameters":{}}`, `"updated_at":"2026-11-01T09:00:00Z"`, false},
 		{"task_definitions_run", `{"definition_id":"d1","parameters":{"x":2}}`, `run d1 {"x":2}`, `{"run_id":"r1","scheduled_at":null,"status":"pending"}`, false},
 	})
 }

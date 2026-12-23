@@ -34,3 +34,16 @@ func TestWithoutATunnelSecretTheDeploymentHasNoDataPlanes(t *testing.T) {
 		t.Fatalf("%+v %v", c, err)
 	}
 }
+
+func TestTheWorkspacesThatMayHaveMachinesAreListed(t *testing.T) {
+	if c, err := load(map[string]string{}); err != nil || c.Workspaces != nil {
+		t.Errorf("unset limits workspaces: %v %v", c.Workspaces, err)
+	}
+	c, err := load(map[string]string{"AGENTAREA_DATAPLANE_WORKSPACES": " a, b ,"})
+	if err != nil || len(c.Workspaces) != 2 || c.Workspaces[0] != "a" || c.Workspaces[1] != "b" {
+		t.Errorf("workspaces = %q, %v", c.Workspaces, err)
+	}
+	if _, err := load(map[string]string{"AGENTAREA_DATAPLANE_WORKSPACES": " , "}); err == nil {
+		t.Error("a list that names nobody was read as everybody")
+	}
+}

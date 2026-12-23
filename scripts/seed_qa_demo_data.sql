@@ -465,18 +465,17 @@ BEGIN
             RETURNING id INTO task_id;
             task_ids := array_append(task_ids, task_id);
 
-            INSERT INTO task_events (id, task_id, event_type, timestamp, data, event_metadata, workspace_id, created_by)
-            VALUES
-                (gen_random_uuid(), task_id, 'task.started', now() - make_interval(hours => i, mins => 25), jsonb_build_object('message', 'QA seed workflow started', 'flow', flow), jsonb_build_object('qa_seed_batch', batch), ws, creator),
-                (gen_random_uuid(), task_id, 'turn.started', now() - make_interval(hours => i, mins => 20), jsonb_build_object('iteration', 1, 'icp', icp), jsonb_build_object('qa_seed_batch', batch), ws, creator),
-                (gen_random_uuid(), task_id, 'tool.call', now() - make_interval(hours => i, mins => 15), jsonb_build_object('tool', CASE WHEN i % 4 = 0 THEN 'agentarea/shell' WHEN i % 4 = 1 THEN 'agentarea/web' WHEN i % 4 = 2 THEN 'qa_seed_search' ELSE 'agentarea/skills' END), jsonb_build_object('qa_seed_batch', batch), ws, creator),
-                (gen_random_uuid(), task_id, 'tool.result', now() - make_interval(hours => i, mins => 10), jsonb_build_object('tool', 'qa_seed_tool', 'duration_ms', 200 + i), jsonb_build_object('qa_seed_batch', batch), ws, creator),
-                (gen_random_uuid(), task_id, CASE WHEN st = 'failed' THEN 'task.failed' WHEN st = 'completed' THEN 'task.completed' WHEN st = 'blocked' THEN 'input.request' ELSE 'llm.call.completed' END,
-                    now() - make_interval(hours => i, mins => 5),
-                    jsonb_build_object('status', st, 'summary', 'QA seed event for ' || flow, 'artifact_kind', artifact_kind),
-                    jsonb_build_object('qa_seed_batch', batch),
-                    ws,
-                    creator);
+            INSERT INTO task_conversation_entries (id, event_id, task_id, seq, kind, role, content, name, created_at, meta, workspace_id, created_by)
+            SELECT gen_random_uuid(), gen_random_uuid(), task_id, e.seq, 'event', 'event', '', e.name,
+                now() - make_interval(hours => i, mins => e.mins_ago), e.data || jsonb_build_object('qa_seed_batch', batch), ws, creator
+            FROM (VALUES
+                (0, 'task.started', 25, jsonb_build_object('message', 'QA seed workflow started', 'flow', flow)),
+                (1, 'turn.started', 20, jsonb_build_object('iteration', 1, 'icp', icp)),
+                (2, 'tool.call', 15, jsonb_build_object('tool_name', CASE WHEN i % 4 = 0 THEN 'agentarea/shell' WHEN i % 4 = 1 THEN 'agentarea/web' WHEN i % 4 = 2 THEN 'qa_seed_search' ELSE 'agentarea/skills' END)),
+                (3, 'tool.result', 10, jsonb_build_object('tool_name', 'qa_seed_tool', 'success', true, 'duration_ms', 200 + i)),
+                (4, CASE WHEN st = 'failed' THEN 'task.failed' WHEN st = 'completed' THEN 'task.completed' WHEN st = 'blocked' THEN 'input.request' ELSE 'llm.call.completed' END, 5,
+                    jsonb_build_object('status', st, 'summary', 'QA seed event for ' || flow, 'artifact_kind', artifact_kind))
+            ) AS e(seq, name, mins_ago, data);
 
             IF st = 'completed' AND i % 2 = 0 THEN
                 INSERT INTO artifact_events (

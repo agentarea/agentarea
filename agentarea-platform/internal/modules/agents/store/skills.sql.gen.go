@@ -551,6 +551,8 @@ const skillMovedOwnCopies = `-- name: SkillMovedOwnCopies :many
 SELECT concat('skills/', workspace_id, '/', id::text, '/')::text AS prefix FROM skills
 WHERE id IN (SELECT v.skill_id FROM skill_versions v WHERE v.reason = 'migrate' AND v.created_at < $1::timestamp)
   AND s3_path IS DISTINCT FROM concat('skills/', workspace_id, '/', id::text, '/')
+  AND NOT EXISTS (SELECT 1 FROM agent_skills l JOIN skill_versions h ON h.id = l.skill_version_id
+    WHERE h.skill_id = skills.id AND h.s3_path = concat('skills/', skills.workspace_id, '/', skills.id::text, '/'))
 ORDER BY workspace_id, id
 `
 
@@ -857,6 +859,20 @@ func (q *Queries) SkillsAtOwnCopies(ctx context.Context) ([]SkillsAtOwnCopiesRow
 		return nil, err
 	}
 	return items, nil
+}
+
+const skillsHold = `-- name: SkillsHold :exec
+SELECT id FROM skills WHERE workspace_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE
+`
+
+type SkillsHoldParams struct {
+	WorkspaceID string
+	Ids         []uuid.UUID
+}
+
+func (q *Queries) SkillsHold(ctx context.Context, arg SkillsHoldParams) error {
+	_, err := q.db.Exec(ctx, skillsHold, arg.WorkspaceID, arg.Ids)
+	return err
 }
 
 const skillsWithBodies = `-- name: SkillsWithBodies :many

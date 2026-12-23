@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -55,7 +56,7 @@ func (s *stringList) Set(v string) error {
 // the harness clients bound to it (role harness, the CLIs on this machine). It
 // runs until stopped.
 func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
-	usage := fmt.Errorf("%w: dataplane --api url [--join-file path | --login [--workspace slug]] [--insecure] [--name name] [--label k=v]... [--state-dir dir] "+
+	usage := fmt.Errorf("%w: dataplane --api url [--join-file path | --login [--workspace slug]] [--insecure] [--name name] [--state-dir dir] "+
 		"[--role mcp|harness]... [--harness kind]... [--harness-dir dir] [--login-from dir] [--allow-domain host]... [--allow-unsandboxed] [--capacity turns] [--acp-command cmd] [--pass-env NAME]...\n"+
 		"       dataplane --setup-codex", ErrUsage)
 	fs := flag.NewFlagSet("dataplane", flag.ContinueOnError)
@@ -69,13 +70,12 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	stateDir := fs.String("state-dir", dataplaneStateDir, "where the machine keeps its key")
 	harnessDir := fs.String("harness-dir", "", "where harness turns keep their task folders and profiles (default: ~/.agentarea/harness)")
 	loginFrom := fs.String("login-from", "", "where the harness CLIs' logins are (default for codex: ~/.codex)")
-	capacity := fs.Int("capacity", 2, "turns one harness client runs at once")
+	turnsAtOnce := fs.Int("capacity", 2, "turns one harness client runs at once")
 	acpCommand := fs.String("acp-command", "", "the command of the custom acp harness")
 	setupCodex := fs.Bool("setup-codex", false, "turn on Codex's managed network proxy on this machine, then exit")
 	unsandboxed := fs.Bool("allow-unsandboxed", false, "run the turns of clients whose sandbox is off, with this machine's user's full access; "+
 		"or AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED")
-	var labels, roles, harnesses, allowDomains, passEnv stringList
-	fs.Var(&labels, "label", "a label the machine reports of itself, key=value; repeatable. Placement selects by the labels its admins set")
+	var roles, harnesses, allowDomains, passEnv stringList
 	fs.Var(&roles, "role", "what the machine does: mcp (host MCP workloads) or harness (run harness turns); repeatable, default mcp")
 	fs.Var(&harnesses, "harness", "a harness CLI this machine runs: codex, claude, an ACP agent or acp; repeatable")
 	fs.Var(&allowDomains, "allow-domain", "a host every sandboxed harness turn may reach; repeatable or comma-separated")
@@ -101,10 +101,6 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	apiURL, err := dataplaneAPI(*api, *insecure)
 	if err != nil {
 		return err
-	}
-	parsed, err := domain.ParseLabels(labels)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrUsage, err)
 	}
 	hello := domain.Hello{Roles: roles, Harnesses: harnesses}
 	if len(hello.Roles) == 0 {
@@ -161,7 +157,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 		}
 	}
 	st, err := tunnel.Enrol(ctx, tunnel.EnrolConfig{API: apiURL, StateDir: *stateDir, JoinToken: join,
-		Request: domain.JoinRequest{Name: *name, Labels: parsed, Version: buildVersion(), Backend: backendKind},
+		Request: domain.JoinRequest{Name: *name, Version: buildVersion(), Backend: backendKind},
 		HTTP:    hc})
 	if err != nil {
 		return err
@@ -182,7 +178,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	}
 	var turns *harness.Machine
 	if runsHarness {
-		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *capacity, *acpCommand, allowUnsandboxedTurns, log); err != nil {
+		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *turnsAtOnce, *acpCommand, allowUnsandboxedTurns, log); err != nil {
 			return err
 		}
 		defer func() { err = errors.Join(err, turns.Close()) }()
@@ -204,11 +200,20 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 			return nil
 		}
 	}
-	host, err := dataplane.NewHost(dataplane.HostConfig{ID: st.ID, Token: token}, backend, log, extra)
+	hostConfig := dataplane.HostConfig{ID: st.ID, Token: token}
+	hello.Name, hello.Version, hello.Backend, hello.HostToken = *name, buildVersion(), backendKind, token
+	if backend != nil {
+		hostConfig.Capacity = func(ctx context.Context) (dataplanesapi.Capacity, error) { return machineCapacity(ctx, backend) }
+		if c, err := hostConfig.Capacity(ctx); err != nil {
+			log.WarnContext(ctx, "this machine cannot read its memory; connections that run on any machine will not choose it", "error", err)
+		} else {
+			hello.Capacity = &c
+		}
+	}
+	host, err := dataplane.NewHost(hostConfig, backend, log, extra)
 	if err != nil {
 		return err
 	}
-	hello.Name, hello.Labels, hello.Version, hello.Backend, hello.HostToken = *name, parsed, buildVersion(), backendKind, token
 	log.InfoContext(ctx, "data plane connecting", "api", apiURL.Redacted(), "roles", hello.Roles, "harnesses", hello.Harnesses, "backend", backendKind)
 	err = tunnel.Connect(ctx, tunnel.ConnectConfig{API: apiURL, Key: st.Key, Handler: host, Log: log, Hello: hello})
 	if ctx.Err() != nil {
@@ -262,6 +267,17 @@ func splitList(values []string) []string {
 		}
 	}
 	return out
+}
+
+// machineCapacity is this machine's memory, as Linux reports it, its CPUs,
+// and the memory limit of a workload that sets none.
+func machineCapacity(ctx context.Context, backend workload.Backend) (dataplanesapi.Capacity, error) {
+	f, err := os.Open(dataplane.MemInfoPath)
+	if err != nil {
+		return dataplanesapi.Capacity{}, fmt.Errorf("read the machine's memory: %w", err)
+	}
+	defer func() { _ = f.Close() }()
+	return dataplane.HostCapacity(ctx, f, runtime.NumCPU(), backend)
 }
 
 // dataplaneAPI is the control plane's URL. The machine's key, its workloads'

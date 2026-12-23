@@ -85,6 +85,15 @@ spec:
             # unlinked sender carries <app>/link/telegram.
             - name: AGENTAREA_APP_URL
               value: {{ include "agentarea.frontendUrl" . | quote }}
+            # Whoever set up a trigger is mailed when it fails: their address is
+            # Kratos', the SMTP server the one the backend mails invitations through.
+            {{- range list "AGENTAREA_AUTH_KRATOS_ADMIN_URL" "SMTP_CONNECTION_URI" "SMTP_FROM_EMAIL" "SMTP_FROM_NAME" }}
+            - name: {{ . }}
+              valueFrom:
+                configMapKeyRef:
+                  name: {{ include "agentarea.fullname" $ }}-env-backend
+                  key: {{ . }}
+            {{- end }}
             - name: PORT
               value: {{ .Values.eventService.port | quote }}
             - name: AGENTAREA_EVENT_POLL_INTERVAL

@@ -187,14 +187,11 @@ func TestAToolsBodiesNeedTheTaskOrAreLeftOut(t *testing.T) {
 		{Key: "tool_call_id", Value: "c1"}, {Key: "tool_name", Value: "search"},
 		{Key: "arguments", Value: wirejson.Object{{Key: "q", Value: "hi"}}},
 	}}
-	bodies := func(revealed bool) *feedBodies {
-		return &feedBodies{
-			results:   map[string]string{"c1": long},
-			arguments: map[string]any{"c1": wirejson.Object{{Key: "q", Value: "hi"}, {Key: "api_key", Value: "sk"}}},
-			revealed:  revealed,
-		}
+	bodies := &feedBodies{
+		results:   map[string]string{"c1": long},
+		arguments: map[string]any{"c1": wirejson.Object{{Key: "q", Value: "hi"}, {Key: "api_key", Value: "sk"}}},
 	}
-	_, hidden, _, err := feedEvent(row, bodies(false))
+	_, hidden, _, err := feedEvent(row, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +200,7 @@ func TestAToolsBodiesNeedTheTaskOrAreLeftOut(t *testing.T) {
 			t.Errorf("a viewer without the task sees %s", key)
 		}
 	}
-	_, shown, _, err := feedEvent(row, bodies(true))
+	_, shown, _, err := feedEvent(row, bodies)
 	if err != nil {
 		t.Fatal(err)
 	}

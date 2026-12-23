@@ -298,7 +298,7 @@ func (x CatalogAgents) fork(ctx context.Context, c authn.Caller, item catalogapi
 	}
 	err = retrySlug(func() error {
 		return s.write(ctx, c.Workspace, func(sess db.Session) error {
-			if err := s.insertAgent(ctx, sess, c, &a, nil, s.d.Now()); err != nil {
+			if err := s.insertAgent(ctx, sess, c, &a, nil, targets, s.d.Now()); err != nil {
 				return err
 			}
 			if err := s.syncLoans(ctx, a.ID, tools, nil); err != nil {

@@ -23,6 +23,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	walletapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/wallet/api"
@@ -83,6 +84,9 @@ type Deps struct {
 	// RateLimit limits anonymous OAuth client registration per address;
 	// required when the authorization-server routes are served.
 	RateLimit httpx.RateLimiter
+	// Machines is dataplanes' choice of the machine a connection runs on;
+	// nil where the deployment has no data planes.
+	Machines dataplanesapi.Choices
 }
 
 // Module is connections, constructed once per process; a role picks which of its
@@ -146,6 +150,9 @@ func (m *Module) Use(l Later) {
 // UseTaskFiles sets runs' signed downloads of a turn's task files; runs is built after connections.
 func (m *Module) UseTaskFiles(f runsapi.TaskFileURLs) { m.svc.UseTaskFiles(f) }
 
+// UseTaskAccess sets runs' check of who may act on a task; runs is built after connections.
+func (m *Module) UseTaskAccess(f func(ctx context.Context, taskID string) error) { m.svc.UseTaskAccess(f) }
+
 // UseHeldCalls sets runs' approval gate of held calls; runs is built after connections.
 func (m *Module) UseHeldCalls(h runsapi.HeldCalls) {
 	m.heldCalls = h
@@ -192,6 +199,7 @@ func (m *Module) build() {
 		HeldCalls:    m.heldCalls,
 		ClientCalls:  m.clientCalls,
 		EgressExits:  m.egressExits,
+		Machines:     d.Machines,
 		OAuthStore:   store.OAuthConnect{},
 		CatalogItems: items,
 	})
@@ -359,6 +367,10 @@ type moduleTools struct{ m *Module }
 
 func (t moduleTools) Call(ctx context.Context, call api.MCPCall) (api.MCPResult, error) {
 	return t.m.svc.MCPTools().Call(ctx, call)
+}
+
+func (t moduleTools) ReleaseTask(ctx context.Context, workspaceID, taskID string) error {
+	return t.m.svc.MCPTools().ReleaseTask(ctx, workspaceID, taskID)
 }
 
 // SettledCosts reads a settled call's cost declaration and its vendor's

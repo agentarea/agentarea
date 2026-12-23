@@ -256,14 +256,14 @@ WITH RECURSIVE tree AS (
     WHERE k.workspace_id = $1 AND tree.depth < 32
 )
 SELECT tree.branch::text AS branch,
-       COALESCE(ev.data->>'tool_name', '')::text AS tool,
-       COALESCE(ev.data->>'server_name', '')::text AS server,
-       COALESCE(ev.data->>'server_instance_id', '')::text AS connection_id,
+       COALESCE(ev.meta->>'tool_name', '')::text AS tool,
+       COALESCE(ev.meta->>'server_name', '')::text AS server,
+       COALESCE(ev.meta->>'server_instance_id', '')::text AS connection_id,
        count(*)::bigint AS calls,
-       count(*) FILTER (WHERE ev.data->>'success' = 'false')::bigint AS failed
+       count(*) FILTER (WHERE ev.meta->>'success' = 'false')::bigint AS failed
 FROM tree
-JOIN task_events ev ON ev.task_id = tree.id AND ev.workspace_id = $1
-WHERE ev.event_type = 'tool.result'
+JOIN task_conversation_entries ev ON ev.task_id = tree.id AND ev.workspace_id = $1
+WHERE ev.kind = 'event' AND ev.name = 'tool.result'
 GROUP BY 1, 2, 3, 4
 ORDER BY 1, count(*) DESC
 `

@@ -26,11 +26,18 @@ const (
 	PlatformGroup       = "platform"
 	TriggerOutcomeGroup = "trigger-outcomes"
 	MonitorsGroup       = "monitors"
-	// FailureMailGroup mails the owner of a task that failed.
+	// FailureMailGroup mails whoever set up a trigger that fails.
 	FailureMailGroup = "failure-mail"
-	IngestGroup         = "ingest"
+	IngestGroup      = "ingest"
 	// SandboxesGroup is the sandbox manager reading when a task no longer needs its sandbox.
 	SandboxesGroup = "sandboxes"
+)
+
+// Domain events of a trigger's run of failures: its first failure after a success, and its
+// switching off at the threshold.
+const (
+	TriggerFailing      = "trigger.failing"
+	TriggerAutoDisabled = "trigger.auto_disabled"
 )
 
 // BusRetention is how long a topic keeps its entries; DeadLetterRetention

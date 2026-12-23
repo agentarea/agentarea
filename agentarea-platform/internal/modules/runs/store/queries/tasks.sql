@@ -28,6 +28,10 @@ UPDATE tasks SET
     updated_at = sqlc.arg(now)::timestamp
 WHERE id = @id AND workspace_id = @workspace_id;
 
+-- name: SetTaskAgentVersion :execrows
+UPDATE tasks SET agent_version = @agent_version, updated_at = sqlc.arg(now)::timestamp
+WHERE id = @id AND workspace_id = @workspace_id;
+
 -- name: TaskProvenance :one
 SELECT id, agent_id, correlation_id, source_identity, project_id, task_metadata FROM tasks
 WHERE id = @id AND workspace_id = @workspace_id;
@@ -36,10 +40,10 @@ WHERE id = @id AND workspace_id = @workspace_id;
 INSERT INTO tasks (
     id, agent_id, description, parameters, status, execution_id, task_metadata,
     workspace_id, created_by, created_at, updated_at, origin_type, origin_id,
-    correlation_id, causation_id, parent_task_id, depth, source_identity
+    correlation_id, causation_id, parent_task_id, depth, source_identity, task_definition_id
 ) VALUES (
     @id, @agent_id, @description, sqlc.arg(parameters)::text::json, @status, sqlc.narg(execution_id),
     sqlc.arg(task_metadata)::text::json, @workspace_id, @created_by, sqlc.arg(now)::timestamp,
     sqlc.arg(now)::timestamp, sqlc.narg(origin_type), sqlc.narg(origin_id), sqlc.narg(correlation_id),
-    sqlc.narg(causation_id), @parent_task_id, @depth, sqlc.narg(source_identity)
+    sqlc.narg(causation_id), @parent_task_id, @depth, sqlc.narg(source_identity), @task_definition_id
 );

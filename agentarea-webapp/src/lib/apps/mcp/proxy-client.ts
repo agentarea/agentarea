@@ -32,6 +32,17 @@ const HOST_CLIENT_OPTIONS = {
   },
   versionNegotiation: { mode: "auto" },
 } satisfies ClientOptions;
+// Names the task whose own server a call goes to (json_spec.per_task). The
+// proxy lets a person who may act on the task in, and only while it runs.
+const TASK_HEADER = "X-AgentArea-MCP-Task";
+// Lets that call start the server when it does not run.
+const TASK_START_HEADER = "X-AgentArea-MCP-Task-Start";
+/** The task whose own server a call goes to. */
+export interface BesideTask {
+  id: string;
+  start: boolean;
+}
+
 // Closing the session is best effort and must still run after the deadline.
 const SESSION_CLOSE_TIMEOUT_MS = 5_000;
 // Errors that mean the server did not run the operation because the cached
@@ -54,14 +65,19 @@ const eraVerdicts = new Map<string, PriorDiscovery>();
  * cold start the manager's demand gateway is performing, so a reclaimed
  * workload costs only a slower first request here.
  */
-function proxyFetch(deadline: AbortSignal) {
+function proxyFetch(deadline: AbortSignal, task?: BesideTask) {
   return (url: string | URL, init: RequestInit = {}) => {
+    const headers = new Headers(init.headers);
+    if (task) {
+      headers.set(TASK_HEADER, task.id);
+      if (task.start) headers.set(TASK_START_HEADER, "true");
+    }
     const bound =
       init.method === "DELETE"
         ? AbortSignal.timeout(SESSION_CLOSE_TIMEOUT_MS)
         : deadline;
     const signal = init.signal ? AbortSignal.any([init.signal, bound]) : bound;
-    return workspaceFetch(String(url), { ...init, signal });
+    return workspaceFetch(String(url), { ...init, headers, signal });
   };
 }
 
@@ -72,13 +88,14 @@ async function connectAndRun<T>(
   operation: (
     client: Client,
     bounds: { timeout: number; signal: AbortSignal }
-  ) => Promise<T>
+  ) => Promise<T>,
+  task?: BesideTask
 ): Promise<T> {
   const transport = new StreamableHTTPClientTransport(
     new URL(
       `${env.AGENTAREA_API_URL.replace(/\/+$/, "")}/v1/mcp/${encodeURIComponent(instanceId)}/mcp`
     ),
-    { fetch: proxyFetch(deadline) }
+    { fetch: proxyFetch(deadline, task) }
   );
   const client = new Client(HOST_CLIENT_INFO, HOST_CLIENT_OPTIONS);
   // Each request carries both bounds: `signal` ends it at the deadline (and
@@ -111,12 +128,13 @@ async function withProxyClient<T>(
   operation: (
     client: Client,
     bounds: { timeout: number; signal: AbortSignal }
-  ) => Promise<T>
+  ) => Promise<T>,
+  task?: BesideTask
 ): Promise<T> {
   const deadline = AbortSignal.timeout(AGENTAREA_MCP_APP_TIMEOUT);
   const prior = eraVerdicts.get(instanceId);
   try {
-    return await connectAndRun(instanceId, deadline, prior, operation);
+    return await connectAndRun(instanceId, deadline, prior, operation, task);
   } catch (error) {
     if (
       !prior ||
@@ -126,7 +144,7 @@ async function withProxyClient<T>(
       throw error;
     }
     eraVerdicts.delete(instanceId);
-    return connectAndRun(instanceId, deadline, undefined, operation);
+    return connectAndRun(instanceId, deadline, undefined, operation, task);
   }
 }
 
@@ -142,9 +160,12 @@ export async function readMcpAppUiResource(
 export async function callMcpAppTool(
   instanceId: string,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  task?: BesideTask
 ): Promise<CallToolResult> {
-  return withProxyClient(instanceId, (client, bounds) =>
-    client.callTool({ name, arguments: args }, bounds)
+  return withProxyClient(
+    instanceId,
+    (client, bounds) => client.callTool({ name, arguments: args }, bounds),
+    task
   );
 }

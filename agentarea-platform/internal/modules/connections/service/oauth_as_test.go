@@ -38,7 +38,7 @@ func TestHydraDiscoveryIsCachedBriefly(t *testing.T) {
 	if _, err := f.svc.AuthorizationServerMetadata(ctx); err == nil {
 		t.Fatal("metadata while Hydra is down")
 	}
-	if _, err := f.svc.ProtectedResource(ctx, "mcp"); err == nil {
+	if _, err := f.svc.ProtectedResource(ctx, "api.example", "mcp"); err == nil {
 		t.Fatal("protected resource while Hydra is down")
 	}
 	if n := hits.Load(); n != 2 {
@@ -58,7 +58,7 @@ func TestHydraDiscoveryIsCachedBriefly(t *testing.T) {
 		})
 	}
 	wg.Wait()
-	doc, err := f.svc.ProtectedResource(ctx, "mcp")
+	doc, err := f.svc.ProtectedResource(ctx, "api.example", "mcp")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestAuthorizationServerIsHydraUnchanged(t *testing.T) {
 	if issuer, _ := again.Get("issuer"); issuer != hydra+"/" {
 		t.Fatalf("a caller's change reached the cached discovery document: issuer %v", issuer)
 	}
-	pr, err := f.svc.ProtectedResource(ctx, "mcp/w/acme")
+	pr, err := f.svc.ProtectedResource(ctx, "api.example", "mcp/w/acme")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,12 +167,37 @@ func TestAuthorizationServerRequiresOurRegistration(t *testing.T) {
 			if err == nil {
 				t.Fatal("metadata for a misconfigured Hydra")
 			}
-			if _, prErr := f.svc.ProtectedResource(ctx, "mcp"); prErr == nil {
+			if _, prErr := f.svc.ProtectedResource(ctx, "api.example", "mcp"); prErr == nil {
 				t.Fatal("protected resource for a misconfigured Hydra")
 			}
 			if name != "no issuer" && !strings.Contains(err.Error(), "client_registration_url") {
 				t.Fatalf("error does not say how to fix it: %v", err)
 			}
 		})
+	}
+}
+
+// On the host that serves only MCP the server is the host itself, so the root
+// document names the bare origin; everywhere else it names the API's /mcp.
+func TestProtectedResourceNamesTheHostCalled(t *testing.T) {
+	hydra := hydraServing(t, func(base string) map[string]any {
+		return map[string]any{"issuer": base, "registration_endpoint": "https://api.example/oauth2/register"}
+	})
+	f := newOAuthFixture(t, nil, Config{HydraURL: hydra, MCPURL: "https://mcp.example"})
+	for _, tc := range []struct{ host, path, want string }{
+		{"mcp.example", "", "https://mcp.example"},
+		{"mcp.example", "mcp", "https://mcp.example/mcp"},
+		{"mcp.example", "mcp/w/acme", "https://mcp.example/mcp/w/acme"},
+		{"api.example", "", "https://api.example/mcp"},
+		{"evil.example", "", "https://api.example/mcp"},
+		{"evil.example", "mcp/w/acme", "https://api.example/mcp/w/acme"},
+	} {
+		doc, err := f.svc.ProtectedResource(context.Background(), tc.host, tc.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _ := doc.Get("resource"); got != tc.want {
+			t.Errorf("%s %q: resource %v, want %s", tc.host, tc.path, got, tc.want)
+		}
 	}
 }

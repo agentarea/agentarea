@@ -12,6 +12,24 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const activateKeptFiles = `-- name: ActivateKeptFiles :execrows
+UPDATE mcp_kept_files SET active = true, expires_at = now() + make_interval(secs => $1::float8)
+WHERE id = $2 AND expires_at > now()
+`
+
+type ActivateKeptFilesParams struct {
+	TtlSeconds float64
+	ID         uuid.UUID
+}
+
+func (q *Queries) ActivateKeptFiles(ctx context.Context, arg ActivateKeptFilesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, activateKeptFiles, arg.TtlSeconds, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const beginLease = `-- name: BeginLease :exec
 INSERT INTO mcp_runtime_request_leases (request_id, instance_id, expires_at)
 VALUES ($1, $2, now() + make_interval(secs => $3::float8))
@@ -39,20 +57,28 @@ func (q *Queries) BeginRetirement(ctx context.Context, instanceID uuid.UUID) err
 	return err
 }
 
-const bindDataplane = `-- name: BindDataplane :exec
-INSERT INTO mcp_runtime_instances (instance_id, generation, state, last_used_at, updated_at, dataplane_id)
-VALUES ($1, 0, 'dormant', now(), now(), $2)
-ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id
+const bindDataplane = `-- name: BindDataplane :execrows
+INSERT INTO mcp_runtime_instances (instance_id, connection_id, task_id, generation, state, last_used_at, updated_at, dataplane_id, memory_bytes)
+SELECT $1, c.connection_id, c.task_id, 0, 'dormant', now(), now(), $2, NULLIF($3::bigint, 0)
+FROM (SELECT r.connection_id, r.task_id FROM mcp_runtime_instances r WHERE r.instance_id = $1
+  UNION ALL
+  SELECT NULL, NULL FROM mcp_server_instances i WHERE i.id = $1
+    AND NOT EXISTS (SELECT 1 FROM mcp_runtime_instances x WHERE x.instance_id = $1)) c
+ON CONFLICT (instance_id) DO UPDATE SET dataplane_id = EXCLUDED.dataplane_id, memory_bytes = EXCLUDED.memory_bytes
 `
 
 type BindDataplaneParams struct {
 	InstanceID  uuid.UUID
 	DataplaneID uuid.NullUUID
+	MemoryBytes int64
 }
 
-func (q *Queries) BindDataplane(ctx context.Context, arg BindDataplaneParams) error {
-	_, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID)
-	return err
+func (q *Queries) BindDataplane(ctx context.Context, arg BindDataplaneParams) (int64, error) {
+	result, err := q.db.Exec(ctx, bindDataplane, arg.InstanceID, arg.DataplaneID, arg.MemoryBytes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const boundTo = `-- name: BoundTo :many
@@ -61,6 +87,121 @@ SELECT instance_id FROM mcp_runtime_instances WHERE dataplane_id = $1
 
 func (q *Queries) BoundTo(ctx context.Context, dataplaneID uuid.NullUUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, boundTo, dataplaneID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var instance_id uuid.UUID
+		if err := rows.Scan(&instance_id); err != nil {
+			return nil, err
+		}
+		items = append(items, instance_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const claimKeptFiles = `-- name: ClaimKeptFiles :one
+UPDATE mcp_kept_files SET dataplane_id = $1::uuid, code = $2::text, expires_at = now() + make_interval(secs => $3::float8)
+WHERE id = (SELECT k.id FROM mcp_kept_files k
+    WHERE k.connection_id = $4 AND k.active AND k.expires_at > now()
+      AND (k.dataplane_id = $1::uuid OR k.dataplane_id IS NULL) AND (k.code = $2::text OR k.code IS NULL)
+    ORDER BY k.dataplane_id NULLS LAST, k.code NULLS LAST LIMIT 1)
+  AND active AND expires_at > now()
+  AND (dataplane_id = $1::uuid OR dataplane_id IS NULL) AND (code = $2::text OR code IS NULL)
+RETURNING id
+`
+
+type ClaimKeptFilesParams struct {
+	DataplaneID  uuid.UUID
+	Code         string
+	TtlSeconds   float64
+	ConnectionID uuid.UUID
+}
+
+func (q *Queries) ClaimKeptFiles(ctx context.Context, arg ClaimKeptFilesParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, claimKeptFiles,
+		arg.DataplaneID,
+		arg.Code,
+		arg.TtlSeconds,
+		arg.ConnectionID,
+	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const committed = `-- name: Committed :many
+SELECT dataplane_id, COALESCE(SUM(memory_bytes), 0)::bigint AS bytes, COUNT(*) FILTER (WHERE memory_bytes IS NULL)::bigint AS unsized
+FROM mcp_runtime_instances WHERE dataplane_id = ANY($1::uuid[]) GROUP BY dataplane_id
+`
+
+type CommittedRow struct {
+	DataplaneID uuid.NullUUID
+	Bytes       int64
+	Unsized     int64
+}
+
+func (q *Queries) Committed(ctx context.Context, ids []uuid.UUID) ([]CommittedRow, error) {
+	rows, err := q.db.Query(ctx, committed, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CommittedRow
+	for rows.Next() {
+		var i CommittedRow
+		if err := rows.Scan(&i.DataplaneID, &i.Bytes, &i.Unsized); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copiesOfConnection = `-- name: CopiesOfConnection :many
+SELECT instance_id FROM mcp_runtime_instances WHERE connection_id = $1
+`
+
+func (q *Queries) CopiesOfConnection(ctx context.Context, connectionID uuid.NullUUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copiesOfConnection, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var instance_id uuid.UUID
+		if err := rows.Scan(&instance_id); err != nil {
+			return nil, err
+		}
+		items = append(items, instance_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const copiesOfTask = `-- name: CopiesOfTask :many
+SELECT r.instance_id FROM mcp_runtime_instances r JOIN connections c ON c.id = r.connection_id
+WHERE r.task_id = $1::text AND c.workspace_id = $2
+`
+
+type CopiesOfTaskParams struct {
+	TaskID      string
+	WorkspaceID string
+}
+
+func (q *Queries) CopiesOfTask(ctx context.Context, arg CopiesOfTaskParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, copiesOfTask, arg.TaskID, arg.WorkspaceID)
 	if err != nil {
 		return nil, err
 	}
@@ -108,34 +249,13 @@ func (q *Queries) CountByState(ctx context.Context) ([]CountByStateRow, error) {
 	return items, nil
 }
 
-const dataplaneLoad = `-- name: DataplaneLoad :many
-SELECT dataplane_id::uuid AS dataplane_id, count(*)::bigint AS n FROM mcp_runtime_instances
-WHERE dataplane_id = ANY($1::uuid[]) GROUP BY dataplane_id
+const deleteDormantCopy = `-- name: DeleteDormantCopy :exec
+DELETE FROM mcp_runtime_instances WHERE instance_id = $1 AND connection_id IS NOT NULL AND state = 'dormant'
 `
 
-type DataplaneLoadRow struct {
-	DataplaneID uuid.UUID
-	N           int64
-}
-
-func (q *Queries) DataplaneLoad(ctx context.Context, ids []uuid.UUID) ([]DataplaneLoadRow, error) {
-	rows, err := q.db.Query(ctx, dataplaneLoad, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []DataplaneLoadRow
-	for rows.Next() {
-		var i DataplaneLoadRow
-		if err := rows.Scan(&i.DataplaneID, &i.N); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) DeleteDormantCopy(ctx context.Context, instanceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteDormantCopy, instanceID)
+	return err
 }
 
 const deleteExpiredLeases = `-- name: DeleteExpiredLeases :exec
@@ -145,6 +265,154 @@ DELETE FROM mcp_runtime_request_leases WHERE expires_at <= now()
 func (q *Queries) DeleteExpiredLeases(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, deleteExpiredLeases)
 	return err
+}
+
+const deleteKeptFiles = `-- name: DeleteKeptFiles :exec
+DELETE FROM mcp_kept_files WHERE id = $1
+`
+
+func (q *Queries) DeleteKeptFiles(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteKeptFiles, id)
+	return err
+}
+
+const deleteOldDormantCopies = `-- name: DeleteOldDormantCopies :exec
+DELETE FROM mcp_runtime_instances
+WHERE connection_id IS NOT NULL AND state = 'dormant' AND updated_at < now() - make_interval(secs => $1::float8)
+`
+
+func (q *Queries) DeleteOldDormantCopies(ctx context.Context, copySeconds float64) error {
+	_, err := q.db.Exec(ctx, deleteOldDormantCopies, copySeconds)
+	return err
+}
+
+const dropKeptFiles = `-- name: DropKeptFiles :many
+UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE connection_id = $1 AND active RETURNING id
+`
+
+func (q *Queries) DropKeptFiles(ctx context.Context, connectionID uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dropKeptFiles, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dropKeptFilesByID = `-- name: DropKeptFilesByID :many
+UPDATE mcp_kept_files SET active = false, expires_at = now() WHERE id = ANY($1::uuid[]) AND active RETURNING id
+`
+
+func (q *Queries) DropKeptFilesByID(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dropKeptFilesByID, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const dropKeptFilesOf = `-- name: DropKeptFilesOf :many
+UPDATE mcp_kept_files SET active = false, expires_at = now()
+WHERE connection_id = $1 AND active
+  AND ((dataplane_id = $2::uuid AND code = $3::text)
+    OR (code IS NULL AND (dataplane_id IS NULL OR dataplane_id = $2::uuid))) RETURNING id
+`
+
+type DropKeptFilesOfParams struct {
+	ConnectionID uuid.UUID
+	DataplaneID  uuid.UUID
+	Code         string
+}
+
+func (q *Queries) DropKeptFilesOf(ctx context.Context, arg DropKeptFilesOfParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, dropKeptFilesOf, arg.ConnectionID, arg.DataplaneID, arg.Code)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const ensureCopy = `-- name: EnsureCopy :exec
+INSERT INTO mcp_runtime_instances (instance_id, connection_id, task_id, generation, state, last_used_at, updated_at)
+VALUES ($1, $2, $3::text, 0, 'dormant', now(), now())
+ON CONFLICT (instance_id) DO NOTHING
+`
+
+type EnsureCopyParams struct {
+	InstanceID   uuid.UUID
+	ConnectionID uuid.NullUUID
+	TaskID       string
+}
+
+func (q *Queries) EnsureCopy(ctx context.Context, arg EnsureCopyParams) error {
+	_, err := q.db.Exec(ctx, ensureCopy, arg.InstanceID, arg.ConnectionID, arg.TaskID)
+	return err
+}
+
+const expiredKeptFiles = `-- name: ExpiredKeptFiles :many
+SELECT k.id, k.workspace_id FROM mcp_kept_files k
+WHERE k.expires_at <= now() OR NOT EXISTS (SELECT 1 FROM mcp_server_instances i WHERE i.id = k.connection_id)
+ORDER BY random() LIMIT 100
+`
+
+type ExpiredKeptFilesRow struct {
+	ID          uuid.UUID
+	WorkspaceID string
+}
+
+func (q *Queries) ExpiredKeptFiles(ctx context.Context) ([]ExpiredKeptFilesRow, error) {
+	rows, err := q.db.Query(ctx, expiredKeptFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ExpiredKeptFilesRow
+	for rows.Next() {
+		var i ExpiredKeptFilesRow
+		if err := rows.Scan(&i.ID, &i.WorkspaceID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const finishLease = `-- name: FinishLease :execrows
@@ -162,6 +430,15 @@ func (q *Queries) FinishLease(ctx context.Context, arg FinishLeaseParams) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const forgetCopyRevisions = `-- name: ForgetCopyRevisions :exec
+UPDATE mcp_runtime_instances SET state_revision = NULL WHERE connection_id = $1
+`
+
+func (q *Queries) ForgetCopyRevisions(ctx context.Context, connectionID uuid.NullUUID) error {
+	_, err := q.db.Exec(ctx, forgetCopyRevisions, connectionID)
+	return err
 }
 
 const heartbeatLease = `-- name: HeartbeatLease :execrows
@@ -185,15 +462,21 @@ func (q *Queries) HeartbeatLease(ctx context.Context, arg HeartbeatLeaseParams) 
 const idleCandidates = `-- name: IdleCandidates :many
 SELECT r.instance_id
 FROM mcp_runtime_instances r
-JOIN mcp_server_instances i ON i.id = r.instance_id
-WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => $1::float8))
-    OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => $1::float8)))
+JOIN mcp_server_instances i ON i.id = COALESCE(r.connection_id, r.instance_id)
+WHERE ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $1::float8 ELSE $2::float8 END))
+    OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $1::float8 ELSE $2::float8 END)))
   AND i.transport IN ('docker', 'command')
+  AND ($1::float8 > 0 OR r.connection_id IS NOT NULL)
   AND NOT EXISTS (SELECT 1 FROM mcp_runtime_request_leases l WHERE l.instance_id = r.instance_id AND l.expires_at > now())
 `
 
-func (q *Queries) IdleCandidates(ctx context.Context, idleSeconds float64) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, idleCandidates, idleSeconds)
+type IdleCandidatesParams struct {
+	IdleSeconds float64
+	CopySeconds float64
+}
+
+func (q *Queries) IdleCandidates(ctx context.Context, arg IdleCandidatesParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, idleCandidates, arg.IdleSeconds, arg.CopySeconds)
 	if err != nil {
 		return nil, err
 	}
@@ -216,8 +499,8 @@ const idleEligible = `-- name: IdleEligible :one
 SELECT EXISTS (
   SELECT 1 FROM mcp_runtime_instances r
   WHERE r.instance_id = $1
-    AND ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => $2::float8))
-      OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => $2::float8)))
+    AND ((r.state = 'ready' AND r.last_used_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $2::float8 ELSE $3::float8 END))
+      OR (r.state IN ('starting', 'failed') AND r.updated_at < now() - make_interval(secs => CASE WHEN r.connection_id IS NULL THEN $2::float8 ELSE $3::float8 END)))
     AND NOT EXISTS (SELECT 1 FROM mcp_runtime_request_leases l WHERE l.instance_id = r.instance_id AND l.expires_at > now())
 )
 `
@@ -225,10 +508,11 @@ SELECT EXISTS (
 type IdleEligibleParams struct {
 	InstanceID  uuid.UUID
 	IdleSeconds float64
+	CopySeconds float64
 }
 
 func (q *Queries) IdleEligible(ctx context.Context, arg IdleEligibleParams) (bool, error) {
-	row := q.db.QueryRow(ctx, idleEligible, arg.InstanceID, arg.IdleSeconds)
+	row := q.db.QueryRow(ctx, idleEligible, arg.InstanceID, arg.IdleSeconds, arg.CopySeconds)
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
@@ -246,7 +530,10 @@ func (q *Queries) InstanceState(ctx context.Context, instanceID uuid.UUID) (stri
 }
 
 const instancesOfWorkspace = `-- name: InstancesOfWorkspace :many
-SELECT id FROM connections WHERE id = ANY($1::uuid[]) AND workspace_id = $2
+SELECT c.id FROM connections c WHERE c.id = ANY($1::uuid[]) AND c.workspace_id = $2
+UNION ALL
+SELECT r.instance_id FROM mcp_runtime_instances r JOIN connections o ON o.id = r.connection_id
+WHERE r.instance_id = ANY($1::uuid[]) AND o.workspace_id = $2
 `
 
 type InstancesOfWorkspaceParams struct {
@@ -274,25 +561,68 @@ func (q *Queries) InstancesOfWorkspace(ctx context.Context, arg InstancesOfWorks
 	return items, nil
 }
 
+const keepsFiles = `-- name: KeepsFiles :one
+SELECT (connection_id IS NULL)::boolean AS keeps FROM mcp_runtime_instances WHERE instance_id = $1
+`
+
+func (q *Queries) KeepsFiles(ctx context.Context, instanceID uuid.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, keepsFiles, instanceID)
+	var keeps bool
+	err := row.Scan(&keeps)
+	return keeps, err
+}
+
+const keptFilesOf = `-- name: KeptFilesOf :many
+SELECT id, dataplane_id, COALESCE(code, '')::text AS code FROM mcp_kept_files WHERE connection_id = $1 AND active AND expires_at > now()
+`
+
+type KeptFilesOfRow struct {
+	ID          uuid.UUID
+	DataplaneID uuid.NullUUID
+	Code        string
+}
+
+func (q *Queries) KeptFilesOf(ctx context.Context, connectionID uuid.UUID) ([]KeptFilesOfRow, error) {
+	rows, err := q.db.Query(ctx, keptFilesOf, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []KeptFilesOfRow
+	for rows.Next() {
+		var i KeptFilesOfRow
+		if err := rows.Scan(&i.ID, &i.DataplaneID, &i.Code); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const lifecycleRow = `-- name: LifecycleRow :one
-SELECT c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
+SELECT c.id AS connection_id, c.workspace_id, r.generation, r.state, r.updated_at, r.dataplane_id
 FROM mcp_runtime_instances r
-JOIN connections c ON c.id = r.instance_id
+JOIN connections c ON c.id = COALESCE(r.connection_id, r.instance_id)
 WHERE r.instance_id = $1
 `
 
 type LifecycleRowRow struct {
-	WorkspaceID string
-	Generation  int64
-	State       string
-	UpdatedAt   pgtype.Timestamptz
-	DataplaneID uuid.NullUUID
+	ConnectionID uuid.UUID
+	WorkspaceID  string
+	Generation   int64
+	State        string
+	UpdatedAt    pgtype.Timestamptz
+	DataplaneID  uuid.NullUUID
 }
 
 func (q *Queries) LifecycleRow(ctx context.Context, instanceID uuid.UUID) (LifecycleRowRow, error) {
 	row := q.db.QueryRow(ctx, lifecycleRow, instanceID)
 	var i LifecycleRowRow
 	err := row.Scan(
+		&i.ConnectionID,
 		&i.WorkspaceID,
 		&i.Generation,
 		&i.State,
@@ -314,15 +644,16 @@ func (q *Queries) LiveLeaseExists(ctx context.Context, instanceID uuid.UUID) (bo
 }
 
 const loadInstance = `-- name: LoadInstance :one
-SELECT c.id::text AS instance_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
-  r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
+SELECT c.id::text AS connection_id, COALESCE(r.task_id, '')::text AS task_id, c.name, i.transport, i.json_spec, i.server_spec_id, c.workspace_id, c.auth_config_id, c.managed_by,
+  i.run_on, i.dataplane_id AS machine_id, r.dataplane_id, COALESCE(r.state, '')::text AS lifecycle_state
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
-LEFT JOIN mcp_runtime_instances r ON r.instance_id = c.id
-WHERE c.id = $1
+LEFT JOIN mcp_runtime_instances r ON r.instance_id = $1
+WHERE c.id = COALESCE((SELECT connection_id FROM mcp_runtime_instances WHERE instance_id = $1), $1)
 `
 
 type LoadInstanceRow struct {
-	InstanceID     string
+	ConnectionID   string
+	TaskID         string
 	Name           string
 	Transport      string
 	JsonSpec       []byte
@@ -330,15 +661,18 @@ type LoadInstanceRow struct {
 	WorkspaceID    string
 	AuthConfigID   uuid.NullUUID
 	ManagedBy      pgtype.Text
+	RunOn          string
+	MachineID      uuid.NullUUID
 	DataplaneID    uuid.NullUUID
 	LifecycleState string
 }
 
-func (q *Queries) LoadInstance(ctx context.Context, id uuid.UUID) (LoadInstanceRow, error) {
-	row := q.db.QueryRow(ctx, loadInstance, id)
+func (q *Queries) LoadInstance(ctx context.Context, instanceID uuid.UUID) (LoadInstanceRow, error) {
+	row := q.db.QueryRow(ctx, loadInstance, instanceID)
 	var i LoadInstanceRow
 	err := row.Scan(
-		&i.InstanceID,
+		&i.ConnectionID,
+		&i.TaskID,
 		&i.Name,
 		&i.Transport,
 		&i.JsonSpec,
@@ -346,6 +680,8 @@ func (q *Queries) LoadInstance(ctx context.Context, id uuid.UUID) (LoadInstanceR
 		&i.WorkspaceID,
 		&i.AuthConfigID,
 		&i.ManagedBy,
+		&i.RunOn,
+		&i.MachineID,
 		&i.DataplaneID,
 		&i.LifecycleState,
 	)
@@ -366,6 +702,57 @@ func (q *Queries) MarkStarting(ctx context.Context, instanceID uuid.UUID) (int64
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const placement = `-- name: Placement :one
+SELECT run_on, dataplane_id FROM mcp_server_instances WHERE id = $1
+`
+
+type PlacementRow struct {
+	RunOn       string
+	DataplaneID uuid.NullUUID
+}
+
+func (q *Queries) Placement(ctx context.Context, id uuid.UUID) (PlacementRow, error) {
+	row := q.db.QueryRow(ctx, placement, id)
+	var i PlacementRow
+	err := row.Scan(&i.RunOn, &i.DataplaneID)
+	return i, err
+}
+
+const releaseMemory = `-- name: ReleaseMemory :exec
+UPDATE mcp_runtime_instances SET memory_bytes = 0 WHERE instance_id = $1 AND dataplane_id IS NOT NULL
+`
+
+func (q *Queries) ReleaseMemory(ctx context.Context, instanceID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, releaseMemory, instanceID)
+	return err
+}
+
+const reserveKeptFiles = `-- name: ReserveKeptFiles :exec
+INSERT INTO mcp_kept_files (id, connection_id, workspace_id, dataplane_id, code, expires_at)
+VALUES ($1, $2, $3, $4, NULLIF($5::text, ''), now() + make_interval(secs => $6::float8))
+`
+
+type ReserveKeptFilesParams struct {
+	ID           uuid.UUID
+	ConnectionID uuid.UUID
+	WorkspaceID  string
+	DataplaneID  uuid.NullUUID
+	Code         string
+	TtlSeconds   float64
+}
+
+func (q *Queries) ReserveKeptFiles(ctx context.Context, arg ReserveKeptFilesParams) error {
+	_, err := q.db.Exec(ctx, reserveKeptFiles,
+		arg.ID,
+		arg.ConnectionID,
+		arg.WorkspaceID,
+		arg.DataplaneID,
+		arg.Code,
+		arg.TtlSeconds,
+	)
+	return err
 }
 
 const setReady = `-- name: SetReady :execrows
@@ -397,6 +784,20 @@ func (q *Queries) SetState(ctx context.Context, arg SetStateParams) error {
 	return err
 }
 
+const setStateRevision = `-- name: SetStateRevision :exec
+UPDATE mcp_runtime_instances SET state_revision = $1 WHERE instance_id = $2
+`
+
+type SetStateRevisionParams struct {
+	Revision   uuid.NullUUID
+	InstanceID uuid.UUID
+}
+
+func (q *Queries) SetStateRevision(ctx context.Context, arg SetStateRevisionParams) error {
+	_, err := q.db.Exec(ctx, setStateRevision, arg.Revision, arg.InstanceID)
+	return err
+}
+
 const stateForUpdate = `-- name: StateForUpdate :one
 SELECT state FROM mcp_runtime_instances WHERE instance_id = $1 FOR UPDATE
 `
@@ -406,6 +807,17 @@ func (q *Queries) StateForUpdate(ctx context.Context, instanceID uuid.UUID) (str
 	var state string
 	err := row.Scan(&state)
 	return state, err
+}
+
+const stateRevision = `-- name: StateRevision :one
+SELECT COALESCE(state_revision::text, '')::text FROM mcp_runtime_instances WHERE instance_id = $1
+`
+
+func (q *Queries) StateRevision(ctx context.Context, instanceID uuid.UUID) (string, error) {
+	row := q.db.QueryRow(ctx, stateRevision, instanceID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const touchUsed = `-- name: TouchUsed :exec
@@ -418,7 +830,7 @@ func (q *Queries) TouchUsed(ctx context.Context, instanceID uuid.UUID) error {
 }
 
 const unbindDataplane = `-- name: UnbindDataplane :exec
-UPDATE mcp_runtime_instances SET dataplane_id = NULL WHERE instance_id = $1
+UPDATE mcp_runtime_instances SET dataplane_id = NULL, memory_bytes = NULL WHERE instance_id = $1
 `
 
 func (q *Queries) UnbindDataplane(ctx context.Context, instanceID uuid.UUID) error {

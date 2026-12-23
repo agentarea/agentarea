@@ -24,6 +24,7 @@ import {
 } from './commands/router.js';
 import {flushAndExit} from './commands/output.js';
 import {runFilesSync} from './commands/filesSync.js';
+import {runMcpFiles} from './commands/mcpFiles.js';
 import {runDeploy, runInit} from './commands/deploy.js';
 
 interface CliOptions {
@@ -153,6 +154,17 @@ export async function handleCliCommand(
 		}
 
 		await flushAndExit(await runFilesSync(pathArgs[0], pathArgs[1], rawFlags));
+	}
+
+	if (command === 'mcp' && subcommand === 'files') {
+		if (!loadedToken) {
+			console.error(
+				'Not signed in. Run `agentarea login --api-url=<api>` first (or pass --token).',
+			);
+			await flushAndExit(1);
+		}
+
+		await flushAndExit(await runMcpFiles(pathArgs));
 	}
 
 	if (command === 'deploy') {

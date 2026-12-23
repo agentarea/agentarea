@@ -34,6 +34,7 @@ type agentRun struct {
 	status           string
 	iteration        int
 	toolCallsUsed    int
+	releasedCalls    int // toolCallsUsed when the run's own MCP servers were last released
 	tokensUsed       int64
 	lastPromptTokens int64
 	messages         []Message
@@ -50,6 +51,15 @@ type agentRun struct {
 	validationState    string
 	validationRepairs  int
 	validationTerminal bool
+	// acceptanceRepairs is how many rejected results went back to the model; acceptanceChecks names each check's subtask.
+	acceptanceRepairs int
+	acceptanceChecks  int
+	acceptanceOver    bool
+	acceptanceNotes   []string
+	// acceptanceAsked is what a customer wrote that the result answers; empty for the task itself.
+	acceptanceAsked string
+	// steps is how far the task's steps got; nil for a task without steps.
+	steps *domain.StepsState
 
 	budgetLimit       money.Decimal
 	cost              money.Decimal
@@ -229,7 +239,7 @@ func kindOf(m Message) string {
 func (r *agentRun) publish(ctx workflow.Context) error { return r.record(ctx, nil) }
 
 func (r *agentRun) persistStatus(ctx workflow.Context, st TaskStatus) error {
-	st.RunStartedAt = r.runStartedAt
+	st.RunStartedAt, st.Steps = r.runStartedAt, r.steps
 	return r.record(ctx, &st)
 }
 

@@ -30,7 +30,7 @@ func (q *Queries) DeleteTaskDef(ctx context.Context, arg DeleteTaskDefParams) (i
 }
 
 const getTaskDef = `-- name: GetTaskDef :one
-SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters
+SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters, acceptance, steps
 FROM task_definitions WHERE workspace_id = $1 AND id = $2
 `
 
@@ -52,13 +52,15 @@ func (q *Queries) GetTaskDef(ctx context.Context, arg GetTaskDefParams) (TaskDef
 		&i.Description,
 		&i.AgentID,
 		&i.Parameters,
+		&i.Acceptance,
+		&i.Steps,
 	)
 	return i, err
 }
 
 const insertTaskDef = `-- name: InsertTaskDef :exec
-INSERT INTO task_definitions (id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters)
-VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8)
+INSERT INTO task_definitions (id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters, acceptance, steps)
+VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10)
 `
 
 type InsertTaskDefParams struct {
@@ -70,6 +72,8 @@ type InsertTaskDefParams struct {
 	Description string
 	AgentID     uuid.UUID
 	Parameters  []byte
+	Acceptance  []byte
+	Steps       []byte
 }
 
 func (q *Queries) InsertTaskDef(ctx context.Context, arg InsertTaskDefParams) error {
@@ -82,12 +86,14 @@ func (q *Queries) InsertTaskDef(ctx context.Context, arg InsertTaskDefParams) er
 		arg.Description,
 		arg.AgentID,
 		arg.Parameters,
+		arg.Acceptance,
+		arg.Steps,
 	)
 	return err
 }
 
 const listTaskDefs = `-- name: ListTaskDefs :many
-SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters
+SELECT id, created_at, updated_at, workspace_id, created_by, name, description, agent_id, parameters, acceptance, steps
 FROM task_definitions
 WHERE workspace_id = $1 AND ($2::uuid IS NULL OR agent_id = $2::uuid)
 ORDER BY created_at DESC
@@ -119,10 +125,70 @@ func (q *Queries) ListTaskDefs(ctx context.Context, arg ListTaskDefsParams) ([]T
 			&i.Description,
 			&i.AgentID,
 			&i.Parameters,
+			&i.Acceptance,
+			&i.Steps,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockTaskDef = `-- name: LockTaskDef :many
+SELECT id FROM task_definitions WHERE workspace_id = $1 AND id = $2 FOR UPDATE
+`
+
+type LockTaskDefParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+func (q *Queries) LockTaskDef(ctx context.Context, arg LockTaskDefParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, lockTaskDef, arg.WorkspaceID, arg.ID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const shareTaskDefs = `-- name: ShareTaskDefs :many
+SELECT id FROM task_definitions WHERE workspace_id = $1 AND id = ANY($2::uuid[]) ORDER BY id FOR SHARE
+`
+
+type ShareTaskDefsParams struct {
+	WorkspaceID string
+	Ids         []uuid.UUID
+}
+
+func (q *Queries) ShareTaskDefs(ctx context.Context, arg ShareTaskDefsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, shareTaskDefs, arg.WorkspaceID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []uuid.UUID
+	for rows.Next() {
+		var id uuid.UUID
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -146,10 +212,134 @@ func (q *Queries) TaskDefAgentStatus(ctx context.Context, arg TaskDefAgentStatus
 	return status, err
 }
 
+const taskDefsUsingStep = `-- name: TaskDefsUsingStep :many
+SELECT id, name FROM task_definitions
+WHERE workspace_id = $1 AND steps @> jsonb_build_array(jsonb_build_object('task_definition_id', $2::text))
+ORDER BY name
+`
+
+type TaskDefsUsingStepParams struct {
+	WorkspaceID string
+	StepID      string
+}
+
+type TaskDefsUsingStepRow struct {
+	ID   uuid.UUID
+	Name string
+}
+
+func (q *Queries) TaskDefsUsingStep(ctx context.Context, arg TaskDefsUsingStepParams) ([]TaskDefsUsingStepRow, error) {
+	rows, err := q.db.Query(ctx, taskDefsUsingStep, arg.WorkspaceID, arg.StepID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskDefsUsingStepRow
+	for rows.Next() {
+		var i TaskDefsUsingStepRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const taskDefsWithAgents = `-- name: TaskDefsWithAgents :many
+SELECT d.id, d.name, d.description, d.agent_id, d.parameters, d.acceptance, d.steps, a.name AS agent_name, a.status AS agent_status
+FROM task_definitions d JOIN agents a ON a.id = d.agent_id AND a.workspace_id = d.workspace_id
+WHERE d.workspace_id = $1 AND d.id = ANY($2::uuid[])
+`
+
+type TaskDefsWithAgentsParams struct {
+	WorkspaceID string
+	Ids         []uuid.UUID
+}
+
+type TaskDefsWithAgentsRow struct {
+	ID          uuid.UUID
+	Name        string
+	Description string
+	AgentID     uuid.UUID
+	Parameters  []byte
+	Acceptance  []byte
+	Steps       []byte
+	AgentName   string
+	AgentStatus string
+}
+
+func (q *Queries) TaskDefsWithAgents(ctx context.Context, arg TaskDefsWithAgentsParams) ([]TaskDefsWithAgentsRow, error) {
+	rows, err := q.db.Query(ctx, taskDefsWithAgents, arg.WorkspaceID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskDefsWithAgentsRow
+	for rows.Next() {
+		var i TaskDefsWithAgentsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.Description,
+			&i.AgentID,
+			&i.Parameters,
+			&i.Acceptance,
+			&i.Steps,
+			&i.AgentName,
+			&i.AgentStatus,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const taskStepAgents = `-- name: TaskStepAgents :many
+SELECT id, name, status FROM agents WHERE workspace_id = $1 AND id = ANY($2::uuid[])
+`
+
+type TaskStepAgentsParams struct {
+	WorkspaceID string
+	Ids         []uuid.UUID
+}
+
+type TaskStepAgentsRow struct {
+	ID     uuid.UUID
+	Name   string
+	Status string
+}
+
+func (q *Queries) TaskStepAgents(ctx context.Context, arg TaskStepAgentsParams) ([]TaskStepAgentsRow, error) {
+	rows, err := q.db.Query(ctx, taskStepAgents, arg.WorkspaceID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TaskStepAgentsRow
+	for rows.Next() {
+		var i TaskStepAgentsRow
+		if err := rows.Scan(&i.ID, &i.Name, &i.Status); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateTaskDef = `-- name: UpdateTaskDef :exec
-UPDATE task_definitions SET name = $1, description = $2, agent_id = $3, parameters = $4,
-    updated_at = $5
-WHERE workspace_id = $6 AND id = $7
+UPDATE task_definitions SET name = $1, description = $2, agent_id = $3, parameters = $4, acceptance = $5,
+    steps = $6, updated_at = $7
+WHERE workspace_id = $8 AND id = $9
 `
 
 type UpdateTaskDefParams struct {
@@ -157,6 +347,8 @@ type UpdateTaskDefParams struct {
 	Description string
 	AgentID     uuid.UUID
 	Parameters  []byte
+	Acceptance  []byte
+	Steps       []byte
 	Now         pgtype.Timestamp
 	WorkspaceID string
 	ID          uuid.UUID
@@ -168,6 +360,8 @@ func (q *Queries) UpdateTaskDef(ctx context.Context, arg UpdateTaskDefParams) er
 		arg.Description,
 		arg.AgentID,
 		arg.Parameters,
+		arg.Acceptance,
+		arg.Steps,
 		arg.Now,
 		arg.WorkspaceID,
 		arg.ID,

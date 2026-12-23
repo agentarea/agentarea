@@ -7,18 +7,21 @@ import { readUiPrefs } from "@/lib/ui-prefs-server";
 import {
   ALL,
   connectionFacets,
+  DEFAULT_EXPLORE_TAB,
   DEFAULT_SORT,
   EXPLORE_VIEW_KEY,
   isSortMode,
   normalize,
   PAGE,
   REGISTRY_TYPE,
-  toCatalogType,
+  toExploreTab,
   type CatalogEntry,
   type CatalogType,
   type RegistryItem,
   type SortMode,
 } from "../bundles/components/catalog-data";
+import { catalogTasks, filterTasks } from "../bundles/components/catalog-tasks";
+import CatalogTasksList from "../bundles/components/CatalogTasksList";
 import {
   catalogSections,
   SECTION_SOURCE_SIZE,
@@ -56,9 +59,16 @@ function param(v: string | string[] | undefined): string | undefined {
 // data on first paint and page N means the same thing as page 1. Changing any
 // of them round-trips here (nuqs shallow:false); the gallery re-seeds from the
 // new props, so loaded state can never go stale.
+// Bundles the tasks tab reads its tasks from: the browse endpoint's ceiling,
+// far above the catalog's bundle count.
+const TASK_BUNDLES = 500;
+
 export default async function ExplorePage({ searchParams }: ExplorePageProps) {
   const sp = await searchParams;
-  const type: CatalogType = toCatalogType(sp.type) ?? "bundles";
+  const tab = toExploreTab(sp.type) ?? DEFAULT_EXPLORE_TAB;
+  if (tab === "tasks")
+    return <ExploreTasks query={param(sp.q) ?? ""} view={sp.view} />;
+  const type: CatalogType = tab;
   const query = param(sp.q);
   const categoryParam = param(sp.category);
   const category =
@@ -66,16 +76,7 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
   const { protocol, hosting, pricing } = connectionFacets(type, sp);
   const sort: SortMode = isSortMode(sp.sort) ? sp.sort : DEFAULT_SORT;
 
-  // Persisted grid/table choice: URL param wins, otherwise the cookie written
-  // by the view toggle, otherwise grid. Seeds the toggle + gallery defaults so
-  // the user's last view is restored on return.
-  const uiPrefs = await readUiPrefs();
-  const initialView =
-    sp.view === "table" || sp.view === "grid"
-      ? sp.view
-      : uiPrefs.views[EXPLORE_VIEW_KEY] === "table"
-        ? "table"
-        : "grid";
+  const initialView = await exploreView(sp.view);
 
   // The unfiltered catalog opens on Recommended / Popular shelves above the
   // full list. They are picked from the head of the recommended order, which
@@ -138,7 +139,7 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
           // A size container, so the labels fold by the band's own width.
           <div className="explore-cq flex h-full min-w-0 flex-1 items-center">
             <SubheaderToolbar
-              categories={<ExploreTypeTabs initialType={type} />}
+              categories={<ExploreTypeTabs />}
               // On a phone the search moves to the strip under the subheader
               // and the three filters fold into one Filters button.
               search={<ExploreSearch initialType={type} />}
@@ -186,6 +187,79 @@ export default async function ExplorePage({ searchParams }: ExplorePageProps) {
           initialView={initialView}
           initialSections={sections}
         />
+      </ExploreContentBlock>
+    </ExplorePendingProvider>
+  );
+}
+
+// Persisted grid/table choice: URL param wins, otherwise the cookie written
+// by the view toggle, otherwise grid. Seeds the toggle + gallery defaults so
+// the user's last view is restored on return.
+async function exploreView(
+  view: string | string[] | undefined
+): Promise<"grid" | "table"> {
+  if (view === "table" || view === "grid") return view;
+  const uiPrefs = await readUiPrefs();
+  return uiPrefs.views[EXPLORE_VIEW_KEY] === "table" ? "table" : "grid";
+}
+
+// The tasks tab: every saved task the catalog's bundles ship, each with the
+// button that runs it. Tasks are few and live inside their bundles, so the
+// page reads the bundles once and searches the tasks itself.
+async function ExploreTasks({
+  query,
+  view: viewParam,
+}: {
+  query: string;
+  view: string | string[] | undefined;
+}) {
+  const [{ items, error, status }, view, tBundle] = await Promise.all([
+    browseCatalog({
+      registryType: REGISTRY_TYPE.bundles,
+      sort: DEFAULT_SORT,
+      limit: TASK_BUNDLES,
+      offset: 0,
+    }),
+    exploreView(viewParam),
+    getTranslations("BundleInstall"),
+  ]);
+  const bundles = (items as RegistryItem[]).map((it) =>
+    normalize("bundles", it)
+  );
+  const tasks = filterTasks(catalogTasks(bundles), query);
+
+  return (
+    <ExplorePendingProvider>
+      <ExploreContentBlock
+        subheader={
+          <div className="explore-cq flex h-full min-w-0 flex-1 items-center">
+            <SubheaderToolbar
+              categories={<ExploreTypeTabs />}
+              search={<ExploreSearch initialType="tasks" />}
+              searchClassName="max-sm:hidden"
+              controls={<ExploreViewToggle initialView={view} serverRendered />}
+            />
+          </div>
+        }
+      >
+        <div className="space-y-3">
+          <div className="sm:hidden">
+            <ExploreSearch initialType="tasks" />
+          </div>
+          <CatalogTasksList
+            tasks={tasks}
+            query={query}
+            viewMode={view}
+            error={
+              error
+                ? apiErrorMessage(
+                    { error, status },
+                    tBundle("catalogLoadFailed")
+                  )
+                : null
+            }
+          />
+        </div>
       </ExploreContentBlock>
     </ExplorePendingProvider>
   );

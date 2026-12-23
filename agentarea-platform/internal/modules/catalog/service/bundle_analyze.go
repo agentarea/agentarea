@@ -397,19 +397,27 @@ type bundleExistence interface {
 	streamNamed(ctx context.Context, name string) (*string, error)
 	// taskNamed are the workspace's saved tasks called name.
 	taskNamed(ctx context.Context, name string) ([]catalogapi.BundleTaskRef, error)
+	// tasksWithStep are the workspace's saved tasks that have task id as a step.
+	tasksWithStep(ctx context.Context, id string) ([]catalogapi.BundleTaskHolder, error)
 }
 
 // deployChecks are the questions only the workspace answers, asked of every write.
 type deployChecks interface {
 	catalogMCP(ctx context.Context, catalogID string) (*catalogMCP, error)
 	agentProblem(ctx context.Context, a BundleAgent, modelID string, toolsets []catalogapi.BundleTool, clientID *string) (string, error)
-	automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object) (string, error)
+	automationProblem(ctx context.Context, b *Bundle, a BundleAutomation, values wirejson.Object, creates bool) (string, error)
 	mayEdit(ctx context.Context, kind EntityKind, id string) (bool, error)
 	// secretsDiffer reports a supplied secret the MCP instance does not store already.
 	secretsDiffer(ctx context.Context, instanceID string, values map[string]string, contextSecret *string) (bool, error)
 	// specEditRefusal is why the caller may not edit the spec an MCP instance runs from, "" when they may.
 	specEditRefusal(ctx context.Context, instanceID string) (string, error)
 	secretProblem(ctx context.Context, name string) (string, error)
+	// machine is the workspace's one machine called name the caller may run
+	// an MCP server on; problem when there is none, several, or it may not.
+	machine(ctx context.Context, name string) (id, problem string, err error)
+	// anyMachine is "" when the caller may run an MCP server on any of the
+	// workspace's machines; else the problem.
+	anyMachine(ctx context.Context) (problem string, err error)
 	// existing is the one connection of kind the workspace has under name; problem when it has none or several.
 	existing(ctx context.Context, kind EntityKind, name string) (id, problem string, err error)
 	// modelID is the model instance of one of kinds ref names: its id, or the
@@ -449,6 +457,9 @@ func (noExistence) channelCredentialKeys(context.Context, string) (map[string]bo
 	return nil, nil
 }
 func (noExistence) streamNamed(context.Context, string) (*string, error) { return nil, nil }
+func (noExistence) tasksWithStep(context.Context, string) ([]catalogapi.BundleTaskHolder, error) {
+	return nil, nil
+}
 func (noExistence) taskNamed(context.Context, string) ([]catalogapi.BundleTaskRef, error) {
 	return nil, nil
 }
@@ -694,6 +705,7 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 	steps := []func() error{
 		func() error { return a.analyzeOpenAPIs(ctx, b, setupKeys, &entities, &issues) },
 		func() error { return a.checkContextSecrets(ctx, b, &issues) },
+		func() error { return a.checkMachines(ctx, b, &issues) },
 		func() error { return a.analyzeSkills(ctx, b, &entities, &issues) },
 		func() error {
 			a.analyzeAgents(b, skillKeys, setupKeys, agentKeys, unsupported, &issues)
@@ -1033,10 +1045,11 @@ func (a *bundleAnalyzer) checkWrites(ctx context.Context, b *Bundle, issues *[]P
 		}
 	}
 	for _, auto := range b.Automations {
-		if !writes(a.planned[entityRef{KindAutomation, auto.Key}]) {
+		status := a.planned[entityRef{KindAutomation, auto.Key}]
+		if !writes(status) {
 			continue
 		}
-		problem, err := a.checks.automationProblem(ctx, b, auto, a.values)
+		problem, err := a.checks.automationProblem(ctx, b, auto, a.values, status == StatusWillCreate)
 		if err != nil {
 			return err
 		}
@@ -1190,6 +1203,45 @@ func (a *bundleAnalyzer) checkContextSecrets(ctx context.Context, b *Bundle, iss
 				*issues = append(*issues, blockIssue(m.Key, fmt.Sprintf("mcp '%s' context_secret must come from a setup field of type 'secret'; '%s' is '%s'",
 					m.Key, key, f.Type)))
 			}
+		}
+	}
+	return nil
+}
+
+// checkMachines blocks a placement the MCP service would refuse: a machine
+// or any machine for a server that runs no workload of its own, a machine
+// the workspace has not exactly one of, or one the caller may not use.
+func (a *bundleAnalyzer) checkMachines(ctx context.Context, b *Bundle, issues *[]PreviewIssue) error {
+	for _, m := range b.MCPs {
+		if m.Machine == nil && (m.RunOn == nil || *m.RunOn == "platform") {
+			continue
+		}
+		field := "machine"
+		if m.RunOn != nil {
+			field = "run_on"
+		}
+		transport, err := a.mcpTransport(ctx, m)
+		if err != nil {
+			return err
+		}
+		if transport != nil && transport != "docker" && transport != "command" {
+			*issues = append(*issues, blockIssue(m.Key, fmt.Sprintf("mcp '%s' %s applies to docker and command MCPs only", m.Key, field)))
+			continue
+		}
+		if a.checks == nil {
+			continue
+		}
+		var problem string
+		if m.RunOn != nil {
+			problem, err = a.checks.anyMachine(ctx)
+		} else {
+			_, problem, err = a.checks.machine(ctx, *m.Machine)
+		}
+		if err != nil {
+			return err
+		}
+		if problem != "" {
+			*issues = append(*issues, blockIssue(m.Key, fmt.Sprintf("mcp '%s' %s", m.Key, problem)))
 		}
 	}
 	return nil

@@ -104,7 +104,7 @@ func (t echoToolset) Call(ctx context.Context, _ authn.Principal, tool string, a
 func server(t *testing.T) (*chi.Mux, *string) {
 	t.Helper()
 	seen := new(string)
-	auth := Auth{Gate: gate(), APIURL: "https://api.example/"}
+	auth := Auth{Gate: gate(), APIURL: "https://api.example/", MCPURL: "https://mcp.example"}
 	r := chi.NewRouter()
 	for _, spanning := range []bool{true, false} {
 		p := NewPlatform(spanning, Identity("https://api.example", PlatformName, PlatformInstructions), auth, nil)
@@ -193,6 +193,23 @@ func TestUnauthenticatedChallenge(t *testing.T) {
 		}
 		if r := call(t, h, tc.path, tc.token, `{"jsonrpc":"2.0","method":"notifications/initialized"}`, nil); r.status != 401 {
 			t.Fatalf("%s %s notification: %d", tc.path, tc.token, r.status)
+		}
+	}
+}
+
+// A client checks that the metadata describes the address it called, so the
+// challenge names the host the request came to, and only a configured one.
+func TestChallengeNamesTheHostCalled(t *testing.T) {
+	h, _ := server(t)
+	for _, tc := range []struct{ url, metadata string }{
+		{"https://mcp.example/mcp", "https://mcp.example/.well-known/oauth-protected-resource"},
+		{"https://MCP.example/mcp/w/acme", "https://mcp.example/.well-known/oauth-protected-resource/mcp/w/acme"},
+		{"https://api.example/mcp", "https://api.example/.well-known/oauth-protected-resource"},
+		{"https://evil.example/mcp", "https://api.example/.well-known/oauth-protected-resource"},
+	} {
+		r := call(t, h, tc.url, "", `{"jsonrpc":"2.0","id":7,"method":"initialize"}`, nil)
+		if got := r.header.Get("WWW-Authenticate"); r.status != 401 || got != `Bearer resource_metadata="`+tc.metadata+`"` {
+			t.Fatalf("%s: %d challenge %q", tc.url, r.status, got)
 		}
 	}
 }

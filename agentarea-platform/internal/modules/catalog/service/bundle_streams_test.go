@@ -110,7 +110,7 @@ streams:
 automations:
   - key: on-lead
     agent: triage
-    on: {stream: leads, filter: {kinds: [lead.created]}}
+    on: {stream: leads, filter: {kinds: [lead.created]}, mode: each}
     prompt: Qualify the lead
   - {key: nightly, agent: triage, cron: "0 2 * * *", prompt: Sweep}
 `
@@ -332,8 +332,8 @@ func TestStreamRedeployBlocksWhatItCannotApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	prior := &priorInstall{bundle: first, result: res}
-	changed := strings.NewReplacer("name: Leads", "name: Inbound", "on: {stream: leads, filter: {kinds: [lead.created]}}", "on: {stream: archive}",
-		`cron: "0 2 * * *"`, "on: {stream: archive}").Replace(streamsBundle)
+	changed := strings.NewReplacer("name: Leads", "name: Inbound", "on: {stream: leads, filter: {kinds: [lead.created]}, mode: each}", "on: {stream: archive, mode: each}",
+		`cron: "0 2 * * *"`, "on: {stream: archive, mode: each}").Replace(streamsBundle)
 	b := mustParse(t, changed)
 	p, err := (&bundleAnalyzer{existence: f.w, checks: f.w, prior: prior, shapes: fakeShapes{}, supplied: wirejson.Object{}}).analyze(context.Background(), &b)
 	if err != nil {
@@ -420,5 +420,95 @@ func TestAnAutomationsConditionsNamingWhatIsNotThereBlock(t *testing.T) {
 	}
 	if got := blockMessages(p); !reflect.DeepEqual(got, want) {
 		t.Fatalf("blocks = %q", got)
+	}
+}
+
+const digestBundle = `
+name: radar
+agents:
+  - {key: triage, name: Triage, model: us-model}
+streams:
+  - {key: rss, name: rss}
+automations:
+  - key: digest
+    agent: triage
+    on: {stream: rss, mode: digest, batch: {window: 1d}}
+    prompt: Sum up the day
+  - key: react
+    agent: triage
+    on: {stream: rss, mode: each}
+    prompt: React to the post
+`
+
+func TestAStreamAutomationCarriesItsMode(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, digestBundle)
+	if _, _, err := f.install(t, &b, nil); err != nil {
+		t.Fatal(err)
+	}
+	s := f.triggers.schedules
+	if len(s) != 2 || s[0].Mode != "digest" || s[0].Batch == nil || s[0].Batch.Window == nil || *s[0].Batch.Window != "1d" ||
+		s[1].Mode != "each" || s[1].Batch != nil {
+		t.Fatalf("schedules = %+v", s)
+	}
+	if got := mustParse(t, digestBundle).Automations[0].dump(); !strings.Contains(fmt.Sprint(got), "mode digest") {
+		t.Fatalf("dump = %v", got)
+	}
+}
+
+func TestAStreamAutomationsModeIsChecked(t *testing.T) {
+	for _, c := range []struct{ on, want string }{
+		{"{stream: rss, mode: daily}", "Input should be 'each' or 'digest'"},
+		{"{stream: rss, mode: each, batch: {window: 1d}}", `automation 'react': mode "each" runs once per event and takes no batch; a batch window is mode "digest"`},
+		{"{stream: rss, mode: digest}", `automation 'react': mode "digest" runs once per batch window: set on.batch with a window or max_events`},
+		{"{stream: rss, mode: digest, batch: {window: 1d, every: 2}}", "Extra inputs are not permitted"},
+	} {
+		_, err := ParseBundle(strings.Replace(digestBundle, "{stream: rss, mode: each}", c.on, 1))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", c.on, err, c.want)
+		}
+	}
+}
+
+func TestANewStreamAutomationIsCheckedWithTheModeItStates(t *testing.T) {
+	f := newDeployFixture(t)
+	analyzeWith(t, f, strings.Replace(digestBundle, "{stream: rss, mode: each}", "{stream: rss}", 1), nil)
+	if c := f.triggers.checked; len(c) != 2 || c[0].Mode != "digest" || c[1].StreamID == nil || c[1].Mode != "" {
+		t.Fatalf("checked = %+v", c)
+	}
+}
+
+func TestARedeployKeepsTheModeItDoesNotState(t *testing.T) {
+	f := newDeployFixture(t)
+	legacy := strings.Replace(digestBundle, "{stream: rss, mode: each}", "{stream: rss}", 1)
+	first := mustParse(t, legacy)
+	_, res, err := f.install(t, &first, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prior := &priorInstall{bundle: first, result: res}
+	f.triggers.checked = nil
+	b := mustParse(t, strings.Replace(legacy, "React to the post", "Answer the post", 1))
+	p, err := (&bundleAnalyzer{existence: f.w, checks: f.w, prior: prior, shapes: fakeShapes{}, supplied: wirejson.Object{}}).analyze(context.Background(), &b)
+	if err != nil || len(p.Issues) != 0 {
+		t.Fatalf("plan = %+v, %v", p.Issues, err)
+	}
+	if len(f.triggers.checked) != 1 || f.triggers.checked[0].Mode != "each" {
+		t.Fatalf("checked = %+v", f.triggers.checked)
+	}
+	approved := map[entityRef]bool{{KindAutomation, "react"}: true}
+	if _, err := (&bundleInstaller{w: f.w, approved: approved}).install(context.Background(), &b, demoValues(), prior, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.triggers.updates) != 1 || f.triggers.updates[0].Mode != "" || f.triggers.updates[0].Batch != nil {
+		t.Fatalf("updates = %+v", f.triggers.updates)
+	}
+	digest := mustParse(t, strings.Replace(legacy, "{stream: rss}", "{stream: rss, mode: digest, batch: {max_events: 20}}", 1))
+	if _, err := (&bundleInstaller{w: f.w, approved: approved}).install(context.Background(), &digest, demoValues(), prior, nil); err != nil {
+		t.Fatal(err)
+	}
+	u := f.triggers.updates[len(f.triggers.updates)-1]
+	if u.Mode != "digest" || u.Batch == nil || u.Batch.MaxEvents == nil || *u.Batch.MaxEvents != 20 {
+		t.Fatalf("update = %+v", u)
 	}
 }

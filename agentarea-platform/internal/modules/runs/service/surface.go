@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
@@ -26,6 +27,7 @@ import (
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -33,7 +35,9 @@ import (
 // SurfaceDeps are what the runs HTTP surface needs (api/v1/agents_tasks.py,
 // inbox.py, tool_call_approvals.py).
 type SurfaceDeps struct {
-	DB          db.Database
+	DB db.Database
+	// Blob holds the log bodies kept outside their rows.
+	Blob        blob.Store
 	Executor    durable.Executor
 	Broker      events.Broker
 	Agents      agentsapi.Lookup
@@ -53,6 +57,9 @@ type SurfaceDeps struct {
 	Launcher    RunLauncher
 	Resumer     RunResumer
 	Permissions func(ctx context.Context, c authn.Caller, permission, resourceType, resourceID string) error
+	// Steps reads the steps of a task that starts without being saved (agents), refusing those the
+	// caller may not run; nil refuses every task with steps.
+	Steps func(ctx context.Context, c authn.Caller, steps json.RawMessage) ([]api.TaskStep, error)
 	// WebhookURL refuses a webhook URL the outbound policy does not admit.
 	WebhookURL func(ctx context.Context, rawURL string) error
 	// Files and Workspaces stage attachments; TaskFiles reads a task's
@@ -128,6 +135,8 @@ type Task struct {
 	Metadata                            wirejson.Object
 	CreatedAt, UpdatedAt                time.Time
 	Provenance                          Provenance
+	// AgentVersion is the version of its agent the task last started on, nil when unrecorded.
+	AgentVersion *int32
 }
 
 func objectOf(raw string) wirejson.Object {
@@ -185,6 +194,9 @@ func taskOf(r store.SurfaceTaskRow) (Task, error) {
 			CausationID: store.TextPtr(r.CausationID), ParentTaskID: uuidPtr(r.ParentTaskID), Depth: int(r.Depth),
 			TaskDefinitionID: uuidPtr(r.TaskDefinitionID), SourceIdentity: store.TextPtr(r.SourceIdentity),
 		},
+	}
+	if r.AgentVersion.Valid {
+		t.AgentVersion = &r.AgentVersion.Int32
 	}
 	if r.CreatedAt.Valid {
 		t.CreatedAt = r.CreatedAt.Time.UTC()
@@ -346,6 +358,27 @@ func (s *Surface) RequireTaskAuthority(ctx context.Context, taskID string) error
 	return s.d.Admin(ctx)
 }
 
+// MayActOnTask is nil when the caller in ctx may act on a task of its
+// workspace; one that does not exist is not found.
+func (s *Surface) MayActOnTask(ctx context.Context, taskID string) error {
+	c, err := caller(ctx)
+	if err != nil {
+		return err
+	}
+	t, ok, err := s.loadTask(ctx, c.Workspace, taskID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return notFound("Task not found")
+	}
+	may, err := s.mayAct(ctx, c, t)
+	if err == nil && !may {
+		return httpx.HTTPError(http.StatusForbidden, "Only who started the task or a workspace admin may act on it")
+	}
+	return err
+}
+
 // apiCaller is _is_api_caller: an API key or a service client.
 func apiCaller(c authn.Caller) bool {
 	return (c.Credential != nil && c.Credential.Kind == authn.KindAPIKey) || c.ClientID != ""
@@ -496,7 +529,15 @@ func TaskResponseJSON(t Task, c authn.Caller) wirejson.Object {
 		{Key: "scheduled_at", Value: isoOrNil(t.ScheduledAt)},
 		{Key: "created_by", Value: t.CreatedBy},
 		{Key: "provenance", Value: provenanceJSON(t.Provenance)},
+		{Key: "agent_version", Value: versionOrNil(t.AgentVersion)},
 	}
+}
+
+func versionOrNil(v *int32) any {
+	if v == nil {
+		return nil
+	}
+	return int64(*v)
 }
 
 // TaskWithAgentJSON is TaskWithAgent in its field order.

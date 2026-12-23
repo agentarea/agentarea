@@ -19,6 +19,9 @@ import type {
   AddAgentToProjectV1ProjectsProjectIdAgentsPostData,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostErrors,
   AddAgentToProjectV1ProjectsProjectIdAgentsPostResponses,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostData,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses,
   AddConnectionToClientV1ClientsClientIdConnectionsPostData,
   AddConnectionToClientV1ClientsClientIdConnectionsPostErrors,
   AddConnectionToClientV1ClientsClientIdConnectionsPostResponses,
@@ -193,6 +196,9 @@ import type {
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteData,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteErrors,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteResponses,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
   DeleteConnectionV1ConnectionsConnectionIdDeleteData,
   DeleteConnectionV1ConnectionsConnectionIdDeleteErrors,
   DeleteConnectionV1ConnectionsConnectionIdDeleteResponses,
@@ -325,6 +331,9 @@ import type {
   GetAgentV1AgentsAgentIdGetData,
   GetAgentV1AgentsAgentIdGetErrors,
   GetAgentV1AgentsAgentIdGetResponses,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetData,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses,
   GetAgentWellKnownCardV1AgentsAgentIdWellKnownAgentCardJsonGetData,
   GetAgentWellKnownCardV1AgentsAgentIdWellKnownAgentCardJsonGetErrors,
   GetAgentWellKnownCardV1AgentsAgentIdWellKnownAgentCardJsonGetResponses,
@@ -372,9 +381,6 @@ import type {
   GetDashboardV1DashboardGetData,
   GetDashboardV1DashboardGetErrors,
   GetDashboardV1DashboardGetResponses,
-  GetDataplaneExecutionV1DataplanesExecutionGetData,
-  GetDataplaneExecutionV1DataplanesExecutionGetErrors,
-  GetDataplaneExecutionV1DataplanesExecutionGetResponses,
   GetEgressExitV1EgressExitsExitIdGetData,
   GetEgressExitV1EgressExitsExitIdGetErrors,
   GetEgressExitV1EgressExitsExitIdGetResponses,
@@ -562,6 +568,9 @@ import type {
   JoinFolderLinkV1FolderLinksTokenJoinPostData,
   JoinFolderLinkV1FolderLinksTokenJoinPostErrors,
   JoinFolderLinkV1FolderLinksTokenJoinPostResponses,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
   ListAgentPresetsV1AgentsPresetsGetData,
   ListAgentPresetsV1AgentsPresetsGetErrors,
   ListAgentPresetsV1AgentsPresetsGetResponses,
@@ -574,6 +583,9 @@ import type {
   ListAgentTasksV1AgentsAgentIdTasksGetData,
   ListAgentTasksV1AgentsAgentIdTasksGetErrors,
   ListAgentTasksV1AgentsAgentIdTasksGetResponses,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetData,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetErrors,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetResponses,
   ListApiKeysV1ApiKeysGetData,
   ListApiKeysV1ApiKeysGetErrors,
   ListApiKeysV1ApiKeysGetResponses,
@@ -828,15 +840,12 @@ import type {
   ProxyInstanceV1McpInstanceIdMcpPostData,
   ProxyInstanceV1McpInstanceIdMcpPostErrors,
   ProxyInstanceV1McpInstanceIdMcpPostResponses,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutData,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
   PutClientDataplaneV1ClientsClientIdDataplanePutData,
   PutClientDataplaneV1ClientsClientIdDataplanePutErrors,
   PutClientDataplaneV1ClientsClientIdDataplanePutResponses,
-  PutDataplaneExecutionV1DataplanesExecutionPutData,
-  PutDataplaneExecutionV1DataplanesExecutionPutErrors,
-  PutDataplaneExecutionV1DataplanesExecutionPutResponses,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
   ReadAgentCardV1A2aAgentCardsPostData,
   ReadAgentCardV1A2aAgentCardsPostErrors,
   ReadAgentCardV1A2aAgentCardsPostResponses,
@@ -882,6 +891,9 @@ import type {
   RestoreAgentV1AgentsAgentIdRestorePostData,
   RestoreAgentV1AgentsAgentIdRestorePostErrors,
   RestoreAgentV1AgentsAgentIdRestorePostResponses,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostData,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostErrors,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostResponses,
@@ -2901,6 +2913,109 @@ export const restoreAgentV1AgentsAgentIdRestorePost = <
       },
     ],
     url: "/v1/workspaces/{workspace}/agents/{agent_id}/restore",
+    ...options,
+  });
+
+/**
+ * List Agent Versions
+ *
+ * Every saved version of the agent, newest first; the first is what it runs now.
+ */
+export const listAgentVersionsV1AgentsAgentIdVersionsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListAgentVersionsV1AgentsAgentIdVersionsGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListAgentVersionsV1AgentsAgentIdVersionsGetResponses,
+  ListAgentVersionsV1AgentsAgentIdVersionsGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListAgentVersionsV1AgentsAgentIdVersionsGetResponses,
+    ListAgentVersionsV1AgentsAgentIdVersionsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions",
+    ...options,
+  });
+
+/**
+ * Get Agent Version
+ *
+ * One version with everything a run on it acted on, and what restoring it would leave out.
+ */
+export const getAgentVersionV1AgentsAgentIdVersionsNumberGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    GetAgentVersionV1AgentsAgentIdVersionsNumberGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses,
+  GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses,
+    GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}",
+    ...options,
+  });
+
+/**
+ * Restore Agent Version
+ *
+ * Save the agent as this version had it, recorded as a new version.
+ *
+ * Policies, triggers and channels are not part of a version and stay as they are.
+ * Answers 409 `version_incomplete` when the version used something the workspace no
+ * longer has; `skip_missing` restores it without that.
+ */
+export const restoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses,
+  RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses,
+    RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore",
     ...options,
   });
 
@@ -12320,6 +12435,148 @@ export const verifyConnectionV1ConnectionsConnectionIdVerifyPost = <
   });
 
 /**
+ * Delete Connection Files
+ *
+ * Delete the files an MCP server starts with, saved logins among them. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
+ */
+export const deleteConnectionFilesV1ConnectionsConnectionIdFilesDelete = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData,
+    ThrowOnError
+  >
+): RequestResult<
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
+  DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).delete<
+    DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
+    DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
+    ...options,
+  });
+
+/**
+ * Add Connection Files
+ *
+ * Add the files of the tar in the body to those an MCP server starts with; one of the same name is replaced. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
+ */
+export const addConnectionFilesV1ConnectionsConnectionIdFilesPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    AddConnectionFilesV1ConnectionsConnectionIdFilesPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses,
+  AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses,
+    AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
+    ...options,
+    headers: {
+      "Content-Type": "application/x-tar",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Push Connection Files
+ *
+ * Replace the files an MCP server starts with by the tar in the body. A running server is stopped first; 409 while it serves a call. It needs the right to manage the connection.
+ */
+export const pushConnectionFilesV1ConnectionsConnectionIdFilesPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PushConnectionFilesV1ConnectionsConnectionIdFilesPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
+  PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
+    PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
+    ThrowOnError
+  >({
+    bodySerializer: null,
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files",
+    ...options,
+    headers: {
+      "Content-Type": "application/x-tar",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Keep Task Files
+ *
+ * Keep the files of the server a task runs now, such as the logins made in its browser: every later start of the connection's server on that machine begins with them. Servers that run go on. For a connection that runs a copy for each task; 409 while the task's does not run.
+ */
+export const keepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData,
+    ThrowOnError
+  >
+): RequestResult<
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
+  KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
+    KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}",
+    ...options,
+  });
+
+/**
  * Probe Connection
  *
  * Ask an MCP server's endpoint which ways of signing in it accepts. Only an MCP server has it: a connection of another kind is refused with 422.
@@ -13176,76 +13433,6 @@ export const revokeDataplaneJoinTokenV1DataplanesJoinTokensTokenIdDelete = <
   });
 
 /**
- * Get Dataplane Execution
- *
- * Where the workspace's MCP workloads run.
- */
-export const getDataplaneExecutionV1DataplanesExecutionGet = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<
-    GetDataplaneExecutionV1DataplanesExecutionGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  GetDataplaneExecutionV1DataplanesExecutionGetResponses,
-  GetDataplaneExecutionV1DataplanesExecutionGetErrors,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    GetDataplaneExecutionV1DataplanesExecutionGetResponses,
-    GetDataplaneExecutionV1DataplanesExecutionGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/dataplanes/execution",
-    ...options,
-  });
-
-/**
- * Put Dataplane Execution
- *
- * Choose where the workspace's MCP workloads run. Running workloads stay where they are until they stop.
- */
-export const putDataplaneExecutionV1DataplanesExecutionPut = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    PutDataplaneExecutionV1DataplanesExecutionPutData,
-    ThrowOnError
-  >
-): RequestResult<
-  PutDataplaneExecutionV1DataplanesExecutionPutResponses,
-  PutDataplaneExecutionV1DataplanesExecutionPutErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).put<
-    PutDataplaneExecutionV1DataplanesExecutionPutResponses,
-    PutDataplaneExecutionV1DataplanesExecutionPutErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/dataplanes/execution",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-
-/**
  * Revoke Dataplane
  *
  * Revoke a machine: its key stops working and its socket is dropped.
@@ -13276,43 +13463,6 @@ export const revokeDataplaneV1DataplanesDataplaneIdDelete = <
     ],
     url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}",
     ...options,
-  });
-
-/**
- * Put Dataplane Labels
- *
- * Set the labels placement selects a machine by. The machine's own report never changes them.
- */
-export const putDataplaneLabelsV1DataplanesDataplaneIdLabelsPut = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutData,
-    ThrowOnError
-  >
-): RequestResult<
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
-  PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).put<
-    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutResponses,
-    PutDataplaneLabelsV1DataplanesDataplaneIdLabelsPutErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/dataplanes/{dataplane_id}/labels",
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
   });
 
 /**

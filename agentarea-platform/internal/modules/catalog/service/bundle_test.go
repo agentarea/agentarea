@@ -258,6 +258,7 @@ type fakeBundleTriggers struct {
 	cronErr   error
 	updates   []catalogapi.BundleTriggerUpdate
 	schedules []catalogapi.BundleSchedule
+	checked   []catalogapi.BundleSchedule
 }
 
 func (f *fakeBundleTriggers) Trigger(_ context.Context, id string) (catalogapi.BundleTrigger, bool, error) {
@@ -271,7 +272,8 @@ func (f *fakeBundleTriggers) Triggers(context.Context) ([]catalogapi.BundleTrigg
 	}
 	return out, nil
 }
-func (f *fakeBundleTriggers) ScheduleProblem(context.Context, catalogapi.BundleSchedule) (string, error) {
+func (f *fakeBundleTriggers) ScheduleProblem(_ context.Context, n catalogapi.BundleSchedule) (string, error) {
+	f.checked = append(f.checked, n)
 	return "", nil
 }
 func (f *fakeBundleTriggers) CreateSchedule(_ context.Context, n catalogapi.BundleSchedule) (string, error) {

@@ -28,7 +28,15 @@ type recordingMCPs struct {
 	// discoverErr fails every re-discovery; refuse refuses the caller every comparison and re-discovery.
 	discoverErr error
 	refuse      bool
+	// machines are the workspace's machines by name; usable the ids the caller may run a server on.
+	machines map[string][]string
+	usable   map[string]bool
+	created  []catalogapi.BundleInstance
+	// anyProblem is AnyMachine's answer.
+	anyProblem string
 }
+
+func (r *recordingMCPs) AnyMachine(context.Context, authn.Caller) (string, error) { return r.anyProblem, nil }
 
 func (r *recordingMCPs) InstanceName(_ context.Context, _ authn.Caller, id string) (string, bool, error) {
 	name, ok := r.names[id]
@@ -44,6 +52,7 @@ func (r *recordingMCPs) CreateWithSpec(_ context.Context, _ authn.Caller, _ cata
 	r.n++
 	id := fmt.Sprintf("mcp-%d", r.n)
 	r.names[id] = in.Name
+	r.created = append(r.created, in)
 	r.store(id, in.JSONSpec)
 	r.log.add("create mcp %s %v", in.Name, in.JSONSpec)
 	return catalogapi.BundleMCPCreated{InstanceID: id, SpecID: "spec-of-" + id}, nil
@@ -115,6 +124,18 @@ func (r *recordingMCPs) KeepSecret() any                             { return ke
 func (r *recordingMCPs) ContextSecretLength() (minimum, maximum int) { return 16, 512 }
 func (r *recordingMCPs) SpecTransport(catalogapi.MCPSpec) (string, bool) {
 	return "url", true
+}
+func (r *recordingMCPs) MachineNamed(_ context.Context, _ authn.Caller, name string) (string, string, error) {
+	ids := r.machines[name]
+	switch {
+	case len(ids) == 0:
+		return "", "names no machine of this workspace called '" + name + "'", nil
+	case len(ids) > 1:
+		return "", fmt.Sprintf("names %d machines called '%s'", len(ids), name), nil
+	case !r.usable[ids[0]]:
+		return "", "names machine '" + name + "', which you may not run MCP servers on", nil
+	}
+	return ids[0], "", nil
 }
 
 const mcpBundle = `
