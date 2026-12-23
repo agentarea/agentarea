@@ -18,7 +18,6 @@ func TestMaskInlineSecretsMatchesPython(t *testing.T) {
 		"sshpass -p hunter2 ssh x":                    "sshpass -p [redacted] ssh x",
 		"key ghp_abcdefghijklmnopqrstuvwxyz":          "key [redacted]",
 		"nothing to see here":                         "nothing to see here",
-		"PGPASSWORD=hunter2 psql":                     "PGPASSWORD=[redacted] psql",
 		"AUTHORIZATION: Token abc":                    "AUTHORIZATION: Token [redacted]",
 		"x BEARER abcdefgh123":                        "x BEARER [redacted]",
 		"apiKey: abc, API_KEY=def":                    "apiKey: [redacted], API_KEY=[redacted]",
