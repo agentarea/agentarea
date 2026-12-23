@@ -148,8 +148,21 @@ func (x *TaskDefs) acceptanceJSON(ctx context.Context, c authn.Caller, sess db.S
 	return json.Marshal(api.TaskAcceptance{AgentID: agent.String(), Repairs: a.Repairs})
 }
 
-// requireUnused is _require_unused: no trigger runs the task and no agent has it as a tool, whose
-// grant is on the agent the task runs.
+// requireNoTool refuses what while agents have the saved task as a tool, in the session that then
+// changes it. An archived agent counts for a new agent of the task: restored, it would hold a grant
+// on the old one.
+func (x *TaskDefs) requireNoTool(ctx context.Context, sess db.Session, id uuid.UUID, archived bool, what string) error {
+	users, err := taskDefStore().ToolOf(ctx, sess, id, archived)
+	if err != nil {
+		return err
+	}
+	if len(users) > 0 {
+		return &TaskDefToolOfError{Agents: users, What: what}
+	}
+	return nil
+}
+
+// requireUnused is _require_unused.
 func (x *TaskDefs) requireUnused(ctx context.Context, ws scope.Workspace, id uuid.UUID, what string) error {
 	if x.p.Triggers == nil {
 		return &UnwiredError{Feature: "counting the triggers that run a saved task"}
@@ -160,16 +173,6 @@ func (x *TaskDefs) requireUnused(ctx context.Context, ws scope.Workspace, id uui
 	}
 	if n > 0 {
 		return &TaskDefInUseError{Triggers: n, What: what}
-	}
-	var users []string
-	if err := x.s.read(ctx, ws, func(sess db.Session) error {
-		users, err = taskDefStore().ToolOf(ctx, sess, id)
-		return err
-	}); err != nil {
-		return err
-	}
-	if len(users) > 0 {
-		return &TaskDefToolOfError{Agents: users, What: what}
 	}
 	return nil
 }
@@ -254,6 +257,14 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 	return x.audited(ctx, c, "task_definition.update", id, func() (store.TaskDefRow, error) {
 		var found bool
 		if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+			if p.AgentID != nil {
+				if err := taskDefStore().LockForSteps(ctx, sess, id, nil); err != nil {
+					return err
+				}
+				if err := x.requireNoTool(ctx, sess, id, true, "change its agent"); err != nil {
+					return err
+				}
+			}
 			var steps []byte
 			if p.SetSteps {
 				var err error
@@ -331,6 +342,9 @@ func (x *TaskDefs) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bo
 			return err
 		}
 		if err := x.requireNoStep(ctx, sess, id, "delete it"); err != nil {
+			return err
+		}
+		if err := x.requireNoTool(ctx, sess, id, false, "delete it"); err != nil {
 			return err
 		}
 		var err error

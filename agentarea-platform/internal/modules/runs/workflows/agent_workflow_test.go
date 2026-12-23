@@ -72,6 +72,8 @@ type fakeRun struct {
 	resume *RunResume
 	// spends is what the ledger answers for a delegated task's spend, one per read; 0.02 after.
 	spends []string
+	// spendErr, when set, is what the ledger answers instead.
+	spendErr error
 }
 
 func newFakeRun() *fakeRun {
@@ -297,6 +299,9 @@ func (f *fakeRun) deliverFiles(_ context.Context, req DeliverFilesRequest) (Deli
 func (f *fakeRun) delegatedSpend(_ context.Context, _ DelegatedSpendRequest) (DelegatedSpendResult, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.spendErr != nil {
+		return DelegatedSpendResult{}, f.spendErr
+	}
 	if len(f.spends) == 0 {
 		return DelegatedSpendResult{Spent: money.MustParse("0.02")}, nil
 	}

@@ -45,6 +45,6 @@ SELECT id FROM task_definitions WHERE workspace_id = @workspace_id AND id = ANY(
 
 -- name: AgentsWithTaskTool :many
 SELECT name FROM agents
-WHERE workspace_id = @workspace_id AND status <> 'archived'
+WHERE workspace_id = @workspace_id AND (@archived::boolean OR status <> 'archived')
   AND tools::jsonb @> jsonb_build_array(jsonb_build_object('type', 'task', 'settings', jsonb_build_object('task_definition_id', @definition_id::text)))
 ORDER BY name;

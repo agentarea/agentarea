@@ -1125,7 +1125,7 @@ func (l *folderLoad) finishAgents() error {
 			return l.sources[string(KindAgent)][a.Key].fail(nil, "%s", problem)
 		}
 	}
-	if _, cycle := agentOrder(l.b.Agents); cycle != nil {
+	if cycle := taskCycle(&l.b); cycle != nil {
 		return l.sources[string(KindAgent)][cycle[0]].fail(nil, "%s", cycleText(cycle))
 	}
 	for _, p := range l.policies {

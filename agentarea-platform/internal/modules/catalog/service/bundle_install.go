@@ -993,7 +993,7 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 				in.updatedInPlace = true
 				e.Action, e.ModelID = ActionUpdated, in.namedModel(a, modelID)
 			}
-			if e.Fingerprint, err = in.fingerprint(a); err != nil {
+			if e.Fingerprint, err = in.agentFingerprint(a); err != nil {
 				return err
 			}
 			in.add(e)
@@ -1031,7 +1031,7 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 		}
 		in.track(fmt.Sprintf("agent '%s'", a.Name), func(ctx context.Context) error { return w.b.d.Agents.DeleteAgent(ctx, w.c, created) })
 		in.agentIDs[a.Key] = created
-		fp, err := in.fingerprint(a)
+		fp, err := in.agentFingerprint(a)
 		if err != nil {
 			return err
 		}
@@ -1039,6 +1039,14 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 			ModelID: in.namedModel(a, modelID)})
 	}
 	return nil
+}
+
+// agentFingerprint is tasksPending until installAgentTasks gives the agent its tasks.
+func (in *bundleInstaller) agentFingerprint(a BundleAgent) (*string, error) {
+	if in.listsTasks(a) {
+		return strp(tasksPending), nil
+	}
+	return in.fingerprint(a)
 }
 
 func (in *bundleInstaller) updateAgent(ctx context.Context, id string, a BundleAgent, modelID string, tools []catalogapi.BundleTool, skillIDs []string) error {

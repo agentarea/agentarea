@@ -322,6 +322,8 @@ type Deps struct {
 	Agents      agentsapi.Definitions
 	Resolver    modelsapi.Resolver
 	Definitions RunDefinitions
+	// SavedTasks reads the saved task a call of task_definitions run names, for its policy.
+	SavedTasks agentsapi.Standing
 	Policies    governanceapi.RunPolicies
 	Runtime     sandboxapi.Runtime
 	Workspace   sandboxapi.TaskWorkspace

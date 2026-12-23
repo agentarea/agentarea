@@ -1,6 +1,7 @@
 package workflows
 
 import (
+	"errors"
 	"slices"
 	"strings"
 	"testing"
@@ -230,5 +231,19 @@ func TestARuleOnASavedTaskHoldsItsTool(t *testing.T) {
 	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 	if res := result(t, env); !res.Success || len(f.created) != 0 {
 		t.Fatalf("result = %+v, created %+v", res, f.created)
+	}
+}
+
+func TestARunThatBrokeDoesNotStartTheStepThatWaited(t *testing.T) {
+	f, req := steppedRun(t, step("held"), step("broken"))
+	f.handOverErr = errors.New("no room on the disk")
+	f.spendErr = errors.New("the ledger is gone")
+	req.Policy.Approval = &api.ApprovalPolicy{EscalationRules: []string{"task:def-held"}}
+	env := newEnv(t, f)
+	late := false
+	env.RegisterDelayedCallback(func() { late = true }, 20*time.Hour)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
+	if !env.IsWorkflowCompleted() || late || slices.Contains(f.createdSteps(), "held") {
+		t.Fatalf("completed %v, waited %v, steps %v", env.IsWorkflowCompleted(), late, f.createdSteps())
 	}
 }

@@ -202,7 +202,7 @@ func (r *agentRun) gate(ctx workflow.Context, c ToolCall) (bool, bool, error) {
 	}
 	action := domain.ToolAllow
 	if c.Name != domain.ToolReadFile {
-		action, _ = domain.DecideToolPolicy(r.cfg.Policy, c.Name, domain.CallNames(&r.cfg, c.Name, args))
+		action, _ = domain.DecideToolPolicy(r.cfg.Policy, c.Name, domain.NamesFor(&r.cfg, c.Name))
 	}
 	switch action {
 	case domain.ToolDeny:
@@ -264,7 +264,8 @@ func (r *agentRun) linkReachedTask(url string) bool {
 }
 
 // requireApproval waits for a person to decide a call; true when approved.
-func (r *agentRun) requireApproval(ctx workflow.Context, c ToolCall, args map[string]any, reason string) (bool, error) {
+// also are more names a rule may have given what the call does.
+func (r *agentRun) requireApproval(ctx workflow.Context, c ToolCall, args map[string]any, reason string, also ...string) (bool, error) {
 	if !r.interaction.AllowApprovals {
 		r.deny(ctx, c, "Required human approval is unavailable on this return route. The operation "+
 			"was not executed. Use permitted alternatives; if approval is indispensable, "+
@@ -272,10 +273,10 @@ func (r *agentRun) requireApproval(ctx workflow.Context, c ToolCall, args map[st
 		return false, nil
 	}
 	id := r.ids.uuid()
-	names := domain.CallNames(&r.cfg, c.Name, args)
+	names := domain.NamesFor(&r.cfg, c.Name)
 	esc := &Escalation{
 		EscalationID: id, ToolCallID: c.ID, ToolName: c.Name, ToolArgs: args,
-		Approvers: domain.ApproversForTool(r.cfg.Policy, c.Name, slices.Concat(names.Aliases, names.Restricting)),
+		Approvers: domain.ApproversForTool(r.cfg.Policy, c.Name, slices.Concat(names.Aliases, names.Restricting, also)),
 	}
 	r.escalations[id] = esc
 	r.escalationOrder = append(r.escalationOrder, id)
@@ -444,6 +445,15 @@ func governanceVerdict(err error) (string, string, bool, bool) {
 	return a.Type(), fmt.Sprintf("%v: %v", v["interceptor_name"], v["reason"]), strings.HasPrefix(phase, "post_"), true
 }
 
+// verdictNames are the names of what a call does that a gate held it by.
+func verdictNames(err error) []string {
+	details := errorDetails(err)
+	if len(details) == 0 {
+		return nil
+	}
+	return stringsOf(details[0]["names"])
+}
+
 func (r *agentRun) governedTool(ctx workflow.Context, c ToolCall, args map[string]any, req ToolCallRequest) (*ToolCallResult, error) {
 	res, err := r.toolActivity(ctx, c, req)
 	return r.governedOutcome(ctx, c, args, req, res, err)
@@ -466,7 +476,7 @@ func (r *agentRun) governedOutcome(ctx workflow.Context, c ToolCall, args map[st
 		r.deny(ctx, c, reason, ran, true)
 		return nil, r.publish(ctx)
 	}
-	approved, aerr := r.requireApproval(ctx, c, args, reason)
+	approved, aerr := r.requireApproval(ctx, c, args, reason, verdictNames(err)...)
 	if aerr != nil {
 		return nil, aerr
 	}

@@ -57,7 +57,7 @@ func (r *agentRun) holdSteps(ctx workflow.Context, s *stepRun, indexes []int) er
 		d, esc := s.running[i], s.running[i].approval
 		workflow.Go(ctx, func(ctx workflow.Context) {
 			if d.err = err; err == nil {
-				d.err = workflow.Await(ctx, func() bool { return esc.Resolved || len(s.failed) > 0 })
+				d.err = workflow.Await(ctx, func() bool { return esc.Resolved || len(s.failed) > 0 || s.stopped != nil })
 			}
 			s.finished.Send(ctx, i)
 		})
@@ -70,7 +70,7 @@ func (r *agentRun) holdSteps(ctx workflow.Context, s *stepRun, indexes []int) er
 func (r *agentRun) settleHeldStep(ctx workflow.Context, s *stepRun, i int) error {
 	d, key := s.running[i], s.steps[i].Key
 	esc := d.approval
-	if d.err != nil {
+	if d.err != nil || s.stopped != nil {
 		delete(s.running, i)
 		return d.err
 	}

@@ -27,6 +27,60 @@ func agentTasksProblem(a BundleAgent, tasks []BundleTask) string {
 	return ""
 }
 
+// tasksPending is the fingerprint of an agent whose tasks are not given yet; no spec has it, and one
+// left out would be read from the bundle just deployed.
+const tasksPending = "tasks-pending"
+
+// listsTasks: the agent has tasks of the bundle, or had some in the last install.
+func (in *bundleInstaller) listsTasks(a BundleAgent) bool {
+	return len(a.Tasks) > 0 || len(in.agentBefore(a.Key).Tasks) > 0
+}
+
+func (in *bundleInstaller) agentBefore(key string) BundleAgent {
+	if in.prior == nil {
+		return BundleAgent{}
+	}
+	before, _ := in.prior.spec(KindAgent, key).(BundleAgent)
+	return before
+}
+
+// taskCycle is the first loop of agents that hand work to each other, by delegating or by running
+// each other's tasks; nil when there is none.
+func taskCycle(b *Bundle) []string {
+	runs := map[string]string{}
+	for _, t := range b.Tasks {
+		runs[t.Key] = t.Agent
+	}
+	_, cycle := dependencyOrder(b.Agents, func(a BundleAgent) string { return a.Key }, func(a BundleAgent) []string {
+		to := slices.Clone(a.Delegates)
+		for _, k := range a.Tasks {
+			to = append(to, runs[k])
+		}
+		return to
+	})
+	return cycle
+}
+
+// movedTaskProblems are why a task an agent has as a tool cannot go to another agent in one deploy:
+// the tool carries a grant on the agent, and approvals set on it in the workspace.
+func (a *bundleAnalyzer) movedTaskProblems(b *Bundle, issues *[]PreviewIssue) {
+	if a.prior == nil {
+		return
+	}
+	for _, t := range b.Tasks {
+		before, ok := a.prior.spec(KindTask, t.Key).(BundleTask)
+		if !ok || before.Agent == t.Agent || a.plannedID(KindTask, t.Key) == nil {
+			continue
+		}
+		for _, ag := range a.prior.bundle.Agents {
+			if slices.Contains(ag.Tasks, t.Key) && a.plannedID(KindAgent, ag.Key) != nil {
+				*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' goes from agent '%s' to '%s' while agent '%s' has it as a tool; "+
+					"deploy once with it left out of that agent's tasks, then move it", t.Key, before.Agent, t.Agent, ag.Key)))
+			}
+		}
+	}
+}
+
 func agentTaskRefs(a BundleAgent) []entityRef {
 	refs := make([]entityRef, len(a.Tasks))
 	for i, k := range a.Tasks {
@@ -82,15 +136,11 @@ func (a *bundleAnalyzer) agentsWithMovedTasks(b *Bundle, entities []PreviewEntit
 }
 
 // installAgentTasks gives each agent the tasks it lists. Tasks name the agents that run them, so
-// they are written after the agents, and an agent gets its own once both exist. Until it has them the
-// agent is recorded without a fingerprint, so a deploy that fails here does it again.
+// they are written after the agents, and an agent gets its own once both exist. Until then the agent
+// is recorded as tasksPending, so a deploy that fails in between does it again.
 func (in *bundleInstaller) installAgentTasks(ctx context.Context) error {
 	for _, a := range in.pkg.Agents {
-		var before BundleAgent
-		if in.prior != nil {
-			before, _ = in.prior.spec(KindAgent, a.Key).(BundleAgent)
-		}
-		if len(a.Tasks) == 0 && len(before.Tasks) == 0 {
+		if !in.listsTasks(a) {
 			continue
 		}
 		i := slices.IndexFunc(in.result.Entities, func(e InstalledEntity) bool { return e.Kind == KindAgent && e.Key == a.Key })
@@ -101,35 +151,39 @@ func (in *bundleInstaller) installAgentTasks(ctx context.Context) error {
 		if e.ID == nil || e.Action == ActionReused || e.Action == ActionSkipped {
 			continue
 		}
+		fingerprint, err := in.fingerprint(a)
+		if err != nil {
+			return err
+		}
 		if e.Action != ActionCreated {
 			update, err := in.needsUpdate(KindAgent, a, agentTaskRefs(a))
 			if err != nil {
 				return err
 			}
 			if !update {
+				e.Fingerprint = fingerprint
 				continue
 			}
 			if err := in.authorizeUpdate(ctx, KindAgent, a.Key, *e.ID); err != nil {
 				return err
 			}
 		}
-		set := catalogapi.BundleAgentTasks{ManagedIDs: in.linkedBefore(KindTask, before.Tasks)}
+		set := catalogapi.BundleAgentTasks{ManagedIDs: in.linkedBefore(KindTask, in.agentBefore(a.Key).Tasks)}
 		for _, k := range a.Tasks {
 			if id := in.taskIDs[k]; id != "" {
 				set.Tasks = append(set.Tasks, catalogapi.BundleAgentTask{ID: id, Name: in.taskName(k)})
 			}
 		}
-		fingerprint := e.Fingerprint
-		e.Fingerprint = nil
+		if e.Action == ActionCreated {
+			in.taskAgents = append(in.taskAgents, *e.ID)
+		}
 		if err := in.setAgentTasks(ctx, a.Key, *e.ID, set); err != nil {
 			return err
 		}
 		e.Fingerprint = fingerprint
-		if e.Action == ActionCreated {
-			in.taskAgents = append(in.taskAgents, *e.ID)
-			continue
+		if e.Action != ActionCreated {
+			e.Action, in.updatedInPlace = ActionUpdated, true
 		}
-		e.Action, in.updatedInPlace = ActionUpdated, true
 	}
 	return nil
 }

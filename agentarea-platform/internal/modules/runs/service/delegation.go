@@ -298,6 +298,14 @@ type ContinueOutput struct {
 	Resume ResumeSpec
 }
 
+// definitionOf is the saved task t runs, "" for none.
+func definitionOf(t Task) string {
+	if t.Provenance.TaskDefinitionID == nil {
+		return ""
+	}
+	return *t.Provenance.TaskDefinitionID
+}
+
 // ContinueDelegationTask reopens a closed child task of the parent run for a
 // new run of the same agent, under the parent's policy and the allotted run
 // budget. It starts no new task, so the agent's task limit counts nothing.
@@ -332,8 +340,8 @@ func (s *Service) ContinueDelegationTask(ctx context.Context, p Principal, in Co
 		return failed(fmt.Sprintf("task %s is not a task this run delegated; omit task_id to start a new one", in.ChildTaskID))
 	case t.AgentID != in.TargetAgentID:
 		return failed(fmt.Sprintf("task %s is another agent's; continue it with that agent's tool", in.ChildTaskID))
-	case in.DefinitionID != "" && (t.Provenance.TaskDefinitionID == nil || *t.Provenance.TaskDefinitionID != in.DefinitionID):
-		return failed(fmt.Sprintf("task %s is not a run of this saved task; continue it with the tool that started it", in.ChildTaskID))
+	case definitionOf(t) != in.DefinitionID:
+		return failed(fmt.Sprintf("task %s was started by another tool; continue it with that one", in.ChildTaskID))
 	case !closedExecutionStatuses(t.Status):
 		return failed(fmt.Sprintf("task %s is still %s; wait for its result", in.ChildTaskID, t.Status))
 	}

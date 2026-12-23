@@ -139,7 +139,9 @@ change the object; changing its `name` does — see
     inherited: `defaults` refuses `skills`, `connections`, `delegates`, `tasks` and `toolsets`,
     so every grant of access is a line in that agent's file. A delegate that
     is not an agent of the bundle, or agents that delegate in a cycle, fail
-    the plan.
+    the plan. Running a task counts as handing work to the agent that does it.
+    A task an agent has in `tasks` goes to another agent in two deploys: first
+    without it in that agent's `tasks`, then with the new agent.
 
     `agentarea/media` generates with an image or a video model, so it takes
     `image_model`, `video_model` or both, each named as `model` is, among the

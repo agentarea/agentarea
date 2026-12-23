@@ -196,6 +196,8 @@ type fakeBundleAgents struct {
 	updates []catalogapi.BundleAgentUpdate
 	checked []catalogapi.BundleAgentConfig
 	tasks   []catalogapi.BundleAgentTasks
+	// tasksFail fails giving an agent its tasks.
+	tasksFail error
 }
 
 func (f *fakeBundleAgents) next(prefix string) string {
@@ -223,6 +225,9 @@ func (f *fakeBundleAgents) UpdateAgent(_ context.Context, _ authn.Caller, id str
 	return nil
 }
 func (f *fakeBundleAgents) SetAgentTasks(_ context.Context, _ authn.Caller, id string, in catalogapi.BundleAgentTasks) error {
+	if f.tasksFail != nil {
+		return f.tasksFail
+	}
 	f.tasks = append(f.tasks, in)
 	f.log.add("set tasks of %s %v managed=%v", id, in.Tasks, in.ManagedIDs)
 	return nil

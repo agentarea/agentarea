@@ -714,7 +714,7 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 		},
 		func() error { return a.populateAgentEntities(ctx, b, &entities) },
 		func() error { return a.analyzeTasks(ctx, b, agentKeys, &entities, &issues) },
-		func() error { a.agentsWithMovedTasks(b, entities); return nil },
+		func() error { a.agentsWithMovedTasks(b, entities); a.movedTaskProblems(b, &issues); return nil },
 		func() error {
 			return a.analyzeProjects(ctx, b, map[EntityKind]map[string]bool{KindAgent: agentKeys, KindSkill: skillKeys}, &entities, &issues)
 		},
@@ -1369,7 +1369,7 @@ func (a *bundleAnalyzer) analyzeSkills(ctx context.Context, b *Bundle, entities 
 }
 
 func (a *bundleAnalyzer) analyzeAgents(b *Bundle, skillKeys, setupKeys, agentKeys, unsupported map[string]bool, issues *[]PreviewIssue) {
-	if _, cycle := agentOrder(b.Agents); cycle != nil {
+	if cycle := taskCycle(b); cycle != nil {
 		*issues = append(*issues, blockIssue(cycle[0], cycleText(cycle)))
 	}
 	for _, ag := range b.Agents {

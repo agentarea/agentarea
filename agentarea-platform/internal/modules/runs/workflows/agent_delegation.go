@@ -183,9 +183,9 @@ func (r *agentRun) startDelegation(ctx workflow.Context, c ToolCall, share money
 	return d, nil
 }
 
-func (r *agentRun) childOptions(ctx workflow.Context, id string) workflow.Context {
+func (r *agentRun) childOptions(ctx workflow.Context, id string, timeout time.Duration) workflow.Context {
 	return workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
-		WorkflowID: id, TaskQueue: r.queue, WorkflowExecutionTimeout: delegationTimeout,
+		WorkflowID: id, TaskQueue: r.queue, WorkflowExecutionTimeout: timeout,
 		ParentClosePolicy: enumspb.PARENT_CLOSE_POLICY_TERMINATE, WaitForCancellation: true,
 	})
 }
@@ -198,7 +198,7 @@ func (r *agentRun) runDelegation(ctx workflow.Context, d *delegation) {
 		return
 	}
 	req := RemoteDelegationRequest{Call: d.req, Deadline: r.remoteDeadline(ctx)}
-	cctx := r.childOptions(ctx, "remote-delegation-"+r.executionID+"-"+c.ID)
+	cctx := r.childOptions(ctx, "remote-delegation-"+r.executionID+"-"+c.ID, delegationTimeout)
 	d.err = workflow.ExecuteChildWorkflow(cctx, api.WorkflowRemoteDelegation, req).Get(ctx, &d.answer)
 }
 
@@ -469,7 +469,11 @@ func (r *agentRun) runChild(ctx workflow.Context, d *delegation, childID string)
 		d.onRunner = true
 	}
 	var res AgentRunResult
-	if err := workflow.ExecuteChildWorkflow(r.childOptions(ctx, childID), api.WorkflowAgentExecution, child).Get(ctx, &res); err != nil {
+	timeout := delegationTimeout
+	if d.saved != nil && len(d.saved.Steps) > 0 {
+		timeout = savedStepsTimeout
+	}
+	if err := workflow.ExecuteChildWorkflow(r.childOptions(ctx, childID, timeout), api.WorkflowAgentExecution, child).Get(ctx, &res); err != nil {
 		return res, err
 	}
 	if handOver && res.Success && !d.keepsFiles {

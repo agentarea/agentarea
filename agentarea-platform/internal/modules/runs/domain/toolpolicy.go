@@ -146,31 +146,6 @@ func SavedTaskToolName(name, definitionID string) string {
 	return "run_task_" + strings.ToLower(s) + id[:min(8, len(id))]
 }
 
-// canonicalID is a UUID as rules write it, whichever of the forms the API also reads it came in:
-// upper case, without dashes, in braces, as a urn.
-func canonicalID(id string) string {
-	s := strings.ToLower(strings.TrimSpace(id))
-	s = strings.ReplaceAll(strings.Trim(strings.TrimPrefix(s, "urn:uuid:"), "{}"), "-", "")
-	if len(s) != 32 {
-		return id
-	}
-	return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
-}
-
-// CallNames are NamesFor of one call: agentarea/task_definitions run is also the saved task it
-// names, so a rule on that task holds whichever way an agent runs it.
-func CallNames(cfg *api.RunConfig, tool string, args map[string]any) ToolNames {
-	n := NamesFor(cfg, tool)
-	b := cfg.Bindings[tool]
-	if b.Source != "code" || b.Code == nil || b.Code.Namespace != "agentarea/task_definitions" || b.Code.Method != "run" {
-		return n
-	}
-	if id, _ := args["definition_id"].(string); id != "" {
-		n.Restricting = append(slices.Clone(n.Restricting), "task:"+canonicalID(id))
-	}
-	return n
-}
-
 func configAliases(cfg *api.RunConfig, tool string) []string {
 	var out []string
 	for _, c := range cfg.Agent.Tools {

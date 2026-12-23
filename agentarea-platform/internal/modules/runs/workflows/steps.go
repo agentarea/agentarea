@@ -32,6 +32,8 @@ type stepRun struct {
 	running  map[int]*delegation
 	finished workflow.Channel
 	failed   []string
+	// stopped is the error that ended the run while its steps were still going.
+	stopped error
 	// full: a step was refused for want of room; none starts until a running one ends.
 	full bool
 	// ended counts the steps that ran and ended, endedBefore what it was when each step started.
@@ -164,29 +166,28 @@ func (r *agentRun) doSteps(ctx workflow.Context, steps []api.TaskStep) (bool, er
 	for k := range r.steps.Done {
 		s.started[k] = true
 	}
-	var stopped error
 	for {
-		if stopped == nil && r.paused {
-			stopped = workflow.Await(ctx, func() bool { return !r.paused })
+		if s.stopped == nil && r.paused {
+			s.stopped = workflow.Await(ctx, func() bool { return !r.paused })
 		}
-		if stopped == nil && len(s.failed) == 0 && !s.full {
-			stopped = r.startReadySteps(ctx, s)
+		if s.stopped == nil && len(s.failed) == 0 && !s.full {
+			s.stopped = r.startReadySteps(ctx, s)
 		}
 		if len(s.running) == 0 {
 			break
 		}
 		var i int
 		s.finished.Receive(ctx, &i)
-		if err := r.settleStep(ctx, s, i); err != nil && stopped == nil {
-			stopped = err
+		if err := r.settleStep(ctx, s, i); err != nil && s.stopped == nil {
+			s.stopped = err
 		}
-		if stopped == nil {
-			stopped = ctx.Err()
+		if s.stopped == nil {
+			s.stopped = ctx.Err()
 		}
 	}
-	if stopped != nil {
-		r.queueFirst(domain.StepsStoppedMessage(steps, r.steps.Done, "The run was stopped."))
-		return false, stopped
+	if s.stopped != nil {
+		r.queueFirst(domain.StepsStoppedMessage(steps, r.steps.Done, "The run was s.stopped."))
+		return false, s.stopped
 	}
 	if len(s.failed) == 0 && len(r.steps.Done) < len(steps) {
 		s.failed = append(s.failed, "The steps that are left wait for each other.")

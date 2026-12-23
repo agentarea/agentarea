@@ -127,6 +127,12 @@ func (TaskDefs) LockForSteps(ctx context.Context, s db.Session, id uuid.UUID, st
 	return err
 }
 
+// Keep holds the definitions as they are until the session ends.
+func (TaskDefs) Keep(ctx context.Context, s db.Session, ids []uuid.UUID) error {
+	_, err := New(s.Q()).ShareTaskDefs(ctx, ShareTaskDefsParams{WorkspaceID: s.Workspace().ID(), Ids: ids})
+	return err
+}
+
 // TaskDefRef is a definition's id and name.
 type TaskDefRef = TaskDefsUsingStepRow
 
@@ -135,9 +141,10 @@ func (TaskDefs) UsingStep(ctx context.Context, s db.Session, id uuid.UUID) ([]Ta
 	return New(s.Q()).TaskDefsUsingStep(ctx, TaskDefsUsingStepParams{WorkspaceID: s.Workspace().ID(), StepID: id.String()})
 }
 
-// ToolOf are the names of the workspace's agents that have the definition as a tool, archived ones left out.
-func (TaskDefs) ToolOf(ctx context.Context, s db.Session, id uuid.UUID) ([]string, error) {
-	return New(s.Q()).AgentsWithTaskTool(ctx, AgentsWithTaskToolParams{WorkspaceID: s.Workspace().ID(), DefinitionID: id.String()})
+// ToolOf are the names of the workspace's agents that have the definition as a tool, archived ones
+// among them when archived.
+func (TaskDefs) ToolOf(ctx context.Context, s db.Session, id uuid.UUID, archived bool) ([]string, error) {
+	return New(s.Q()).AgentsWithTaskTool(ctx, AgentsWithTaskToolParams{WorkspaceID: s.Workspace().ID(), DefinitionID: id.String(), Archived: archived})
 }
 
 // Delete removes the definition.

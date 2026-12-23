@@ -14,18 +14,19 @@ import (
 
 const agentsWithTaskTool = `-- name: AgentsWithTaskTool :many
 SELECT name FROM agents
-WHERE workspace_id = $1 AND status <> 'archived'
-  AND tools::jsonb @> jsonb_build_array(jsonb_build_object('type', 'task', 'settings', jsonb_build_object('task_definition_id', $2::text)))
+WHERE workspace_id = $1 AND ($2::boolean OR status <> 'archived')
+  AND tools::jsonb @> jsonb_build_array(jsonb_build_object('type', 'task', 'settings', jsonb_build_object('task_definition_id', $3::text)))
 ORDER BY name
 `
 
 type AgentsWithTaskToolParams struct {
 	WorkspaceID  string
+	Archived     bool
 	DefinitionID string
 }
 
 func (q *Queries) AgentsWithTaskTool(ctx context.Context, arg AgentsWithTaskToolParams) ([]string, error) {
-	rows, err := q.db.Query(ctx, agentsWithTaskTool, arg.WorkspaceID, arg.DefinitionID)
+	rows, err := q.db.Query(ctx, agentsWithTaskTool, arg.WorkspaceID, arg.Archived, arg.DefinitionID)
 	if err != nil {
 		return nil, err
 	}

@@ -12,34 +12,21 @@ func TestARuleOnASavedTaskOrItsAgentReachesTheTaskHoweverItIsRun(t *testing.T) {
 	work := api.TaskStep{Name: "Черновик", DefinitionID: definition, AgentID: "writer"}
 	cfg := api.RunConfig{
 		Delegates: map[string]api.Delegate{"run_task": {AgentID: "writer", Saved: &api.SavedTask{Work: work}}},
-		Bindings: map[string]api.ToolBinding{"task_definitions_run": {Source: "code",
-			Code: &api.CodeBinding{Namespace: "agentarea/task_definitions", Method: "run"}}},
 	}
 	policy := func(rule string) api.Policy {
 		return api.Policy{Approval: &api.ApprovalPolicy{EscalationRules: []string{rule}}}
 	}
-	args := map[string]any{"definition_id": "5F0E3C52-1F7C-4D55-9C39-0D6D1C0C7A11"}
 	for _, c := range []struct {
 		rule                string
-		tool, step, generic ToolAction
+		tool, step ToolAction
 	}{
-		{"task:" + definition, ToolRequireApproval, ToolRequireApproval, ToolRequireApproval},
-		{"task:other", ToolAllow, ToolAllow, ToolAllow},
-		{"agent:writer", ToolRequireApproval, ToolRequireApproval, ToolAllow},
+		{"task:" + definition, ToolRequireApproval, ToolRequireApproval},
+		{"task:other", ToolAllow, ToolAllow},
+		{"agent:writer", ToolRequireApproval, ToolRequireApproval},
 	} {
-		tool, _ := DecideToolPolicy(policy(c.rule), "run_task", CallNames(&cfg, "run_task", nil))
-		generic, _ := DecideToolPolicy(policy(c.rule), "task_definitions_run", CallNames(&cfg, "task_definitions_run", args))
-		if step := DecideStepPolicy(policy(c.rule), work); tool != c.tool || step != c.step || generic != c.generic {
-			t.Errorf("%s: tool %s, step %s, task_definitions_run %s", c.rule, tool, step, generic)
-		}
-	}
-}
-
-func TestEveryFormOfASavedTasksIDMeetsItsRule(t *testing.T) {
-	for _, id := range []string{definition, "5F0E3C52-1F7C-4D55-9C39-0D6D1C0C7A11", "5f0e3c521f7c4d559c390d6d1c0c7a11",
-		"{5f0e3c52-1f7c-4d55-9c39-0d6d1c0c7a11}", "urn:uuid:5f0e3c52-1f7c-4d55-9c39-0d6d1c0c7a11"} {
-		if got := canonicalID(id); got != definition {
-			t.Errorf("%s: %s", id, got)
+		tool, _ := DecideToolPolicy(policy(c.rule), "run_task", NamesFor(&cfg, "run_task"))
+		if step := DecideStepPolicy(policy(c.rule), work); tool != c.tool || step != c.step {
+			t.Errorf("%s: tool %s, step %s", c.rule, tool, step)
 		}
 	}
 }

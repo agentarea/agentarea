@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
@@ -106,7 +107,17 @@ func TestASavedTaskThatIsAToolKeepsItsAgent(t *testing.T) {
 	if _, err := x.Update(ctx, c, id, TaskDefPatch{Description: ptr("Write well")}); err != nil {
 		t.Fatalf("changing its text: %v", err)
 	}
+	clientExec(t, d, c.Workspace, `UPDATE agents SET status = 'archived' WHERE id = $1`, lead)
+	if _, err := x.Update(ctx, c, id, TaskDefPatch{AgentID: &other}); !errors.As(err, &toolOf) {
+		t.Fatalf("giving it to another agent while an archived one has it: %v", err)
+	}
 	clientExec(t, d, c.Workspace, `UPDATE agents SET tools = '[]' WHERE id = $1`, lead)
+	if _, err := x.Update(ctx, c, id, TaskDefPatch{AgentID: &other}); err != nil {
+		t.Fatalf("giving it to another agent once no agent has it: %v", err)
+	}
+	if err := d.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error { return s.keepTaskTools(ctx, sess, tools) }); err == nil {
+		t.Fatal("a tool checked against the task's old agent was saved")
+	}
 	if ok, err := x.Delete(ctx, c, id); err != nil || !ok {
 		t.Fatalf("deleting it once no agent has it: %v %v", ok, err)
 	}

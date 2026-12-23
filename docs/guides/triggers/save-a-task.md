@@ -126,6 +126,8 @@ budget. The result gives a `task_id`; passing it back goes on with the same run.
   The task's steps and check run on the grant of whoever started the outer run.
 - **Approval.** Turn on **Ask a person before each run**, or write a policy on
   `tool:task:<saved-task-id>`.
+- **Waiting for a person.** When the task is made of steps and one waits for
+  approval, the agent waits with it, for seven days at most.
 - **While an agent has it**, the task cannot be deleted or given to another agent.
 
 ## Tasks made of steps

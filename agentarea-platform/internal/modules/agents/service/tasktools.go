@@ -75,3 +75,33 @@ func (s *Service) validateTaskTools(ctx context.Context, ws scope.Workspace, too
 		return nil
 	})
 }
+
+// keepTaskTools holds the saved tasks of tools as validateTaskTools read them until sess ends: one
+// deleted or given to another agent since is refused.
+func (s *Service) keepTaskTools(ctx context.Context, sess db.Session, tools []domain.Tool) error {
+	var ids []uuid.UUID
+	for _, t := range tools {
+		if t.Type == domain.ToolTask {
+			ids = append(ids, uuid.MustParse(taskToolID(t)))
+		}
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	if err := taskDefStore().Keep(ctx, sess, ids); err != nil {
+		return err
+	}
+	defs, err := taskDefStore().WithAgents(ctx, sess, ids)
+	if err != nil {
+		return err
+	}
+	for _, t := range tools {
+		if t.Type != domain.ToolTask {
+			continue
+		}
+		if def, ok := defs[uuid.MustParse(taskToolID(t))]; !ok || def.AgentID.String() != str(t.Settings.AgentID) {
+			return &domain.InvalidError{Code: domain.CodeInvalidTaskTool, Detail: fmt.Sprintf("Task '%s' was changed meanwhile; save again.", t.Name)}
+		}
+	}
+	return nil
+}

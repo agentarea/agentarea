@@ -404,6 +404,16 @@ func TestAParentContinuesItsClosedSubtask(t *testing.T) {
 	if out := cont(parent, other); out.Status != "failed" || !strings.Contains(out.Error, "another agent's") {
 		t.Fatalf("another agent's subtask %+v", out)
 	}
+	const saved = "5f0e3c52-1f7c-4d55-9c39-0d6d1c0c7a11"
+	if out, err := s.ContinueDelegationTask(context.Background(), p, ContinueInput{ParentTaskID: parent, ChildTaskID: created.TaskID, TargetAgentID: child,
+		TargetAgentName: "estimator", RunBudget: dec("1"), ExecutionID: "e2", DefinitionID: saved}); err != nil || !strings.Contains(out.Error, "another tool") {
+		t.Fatalf("a subtask that is no run of the saved task: %+v %v", out, err)
+	}
+	ofSaved := Task{}
+	ofSaved.Provenance.TaskDefinitionID = ptr(saved)
+	if definitionOf(ofSaved) != saved || definitionOf(Task{}) != "" {
+		t.Fatal("a run of a saved task passes for a plain delegation")
+	}
 	out := cont(parent, child)
 	if out.Status != "created" || out.TaskID != created.TaskID || out.Policy.Budget.RunBudget.String() != "1" || out.Resume.NextSeq == 0 {
 		t.Fatalf("continue %+v", out)

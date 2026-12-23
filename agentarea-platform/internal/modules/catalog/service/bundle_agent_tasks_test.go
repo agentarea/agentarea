@@ -105,3 +105,65 @@ func TestATaskAnAgentOrAPolicyNamesMustBeInTheBundle(t *testing.T) {
 		}
 	}
 }
+
+func TestADeployThatFailedBeforeGivingTheTasksGivesThemNextTime(t *testing.T) {
+	without := strings.Replace(agentTasksBundle, ", tasks: [draft]", "", 1)
+	for name, breakIt := range map[string]func(*deployFixture, error){
+		"giving them":    func(f *deployFixture, err error) { f.agents.tasksFail = err },
+		"writing a task": func(f *deployFixture, err error) { f.tasks.fail = err },
+	} {
+		f := newDeployFixture(t)
+		first := mustParse(t, without)
+		_, res, err := f.install(t, &first, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := mustParse(t, strings.Replace(agentTasksBundle, `prompt: "Write"`, `prompt: "Write well"`, 1))
+		approved := []entityRef{{KindAgent, "lead"}, {KindTask, "draft"}}
+		breakIt(f, errors.New("down"))
+		in, _, err := f.install(t, &next, &priorInstall{bundle: first, result: res}, approved...)
+		if err == nil {
+			t.Fatalf("%s: the deploy did not fail", name)
+		}
+		partial, err := in.partialResult()
+		if err != nil {
+			t.Fatal(err)
+		}
+		breakIt(f, nil)
+		f.log.calls = nil
+		if _, _, err := f.install(t, &next, &priorInstall{bundle: next, result: partial}, approved...); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if got := callsAbout(f, "set tasks"); len(got) != 1 || !strings.Contains(got[0], "{task-1 Draft}") {
+			t.Fatalf("%s: calls = %q", name, f.log.calls)
+		}
+	}
+}
+
+func TestATaskThatIsAToolGoesToAnotherAgentInTwoDeploys(t *testing.T) {
+	f := newDeployFixture(t)
+	b := mustParse(t, agentTasksBundle)
+	_, res, err := f.install(t, &b, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	moved := mustParse(t, strings.Replace(agentTasksBundle, "agent: writer, prompt", "agent: lead, prompt", 1))
+	moved.Agents[0].Tasks = nil
+	p, err := (&bundleAnalyzer{existence: f.w, checks: f.w, prior: &priorInstall{bundle: b, result: res}, shapes: fakeShapes{}, supplied: wirejson.Object{}}).
+		analyze(context.Background(), &moved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(blockMessages(p), "\n"); !strings.Contains(got, "while agent 'lead' has it as a tool") {
+		t.Fatalf("blocks = %s", got)
+	}
+}
+
+func TestAgentsThatRunEachOthersTasksAreACycle(t *testing.T) {
+	f := newDeployFixture(t)
+	loop := strings.NewReplacer("{key: writer, name: Writer, model: us-model}", "{key: writer, name: Writer, model: us-model, tasks: [plan]}",
+		"policies:", "  - {key: plan, name: Plan, agent: lead, prompt: \"Plan\"}\npolicies:").Replace(agentTasksBundle)
+	if got := strings.Join(blockMessages(analyzeWith(t, f, loop, nil)), "\n"); !strings.Contains(got, "cycle") {
+		t.Fatalf("blocks = %s", got)
+	}
+}
