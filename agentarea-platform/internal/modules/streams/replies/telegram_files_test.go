@@ -8,6 +8,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -168,7 +169,7 @@ func (s slugs) Slug(_ context.Context, id string) (string, error) {
 	return slug, nil
 }
 
-func TestTheAnswerLinksTheTaskPage(t *testing.T) {
+func TestOnlyWhatSendsTheReaderToTheTaskLinksIt(t *testing.T) {
 	mr := miniredis.RunT(t)
 	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
@@ -201,11 +202,20 @@ func TestTheAnswerLinksTheTaskPage(t *testing.T) {
 	}
 	send("task.started", "t1", "Working")
 	send("task.completed", "t1", "Done")
-	if len(texts) != 2 || texts[0] != "Working" || texts[1] != "Done\n\n[Open in AgentArea](https://app.example.test/w/acme/tasks/t1)" {
-		t.Fatalf("texts %q: only the end links the task", texts)
+	if len(texts) != 2 || texts[0] != "Working" || texts[1] != "Done" {
+		t.Fatalf("texts %q: an answer links nothing", texts)
+	}
+	const link = "\n\n[Open in AgentArea](https://app.example.test/w/acme/tasks/t3)"
+	texts = nil
+	send("approval.requested", "t3", "Delete?")
+	send("tool.call", "t3", "Reading")
+	send("approval.decided", "t3", "Approved")
+	send("task.completed", "t3", "Deleted")
+	if want := []string{"Delete?" + link, "Delete?\nReading" + link, "Delete?\nReading\nApproved", "Deleted"}; !slices.Equal(texts, want) {
+		t.Fatalf("texts %q: a question links the task until it is answered", texts)
 	}
 	texts = nil
-	send("task.completed", "t2", "(parse me)")
+	send("task.failed", "t2", "(parse me)")
 	if len(texts) != 2 || texts[1] != "(parse me)\n\nOpen in AgentArea: https://app.example.test/w/acme/tasks/t2" {
 		t.Fatalf("a plain resend keeps the link readable: %q", texts)
 	}

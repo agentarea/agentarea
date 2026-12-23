@@ -35,7 +35,8 @@ type liveChat interface {
 	edit(ctx context.Context, id, text string) error
 	// fit cuts text to what one message of the chat holds.
 	fit(text string) string
-	// footer is what the end of a turn writes under the answer, "" for nothing.
+	// footer is what stands under a message that sends the reader to the task: a failure, or a
+	// question that waits for a person. "" for nothing.
 	footer(ctx context.Context) (string, error)
 	// finished runs once the answer of a turn is shown.
 	finished(ctx context.Context) error
@@ -61,6 +62,17 @@ func alreadySaid(s Send, turn string) bool {
 		return turn != "" && turn == turnOf(s)
 	}
 	return false
+}
+
+// askingAfter is whether the message holds a question to a person after the event, as Redis keeps it.
+func askingAfter(s Send, before string) string {
+	switch CanonicalType(s.Event.Type) {
+	case "approval.requested", "input.request":
+		return "1"
+	case "approval.decided", "input.response", "task.completed", "task.failed", "task.cancelled":
+		return ""
+	}
+	return before
 }
 
 // saidIn is the turn whose calls the event's line already describes, "" for a line of its own.
@@ -175,7 +187,8 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 	if text == "" {
 		return nil
 	}
-	if end {
+	asking := askingAfter(s, state["asking"])
+	if asking != "" || CanonicalType(s.Event.Type) == "task.failed" {
 		foot, err := chat.footer(ctx)
 		if err != nil {
 			return err
@@ -201,7 +214,7 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 			return err
 		default:
 			posted = true
-			if err := l.Redis.HSet(ctx, key, "feed", string(feedJSON), "progress", progress, "said", said, "seq", seqText(s)).Err(); err != nil {
+			if err := l.Redis.HSet(ctx, key, "feed", string(feedJSON), "progress", progress, "said", said, "seq", seqText(s), "asking", asking).Err(); err != nil {
 				return err
 			}
 		}
@@ -212,7 +225,7 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 			return err
 		}
 		if id != "" {
-			if err := l.Redis.HSet(ctx, key, "message_id", id, "feed", string(feedJSON), "progress", progress, "said", said, "seq", seqText(s)).Err(); err != nil {
+			if err := l.Redis.HSet(ctx, key, "message_id", id, "feed", string(feedJSON), "progress", progress, "said", said, "seq", seqText(s), "asking", asking).Err(); err != nil {
 				return err
 			}
 			if err := l.Redis.Expire(ctx, key, liveStateTTL).Err(); err != nil {
