@@ -65,6 +65,26 @@ func TestMutationTransportsSurfaceUnsafeExecutorIncarnation(t *testing.T) {
 	}
 }
 
+func TestPutFileStreamDeclaresTheLengthOfAnEmptyFile(t *testing.T) {
+	var gotLength int64 = -2
+	var gotEncoding []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotLength, gotEncoding = r.ContentLength, r.TransferEncoding
+		_, _ = w.Write([]byte(`{}`))
+	}))
+	defer server.Close()
+
+	empty := sha256.Sum256(nil)
+	if _, err := testExecutor().PutFileStream(context.Background(), server.URL, FileTransferRequest{
+		WorkspaceID: "workspace", TaskID: "task", Path: "notes/empty.err", Size: 0, SHA256: hex.EncodeToString(empty[:]),
+	}, bytes.NewReader(nil), time.Second); err != nil {
+		t.Fatalf("PutFileStream() error = %v", err)
+	}
+	if gotLength != 0 || len(gotEncoding) != 0 {
+		t.Fatalf("empty file sent with length %d, encoding %v; want 0 and none", gotLength, gotEncoding)
+	}
+}
+
 func TestDeleteExactPodCannotDeleteReplacementWithSameName(t *testing.T) {
 	replacement := taskPod("sandbox-1", "task-1", statusAssigned)
 	replacement.UID = types.UID("pod-b")
