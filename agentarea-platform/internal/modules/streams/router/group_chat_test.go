@@ -170,13 +170,20 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	if seen := c.api.made("setMessageReaction"); len(seen) != 1 || seen[0]["message_id"] != float64(3) || seen[0]["chat_id"] != "-100" {
 		t.Errorf("seen = %v", seen)
 	}
+	if got := c.refused(c.says(1, "Ann", "see docs/ask@door_bot", nil)); got != talk {
+		t.Fatalf("a path: %q", got)
+	}
+	c.says(1, "Ann", "/ask@Door_Bot again", nil)
+	if n := len(c.tasks.Submitted()); n != 2 {
+		t.Fatalf("a command to the bot: %d tasks", n)
+	}
 	if got := c.refused(c.says(1, "Ann", "lunch?", nil)); got != talk {
 		t.Fatalf("chatter after a conversation opened: %q", got)
 	}
 	c.says(1, "Ann", "and since when?", map[string]any{"reply_to_message": map[string]any{
 		"message_id": 90, "text": "Acme owes 50k", "from": map[string]any{"id": 9, "is_bot": true, "first_name": "Door", "username": "Door_Bot"}}})
 	reqs = c.tasks.Submitted()
-	if len(reqs) != 2 || !strings.Contains(reqs[1].Description, "Door: Acme owes 50k") {
+	if len(reqs) != 3 || !strings.Contains(reqs[2].Description, "Door: Acme owes 50k") {
 		t.Fatalf("a reply to the bot: %+v", reqs)
 	}
 	if n := len(c.api.made("getMe")); n != 1 {
@@ -197,9 +204,12 @@ func TestAnUnlinkedMemberOfAGroupIsToldSoAlone(t *testing.T) {
 	if len(sent) != 1 {
 		t.Fatalf("sent %v", sent)
 	}
+	if text, _ := sent[0]["text"].(string); !strings.Contains(text, "private chat") || strings.Contains(text, "OFFER") {
+		t.Fatalf("a link was handed out in a group: %q", text)
+	}
 	only, _ := sent[0]["ephemeral_message_parameters"].(map[string]any)
 	if only["receiver_user_id"] != float64(2) {
-		t.Fatalf("the whole group reads the link: %v", sent[0])
+		t.Fatalf("the whole group reads the notice: %v", sent[0])
 	}
 	if len(c.tasks.Submitted()) != 0 || len(c.api.made("setMessageReaction")) != 0 {
 		t.Fatal("an unlinked sender reached the agent")

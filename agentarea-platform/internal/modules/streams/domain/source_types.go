@@ -347,8 +347,8 @@ type Admission struct {
 	LastName     Template `json:"last_name,omitempty"`
 	Chats        string   `json:"chats"`
 	Notice       *Request `json:"notice"`
-	// SharedNotice is Notice for a chat many people read: only the sender may see it. Without
-	// one, Notice answers there too.
+	// SharedNotice is Notice for a chat many people read, shown to the sender alone. A type that
+	// names one calls an unlinked sender to a private chat instead of handing out a link there.
 	SharedNotice *Request `json:"shared_notice"`
 	// SharedSeen marks a message of a chat many people read as taken by the agent.
 	SharedSeen *Request `json:"shared_seen"`

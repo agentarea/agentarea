@@ -74,7 +74,8 @@ func (c Condition) Holds(tc TemplateContext) bool {
 	return false
 }
 
-// mentions is whether text names @handle as a whole word, in any letter case.
+// mentions is whether text names @handle as a whole word, in any letter case, also as the
+// addressee of a command: /ask@handle.
 func mentions(text, handle string) bool {
 	if handle == "" {
 		return false
@@ -86,7 +87,12 @@ func mentions(text, handle string) bool {
 			return false
 		}
 		start, end := from+i, from+i+len(at)
-		if (start == 0 || !handleByte(text[start-1])) && (end == len(text) || !handleByte(text[end])) {
+		word := start
+		for word > 0 && handleByte(text[word-1]) {
+			word--
+		}
+		command := word < start && word > 0 && text[word-1] == '/' && (word == 1 || text[word-2] == ' ' || text[word-2] == '\n')
+		if (word == start || command) && (end == len(text) || !handleByte(text[end])) {
 			return true
 		}
 		from = end

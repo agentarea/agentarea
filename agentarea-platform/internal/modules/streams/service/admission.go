@@ -46,10 +46,21 @@ type Door struct {
 
 // Admitted is who the run of an admitted event is for: UserID, or "" when the run is the agent's,
 // as the trigger's owner set it up. Sender names the sender a run answers for when it is not
-// their own.
+// their own. Chat is the chat many people read the event was written in, "" for a private one.
 type Admitted struct {
 	UserID string
 	Sender string
+	Chat   string
+}
+
+// BatchKey names the batch an admitted event joins: one per sender and shared chat, so a batch
+// never carries what was said in one chat into the answer to another.
+func (a Admitted) BatchKey() string {
+	key := firstOf(a.Sender, a.UserID)
+	if a.Chat != "" {
+		key += "@" + a.Chat
+	}
+	return key
 }
 
 // sender is the one who wrote an event, as the type's admission reads it.
@@ -120,6 +131,14 @@ func (s *Service) Admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 	if !ok {
 		return Admitted{}, "the update names no sender", nil
 	}
+	a, refused, err := s.admit(ctx, ws, t, e, door, from)
+	if err == nil && refused == "" && !from.private {
+		a.Chat = from.chatID
+	}
+	return a, refused, err
+}
+
+func (s *Service) admit(ctx context.Context, ws scope.Workspace, t domain.Trigger, e domain.Event, door Door, from sender) (Admitted, string, error) {
 	anyone := door.Senders.Allow == domain.SendersAnyone
 	if from.isBot && !anyone {
 		return Admitted{}, "the sender is a bot", nil
@@ -168,6 +187,10 @@ func (s *Service) Admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 	if !linked {
 		if door.Senders.Allow == domain.SendersOwner {
 			return Admitted{}, unlinked, nil
+		}
+		if !from.private && door.Admission.SharedNotice != nil {
+			return Admitted{}, unlinked, s.notifyOnce(ctx, t, bot, from, "unlinked",
+				fmt.Sprintf("I answer only people who linked their %s account to AgentArea. Write to me in a private chat and I will send you the link.", door.Name))
 		}
 		return Admitted{}, unlinked, s.offerLink(ctx, bot, from)
 	}
@@ -276,6 +299,9 @@ func (s *Service) offerLink(ctx context.Context, bot botOf, from sender) error {
 }
 
 func (s *Service) notifyOnce(ctx context.Context, t domain.Trigger, bot botOf, from sender, kind, text string) error {
+	if !from.private {
+		kind += ":shared"
+	}
 	first, err := s.d.Notices.Claim(ctx, t.ID+":"+from.externalID+":"+kind, NoticeInterval)
 	if err != nil {
 		return err

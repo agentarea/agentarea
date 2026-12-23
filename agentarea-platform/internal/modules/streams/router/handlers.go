@@ -129,7 +129,7 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 		if refused != "" {
 			return skippedResult(refused), nil
 		}
-		caller, batchKey = admitted.UserID, firstOf(admitted.Sender, admitted.UserID)
+		caller, batchKey = admitted.UserID, admitted.BatchKey()
 	}
 	stands, err := svc.AgentStands(ctx, ws, t.AgentID)
 	if err != nil {
@@ -182,7 +182,6 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 	}
 	var notes []string
 	if door != nil {
-		svc.Seen(ctx, ws, e, *door)
 		chat, err := svc.Overheard(ctx, ws, e, *door)
 		if err != nil {
 			return store.Result{}, err
@@ -214,6 +213,9 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 		return errorResult("trigger no longer exists"), nil
 	} else if err != nil {
 		return store.Result{}, err
+	}
+	if door != nil && firing.Outcome == service.OutcomeReacted {
+		svc.Seen(ctx, ws, e, *door)
 	}
 	res := store.Result{Verdict: verdictOf(firing.Outcome), Score: firing.Score}
 	if firing.Reason != "" {

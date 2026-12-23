@@ -266,7 +266,7 @@ func (f firer) retried(ctx context.Context, def *TaskDefinitionText) (bool, Firi
 			ex, err := f.record(ctx, ExecFailed, NoTaskText, "", 0)
 			return true, Firing{Outcome: OutcomeError, Reason: NoTaskText, Execution: ex}, err
 		}
-		if err := f.s.d.FiringTasks.RestartUndispatched(ctx, f.ws, r.TaskID, in.message); err != nil {
+		if err := f.s.d.FiringTasks.RestartUndispatched(ctx, f.ws, r.TaskID, in.noted(r.Notes).message); err != nil {
 			return true, Firing{}, err
 		}
 		ex, err := f.startedOnce(ctx)

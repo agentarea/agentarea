@@ -275,7 +275,7 @@ func TestATelegramSenderLinksFromInsideTheChatThenReachesTheAgent(t *testing.T) 
 	}
 
 	a, refused := d.admit(t, 42, "private", "hello")
-	if refused != "" || a.UserID != "owner" || a.Sender != "" {
+	if refused != "" || a.UserID != "owner" || a.Sender != "" || a.BatchKey() != "owner" {
 		t.Fatalf("admitted %+v refused %q", a, refused)
 	}
 }
@@ -284,7 +284,7 @@ func TestATelegramDoorRefusesWhoItCannotAnswerFor(t *testing.T) {
 	d := newDoor(t, domain.SendersOwner)
 	d.links.holders["7"] = "stranger"
 	d.links.holders["42"] = "owner"
-	if a, refused := d.admit(t, 42, "group", "hi"); refused != "" || a.UserID != "" || a.Sender != "telegram:42" {
+	if a, refused := d.admit(t, 42, "group", "hi"); refused != "" || a.UserID != "" || a.Sender != "telegram:42" || a.BatchKey() != "telegram:42@42" {
 		t.Fatalf("a group run is the agent's: %+v %q", a, refused)
 	}
 	if _, refused := d.admit(t, 7, "private", "hi"); !strings.HasPrefix(refused, "only the source's owner may write") {

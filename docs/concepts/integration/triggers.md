@@ -160,8 +160,8 @@ with 👀 and answers it with a reply. The task is told who wrote the message, t
 message it answers and the latest 30 messages of the chat, so nobody has to
 repeat what was just said. A group is one session: a later question joins the
 running task until the idle timeout. A sender who has not linked their account
-is told so in a message only they see, which Telegram delivers when the bot is
-an administrator of the group. The bot receives messages that do not address it
+is called to a private chat with the bot, where the link is, in a message only
+they see; Telegram delivers it when the bot is an administrator of the group. The bot receives messages that do not address it
 only as an administrator or with its privacy mode off in @BotFather; without
 that it still answers, and knows less of the chat.
 
