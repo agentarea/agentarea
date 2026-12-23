@@ -155,6 +155,9 @@ func (e *Engine) Run(ctx context.Context, s Script, answers []Answer) (Outcome, 
 	if answers == nil {
 		answers = []Answer{}
 	}
+	if s.API == nil {
+		s.API = API{}
+	}
 	job, err := json.Marshal(map[string]any{
 		"now": s.Now, "api": s.API, "answers": answers, "maxLog": maxLogChars, "maxDescribed": maxDescribed,
 	})

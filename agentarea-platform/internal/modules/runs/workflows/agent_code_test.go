@@ -59,6 +59,11 @@ func newScriptedRun(t *testing.T) (*scriptedRun, *testsuite.TestWorkflowEnvironm
 		}
 		return f.keep(req, code.Answer{Tool: req.ToolName, Value: value}), nil
 	}
+	// The engine compiles on its first run, longer under the race detector than a workflow
+	// test may stand still.
+	if _, err := scriptEngine.Run(context.Background(), code.Script{JS: "export default async function script() {}"}, nil); err != nil {
+		t.Fatal(err)
+	}
 	env := newEnv(t, f.fakeRun)
 	env.RegisterActivityWithOptions(f.runScript, activity.RegisterOptions{Name: api.ActivityRunScript})
 	return f, env
