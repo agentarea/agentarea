@@ -16,14 +16,16 @@ import ContentBlock from "@/components/ContentBlock";
 import {
   FileBrowser,
   type FileBrowserState,
+  type RenameFileFn,
   type SaveFileFn,
 } from "@/components/files/file-browser";
+import { retitledPath, untitledPath } from "@/components/files/file-name";
 import type { BrowsedFile, FolderLabels } from "@/components/files/file-tree";
 import {
   NewFolderDialog,
   pathTaken,
 } from "@/components/files/new-folder-dialog";
-import { openTab } from "@/components/files/tab-state";
+import { openTab, renameTab } from "@/components/files/tab-state";
 import { useFileTabs } from "@/components/files/use-file-tabs";
 import FormError from "@/components/FormError";
 import { Alert } from "@/components/ui/alert";
@@ -75,7 +77,6 @@ export default function WorkspaceFilesClient({
   const [uploading, setUploading] = useState(false);
   const [moving, setMoving] = useState(false);
   const [folderDialog, setFolderDialog] = useState(false);
-  const [fileDialog, setFileDialog] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<BrowsedFile | null>(null);
 
@@ -222,10 +223,44 @@ export default function WorkspaceFilesClient({
     const failed = await saveText(file.path, text);
     if (failed) throw new Error(failed);
   };
-  const createFile = async (path: string) => {
+  // A note is renamed from its name in the header: a move to the same folder.
+  const renameFile: RenameFileFn = async (file, title) => {
+    const path = retitledPath(file.path, title);
+    if (!path) return;
+    const name = path.split("/").pop() ?? path;
+    if (files.some((other) => other.path === path)) {
+      throw new Error(t("folderExists"));
+    }
+    const result = await moveWorkspaceFileAction(file.path, path);
+    if (result.error) {
+      throw new Error(apiErrorMessage(result, t("moveFailed", { name })));
+    }
+    const listed = await listWorkspaceFilesAction();
+    if (listed.error || !listed.data) {
+      throw new Error(apiErrorMessage(listed, t("loadFailed")));
+    }
+    // The listing and the tab change together: a listing without the old
+    // path would otherwise close its tab before it points at the new one.
+    setFiles(listed.data.files);
+    setDirectories(listed.data.directories ?? []);
+    setTruncated(Boolean(listed.data.truncated));
+    setTabs(renameTab(tabs, file.path, path));
+  };
+  // As in a notes app: a new note is made at once as "Untitled", its name
+  // selected in the header to be typed over.
+  const newFile = async () => {
+    setActionError(null);
+    const path = untitledPath(
+      currentFolder,
+      t("untitled"),
+      files.map((file) => file.path)
+    );
     const failed = await saveText(path, "");
-    if (!failed) setTabs(openTab(tabs, path));
-    return failed;
+    if (failed) {
+      setActionError(failed);
+      return;
+    }
+    setTabs(openTab(tabs, path));
   };
   const createFolder = async (path: string): Promise<string | null> => {
     setActionError(null);
@@ -341,8 +376,9 @@ export default function WorkspaceFilesClient({
         onBrowseFiles={() => chooseUpload(false)}
         onBrowseFolder={() => chooseUpload(true)}
         onNewFolder={openNewFolder}
-        onNewFile={() => setFileDialog(true)}
+        onNewFile={() => void newFile()}
         onSave={saveFile}
+        onRename={renameFile}
         busy={uploading || moving}
         folderLabels={folderLabels}
       />
@@ -372,15 +408,6 @@ export default function WorkspaceFilesClient({
         onOpenChange={(open) => {
           if (!open) setPendingDelete(null);
         }}
-      />
-      <NewFolderDialog
-        kind="file"
-        open={fileDialog}
-        onOpenChange={setFileDialog}
-        parent={currentFolder}
-        parentLabel={currentFolder || t("allFiles")}
-        exists={(path) => pathTaken(files, directories, path)}
-        onCreate={createFile}
       />
       <NewFolderDialog
         open={folderDialog}

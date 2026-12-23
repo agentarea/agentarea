@@ -36,6 +36,7 @@ import {
   type MediaKind,
 } from "./content-sniff";
 import { isZip, packageKind, type PackageKind } from "./file-kind";
+import { fileTitle, retitledPath } from "./file-name";
 import type { BrowsedFile } from "./file-tree";
 import { HtmlPreview } from "./html-preview";
 import {
@@ -63,6 +64,103 @@ const MarkdownEditor = dynamic(() => import("./markdown-editor"), {
 });
 
 const isMarkdown = (path: string) => /\.(md|markdown)$/i.test(path);
+
+/**
+ * A renamed file opens in a new tab under its new path; this carries over
+ * that its title was left with Enter, so the cursor lands in the page.
+ */
+let focusPageOnOpen: string | null = null;
+
+/**
+ * The file's name where the path ends, editable in place: renaming takes the
+ * name without its extension and happens once focus leaves; Escape puts the
+ * name back.
+ */
+function FileTitle({
+  path,
+  label,
+  autoFocus,
+  onDone,
+  onRename,
+}: {
+  path: string;
+  label: string;
+  /** A note just made: its name is selected, ready to be typed over. */
+  autoFocus: boolean;
+  /** Enter moves on to the page below. */
+  onDone: () => void;
+  /** Resolves to whether the file now has the typed title; `moveOn` asks for
+   * the cursor in the page once it does. */
+  onRename?: (title: string, moveOn: boolean) => Promise<boolean>;
+}) {
+  const [value, setValue] = useState(() => fileTitle(path));
+  const [busy, setBusy] = useState(false);
+  const discard = useRef(false);
+  const advance = useRef(false);
+
+  const commit = async () => {
+    const moveOn = advance.current;
+    advance.current = false;
+    if (discard.current) {
+      discard.current = false;
+      setValue(fileTitle(path));
+      return;
+    }
+    if (!onRename || value.trim() === fileTitle(path)) {
+      setValue(fileTitle(path));
+      if (moveOn) onDone();
+      return;
+    }
+    setBusy(true);
+    const renamed = await onRename(value.trim(), moveOn);
+    setBusy(false);
+    if (!renamed) setValue(fileTitle(path));
+  };
+
+  return (
+    // The hidden copy of the value sizes the field to its text.
+    <span
+      data-value={value || " "}
+      className="inline-grid min-w-0 max-w-full after:invisible after:col-start-1 after:row-start-1 after:overflow-hidden after:whitespace-pre after:px-1 after:content-[attr(data-value)]"
+    >
+      <input
+        aria-label={label}
+        value={value}
+        readOnly={!onRename || busy}
+        spellCheck={false}
+        onChange={(event) => setValue(event.target.value)}
+        onBlur={() => void commit()}
+        autoFocus={autoFocus}
+        onFocus={(event) => {
+          if (autoFocus) event.currentTarget.select();
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            event.preventDefault();
+            advance.current = true;
+            event.currentTarget.blur();
+          } else if (event.key === "Escape") {
+            discard.current = true;
+            event.currentTarget.blur();
+          }
+        }}
+        size={1}
+        className="col-start-1 row-start-1 w-full min-w-0 rounded-sm bg-transparent px-1 font-medium text-foreground outline-none hover:bg-muted focus:bg-muted read-only:hover:bg-transparent read-only:cursor-default"
+      />
+    </span>
+  );
+}
+
+function FileNameField(props: Parameters<typeof FileTitle>[0]) {
+  const name = props.path.split("/").pop() ?? props.path;
+  const extension = name.slice(fileTitle(props.path).length);
+  return (
+    <span className="flex min-w-0 items-baseline">
+      <FileTitle {...props} />
+      <span className="shrink-0 text-muted-foreground">{extension}</span>
+    </span>
+  );
+}
 
 /** An office file or archive bigger than this is offered as a download: it is
  * opened in the browser's memory, all of it. */
@@ -177,6 +275,8 @@ export function MediaPreview({
 export type FetchUrlFn = (path: string) => Promise<ApiResultLike<string>>;
 /** Writes a text file's whole contents; throws when the write fails. */
 export type SaveFileFn = (file: BrowsedFile, text: string) => Promise<void>;
+/** Renames a file to a new title in its folder; throws when that fails. */
+export type RenameFileFn = (file: BrowsedFile, title: string) => Promise<void>;
 
 export type ArtifactEvent = {
   action: string;
@@ -358,6 +458,7 @@ export function FileViewerContent({
   fetchHistory,
   onDelete,
   onSave,
+  onRename,
   onClose,
 }: {
   file: BrowsedFile;
@@ -366,6 +467,8 @@ export function FileViewerContent({
   onDelete?: (file: BrowsedFile) => void;
   /** Writes a text file's new contents; without it the file is read-only. */
   onSave?: SaveFileFn;
+  /** Lets a page's title above it rename the file. */
+  onRename?: RenameFileFn;
   /** Shown where the viewer is a pane beside other content. */
   onClose?: () => void;
 }) {
@@ -376,15 +479,16 @@ export function FileViewerContent({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const readEditor = useRef<(() => string) | null>(null);
+  const focusEditor = useRef<(() => void) | null>(null);
   // A markdown file is edited in place and written a moment after typing
   // stops, the way a notes app keeps a page.
   const [autosave, setAutosave] = useState<"idle" | "saving" | "saved">("idle");
   const savedText = useRef<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
-  const latest = useRef({ file, onSave, t });
+  const latest = useRef({ file, onSave, onRename, t });
   useEffect(() => {
-    latest.current = { file, onSave, t };
+    latest.current = { file, onSave, onRename, t };
   });
 
   const writeNow = useCallback(() => {
@@ -417,6 +521,35 @@ export function FileViewerContent({
       writeNow();
     }, 800);
   }, [writeNow]);
+
+  const rename = useCallback(
+    async (title: string, moveOn: boolean) => {
+      const { file, onRename, t } = latest.current;
+      if (!onRename) return false;
+      const target = retitledPath(file.path, title);
+      if (target === null) {
+        setSaveError(t("invalidTitle"));
+        return false;
+      }
+      // What was typed goes to the file under its old name first.
+      if (saveTimer.current) clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      writeNow();
+      await saveChain.current;
+      setSaveError(null);
+      focusPageOnOpen = moveOn ? target : null;
+      try {
+        await onRename(file, title);
+        return true;
+      } catch (err) {
+        focusPageOnOpen = null;
+        console.error("Failed to rename file", err);
+        setSaveError(`${t("renameFailed")}: ${formatApiError(err)}`);
+        return false;
+      }
+    },
+    [writeNow]
+  );
 
   // Leaving the file, or the page, still writes what was typed, including
   // the last keystrokes the editor has not reported yet.
@@ -597,7 +730,17 @@ export function FileViewerContent({
               <ChevronRight className="h-3 w-3" />
             </span>
           ))}
-          <span className="truncate font-medium">{fileName}</span>
+          {live ? (
+            <FileNameField
+              path={file.path}
+              label={t("fileTitle")}
+              autoFocus={text === "" && focusPageOnOpen !== file.path}
+              onDone={() => focusEditor.current?.()}
+              onRename={onRename ? rename : undefined}
+            />
+          ) : (
+            <span className="truncate font-medium">{fileName}</span>
+          )}
         </span>
         {editing ? (
           <>
@@ -732,8 +875,10 @@ export function FileViewerContent({
               onChange={scheduleSave}
               onReady={({ read, focus }) => {
                 readEditor.current = read;
-                // A file just made is empty: start typing in it at once.
-                if (text === "") focus();
+                focusEditor.current = focus;
+                // Not cleared here: a development build mounts the editor
+                // twice, and the second one is the one that stays.
+                if (focusPageOnOpen === file.path) focus();
               }}
             />
           )}
