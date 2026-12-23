@@ -114,7 +114,7 @@ func (p Providers) specs(apiURL string) []toolsetSpec {
 		{"mcp_servers", "MCP Server Specs", "Register and manage MCP server specs, the definitions connections are made from.", "build", false,
 			p.MCPServers != nil, func() map[string]toolDef { return mcpServerTools(p.MCPServers) }},
 		{"tools", "Connector Tools", "Search the tools of the workspace's connectors and call them.", "operate", false,
-			p.ConnectorTools != nil, func() map[string]toolDef { return connectorTools(p.ConnectorTools) }},
+			p.ConnectorTools != nil, func() map[string]toolDef { return connectorTools(p.ConnectorTools, p.WorkspaceFiles) }},
 		{"providers", "LLM Providers", "Manage LLM provider specs and configurations.", "build", false,
 			p.LLMProviders != nil, func() map[string]toolDef { return providerTools(p.LLMProviders) }},
 		{"models", "Models", "Inspect model specifications and create/inspect model instances.", "build", false,

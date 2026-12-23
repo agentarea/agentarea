@@ -202,7 +202,17 @@ type ToolInvocation struct {
 	// CallRef identifies the call on every retry; wallet payments key on it.
 	CallRef  string
 	Progress func(ToolProgress)
+	// OpenFile streams a file of the task the call works on, by its path as the
+	// shell shows it. A *FileRefused is the tool's answer; any other error a failure to read.
+	OpenFile func(ctx context.Context, path string) (sandboxapi.FileStream, error)
+	// Retried: an earlier attempt of the call may have run.
+	Retried bool
 }
+
+// FileRefused is a file a call cannot be given.
+type FileRefused struct{ Msg string }
+
+func (e *FileRefused) Error() string { return e.Msg }
 
 // ToolOutput is what a tool answered. MeteredBody and MeteredMeta are what
 // the meter reads; VendorCost is a cost the connector reported for the call.
@@ -324,9 +334,11 @@ type Deps struct {
 	Definitions RunDefinitions
 	// SavedTasks reads the saved task a call of task_definitions run names, for its policy.
 	SavedTasks agentsapi.Standing
-	Policies    governanceapi.RunPolicies
-	Runtime     sandboxapi.Runtime
-	Workspace   sandboxapi.TaskWorkspace
+	Policies   governanceapi.RunPolicies
+	Runtime    sandboxapi.Runtime
+	Workspace  sandboxapi.TaskWorkspace
+	// TaskFiles streams the files a run's calls send through its connections; nil sends none.
+	TaskFiles sandboxapi.TaskFiles
 	// OrgWrites serves save_org_files; nil refuses it.
 	OrgWrites sandboxapi.OrgWrites
 	Skills    SkillPackages

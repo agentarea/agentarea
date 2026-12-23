@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -43,6 +44,14 @@ type ToolResult struct {
 
 // callTimeout is the operation call's whole-request deadline.
 const callTimeout = 30 * time.Second
+
+// uploadTimeout is callTimeout of a call that sends a file; a run's tool call has 40 minutes.
+const uploadTimeout = 30 * time.Minute
+
+const checkArrived = "Check whether it arrived before sending it again."
+
+// workspaceReadTool is the tool whose policy decides whether a caller's workspace files may be sent.
+const workspaceReadTool = "workspace_files_read"
 
 func (s *Service) fullConnection(ctx context.Context, ws scope.Workspace, id uuid.UUID) (domain.Connection, bool, error) {
 	sess, release, err := s.d.DB.Read(ctx, ws)
@@ -114,12 +123,12 @@ func (s *Service) ConnectionTools(ctx context.Context, c authn.Caller, connectio
 // CallConnectionTool is call_openapi_tool: one operation of the connection
 // run as c, judged by c's policy under OpenAPIToolNames.
 func (s *Service) CallConnectionTool(ctx context.Context, c authn.Caller, connectionID, tool string, args json.RawMessage) (ToolResult, error) {
-	return s.callConnectionTool(ctx, c, connectionID, tool, args, true)
+	return s.callConnectionTool(ctx, c, connectionID, tool, args, true, s.callerFiles(c, readsWorkspaceFiles(ctx)))
 }
 
 // callConnectionTool runs the operation; judge false is for a caller that
 // has judged and audited the call itself.
-func (s *Service) callConnectionTool(ctx context.Context, c authn.Caller, connectionID, tool string, args json.RawMessage, judge bool) (ToolResult, error) {
+func (s *Service) callConnectionTool(ctx context.Context, c authn.Caller, connectionID, tool string, args json.RawMessage, judge bool, files api.OpenCallFile) (ToolResult, error) {
 	id, err := uuid.Parse(connectionID)
 	if err != nil {
 		return ToolResult{}, domain.ErrConnectionNotFound()
@@ -142,7 +151,7 @@ func (s *Service) callConnectionTool(ctx context.Context, c authn.Caller, connec
 		return ToolResult{Text: fmt.Sprintf("%s has no tool %s", conn.Name, tool), IsError: true}, nil
 	}
 	call := func() (ToolResult, error) {
-		return s.runOperation(ctx, c, conn, op.Operation, args)
+		return s.runOperation(ctx, c, conn, op.Operation, args, files)
 	}
 	if !judge {
 		return call()
@@ -169,7 +178,7 @@ func (s *Service) callConnectionTool(ctx context.Context, c authn.Caller, connec
 	return out.(ToolResult), nil
 }
 
-func (s *Service) runOperation(ctx context.Context, c authn.Caller, conn domain.Connection, operation string, args json.RawMessage) (ToolResult, error) {
+func (s *Service) runOperation(ctx context.Context, c authn.Caller, conn domain.Connection, operation string, args json.RawMessage, files api.OpenCallFile) (ToolResult, error) {
 	arguments := map[string]any{}
 	if len(bytes.TrimSpace(args)) > 0 && string(bytes.TrimSpace(args)) != "null" {
 		dec := json.NewDecoder(bytes.NewReader(args))
@@ -178,12 +187,58 @@ func (s *Service) runOperation(ctx context.Context, c authn.Caller, conn domain.
 			return ToolResult{Text: "Invalid arguments: " + err.Error(), IsError: true}, nil
 		}
 	}
-	res := s.callOperation(ctx, c.Workspace, c.UserID, conn, operation, arguments, nil)
+	res := s.callOperation(ctx, c.Workspace, c.UserID, conn, operation, arguments, nil, api.OpenAPICall{OpenFile: files})
 	text := res.Result
 	if !res.Success {
 		text = res.Error
 	}
 	return ToolResult{Text: text, IsError: !res.Success}, nil
+}
+
+type noWorkspaceFilesKey struct{}
+
+// withoutWorkspaceFiles marks the calls a client makes that does not carry the
+// tool reading workspace files, for a call it makes through tools_call.
+func withoutWorkspaceFiles(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noWorkspaceFilesKey{}, true)
+}
+
+func readsWorkspaceFiles(ctx context.Context) bool { return ctx.Value(noWorkspaceFilesKey{}) == nil }
+
+func refuseFiles(msg string) api.OpenCallFile {
+	return func(context.Context, string) (api.CallFile, error) {
+		return api.CallFile{}, &api.CallFileRefused{Msg: msg}
+	}
+}
+
+// callerFiles opens the files c uploaded for a call and, when c is given the
+// tool that reads them, the workspace files c may read, under its policy on
+// that tool. A runner's turn is refused: its files are on its machine, and the
+// workspace's are not its task's.
+func (s *Service) callerFiles(c authn.Caller, readsWorkspace bool) api.OpenCallFile {
+	if c.BoundTaskID != "" {
+		return refuseFiles("A task on a connected machine cannot send files through a connection")
+	}
+	if s.d.CallerFiles == nil {
+		return refuseFiles("This deployment cannot send files")
+	}
+	return func(ctx context.Context, path string) (api.CallFile, error) {
+		if strings.HasPrefix(path, api.UploadedFile) {
+			return s.d.CallerFiles(ctx, c, path)
+		}
+		if !readsWorkspace {
+			return api.CallFile{}, &api.CallFileRefused{Msg: "This client does not carry the workspace_files toolset, so it cannot send " +
+				"workspace files; upload the file with tools_upload_url"}
+		}
+		policy, err := s.callerPolicy(ctx, c)
+		if err != nil {
+			return api.CallFile{}, err
+		}
+		if d := governanceapi.DecideToolPolicy(&policy, workspaceReadTool, governanceapi.ToolNames{NameAllows: true}); !d.Allowed() {
+			return api.CallFile{}, &api.CallFileRefused{Msg: "Sending a workspace file needs the right to read it: " + d.Reason}
+		}
+		return s.d.CallerFiles(ctx, c, path)
+	}
 }
 
 // CallOpenAPI implements api.OpenAPITools for runs.
@@ -221,7 +276,7 @@ func (s *Service) CallOpenAPI(ctx context.Context, ws scope.Workspace, call api.
 			"Agent %s may not call through connection %s: it is someone's personal connection that was not lent to this agent", call.AgentID, conn.ID)}
 	}
 	pay := s.paying(ws, call.UserID, call.AgentID, openapispec.Slugify(call.Operation), call.ToolCallID, call.Paid)
-	return s.callOperation(ctx, ws, call.UserID, conn, call.Operation, call.Args, pay)
+	return s.callOperation(ctx, ws, call.UserID, conn, call.Operation, call.Args, pay, call)
 }
 
 // checkPlatformURL is validate_url with allow_private: a scheme and a host.
@@ -238,8 +293,9 @@ func checkPlatformURL(raw string) error {
 
 // callOperation is OpenAPITool.execute: the operation called with the
 // connection's credentials, a success stamped as its last dispatch. pay answers
-// the 402s the agent's wallet can pay.
-func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection, operation string, args map[string]any, pay *payment.Session) api.OpenAPIResult {
+// the 402s the agent's wallet can pay, except of a call that sends a file: its
+// body is read once and cannot be sent again. call says how its files are opened.
+func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection, operation string, args map[string]any, pay *payment.Session, call api.OpenAPICall) api.OpenAPIResult {
 	toolName := openapispec.Slugify(operation)
 	fail := func(msg string) api.OpenAPIResult { return api.OpenAPIResult{Error: msg, ToolName: toolName} }
 	var op *openapispec.Operation
@@ -267,6 +323,9 @@ func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID 
 		return fail(fmt.Sprintf("%s has no operation %s", conn.Name, operation))
 	}
 	toolName = openapispec.Slugify(op.Name)
+	if call.Retried && op.SendsFile() {
+		return fail("An earlier attempt of this call was cut off and may have sent the file. " + checkArrived)
+	}
 	dest := netguard.Member
 	if conn.PlatformManaged() {
 		dest = netguard.Internal
@@ -293,19 +352,32 @@ func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID 
 		return fail("Failed to resolve query parameters: " + err.Error())
 	}
 	req, urlTemplate, err := openapispec.Build(ctx, openapispec.Request{
-		Op: *op, BaseTemplate: conn.BaseURL, BaseURL: base, Headers: headers, Query: query, Args: args,
+		Op: *op, BaseTemplate: conn.BaseURL, BaseURL: base, Headers: headers, Query: query, Args: args, OpenFile: call.OpenFile,
 	})
 	if err != nil {
-		return fail(err.Error())
+		var refused *api.CallFileRefused
+		var invalid *openapispec.Error
+		if errors.As(err, &refused) || errors.As(err, &invalid) {
+			return fail(err.Error())
+		}
+		s.d.Log.ErrorContext(ctx, "could not open a file an OpenAPI call sends", "connection_id", conn.ID, "operation", op.Name, "error", err)
+		return fail("The file could not be read right now; nothing was sent")
+	}
+	transport, timeout := s.d.Out.Transport(dest), uploadTimeout
+	if !op.SendsFile() {
+		transport, timeout = pay.Wrap(transport), callTimeout
 	}
 	client := &http.Client{
-		Transport:     pay.Wrap(s.d.Out.Transport(dest)),
-		Timeout:       callTimeout,
+		Transport:     transport,
+		Timeout:       timeout,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	res := openapispec.Do(client, req, *op)
 	if !res.Success && res.StatusCode == 0 {
-		s.d.Log.WarnContext(ctx, "OpenAPI call failed", "method", op.Method, "url", urlTemplate, "error", res.Error)
+		s.d.Log.WarnContext(ctx, "OpenAPI call failed", "method", op.Method, "url", urlTemplate, "error", res.Error, "cause", res.Cause)
+		if op.SendsFile() {
+			res.Error += ". The file may have arrived. " + checkArrived
+		}
 	}
 	if res.Success {
 		s.recordOpenAPIDispatch(ctx, ws, conn.ID)

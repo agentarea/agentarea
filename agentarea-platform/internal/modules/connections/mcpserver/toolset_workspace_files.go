@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -102,6 +104,40 @@ func slugged(ctx context.Context, ws scope.Workspace, slugs identityapi.Workspac
 		return scope.Workspace{}, err
 	}
 	return scope.NewWorkspace(ws.ID(), slug)
+}
+
+// OpenCallerFile opens the workspace file at p for c to send through a
+// connection, under the check workspace_files_read makes, or the one c uploaded for it.
+func (p Providers) OpenCallerFile(ctx context.Context, c authn.Caller, name string) (connectionsapi.CallFile, error) {
+	if p.WorkspaceFiles == nil {
+		return connectionsapi.CallFile{}, &connectionsapi.CallFileRefused{Msg: "This deployment cannot send workspace files"}
+	}
+	if id, ok := strings.CutPrefix(name, connectionsapi.UploadedFile); ok {
+		f, err := p.WorkspaceFiles.OpenStaged(ctx, c.Workspace, c.UserID, id)
+		if errors.Is(err, sandboxapi.ErrFileNotFound) || errors.Is(err, sandboxapi.ErrInvalidPath) {
+			return connectionsapi.CallFile{}, &connectionsapi.CallFileRefused{Msg: "Nothing was uploaded at " + name +
+				", or it was more than a day ago: PUT the file to the upload_url of tools_upload_url first"}
+		}
+		if err != nil {
+			return connectionsapi.CallFile{}, err
+		}
+		return connectionsapi.CallFile{Name: path.Base(id), ContentType: f.ContentType, Size: f.Size, Body: f.Body}, nil
+	}
+	name, err := inReadableFolder(ctx, p.Folders, c, name)
+	if refused, ok := errors.AsType[*toolError](err); ok {
+		return connectionsapi.CallFile{}, &connectionsapi.CallFileRefused{Msg: refused.msg}
+	}
+	if err != nil {
+		return connectionsapi.CallFile{}, err
+	}
+	f, err := p.WorkspaceFiles.OpenFile(ctx, c.Workspace, name)
+	if errors.Is(err, sandboxapi.ErrFileNotFound) || errors.Is(err, sandboxapi.ErrInvalidPath) {
+		return connectionsapi.CallFile{}, &connectionsapi.CallFileRefused{Msg: "The workspace has no file at " + name}
+	}
+	if err != nil {
+		return connectionsapi.CallFile{}, err
+	}
+	return connectionsapi.CallFile{Name: path.Base(name), ContentType: f.ContentType, Size: f.Size, Body: f.Body}, nil
 }
 
 type filePathArgs struct {

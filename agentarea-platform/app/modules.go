@@ -363,7 +363,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		Agents:    m.agents.Definitions(), CatalogAgents: m.agents.CatalogRuns(), Resolver: m.models.Resolver(), Models: m.models.Caller(),
 		Describer: m.models.Describer(), Decider: m.models.Decider(), Media: m.models.Media(), VideoJobs: m.models.VideoJobs(),
 		ModelNames: m.models.ModelKinds(),
-		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(),
+		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(), TaskFiles: m.sandbox.TaskFiles(),
 		Tools: map[string]runsservice.ToolCaller{
 			"mcp":          mcpCaller{t: m.connections.MCPTools()},
 			"openapi":      openAPICaller{t: m.connections.OpenAPITools()},

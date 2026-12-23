@@ -200,10 +200,13 @@ func (m *Module) build() {
 		Specs: d.Specs, Runtime: d.Runtime, Agents: d.Agents, Policies: d.Policies, Approvals: d.Approvals, RuleRefs: d.RuleRefs, Out: d.Out, KV: d.KV,
 		Config: d.Config, Stamps: m.stamps, Verdicts: m.verdicts, Admin: d.Admin, APIURL: d.APIURL, AppURL: d.AppURL, Log: d.Log, Now: d.Now,
 		ClientBundles: d.ClientBundles, SavedTasks: d.SavedTasks, Audit: d.Audit, Counter: d.Counter,
-		Wallets:      m.wallets,
-		HeldCalls:    m.heldCalls,
-		ClientCalls:  m.clientCalls,
-		EgressExits:  m.egressExits,
+		Wallets:     m.wallets,
+		HeldCalls:   m.heldCalls,
+		ClientCalls: m.clientCalls,
+		EgressExits: m.egressExits,
+		CallerFiles: func(ctx context.Context, c authn.Caller, path string) (api.CallFile, error) {
+			return m.providers().OpenCallerFile(ctx, c, path)
+		},
 		Machines:     d.Machines,
 		OAuthStore:   store.OAuthConnect{},
 		CatalogItems: items,

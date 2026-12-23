@@ -17,6 +17,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 )
 
 // ResultMaxBytes is _RESULT_MAX_BYTES: a successful result's text cap.
@@ -36,6 +37,8 @@ type Request struct {
 	// Query is the connection's configured parameters; they win over the agent's.
 	Query map[string]string
 	Args  map[string]any
+	// OpenFile opens the files Args name; nil refuses a call that sends one.
+	OpenFile api.OpenCallFile
 }
 
 // Result is what OpenAPITool.execute returns.
@@ -47,6 +50,9 @@ type Result struct {
 	StatusCode int
 	// Body is the decoded (transformed) JSON response, untruncated, for the meter.
 	Body any
+	// Cause is why no response came back, for the log: Error leaves out what
+	// the agent must not see.
+	Cause error
 }
 
 func failed(msg string) Result { return Result{Error: msg} }
@@ -90,6 +96,7 @@ func queryValues(v any) []string {
 
 // Build is the request OpenAPITool._call sends; err is a refusal of the
 // arguments (Invalid request body, an unsupported content type) as its message.
+// The files it opened are closed with the request's body.
 func Build(ctx context.Context, r Request) (*http.Request, string, error) {
 	path := r.Op.Path
 	for _, p := range r.Op.Parameters {
@@ -142,6 +149,7 @@ func Build(ctx context.Context, r Request) (*http.Request, string, error) {
 		}
 	}
 	var body io.Reader
+	var sent *payload
 	if rb := r.Op.RequestBody; rb != nil {
 		if raw, ok := r.Args["body"]; ok {
 			switch {
@@ -156,11 +164,22 @@ func Build(ctx context.Context, r Request) (*http.Request, string, error) {
 				}
 				body = bytes.NewReader(b)
 				headers.Set("Content-Type", "application/json")
+			case rb.Upload && len(r.Op.RequestTransform) > 0:
+				return nil, urlTemplate, errorf("x-agentarea-request-transform does not apply to %s", rb.ContentType)
+			case rb.Upload:
+				p, err := upload(ctx, rb, raw, r.OpenFile)
+				if err != nil {
+					return nil, urlTemplate, err
+				}
+				sent, body = p, p
+				headers.Set("Content-Type", p.contentType)
 			case strings.HasPrefix(rb.ContentType, "text/"):
 				body = strings.NewReader(strValue(raw))
 			default:
 				return nil, urlTemplate, errorf("Unsupported request body content type: %s", rb.ContentType)
 			}
+		} else if rb.Upload && truthy(rb.Required) {
+			return nil, urlTemplate, errorf("body is required")
 		}
 	}
 	if len(query) > 0 {
@@ -181,7 +200,13 @@ func Build(ctx context.Context, r Request) (*http.Request, string, error) {
 	}
 	req, err := http.NewRequestWithContext(ctx, r.Op.Method, target, body)
 	if err != nil {
+		if sent != nil {
+			_ = sent.Close()
+		}
 		return nil, urlTemplate, errorf("Failed to build request path: %s", err.Error())
+	}
+	if sent != nil {
+		req.ContentLength = sent.size
 	}
 	req.Header = headers
 	return req, urlTemplate, nil
@@ -207,7 +232,17 @@ func Do(client *http.Client, req *http.Request, op Operation) Result {
 		case isTimeout(err):
 			return failed("HTTP timeout: " + err.Error())
 		}
-		return failed("HTTP request error: " + err.Error())
+		// The *url.Error around the cause names the URL, credentials included.
+		cause := err
+		if u, ok := errors.AsType[*url.Error](err); ok {
+			cause = u.Err
+		}
+		res := failed("HTTP request error: " + cause.Error())
+		if r, ok := errors.AsType[*readError](err); ok {
+			res.Error, cause = "HTTP request error: "+r.Error(), r.err
+		}
+		res.Cause = cause
+		return res
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))

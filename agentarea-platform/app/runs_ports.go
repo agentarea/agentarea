@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
@@ -83,10 +84,24 @@ func (c openAPICaller) Call(ctx context.Context, inv runsservice.ToolInvocation)
 		op = inv.ToolName
 	}
 	r := c.t.CallOpenAPI(ctx, ws, connectionsapi.OpenAPICall{UserID: inv.Principal.UserID, AgentID: inv.Principal.AgentID, ConnectionID: b.ConnectionID,
-		Operation: op, Args: inv.Args, ToolCallID: inv.ToolCallID, Paid: paidCall(inv)})
+		Operation: op, Args: inv.Args, ToolCallID: inv.ToolCallID, Paid: paidCall(inv), OpenFile: callFile(inv), Retried: inv.Retried})
 	out := runsservice.ToolOutput{Success: r.Success, Result: r.Result, Error: r.Error, Source: "openapi", MeteredBody: r.Body}
 	out.Payments, out.ServiceCost = toolPayments(r.Payments)
 	return out, nil
+}
+
+// callFile opens the task's files a call sends.
+func callFile(inv runsservice.ToolInvocation) connectionsapi.OpenCallFile {
+	return func(ctx context.Context, p string) (connectionsapi.CallFile, error) {
+		f, err := inv.OpenFile(ctx, p)
+		if refused, ok := errors.AsType[*runsservice.FileRefused](err); ok {
+			return connectionsapi.CallFile{}, &connectionsapi.CallFileRefused{Msg: refused.Msg}
+		}
+		if err != nil {
+			return connectionsapi.CallFile{}, err
+		}
+		return connectionsapi.CallFile{Name: path.Base(p), ContentType: f.ContentType, Size: f.Size, Body: f.Body}, nil
+	}
 }
 
 // paidCall keys the call's wallet payments; the budget period is the

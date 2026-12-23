@@ -230,6 +230,27 @@ func (t sandboxTools) read(ctx context.Context, ws, task, name string) ([]byte, 
 	return data, err
 }
 
+// openTaskFile is ToolInvocation.OpenFile over the files of task.
+func (s *Service) openTaskFile(ws, task string) func(context.Context, string) (sandboxapi.FileStream, error) {
+	return func(ctx context.Context, name string) (sandboxapi.FileStream, error) {
+		if s.d.TaskFiles == nil {
+			return sandboxapi.FileStream{}, &FileRefused{Msg: "This deployment cannot send a task's files"}
+		}
+		name, refusal := domain.CleanFilePath(inWorkspace(name))
+		if refusal != "" {
+			return sandboxapi.FileStream{}, &FileRefused{Msg: refusal}
+		}
+		f, err := s.d.TaskFiles.OpenFile(ctx, ws, task, name)
+		if errors.Is(err, sandboxapi.ErrFileNotFound) {
+			return f, &FileRefused{Msg: "File " + name + " does not exist"}
+		}
+		if errors.Is(err, sandboxapi.ErrSandboxExpired) {
+			return f, &FileRefused{Msg: "File " + name + " is gone with the task's sandbox"}
+		}
+		return f, err
+	}
+}
+
 // inWorkspace is a path the shell shows, under the sandbox's working
 // directory, as the path the file tools take.
 func inWorkspace(name string) string {

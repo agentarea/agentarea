@@ -463,11 +463,13 @@ func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *
 	if !ok {
 		return ToolOutput{Result: fmt.Sprintf("MCP tool error: Unknown tool: %s", in.ToolName), Error: "Unknown tool: " + in.ToolName, Source: "builtin"}, nil
 	}
-	out, err := caller.Call(ctx, ToolInvocation{
+	inv := ToolInvocation{
 		Principal: p, TaskID: in.TaskID, ExecutionID: in.ExecutionID, WorkflowID: in.WorkflowID, ToolCallID: in.ToolCallID,
 		ToolName: in.ToolName, Args: in.Args, Binding: in.Binding, RunMetadata: in.RunMetadata, CallRef: callRef(in),
-		Progress: s.progressRelay(ctx, p, in),
-	})
+		Progress: s.progressRelay(ctx, p, in), Retried: in.Attempt > 1,
+	}
+	inv.OpenFile = s.openTaskFile(p.WorkspaceID, filesTask(inv))
+	out, err := caller.Call(ctx, inv)
 	if err == nil {
 		return out, nil
 	}
