@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
@@ -554,25 +555,25 @@ func (s *Surface) runOpen(ctx context.Context, c authn.Caller, taskID string) (b
 // snapshotBatch is one read of _iter_snapshot: the envelopes after position
 // and the number of rows read.
 func (s *Surface) snapshotBatch(ctx context.Context, c authn.Caller, taskID pgUUID, position int64, revealed bool) ([]Envelope, int, error) {
-	sess, release, err := s.d.DB.Read(ctx, c.Workspace)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer release()
-	q := store.New(sess.Q())
-	got, err := q.SurfaceFeedAfter(ctx, store.SurfaceFeedAfterParams{
-		TaskID: taskID, WorkspaceID: c.Workspace.ID(), AfterSeq: int32(position), MaxRows: snapshotBatchSize,
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-	rows := make([]feedRow, len(got))
-	for i, g := range got {
-		if rows[i], err = feedRowOf(g); err != nil {
-			return nil, 0, err
+	var rows []feedRow
+	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+		got, err := store.New(sess.Q()).SurfaceFeedAfter(ctx, store.SurfaceFeedAfterParams{
+			TaskID: taskID, WorkspaceID: c.Workspace.ID(), AfterSeq: int32(position), MaxRows: snapshotBatchSize,
+		})
+		if err != nil {
+			return err
 		}
+		rows = make([]feedRow, len(got))
+		for i, g := range got {
+			if rows[i], err = feedRowOf(g); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		return nil, 0, err
 	}
-	bodies, err := s.readBodies(ctx, q, c.Workspace, taskID, rows, revealed)
+	bodies, err := s.readBodies(ctx, c.Workspace, taskID, rows, revealed)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -604,20 +605,20 @@ func bodyElsewhere(env Envelope, revealed bool) bool {
 
 // reread is a live event read back from its row with the bodies its viewer may read.
 func (s *Surface) reread(ctx context.Context, c authn.Caller, taskID pgUUID, seq int64, revealed bool) (Envelope, error) {
-	sess, release, err := s.d.DB.Read(ctx, c.Workspace)
-	if err != nil {
-		return Envelope{}, err
-	}
-	defer release()
-	row, ok, err := feedAt(ctx, sess, taskID, seq)
-	if err != nil {
+	var row feedRow
+	var ok bool
+	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		row, ok, err = feedAt(ctx, sess, taskID, seq)
+		return err
+	}); err != nil {
 		return Envelope{}, err
 	}
 	if !ok {
 		return Envelope{}, fmt.Errorf("task %s has no log row %d for its live event", taskID, seq)
 	}
 	rows := []feedRow{row}
-	bodies, err := s.readBodies(ctx, store.New(sess.Q()), c.Workspace, taskID, rows, revealed)
+	bodies, err := s.readBodies(ctx, c.Workspace, taskID, rows, revealed)
 	if err != nil {
 		return Envelope{}, err
 	}

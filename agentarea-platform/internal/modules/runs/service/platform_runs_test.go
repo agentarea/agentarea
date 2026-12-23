@@ -10,9 +10,12 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 )
 
 func callerIn(t *testing.T, workspaceID, userID string) authn.Caller {
@@ -198,5 +201,54 @@ func TestPlatformRunsActOnlyForTheStarterOrAnAdmin(t *testing.T) {
 	admin = true
 	if _, err := runs.Events(ctx, other, taskID, 10, 0, nil); err != nil {
 		t.Fatalf("admin events: %v", err)
+	}
+}
+
+// heldReads counts the read sessions given out and not yet released.
+type heldReads struct {
+	db.Database
+	held, most int
+}
+
+func (h *heldReads) Read(ctx context.Context, ws scope.Workspace) (db.Session, func(), error) {
+	s, release, err := h.Database.Read(ctx, ws)
+	if err != nil {
+		return s, release, err
+	}
+	h.held++
+	h.most = max(h.most, h.held)
+	return s, func() { h.held--; release() }, nil
+}
+
+// A read that keeps its connection while it asks the graph, or takes a second
+// one, leaves the pool empty under load: the callers then wait on each other.
+func TestReadingEventsKeepsNoConnectionPastItsQuery(t *testing.T) {
+	d := &heldReads{Database: openDB(t)}
+	p, taskID := seed(t, d)
+	ws, _ := scope.NewWorkspace(p.WorkspaceID, "")
+	if err := d.Write(context.Background(), ws, func(ctx context.Context, s db.Session) error {
+		return store.Runs{}.InsertEntry(ctx, s, store.TaskRef{ID: taskID}, domain.Entry{
+			Seq: 1, EventID: uuid.NewString(), Kind: domain.KindEvent, Name: domain.EventToolCall,
+			Meta: map[string]any{"tool_call_id": "c1"},
+		}, p.UserID)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	asked, heldThen := 0, 0
+	s := NewSurface(SurfaceDeps{DB: d, Executor: &fakeExecutor{}, Log: quiet(), Now: fixedNow,
+		Admin: func(context.Context) error { asked++; heldThen = max(heldThen, d.held); return nil }})
+	other := callerIn(t, p.WorkspaceID, "user-2")
+	ctx := authn.WithCaller(context.Background(), other)
+	for name, read := range map[string]func() error{
+		"page": func() error { _, err := s.EventsPage(ctx, p.AgentID, taskID, 1, 100, nil); return err },
+		"tool": func() error { _, err := s.PlatformRuns().Events(ctx, other, taskID, 100, 0, nil); return err },
+	} {
+		asked, heldThen, d.most = 0, 0, 0
+		if err := read(); err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if asked == 0 || heldThen != 0 || d.most != 1 || d.held != 0 {
+			t.Errorf("%s: graph asked %d times with %d connections held; %d held at once, %d left", name, asked, heldThen, d.most, d.held)
+		}
 	}
 }
