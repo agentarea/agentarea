@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { getTranslations } from "next-intl/server";
 import EmptyState from "@/components/EmptyState";
 import ModelsScene from "@/components/illustrations/ModelsScene";
+import PlanUsage from "@/components/PlanUsage";
 import { listProviderConfigsWithModelInstances } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { getViewerCapabilities } from "@/lib/workspace-context";
@@ -94,6 +96,13 @@ export default async function ProvidersData({
     );
   }
 
+  // A signed-in ChatGPT plan shows what is left of it on its card.
+  const planUsage: Record<string, ReactNode> = Object.fromEntries(
+    filteredOwnConfigs
+      .filter((c) => c.spec?.auth === "chatgpt" && c.has_credential)
+      .map((c) => [c.id, <PlanUsage key={c.id} configId={c.id} />])
+  );
+
   // Check for empty states. hasNoConfigs covers platform + own, so a
   // workspace with only platform-supplied providers is never told it has
   // none; hasNoOwnConfigs is scoped to the customer's own section only.
@@ -171,6 +180,7 @@ export default async function ProvidersData({
           )}
           <ProviderConfigsView
             configs={filteredOwnConfigs}
+            planUsage={planUsage}
             searchQuery={searchQuery}
             viewMode={viewMode}
             hasNoData={hasNoOwnConfigs}

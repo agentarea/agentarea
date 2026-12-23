@@ -23,7 +23,9 @@ tightened budget to interrupt a task that is already running.
 Spend ceilings count money only. A model on a subscription plan, such as a
 ChatGPT sign-in, costs nothing per call: it spends the plan's usage windows,
 which each call logs as `plan_quota` on `llm.call.completed`. Only the token
-and loop limits bound such a run.
+and loop limits bound such a run. What is left of the plan is on the provider's
+card in **Models**: ChatGPT counts the whole account, so work done outside
+AgentArea is in it too.
 
 New workspaces are seeded with a baseline: 500.00 USD per month, 50.00 USD per
 run, 20,000,000 tokens total and 100,000 tokens per call. You are usually

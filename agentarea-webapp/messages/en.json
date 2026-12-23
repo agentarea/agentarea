@@ -1663,7 +1663,8 @@
     "table": {
       "name": "Name",
       "provider": "Provider",
-      "models": "Models"
+      "models": "Models",
+      "planUsage": "Plan left"
     },
     "noInstancesConfigured": "No instances configured",
     "unknownModel": "Unknown",
@@ -1796,6 +1797,16 @@
       "signedIn": "Signed in. Agents on this provider now run on the ChatGPT plan.",
       "failed": "The ChatGPT sign-in failed"
     }
+  },
+  "PlanUsage": {
+    "window": "Usage limit",
+    "week": "Week",
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "left": "{percent}% left",
+    "resets": "Resets {when}",
+    "unavailable": "ChatGPT didn’t say how much of the plan is left",
+    "signInExpired": "The ChatGPT sign-in no longer works. Sign in again."
   },
   "Chat": {
     "writeNewTaskFor": "Write new task for {agentName}...",

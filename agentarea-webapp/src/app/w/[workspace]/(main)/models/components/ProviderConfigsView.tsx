@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import Image from "next/image";
 import EmptyState from "@/components/EmptyState";
@@ -15,6 +16,8 @@ import { ModelInstance, ProviderConfig } from "./types";
 
 interface ProviderConfigsViewProps {
   configs: ProviderConfig[];
+  /** What is left of a configuration's ChatGPT plan, by configuration id. */
+  planUsage: Record<string, ReactNode>;
   searchQuery: string;
   viewMode: string;
   hasNoData: boolean;
@@ -22,6 +25,7 @@ interface ProviderConfigsViewProps {
 
 export default function ProviderConfigsView({
   configs,
+  planUsage,
   searchQuery,
   viewMode,
   hasNoData,
@@ -69,6 +73,15 @@ export default function ProviderConfigsView({
       header: t("models"),
       render: (value: ModelInstance[]) => <ModelsList models={value || []} />,
     },
+    ...(Object.keys(planUsage).length > 0
+      ? [
+          {
+            accessor: "id",
+            header: t("planUsage"),
+            render: (id: string) => planUsage[id] ?? null,
+          },
+        ]
+      : []),
   ];
 
   // Empty state handling
@@ -133,7 +146,11 @@ export default function ProviderConfigsView({
   return (
     <div className={CARD_GRID_DENSE}>
       {configs.map((config) => (
-        <ProviderConfigCard key={config.id} config={config} />
+        <ProviderConfigCard
+          key={config.id}
+          config={config}
+          planUsage={planUsage[config.id]}
+        />
       ))}
     </div>
   );

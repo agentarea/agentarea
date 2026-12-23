@@ -1,10 +1,15 @@
-import type { AgentareaApiApiV1ModelSpecsModelSpecResponse, ModelInstanceResponse, ProviderConfigResponse, ProviderSpecResponse } from "@/api/client/types.gen";
+import type { ReactNode } from "react";
+import type {
+  AgentareaApiApiV1ModelSpecsModelSpecResponse,
+  ModelInstanceResponse,
+  ProviderConfigResponse,
+  ProviderSpecResponse,
+} from "@/api/client/types.gen";
 
 // Re-export types from API schema for convenience
 export type ProviderSpec = ProviderSpecResponse;
 export type ProviderConfig = ProviderConfigResponse;
-export type ModelSpec =
-  AgentareaApiApiV1ModelSpecsModelSpecResponse;
+export type ModelSpec = AgentareaApiApiV1ModelSpecsModelSpecResponse;
 export type ModelInstance = ModelInstanceResponse;
 
 // Custom types for the form
@@ -38,4 +43,6 @@ export interface ProviderConfigFormProps {
   showModelSelection?: boolean;
   autoRedirect?: boolean;
   existingModelInstances?: ModelInstance[];
+  /** What is left of the ChatGPT plan the configuration is signed in to. */
+  planUsage?: ReactNode;
 }
