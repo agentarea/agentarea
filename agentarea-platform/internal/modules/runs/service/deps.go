@@ -19,6 +19,7 @@ import (
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/code"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -201,6 +202,8 @@ type ToolInvocation struct {
 	// CallRef identifies the call on every retry; wallet payments key on it.
 	CallRef  string
 	Progress func(ToolProgress)
+	// ForScript: a script reads the answer, so it is not cut to what an event carries.
+	ForScript bool
 }
 
 // ToolOutput is what a tool answered. MeteredBody and MeteredMeta are what
@@ -309,8 +312,10 @@ func admit(ctx context.Context, a TaskAdmission, d db.Database, ws scope.Workspa
 // nothing; Entitlement nil gates no model call; Admission nil admits every
 // delegation; Telemetry nil records nothing.
 type Deps struct {
-	DB      db.Database
-	Blob    blob.Store
+	DB   db.Database
+	Blob blob.Store
+	// Code runs the agents' scripts; nil builds one.
+	Code    *code.Engine
 	Events  TaskEvents
 	Audit   governanceapi.AuditWriter
 	Pricing money.CustomerPricing

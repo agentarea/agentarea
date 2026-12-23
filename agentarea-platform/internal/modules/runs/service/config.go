@@ -134,6 +134,7 @@ func (s *Service) ResolveRunConfig(ctx context.Context, p Principal, in ResolveI
 			return api.RunConfig{}, fmt.Errorf("record the agent version of task %s: %w", in.TaskID, err)
 		}
 	}
+	domain.MoveToCode(&cfg)
 	return cfg, nil
 }
 

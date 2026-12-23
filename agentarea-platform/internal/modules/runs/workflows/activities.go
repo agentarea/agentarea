@@ -60,6 +60,7 @@ func (a *Activities) byName() map[string]any {
 		api.ActivityCallLLM:                  a.CallLLM,
 		api.ActivityCompactMessages:          a.CompactMessages,
 		api.ActivityExecuteTool:              a.ExecuteTool,
+		api.ActivityRunScript:                a.RunScript,
 		api.ActivityGetRemoteTask:            a.GetRemoteTask,
 		api.ActivityCancelRemoteTask:         a.CancelRemoteTask,
 		api.ActivityReleaseTaskServers:       a.ReleaseTaskServers,
@@ -448,6 +449,7 @@ func (a *Activities) ExecuteTool(ctx context.Context, req ToolCallRequest) (Tool
 		PolicyApprovalGranted: req.PolicyApprovalGranted || req.EscalationApproved,
 		WorkflowID:            info.WorkflowExecution.ID, RunID: info.WorkflowExecution.RunID, ActivityID: info.ActivityID,
 		Attempt: int(info.Attempt), Heartbeat: func() { activity.RecordHeartbeat(ctx) },
+		Script: req.Script, ScriptCall: req.ScriptCall,
 	})
 	if err != nil {
 		return ToolCallResult{}, err
@@ -460,6 +462,7 @@ func (a *Activities) ExecuteTool(ctx context.Context, req ToolCallRequest) (Tool
 		Attempt: res.Attempt, Source: o.Source, ServerInstanceID: o.ServerInstanceID, ServerName: o.ServerName,
 		ServerIcon: o.ServerIcon, StructuredContent: o.StructuredContent, StructuredContentDropped: o.StructuredContentDropped,
 		MCPAppTool: o.MCPAppTool, Images: fromImageRefs(res.Images), RemoteTask: o.RemoteTask,
+		Kept: res.Kept,
 	}
 	if o.ModelBilling != nil {
 		c := ChargeLine(*o.ModelBilling)
@@ -469,6 +472,29 @@ func (a *Activities) ExecuteTool(ctx context.Context, req ToolCallRequest) (Tool
 		out.Payments = append(out.Payments, Payment{
 			Protocol: p.Protocol, Amount: p.Amount, Currency: p.Currency, Network: p.Network, Reference: p.Reference, Settled: p.Settled,
 		})
+	}
+	return out, nil
+}
+
+// RunScript runs one round of an agent's script; see service.RunScript.
+func (a *Activities) RunScript(ctx context.Context, req RunScriptRequest) (RunScriptResult, error) {
+	defer heartbeating(ctx)()
+	in := service.ScriptRound{
+		TaskID: req.TaskID, FilesTaskID: req.FilesTaskID, Script: req.Script, Settled: req.Settled,
+	}
+	if req.Start != nil {
+		in.Start = &service.ScriptStart{Source: req.Start.Source, Namespaces: req.Start.Namespaces, Now: req.Start.Now}
+	}
+	for _, r := range req.Refused {
+		in.Refused = append(in.Refused, service.ScriptRefusal(r))
+	}
+	res, err := a.svc.RunScript(ctx, principal(req.Principal), in)
+	if err != nil {
+		return RunScriptResult{}, err
+	}
+	out := RunScriptResult{Success: res.Success, Result: res.Result, Error: res.Error}
+	for _, c := range res.Pending {
+		out.Pending = append(out.Pending, ScriptCall(c))
 	}
 	return out, nil
 }

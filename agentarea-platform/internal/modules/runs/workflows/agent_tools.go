@@ -34,6 +34,10 @@ func parseArgs(call ToolCall) map[string]any {
 }
 
 func (r *agentRun) toolMessage(call ToolCall, content string) {
+	if s := r.scripted[call.ID]; s != nil {
+		s.refused = content
+		return
+	}
 	r.messages = append(r.messages, Message{Role: "tool", Content: content, ToolCallID: call.ID, Name: call.Name})
 }
 
@@ -189,7 +193,7 @@ func (r *agentRun) gate(ctx workflow.Context, c ToolCall) (bool, bool, error) {
 		r.deny(ctx, c, r.monthlyCapMessage, false, false)
 		return false, false, nil
 	}
-	if !r.offered(c.Name) {
+	if !r.callOffered(c) {
 		r.deny(ctx, c, "tool is not available to this agent", false, false)
 		return false, false, nil
 	}
@@ -354,7 +358,7 @@ func (r *agentRun) toolActivity(ctx workflow.Context, c ToolCall, req ToolCallRe
 		return workflow.ExecuteActivity(actx, api.ActivityExecuteTool, req).Get(ctx, &res)
 	})
 	if err != nil && (isCancellation(err) || ctx.Err() != nil) {
-		r.stoppedToolCalls = append(r.stoppedToolCalls, c)
+		r.stoppedToolCalls = append(r.stoppedToolCalls, r.stopped(c))
 	}
 	return res, err
 }
@@ -394,7 +398,7 @@ func (r *agentRun) sandboxExec(ctx workflow.Context, c ToolCall, req ToolCallReq
 	})
 	if err != nil {
 		if isCancellation(err) || ctx.Err() != nil {
-			r.stoppedToolCalls = append(r.stoppedToolCalls, c)
+			r.stoppedToolCalls = append(r.stoppedToolCalls, r.stopped(c))
 		}
 		return ToolCallResult{}, err
 	}
@@ -501,6 +505,9 @@ func (r *agentRun) binding(name string) api.ToolBinding {
 
 // executeTool runs a capability tool through its activity.
 func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
+	if domain.IsCode(r.binding(c.Name)) {
+		return r.runCode(ctx, c)
+	}
 	args := parseArgs(c)
 	allowed, granted, err := r.gate(ctx, c)
 	if err != nil || !allowed {
@@ -512,11 +519,7 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 	if err := r.publish(ctx); err != nil {
 		return err
 	}
-	req := ToolCallRequest{
-		Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
-		Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
-		RunMetadata: r.metadata, PolicyApprovalGranted: granted,
-	}
+	req := r.toolRequest(c, args, granted)
 	started := workflow.Now(ctx).UTC()
 	res, err := r.governedTool(ctx, c, args, req)
 	return r.finishTool(ctx, c, args, res, err, started)
@@ -580,9 +583,15 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		"server_name": nullable(res.ServerName), "server_icon": nullable(res.ServerIcon),
 	}
 	r.chargeTool(res)
+	scripted := r.scripted[c.ID]
 	if !res.Success {
 		msg := firstNonEmpty(res.Error, res.Result, "Tool execution failed")
-		r.messages = append(r.messages, Message{Role: "tool", Content: "Tool failed: " + msg, ToolCallID: c.ID, Name: c.Name, Meta: meta})
+		switch {
+		case scripted == nil:
+			r.messages = append(r.messages, Message{Role: "tool", Content: "Tool failed: " + msg, ToolCallID: c.ID, Name: c.Name, Meta: meta})
+		case !res.Kept:
+			scripted.refused = msg
+		}
 		data := map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "success": false,
 			"error": msg, "exit_code": exitCode, "artifact_paths": paths,
@@ -597,13 +606,15 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		r.enforceAgentSpendCap()
 	}
 	text := res.Result
-	if c.Name != domain.ToolReadFile {
+	if c.Name != domain.ToolReadFile && scripted == nil {
 		var err error
 		if text, err = r.maybeOffload(ctx, res.Result, c.ID); err != nil {
 			return err
 		}
 	}
-	r.messages = append(r.messages, Message{Role: "tool", Content: text, ToolCallID: c.ID, Name: c.Name, Attachments: res.Images, Meta: meta})
+	if scripted == nil {
+		r.messages = append(r.messages, Message{Role: "tool", Content: text, ToolCallID: c.ID, Name: c.Name, Attachments: res.Images, Meta: meta})
+	}
 	data := map[string]any{
 		"tool_name": c.Name, "tool_call_id": c.ID, "success": true, "exit_code": exitCode, "artifact_paths": paths,
 		"iteration": r.iteration, "arguments": args, "execution_time": execTime,
@@ -620,6 +631,9 @@ func (r *agentRun) recordToolResult(ctx workflow.Context, c ToolCall, args map[s
 		paid["cost_metered"] = true
 	}
 	extra := map[string]any{}
+	if scripted != nil {
+		extra["result"] = text
+	}
 	switch {
 	case res.StructuredContent != nil:
 		extra["structured_content"] = res.StructuredContent
@@ -1319,11 +1333,7 @@ func (r *agentRun) executeTogether(ctx workflow.Context, calls []ToolCall) error
 		r.emit(ctx, domain.EventToolCall, map[string]any{
 			"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
 		})
-		ps = append(ps, &prepared{c: c, args: args, req: ToolCallRequest{
-			Principal: r.principal, TaskID: r.taskID, ExecutionID: r.executionID, ToolCallID: c.ID, ToolName: c.Name,
-			Args: args, Binding: r.binding(c.Name), Policy: r.cfg.Policy, Counters: r.counters(),
-			RunMetadata: r.metadata, PolicyApprovalGranted: granted,
-		}})
+		ps = append(ps, &prepared{c: c, args: args, req: r.toolRequest(c, args, granted)})
 	}
 	if err := r.publish(ctx); err != nil {
 		return err

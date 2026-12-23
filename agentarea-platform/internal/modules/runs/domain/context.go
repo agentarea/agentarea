@@ -24,7 +24,7 @@ const (
 	skillContentTag        = "<skill_content"
 )
 
-// HistoryChunkKey, HistoryPrefix and ImageKey are where a task's offloaded
+// HistoryChunkKey, HistoryPrefix, CodeKey and ImageKey are where a task's offloaded
 // context lives in object storage (context_store.py).
 func HistoryChunkKey(workspaceID, taskID string, index int) string {
 	return fmt.Sprintf("tasks/%s/%s/history/chunk_%d.json", workspaceID, taskID, index)
@@ -32,6 +32,11 @@ func HistoryChunkKey(workspaceID, taskID string, index int) string {
 
 func HistoryPrefix(workspaceID, taskID string) string {
 	return fmt.Sprintf("tasks/%s/%s/history/", workspaceID, taskID)
+}
+
+// CodeKey is a part of an agent's script: the script itself, or the answer to one of its calls.
+func CodeKey(workspaceID, taskID, script, part string) string {
+	return fmt.Sprintf("tasks/%s/%s/code/%s/%s.json", workspaceID, taskID, script, part)
 }
 
 func ImageKey(workspaceID, taskID, imageID string) string {

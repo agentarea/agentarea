@@ -50,6 +50,10 @@ type ToolCall struct {
 	Heartbeat                     func()
 	// ClientID is the registered client a call outside a run came from.
 	ClientID string
+	// Script is the agent's script that made the call, as its call ScriptCall; empty for
+	// a call the model made.
+	Script     string
+	ScriptCall int
 }
 
 // ToolResult is the tool's answer with what it cost the run.
@@ -61,6 +65,8 @@ type ToolResult struct {
 	CostMetered bool
 	Replayed    bool
 	Attempt     *int
+	// Kept: the answer is where the script that made the call reads it.
+	Kept bool
 }
 
 // connection is the connection a call runs on and its declared cost.
@@ -160,6 +166,9 @@ func (s *Service) ExecuteTool(ctx context.Context, p Principal, in ToolCall) (To
 	call := s.d.ToolMetrics.begin(ctx, toolKind(in.Binding), toolPathWorker)
 	res, err := s.executeTool(ctx, p, in, call)
 	call.end(ctx, err)
+	if err == nil && in.Script != "" {
+		res = s.answerScript(ctx, p, in, res)
+	}
 	return res, err
 }
 
@@ -433,7 +442,7 @@ func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *
 	}
 	out, err := caller.Call(ctx, ToolInvocation{
 		Principal: p, TaskID: in.TaskID, ExecutionID: in.ExecutionID, WorkflowID: in.WorkflowID, ToolCallID: in.ToolCallID,
-		ToolName: in.ToolName, Args: in.Args, Binding: in.Binding, RunMetadata: in.RunMetadata, CallRef: callRef(in),
+		ToolName: in.ToolName, Args: in.Args, Binding: in.Binding, RunMetadata: in.RunMetadata, CallRef: callRef(in), ForScript: in.Script != "",
 		Progress: s.progressRelay(ctx, p, in),
 	})
 	if err == nil {
@@ -546,7 +555,7 @@ func (s *Service) keepOutput(ctx context.Context, p Principal, in ToolCall, out 
 	if len(notes) == 0 {
 		content = out.Result
 	}
-	if domain.IsReadFile(in.ToolName, in.Binding) {
+	if domain.IsReadFile(in.ToolName, in.Binding) || in.Script != "" {
 		return refs, content, nil
 	}
 	files := filesTask(ToolInvocation{TaskID: in.TaskID, RunMetadata: in.RunMetadata})
