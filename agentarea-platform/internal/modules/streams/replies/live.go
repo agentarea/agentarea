@@ -5,11 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
 const (
@@ -35,6 +39,54 @@ type liveChat interface {
 	footer(ctx context.Context) (string, error)
 	// finished runs once the answer of a turn is shown.
 	finished(ctx context.Context) error
+}
+
+// lasting is whether an event's line stays in the message until the turn ends. A concise chat
+// keeps what waits for a person, and shows one line of progress that the next one replaces.
+func lasting(s Send) bool {
+	if s.Target.Presentation != Concise {
+		return true
+	}
+	switch CanonicalType(s.Event.Type) {
+	case "approval.requested", "approval.decided", "input.request", "input.response":
+		return true
+	}
+	return false
+}
+
+// alreadySaid is whether the agent put in words what this call does: the turn that made it said so.
+func alreadySaid(s Send, turn string) bool {
+	switch CanonicalType(s.Event.Type) {
+	case "tool.call", "delegation.started":
+		return turn != "" && turn == turnOf(s)
+	}
+	return false
+}
+
+// saidIn is the turn whose calls the event's line already describes, "" for a line of its own.
+func saidIn(s Send) string {
+	if CanonicalType(s.Event.Type) == "llm.call.completed" {
+		return turnOf(s)
+	}
+	return ""
+}
+
+// late is whether the message already shows a later event than this one: a retry of old progress.
+func late(s Send, shown string) bool {
+	last, err := strconv.ParseInt(shown, 10, 64)
+	return err == nil && s.Event.Seq != nil && *s.Event.Seq < last
+}
+
+func seqText(s Send) string {
+	if s.Event.Seq == nil {
+		return ""
+	}
+	return strconv.FormatInt(*s.Event.Seq, 10)
+}
+
+func turnOf(s Send) string {
+	turn, _ := domain.Scalar(s.Event.Data["iteration"])
+	return turn
 }
 
 // LiveMessage streams a task's progress into one message: the first event posts it, every later
@@ -96,21 +148,30 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 		}
 	}
 	line := strings.TrimSpace(message)
+	progress, said := state["progress"], state["said"]
 	switch {
 	case end && line != "":
 		feed = []string{line}
 	case end:
 		feed = []string{"Done"}
-	case line != "" && (len(feed) == 0 || feed[len(feed)-1] != line):
-		feed = append(feed, line)
+	case line == "" || (!lasting(s) && (alreadySaid(s, said) || late(s, state["seq"]))):
+		return nil
+	case !lasting(s) && line == progress:
+		// The message already says this; only the turn that says it moves on.
+		return l.Redis.HSet(ctx, key, "said", saidIn(s), "seq", seqText(s)).Err()
+	case !lasting(s):
+		progress, said = line, saidIn(s)
+	case len(feed) == 0 || feed[len(feed)-1] != line:
+		feed, progress, said = append(feed, line), "", ""
 	case state["message_id"] != "":
 		// The message already says this; editing it to the same text is a call for nothing.
 		return nil
 	}
-	text := line
-	if len(feed) > 0 {
-		text = strings.Join(feed, "\n")
+	shown := feed
+	if progress != "" && !end {
+		shown = append(slices.Clone(feed), progress)
 	}
+	text := strings.Join(shown, "\n")
 	if text == "" {
 		return nil
 	}
@@ -140,7 +201,7 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 			return err
 		default:
 			posted = true
-			if err := l.Redis.HSet(ctx, key, "feed", string(feedJSON)).Err(); err != nil {
+			if err := l.Redis.HSet(ctx, key, "feed", string(feedJSON), "progress", progress, "said", said, "seq", seqText(s)).Err(); err != nil {
 				return err
 			}
 		}
@@ -151,7 +212,7 @@ func (l LiveMessage) show(ctx context.Context, s Send, message string, chat live
 			return err
 		}
 		if id != "" {
-			if err := l.Redis.HSet(ctx, key, "message_id", id, "feed", string(feedJSON)).Err(); err != nil {
+			if err := l.Redis.HSet(ctx, key, "message_id", id, "feed", string(feedJSON), "progress", progress, "said", said, "seq", seqText(s)).Err(); err != nil {
 				return err
 			}
 			if err := l.Redis.Expire(ctx, key, liveStateTTL).Err(); err != nil {

@@ -180,14 +180,10 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 			te.Data = withText
 		}
 	}
-	var notes []string
+	var chat service.ChatContext
 	if door != nil {
-		chat, err := svc.Overheard(ctx, ws, e, *door)
-		if err != nil {
+		if chat, err = svc.Overheard(ctx, ws, e, *door); err != nil {
 			return store.Result{}, err
-		}
-		if chat != "" {
-			notes = append(notes, chat)
 		}
 	}
 	cause := store.CauseOf(sub, e)
@@ -196,7 +192,7 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 		Data:        te.Data,
 		Event:       &te,
 		StreamEvent: &e,
-		Notes:       notes,
+		Chat:        chat,
 		TaskID:      domain.TaskIDFor(sub.ID, e.ID),
 		Provenance: &runsapi.TaskProvenance{
 			OriginType: "trigger", OriginID: t.ID, CorrelationID: cause.CorrelationID,

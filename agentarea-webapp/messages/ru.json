@@ -1922,7 +1922,8 @@
       "messageStoredSeparately": "Сообщение хранится отдельно и здесь не показано.",
       "publishedFiles": "{count, plural, one {Опубликован # файл} few {Опубликовано # файла} many {Опубликовано # файлов} other {Опубликовано # файла}}",
       "streamEvent": "Событие из потока {stream}",
-      "streamEventUnnamed": "Событие из потока"
+      "streamEventUnnamed": "Событие из потока",
+      "messageContext": "Контекст для агента"
     },
     "runnerOffline": "{name} не в сети: задача подождёт его до 10 минут.",
     "delegation": {

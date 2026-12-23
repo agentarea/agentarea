@@ -162,9 +162,7 @@ func (r *agentRun) announce(ctx workflow.Context, c ToolCall) {
 	if json.Unmarshal([]byte(raw), &args) != nil {
 		args = map[string]any{}
 	}
-	r.emit(ctx, domain.EventToolCall, map[string]any{
-		"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
-	})
+	r.emit(ctx, domain.EventToolCall, r.toolCallEvent(c, args))
 }
 
 func (r *agentRun) deny(ctx workflow.Context, c ToolCall, reason string, ran, announced bool) {
@@ -508,9 +506,7 @@ func (r *agentRun) executeTool(ctx workflow.Context, c ToolCall) error {
 	if err != nil || !allowed {
 		return err
 	}
-	r.emit(ctx, domain.EventToolCall, map[string]any{
-		"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "arguments": args,
-	})
+	r.emit(ctx, domain.EventToolCall, r.toolCallEvent(c, args))
 	if err := r.publish(ctx); err != nil {
 		return err
 	}

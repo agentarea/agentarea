@@ -57,8 +57,9 @@ type FireRequest struct {
 	Event          *TriggerEvent
 	// StreamEvent is the stream event fired on: its files go into the task as inputs/attachments.
 	StreamEvent *domain.Event
-	// Notes are told to the task after its message.
-	Notes []string
+	// Chat is what surrounds the message in the chat it was written in; the agent is told it
+	// beside the message.
+	Chat ChatContext
 	// Caller is the admitted sender a messenger event came from; the task is theirs.
 	Caller   string
 	Delivery *TaskDelivery
@@ -266,7 +267,7 @@ func (f firer) retried(ctx context.Context, def *TaskDefinitionText) (bool, Firi
 			ex, err := f.record(ctx, ExecFailed, NoTaskText, "", 0)
 			return true, Firing{Outcome: OutcomeError, Reason: NoTaskText, Execution: ex}, err
 		}
-		if err := f.s.d.FiringTasks.RestartUndispatched(ctx, f.ws, r.TaskID, in.noted(r.Notes).message); err != nil {
+		if err := f.s.d.FiringTasks.RestartUndispatched(ctx, f.ws, r.TaskID, in.message); err != nil {
 			return true, Firing{}, err
 		}
 		ex, err := f.startedOnce(ctx)
@@ -322,7 +323,7 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText, answers map[
 		ex, err := f.record(ctx, ExecFailed, NoTaskText, "", time.Since(began))
 		return Firing{Outcome: OutcomeError, Reason: NoTaskText, Execution: ex}, err
 	}
-	in = in.noted(r.Notes)
+	in.chat = r.Chat
 	var files []runsapi.TaskAttachment
 	if r.StreamEvent != nil {
 		var notes []string

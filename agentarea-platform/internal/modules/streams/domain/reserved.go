@@ -9,7 +9,7 @@ import (
 // reservedTaskParameter reports the keys only the trigger that received an event may write (reserved_task_parameters.py).
 func reservedTaskParameter(k string) bool {
 	switch k {
-	case "delivery_address", "session", "follow_up_message", "trigger_event", "trigger_event_file":
+	case "delivery_address", "session", "follow_up_context", "follow_up_message", "message_context", "trigger_event", "trigger_event_file":
 		return true
 	}
 	return false

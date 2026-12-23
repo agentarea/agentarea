@@ -130,7 +130,7 @@ func (r *agentRun) tellRunner(steps []api.TaskStep, done map[string]domain.StepO
 	}
 	r.steps.Ask = strings.TrimSpace(asked + "\n\n" + joinContents(r.messageQueue))
 	r.runner.retryMessage = nil
-	r.queueFirst(r.goal.Description + "\n\n" + content)
+	r.queueFirst(r.task().text() + "\n\n" + content)
 }
 
 // runSteps does a task that has steps: each is a child run, started once the steps it comes after
@@ -296,7 +296,7 @@ func (r *agentRun) startReadySteps(ctx workflow.Context, s *stepRun) error {
 		childID := "step-" + r.executionID + "-" + r.ids.uuid()
 		d := &delegation{call: ToolCall{ID: childID, Name: stepCallName}, budget: share, step: &step,
 			local:   &api.Delegate{AgentID: step.AgentID, AgentName: step.AgentName},
-			message: domain.StepMessage(r.goal.Description, step, s.steps, r.steps.Done)}
+			message: domain.StepMessage(r.task().text(), step, s.steps, r.steps.Done)}
 		s.started[step.Key], s.running[i], s.endedBefore[i] = true, d, s.ended
 		r.emit(ctx, domain.EventDelegationStarted, d.named(map[string]any{
 			"tool_name": d.call.Name, "tool_call_id": d.call.ID, "iteration": r.iteration, "message": truncateRunes(step.Ask, 200),

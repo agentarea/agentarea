@@ -107,7 +107,13 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 		case "task.started", "command.received":
 			return em["hourglass"] + " " + m.esc("Working on it...")
 		case "tool.call":
-			return fmt.Sprintf("%s %s%s%s", em["wrench"], m.esc("Using "), m.italic(pyStr(get(d, "tool_name"), "tool")), m.esc("..."))
+			return em["hourglass"] + " " + m.esc(toolLine(d)+"…")
+		case "llm.call.completed":
+			said := saidBeforeTools(d)
+			if said == "" {
+				return ""
+			}
+			return em["hourglass"] + " " + RenderMarkdown(m, said)
 		case "delegation.started", "delegation.completed":
 			action := "Received from"
 			switch {
@@ -122,6 +128,41 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 		}
 	}
 	return em["info"] + " " + m.esc(e.Type)
+}
+
+// sayingLimit is how much of what the agent says before its tool calls a chat shows.
+const sayingLimit = 300
+
+// saidBeforeTools is the first paragraph of what the run says beside its tool calls, on one line.
+func saidBeforeTools(d map[string]any) string {
+	text, _ := d["said"].(string)
+	text, _, _ = strings.Cut(strings.TrimSpace(text), "\n\n")
+	text = strings.Join(strings.Fields(text), " ")
+	if r := []rune(text); len(r) > sayingLimit {
+		text = strings.TrimSpace(string(r[:sayingLimit])) + "…"
+	}
+	return text
+}
+
+// toolLine is a tool call in a person's words: the tool's title, else its name read as words,
+// after the connection it belongs to.
+func toolLine(d map[string]any) string {
+	if title, _ := d["title"].(string); title != "" {
+		return title
+	}
+	name := pyStr(get(d, "tool_name"), "tool")
+	from := ""
+	if rest, ok := strings.CutPrefix(name, "mcp__"); ok {
+		if connection, tool, ok := strings.Cut(rest, "__"); ok {
+			from, name = strings.ReplaceAll(connection, "_", " ")+": ", tool
+		}
+	}
+	name = strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
+	if from == "" && name != "" {
+		r := []rune(name)
+		name = strings.ToUpper(string(r[0])) + string(r[1:])
+	}
+	return from + name
 }
 
 // Limited is limited: message cut to limit characters, saying so in the flavour's markup. A cut

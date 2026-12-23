@@ -52,6 +52,12 @@ func (q QueuedMessage) message() Message {
 		}
 		m.Meta = map[string]any{"sender": sender}
 	}
+	if q.Context != "" {
+		if m.Meta == nil {
+			m.Meta = map[string]any{}
+		}
+		m.Meta[domain.MetaContext] = q.Context
+	}
 	return m
 }
 
@@ -117,6 +123,16 @@ type QueuedMessage struct {
 	ID      string            `json:"id"`
 	Content string            `json:"content"`
 	Sender  map[string]string `json:"sender,omitempty"`
+	// Context is told to the agent with the message; the person did not write it.
+	Context string `json:"context,omitempty"`
+}
+
+// text is q as an agent that keeps its own conversation reads it.
+func (q QueuedMessage) text() string {
+	if q.Context == "" {
+		return q.Content
+	}
+	return q.Content + "\n\n" + q.Context
 }
 
 // ContinuedState is everything a run carries across continue-as-new (ContinueAsNewState).

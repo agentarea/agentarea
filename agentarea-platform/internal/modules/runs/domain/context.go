@@ -305,7 +305,8 @@ type ChatMessage struct {
 }
 
 // AsMessage is the entry as the model reads it; a compaction is a user message
-// that carries the skills active before it word for word after its summary.
+// that carries the skills active before it word for word after its summary, and a person's
+// message is followed by its context.
 func (e Entry) AsMessage() ChatMessage {
 	role, content := e.Role, e.Content
 	if e.Kind == KindCompaction {
@@ -313,6 +314,8 @@ func (e Entry) AsMessage() ChatMessage {
 		if skills := carriedSkills(e); len(skills) > 0 {
 			content += "\n\n" + strings.Join(skills, "\n\n")
 		}
+	} else if told, ok := e.Meta[MetaContext].(string); ok && role == "user" {
+		content += "\n\n" + told
 	}
 	return ChatMessage{Role: role, Content: content, ToolCalls: e.ToolCalls, ToolCallID: e.ToolCallID, Name: e.Name, Attachments: e.Attachments}
 }

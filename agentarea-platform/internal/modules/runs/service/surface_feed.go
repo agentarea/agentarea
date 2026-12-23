@@ -144,8 +144,10 @@ func feedEvent(r feedRow, b *feedBodies) (string, wirejson.Object, bool, error) 
 		if r.BodyRef != "" {
 			data = append(data, wirejson.Member{Key: "content_stored_separately", Value: true})
 		}
-		if sender, ok := r.Meta.Get("sender"); ok {
-			data = append(data, wirejson.Member{Key: "sender", Value: sender})
+		for _, k := range []string{"sender", domain.MetaContext} {
+			if v, ok := r.Meta.Get(k); ok {
+				data = append(data, wirejson.Member{Key: k, Value: v})
+			}
 		}
 		return domain.EventMessageReceived, data, true, nil
 	}

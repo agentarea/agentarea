@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/service"
@@ -388,14 +389,10 @@ func specTriggerType(o wirejson.Object, n *domain.NewTrigger, errs *[]httpx.Fiel
 
 var effortShape = regexp.MustCompile(`^[a-z][a-z_-]{0,15}$`)
 
-func reservedParameters() []string {
-	return []string{"delivery_address", "follow_up_message", "session", "trigger_event", "trigger_event_file"}
-}
-
 // checkTaskParameters is TriggerSpec's three task_parameters validators; it returns the first refusal.
 func checkTaskParameters(p map[string]any) string {
 	var names []string
-	for _, k := range reservedParameters() {
+	for _, k := range runsapi.ReservedTaskParameters() {
 		if _, ok := p[k]; ok {
 			names = append(names, k)
 		}

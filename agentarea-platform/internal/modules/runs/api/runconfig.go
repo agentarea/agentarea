@@ -209,7 +209,9 @@ type GovernanceSnapshot struct {
 
 // ToolDefinition is a model-facing tool (OpenAI function form).
 type ToolDefinition struct {
-	Name        string         `json:"name"`
+	Name string `json:"name"`
+	// Title is what a person calls the tool, when its server names one.
+	Title       string         `json:"title,omitempty"`
 	Description string         `json:"description"`
 	Parameters  map[string]any `json:"parameters"`
 }

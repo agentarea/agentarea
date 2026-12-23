@@ -19,6 +19,10 @@ const BodyOffloadBytes = 64 * 1024
 // ToolCallsRef names, in a row's meta, the reference of tool calls stored outside it.
 const ToolCallsRef = "tool_calls_ref"
 
+// MetaContext names, in a person's message's meta, what the agent is told with the message and the
+// person did not write.
+const MetaContext = "context"
+
 // ToolCall is one call a model turn asked for; Arguments is the model's JSON text.
 type ToolCall struct {
 	ID        string
@@ -233,8 +237,10 @@ func FeedEvent(e Entry) (string, map[string]any, bool) {
 		if e.BodyRef != "" {
 			data["content_stored_separately"] = true
 		}
-		if sender, ok := e.Meta["sender"]; ok {
-			data["sender"] = sender
+		for _, k := range []string{"sender", MetaContext} {
+			if v, ok := e.Meta[k]; ok {
+				data[k] = v
+			}
 		}
 		return EventMessageReceived, data, true
 	}

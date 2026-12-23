@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"iter"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -19,9 +20,10 @@ const (
 	sessionPage = 100
 	// sessionScan is the most it reads looking for the turn that opened the conversation.
 	sessionScan = 2000
-	// overheardMessages and overheardRunes are how much of a chat many people read a task is told:
-	// its latest messages, each cut to so many characters.
-	overheardMessages = 30
+	// overheardMessages, overheardFor and overheardRunes are how much of a chat many people read a
+	// task is told: its latest messages, how old they may be, and how much of each.
+	overheardMessages = 15
+	overheardFor      = 24 * time.Hour
 	overheardRunes    = 1000
 	// botHandleTTL is how long a bot's handle is kept before the messenger is asked again.
 	botHandleTTL = time.Hour
@@ -106,22 +108,26 @@ func (s *Service) botHandle(ctx context.Context, ws scope.Workspace, e domain.Ev
 	return name, nil
 }
 
+// ChatContext is what surrounds a message in a chat many people read: Opening for the task it
+// starts, which knows nothing of the chat, FollowUp for one that is already part of it.
+type ChatContext struct{ Opening, FollowUp string }
+
 // Overheard tells the agent what surrounds a message written in a chat many people read: who wrote
-// it, the message it answers and the chat's latest messages; "" in a private chat or for a type
+// it, the message it answers and what was said there before; empty in a private chat or for a type
 // that says nothing of it.
-func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Event, door Door) (string, error) {
+func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Event, door Door) (ChatContext, error) {
 	from, ok := senderOf(door.Admission, e.Data)
 	if !ok || from.private || e.SessionKey == nil {
-		return "", nil
+		return ChatContext{}, nil
 	}
 	entry, ok, err := s.SourceTypeEntry(ctx, door.Slug)
 	if err != nil || !ok || entry.Conversation == nil || entry.Conversation.Overheard == nil {
-		return "", err
+		return ChatContext{}, err
 	}
 	o := entry.Conversation.Overheard
 	current, err := s.eventContext(ctx, e)
 	if err != nil {
-		return "", err
+		return ChatContext{}, err
 	}
 	lines := []string{"## The chat", "",
 		"The message was written in a chat many people read, and your answer is posted there as a reply to it. " +
@@ -133,15 +139,29 @@ func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Ev
 		author, _ := domain.RenderFirst(o.QuotedAuthor, current)
 		lines = append(lines, "", "It answers this message:", chatLine(author, quoted))
 	}
+	var bot map[string]any
+	if entry.Conversation.NamesBot() {
+		name, err := s.botHandle(ctx, ws, e)
+		if err != nil {
+			return ChatContext{}, err
+		}
+		bot = map[string]any{"bot": map[string]any{"username": name}}
+	}
 	var earlier []string
+	fresh, taken := 0, false
 	for r, err := range s.sessionEvents(ctx, ws, e) {
 		if err != nil {
-			return "", err
+			return ChatContext{}, err
+		}
+		if e.ReceivedAt.Sub(r.ReceivedAt) > overheardFor {
+			break
 		}
 		tc, err := s.eventContext(ctx, r.Event)
 		if err != nil {
-			return "", err
+			return ChatContext{}, err
 		}
+		tc.Values = bot
+		taken = taken || r.Reacted > 0 && entry.Conversation.Turn(tc) == domain.TurnOpens
 		text, ok := domain.RenderFirst(o.Text, tc)
 		if !ok && len(r.Attachments) > 0 {
 			text, ok = "(a file)", true
@@ -151,17 +171,28 @@ func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Ev
 		}
 		author, _ := domain.RenderFirst(o.Author, tc)
 		earlier = append(earlier, "- "+r.ReceivedAt.UTC().Format("2006-01-02 15:04")+" "+chatLine(author, text))
+		if !taken {
+			fresh = len(earlier)
+		}
 		if len(earlier) == overheardMessages {
 			break
 		}
 	}
-	if len(earlier) > 0 {
-		lines = append(lines, "", "Earlier messages of the chat, oldest first, times in UTC. Your own answers are not among them:")
-		for i := len(earlier) - 1; i >= 0; i-- {
-			lines = append(lines, earlier[i])
-		}
+	head := strings.Join(lines, "\n")
+	return ChatContext{
+		Opening:  joinNonEmpty(head, saidEarlier("Said there before, oldest first, times in UTC:", earlier)),
+		FollowUp: joinNonEmpty(head, saidEarlier("Said there since you last took a message, oldest first, times in UTC:", earlier[:fresh])),
+	}, nil
+}
+
+// saidEarlier lists messages read newest first; "" for none.
+func saidEarlier(title string, newestFirst []string) string {
+	if len(newestFirst) == 0 {
+		return ""
 	}
-	return strings.Join(lines, "\n"), nil
+	lines := slices.Clone(newestFirst)
+	slices.Reverse(lines)
+	return title + "\n" + strings.Join(lines, "\n")
 }
 
 // chatLine is one message on one line, cut to overheardRunes.

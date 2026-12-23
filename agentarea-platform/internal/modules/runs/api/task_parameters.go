@@ -21,16 +21,21 @@ const (
 	ParamTriggerType       = "trigger_type"
 	ParamSource            = "source"
 
-	ParamDeliveryAddress  = "delivery_address"
-	ParamSession          = "session"
-	ParamFollowUpMessage  = "follow_up_message"
+	ParamDeliveryAddress = "delivery_address"
+	ParamSession         = "session"
+	ParamFollowUpMessage = "follow_up_message"
+	// ParamMessageContext is told to the agent with the task's first message, ParamFollowUpContext
+	// with the follow-up; neither is part of what the person wrote.
+	ParamMessageContext   = "message_context"
+	ParamFollowUpContext  = "follow_up_context"
 	ParamTriggerEvent     = "trigger_event"
 	ParamTriggerEventFile = "trigger_event_file"
 )
 
 // ReservedTaskParameters are RESERVED_TASK_PARAMETERS, sorted: only the trigger that received an event writes them.
 func ReservedTaskParameters() []string {
-	return []string{ParamDeliveryAddress, ParamFollowUpMessage, ParamSession, ParamTriggerEvent, ParamTriggerEventFile}
+	return []string{ParamDeliveryAddress, ParamFollowUpContext, ParamFollowUpMessage, ParamMessageContext, ParamSession,
+		ParamTriggerEvent, ParamTriggerEventFile}
 }
 
 // RunReadParameters are the other task parameters a run reads.

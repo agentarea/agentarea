@@ -138,9 +138,9 @@ func Visible(t, presentation string) bool {
 		return true
 	case "approval.requested", "approval.decided", "input.request", "input.response":
 		return presentation != Silent
-	case "task.started", "command.received", "tool.call", "delegation.started", "delegation.completed":
+	case "task.started", "command.received", "tool.call", "delegation.started", "delegation.completed", "llm.call.completed":
 		return presentation == Verbose || (presentation != Summary && presentation != Silent)
-	case "llm.call.started", "llm.call.chunk", "llm.call.completed", "llm.call.failed", "tool.result",
+	case "llm.call.started", "llm.call.chunk", "llm.call.failed", "tool.result",
 		"turn.completed", "context.compacted", "budget.warning", "budget.exceeded":
 		return presentation == Verbose
 	}

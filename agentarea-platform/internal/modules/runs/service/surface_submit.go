@@ -147,7 +147,11 @@ func (s *Surface) route(ctx context.Context, ws scope.Workspace, req api.TaskReq
 			}
 			said = message + "\n\n" + attachedLines(added)
 		}
-		if s.command(ctx, cand.ExecutionID, api.CommandQueueMessage, map[string]any{"message": said}) {
+		payload := map[string]any{"message": said}
+		if told, ok := req.Parameters[api.ParamFollowUpContext].(string); ok {
+			payload["context"] = told
+		}
+		if s.command(ctx, cand.ExecutionID, api.CommandQueueMessage, payload) {
 			s.d.Log.InfoContext(ctx, "Routed follow-up to workflow", "execution_id", cand.ExecutionID, "agent_id", req.AgentID)
 			return routed, true, nil
 		}

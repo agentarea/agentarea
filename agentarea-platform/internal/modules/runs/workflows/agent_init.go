@@ -125,7 +125,7 @@ func (r *agentRun) adoptResume(ctx workflow.Context, resume *RunResume) {
 	if resume.Retry && r.runner.on && r.goal != nil {
 		msg := runnerRetryMessage
 		if s.CurrentIteration <= 1 {
-			msg = r.goal.Description
+			msg = r.task().text()
 		}
 		r.runner.retryMessage = &msg
 	}
@@ -230,7 +230,7 @@ func (r *agentRun) reloadConfig(ctx workflow.Context) error {
 		if r.runStartedAt != nil {
 			started = *r.runStartedAt
 		}
-		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.criteria(), r.a2uiAvailable(), started)
+		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.criteria(), r.a2uiAvailable(), r.narrates(), started)
 		r.messages = append(r.messages, Message{Role: "system", Content: prompt})
 	}
 	return nil

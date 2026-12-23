@@ -13,7 +13,8 @@ import (
 
 // TaskDefReservedParameters are RESERVED_TASK_PARAMETERS: only the trigger that received an event writes them.
 func TaskDefReservedParameters() []string {
-	return []string{"delivery_address", "follow_up_message", "session", "trigger_event", "trigger_event_file"}
+	return []string{"delivery_address", "follow_up_context", "follow_up_message", "message_context", "session",
+		"trigger_event", "trigger_event_file"}
 }
 
 var taskDefEffectShape = regexp.MustCompile(`^[a-z][a-z_-]{0,15}\n?\z`)
