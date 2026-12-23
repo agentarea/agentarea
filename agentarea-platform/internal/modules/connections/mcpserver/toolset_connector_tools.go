@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
+	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 const (
@@ -177,7 +178,7 @@ func pyJSON(v any) (string, error) {
 }
 
 // connectorTools is tools/connector_tools_toolset.py.
-func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef {
+func connectorTools(t connectionsapi.PlatformConnectorTools, files sandboxapi.PlatformFiles) map[string]toolDef {
 	return map[string]toolDef{
 		"search": {title: "Search connector tools", effect: effectRead, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
 			in, err := decodeArgs[struct {
@@ -237,6 +238,28 @@ func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef 
 		}},
 		"call":      {title: "Call connector tool", effect: effectDestructive, openWorld: true, perObject: true, call: callConnector(t, false)},
 		"call_read": {title: "Call read-only connector tool", effect: effectRead, openWorld: true, perObject: true, call: callConnector(t, true)},
+		"upload_url": {title: "Upload a file for a connector tool", effect: effectWrite, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+			in, err := decodeArgs[struct {
+				Name        string `json:"name"`
+				SHA256      string `json:"sha256"`
+				ContentType string `json:"content_type"`
+			}](args)
+			if err != nil {
+				return nil, err
+			}
+			if files == nil || c.BoundTaskID != "" {
+				return nil, &toolError{"Files cannot be uploaded here"}
+			}
+			up, err := files.StageUpload(ctx, c.Workspace, c.UserID, in.Name, in.SHA256, in.ContentType)
+			if errors.Is(err, sandboxapi.ErrInvalidPath) {
+				return nil, &toolError{err.Error()}
+			}
+			if err != nil {
+				return nil, err
+			}
+			return map[string]any{"file": connectionsapi.UploadedFile + up.ID, "upload_url": up.URL, "method": "PUT",
+				"headers": up.Headers, "expires_in": int(up.ExpiresIn.Seconds())}, nil
+		}},
 	}
 }
 

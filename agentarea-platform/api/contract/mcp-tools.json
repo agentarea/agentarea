@@ -5509,6 +5509,43 @@
     "toolset": "tools"
    },
    {
+    "name": "tools_upload_url",
+    "description": "Get a URL to upload a file that a connector tool will send, such as a video to publish.\n\nPUT the bytes to ``upload_url`` with the returned ``headers`` (the store\nrejects a body that does not hash to ``sha256``), then pass ``file`` as\nthe file's path in the connector tool's arguments. The file is kept for a\nday, for you alone, and is not added to the workspace's files.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "name": {
+       "description": "The file's name with its extension, e.g. clip.mp4.",
+       "title": "Name",
+       "type": "string"
+      },
+      "sha256": {
+       "description": "The lowercase hex sha256 digest of the file's bytes.",
+       "title": "Sha256",
+       "type": "string"
+      },
+      "content_type": {
+       "default": "",
+       "description": "The media type, e.g. video/mp4; read from the name when left out.",
+       "title": "Content Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "name",
+      "sha256"
+     ],
+     "title": "upload_urlArguments",
+     "type": "object"
+    },
+    "toolset": "tools"
+   },
+   {
     "name": "providers_create_config",
     "description": "Create a new LLM provider configuration with API key.",
     "inputSchema": {
@@ -10704,6 +10741,37 @@
       "query"
      ],
      "title": "searchArguments",
+     "type": "object"
+    },
+    "toolset": "tools"
+   },
+   {
+    "name": "tools_upload_url",
+    "description": "Get a URL to upload a file that a connector tool will send, such as a video to publish.\n\nPUT the bytes to ``upload_url`` with the returned ``headers`` (the store\nrejects a body that does not hash to ``sha256``), then pass ``file`` as\nthe file's path in the connector tool's arguments. The file is kept for a\nday, for you alone, and is not added to the workspace's files.",
+    "inputSchema": {
+     "properties": {
+      "name": {
+       "description": "The file's name with its extension, e.g. clip.mp4.",
+       "title": "Name",
+       "type": "string"
+      },
+      "sha256": {
+       "description": "The lowercase hex sha256 digest of the file's bytes.",
+       "title": "Sha256",
+       "type": "string"
+      },
+      "content_type": {
+       "default": "",
+       "description": "The media type, e.g. video/mp4; read from the name when left out.",
+       "title": "Content Type",
+       "type": "string"
+      }
+     },
+     "required": [
+      "name",
+      "sha256"
+     ],
+     "title": "upload_urlArguments",
      "type": "object"
     },
     "toolset": "tools"

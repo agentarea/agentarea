@@ -152,6 +152,43 @@ func (t taskFiles) savedGet(ctx context.Context, workspaceID, taskID, p string) 
 	return api.Download{Body: v.Body, Header: h}, nil
 }
 
+func (t taskFiles) OpenFile(ctx context.Context, workspaceID, taskID, p string) (api.FileStream, error) {
+	q := taskQuery(workspaceID, taskID)
+	q.Set("path", p)
+	q.Set("ensure", "false")
+	d, err := t.download(ctx, "/sandbox/file-content", q, "Sandbox file", path.Base(p), "")
+	if err == nil {
+		size, err := strconv.ParseInt(d.Header.Get("Content-Length"), 10, 64)
+		if err != nil {
+			size = -1
+		}
+		// The manager answers every file as application/octet-stream.
+		return api.FileStream{Body: d.Body, ContentType: domain.ContentTypeOf(p), Size: size}, nil
+	}
+	failure, _ := errors.AsType[*api.TaskFileError](err)
+	missing := failure != nil && failure.Status == http.StatusNotFound
+	if !missing && !errors.Is(err, api.ErrSandboxExpired) {
+		return api.FileStream{}, err
+	}
+	// An input is in the task's store whether or not a sandbox took it; any
+	// other file is there only once its sandbox was saved.
+	if !strings.HasPrefix(p, "inputs/") {
+		if missing {
+			return api.FileStream{}, fmt.Errorf("%w: %s", api.ErrFileNotFound, p)
+		}
+		if ok, err := t.saved(ctx, workspaceID, taskID); err != nil {
+			return api.FileStream{}, err
+		} else if !ok {
+			return api.FileStream{}, api.ErrSandboxExpired
+		}
+	}
+	v, err := t.s.ws.Open(ctx, workspaceID, taskID, p)
+	if err != nil {
+		return api.FileStream{}, apiErr(err)
+	}
+	return api.FileStream{Body: v.Body, ContentType: v.ContentType, Size: v.Size}, nil
+}
+
 func (t taskFiles) PublishArtifact(ctx context.Context, workspaceID, taskID, p string, body []byte) (api.TaskArtifact, error) {
 	secret := t.s.d.Manager.FileSecret
 	if secret == "" {

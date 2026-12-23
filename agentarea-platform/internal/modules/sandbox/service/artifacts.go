@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash"
 	"io"
 	"os"
 	"regexp"
@@ -279,6 +280,63 @@ func (a *Artifacts) Stream(ctx context.Context, workspaceID, path string) (Verif
 		return Verified{}, err
 	}
 	return Verified{Body: body, ContentType: info.ContentType, Size: info.Size}, nil
+}
+
+// Open is Stream sent on as it is read, for a file too big to spool: a wrong
+// size or digest fails the read that would have returned the last bytes.
+func (a *Artifacts) Open(ctx context.Context, workspaceID, path string) (Verified, error) {
+	key, err := a.key(workspaceID, path)
+	if err != nil {
+		return Verified{}, err
+	}
+	rc, info, err := a.Blob.Get(ctx, key)
+	if errors.Is(err, blob.ErrNotFound) {
+		return Verified{}, ErrFileNotFound
+	}
+	if err != nil {
+		return Verified{}, err
+	}
+	digest := info.Metadata["sha256"]
+	if !isSHA256(digest) {
+		digest = ""
+	}
+	fail := fmt.Errorf("%w: artifact verification failed for %s", ErrIntegrity, domain.PyRepr(path))
+	return Verified{Body: verifying(rc, info.Size, digest, fail), ContentType: info.ContentType, Size: info.Size}, nil
+}
+
+// verifyingBody is an object checked as it is read.
+type verifyingBody struct {
+	io.Closer
+	from io.Reader
+	sum  hash.Hash
+	left int64
+	want string
+	fail error
+}
+
+func verifying(rc io.ReadCloser, size int64, want string, fail error) io.ReadCloser {
+	return &verifyingBody{Closer: rc, from: rc, sum: sha256.New(), left: size, want: want, fail: fail}
+}
+
+func (v *verifyingBody) Read(p []byte) (int, error) {
+	if v.left == 0 {
+		return 0, io.EOF
+	}
+	if int64(len(p)) > v.left {
+		p = p[:v.left]
+	}
+	n, err := v.from.Read(p)
+	v.sum.Write(p[:n])
+	v.left -= int64(n)
+	switch {
+	case v.left == 0 && v.want != "" && hex.EncodeToString(v.sum.Sum(nil)) != v.want:
+		return 0, v.fail
+	case v.left == 0:
+		return n, nil
+	case errors.Is(err, io.EOF):
+		return 0, v.fail
+	}
+	return n, err
 }
 
 // Exists is a HEAD.

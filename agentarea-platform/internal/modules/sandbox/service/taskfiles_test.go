@@ -476,3 +476,35 @@ func TestManagerCallsFailWithoutOutboundClients(t *testing.T) {
 		t.Fatalf("manager reached without outbound clients: %v", m.calls)
 	}
 }
+
+func TestATasksFileIsStreamedFromWhereItsToolsSeeIt(t *testing.T) {
+	m := newFakeManager(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("path") != "outputs/v.mp4" {
+			http.Error(w, "no", http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "application/octet-stream")
+		_, _ = io.WriteString(w, "LIVE")
+	})
+	f := newFixture(t, Deps{Manager: Manager{URL: m.srv.URL, FileSecret: fileKey}})
+	ctx := context.Background()
+	if err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "inputs/attachments/a.mov", Data: []byte("INPUT")}}, api.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]string{"outputs/v.mp4": "LIVE", "inputs/attachments/a.mov": "INPUT"} {
+		file, err := f.svc.TaskFiles().OpenFile(ctx, wsID, taskID, p)
+		if err != nil {
+			t.Fatalf("%s: %v", p, err)
+		}
+		data, err := io.ReadAll(file.Body)
+		_ = file.Body.Close()
+		if err != nil || string(data) != want || file.Size != int64(len(want)) || !strings.HasPrefix(file.ContentType, "video/") {
+			t.Fatalf("%s: read %q of %d bytes as %s, %v", p, data, file.Size, file.ContentType, err)
+		}
+	}
+	for _, p := range []string{"outputs/none", "inputs/none"} {
+		if _, err := f.svc.TaskFiles().OpenFile(ctx, wsID, taskID, p); !errors.Is(err, api.ErrFileNotFound) {
+			t.Fatalf("%s: %v", p, err)
+		}
+	}
+}

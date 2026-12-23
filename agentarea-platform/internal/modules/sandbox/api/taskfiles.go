@@ -21,6 +21,11 @@ type TaskFiles interface {
 	ListFiles(ctx context.Context, workspaceID, taskID, prefix string, harness bool) ([]string, error)
 	// ReadFile streams one file; path is already normalized.
 	ReadFile(ctx context.Context, workspaceID, taskID, path string, harness bool) (Download, error)
+	// OpenFile streams a file of the task as its sandbox has it, else as the
+	// task's store does: an input, or a file its sandbox saved. It starts no
+	// sandbox. path is already normalized; ErrFileNotFound when the task has none
+	// there, ErrSandboxExpired when its sandbox went unsaved.
+	OpenFile(ctx context.Context, workspaceID, taskID, path string) (FileStream, error)
 	// PublishArtifact publishes a file made outside the sandbox, a runner's,
 	// as the task's artifact at path, as a file published from the sandbox with
 	// no declared media type is.

@@ -2,8 +2,14 @@ package service
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"io"
+	"strings"
 	"testing"
+	"testing/iotest"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
@@ -107,5 +113,106 @@ func TestDeletingAProjectFileMovesItToTheTrash(t *testing.T) {
 	}
 	if _, err := f.svc.Files().Archive(ctx, f.ws, "user", "projects/p1/report.md"); !errors.Is(err, api.ErrFileNotFound) {
 		t.Fatalf("second delete = %v", err)
+	}
+}
+
+func TestPlatformFilesStreamAFileButNoTasks(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	pf := f.svc.PlatformFiles()
+	f.put(t, "projects/p/v.mp4", "BYTES")
+	if err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "out/a.txt", Data: []byte("A")}}, api.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := pf.OpenFile(ctx, f.ws, "projects/p/v.mp4")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Body.Close() }()
+	if data, err := io.ReadAll(file.Body); err != nil || string(data) != "BYTES" || file.Size != 5 {
+		t.Fatalf("read %q of %d bytes, %v", data, file.Size, err)
+	}
+	for _, p := range []string{"tasks/" + taskID + "/workspace/out/a.txt", "projects/p/none"} {
+		if _, err := pf.OpenFile(ctx, f.ws, p); !errors.Is(err, api.ErrFileNotFound) {
+			t.Fatalf("%s: %v", p, err)
+		}
+	}
+}
+
+func TestAVerifyingBodyHoldsBackTheEndOfAWrongObject(t *testing.T) {
+	good := sha256.Sum256([]byte("BYTES"))
+	fail := errors.New("wrong")
+	for _, c := range []struct {
+		name, stored, want string
+		size               int64
+		err                error
+	}{
+		{"sound", "BYTES", hex.EncodeToString(good[:]), 5, nil},
+		{"no digest", "BYTES", "", 5, nil},
+		{"changed", "BYTEZ", hex.EncodeToString(good[:]), 5, fail},
+		{"short", "BYT", "", 5, fail},
+	} {
+		body := verifying(io.NopCloser(iotest.OneByteReader(strings.NewReader(c.stored))), c.size, c.want, fail)
+		got, err := io.ReadAll(body)
+		if !errors.Is(err, c.err) || (c.err != nil && int64(len(got)) >= c.size) || (c.err == nil && string(got) != c.stored) {
+			t.Errorf("%s: read %q, %v", c.name, got, err)
+		}
+	}
+}
+
+func TestAStagedUploadIsItsOwnersAndLastsADay(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	pf := f.svc.PlatformFiles()
+	sum := sha256.Sum256([]byte("BYTES"))
+	digest := hex.EncodeToString(sum[:])
+	up, err := pf.StageUpload(ctx, f.ws, "u1", "../clips/v.mp4", digest, "")
+	if err != nil || up.URL == "" || !strings.HasSuffix(up.ID, "/v.mp4") {
+		t.Fatalf("staged %+v %v", up, err)
+	}
+	stored, err := stagedPath("u1", up.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.put(t, stored, "BYTES")
+	file, err := pf.OpenStaged(ctx, f.ws, "u1", up.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(file.Body)
+	_ = file.Body.Close()
+	if err != nil || string(data) != "BYTES" {
+		t.Fatalf("read %q %v", data, err)
+	}
+	if _, err := pf.OpenStaged(ctx, f.ws, "u2", up.ID); !errors.Is(err, api.ErrFileNotFound) {
+		t.Fatalf("someone else's upload: %v", err)
+	}
+	for _, id := range []string{"", "v.mp4", "../../x/v.mp4", strings.Repeat("a", 32) + "/../v.mp4", strings.Repeat("a", 32) + "/a/v.mp4"} {
+		if _, err := pf.OpenStaged(ctx, f.ws, "u1", id); !errors.Is(err, api.ErrInvalidPath) {
+			t.Fatalf("id %q: %v", id, err)
+		}
+	}
+	if _, err := pf.StageUpload(ctx, f.ws, "u1", "v.mp4", "nope", ""); !errors.Is(err, api.ErrInvalidPath) {
+		t.Fatalf("a wrong digest: %v", err)
+	}
+	listed, err := pf.ListFiles(ctx, f.ws, "", 100)
+	if err != nil || len(listed) != 0 {
+		t.Fatalf("the workspace's files show %+v %v", listed, err)
+	}
+	for _, c := range []struct {
+		after time.Duration
+		kept  bool
+	}{{23 * time.Hour, true}, {25 * time.Hour, false}} {
+		info, err := f.store.Stat(ctx, "workspaces/"+wsID+"/"+stored)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.svc.d.Now = func() time.Time { return info.LastModified.Add(c.after) }
+		if _, err := pf.StageUpload(ctx, f.ws, "u2", "x", digest, ""); err != nil {
+			t.Fatal(err)
+		}
+		if ok, err := f.svc.Artifacts().Exists(ctx, wsID, stored); ok != c.kept || err != nil {
+			t.Fatalf("after %s kept = %v %v", c.after, ok, err)
+		}
 	}
 }

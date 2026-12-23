@@ -30,6 +30,12 @@ type RequestBody struct {
 	ContentType string
 	Required    any
 	Schema      any
+	// Upload is a body that carries files or form fields: Files names the
+	// properties of a multipart one that are files, FileTypes the types a body
+	// that is itself a file may have.
+	Upload    bool
+	Files     []string
+	FileTypes []string
 }
 
 // Operation is one record of parse_openapi_operations.
@@ -290,6 +296,16 @@ func buildInputSchema(op wirejson.Object, pathParams []wirejson.Object, spec wir
 			}
 		}
 	}
+	up, err := uploadBody(body, content, spec, where)
+	if err != nil {
+		return nil, err
+	}
+	if up != nil {
+		props.Set("body", up.Schema)
+		if truthy(up.Required) {
+			required = append(required, "body")
+		}
+	}
 	return wirejson.Object{
 		{Key: "type", Value: "object"},
 		{Key: "properties", Value: props},
@@ -404,7 +420,10 @@ func ParseOperations(doc any, configured map[string]bool) ([]Operation, error) {
 			if err != nil {
 				return nil, err
 			}
-			if body != nil {
+			if rb, err = uploadBody(body, content, spec, opWhere); err != nil {
+				return nil, err
+			}
+			if body != nil && rb == nil {
 				ct := "application/json"
 				var schema any
 				if has(content, "application/json") {

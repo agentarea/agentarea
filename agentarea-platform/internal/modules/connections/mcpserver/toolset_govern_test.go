@@ -180,7 +180,10 @@ func TestProjectsToolset(t *testing.T) {
 	})
 }
 
-type fakeWorkspaceFiles struct{ *recorder }
+type fakeWorkspaceFiles struct {
+	sandboxapi.PlatformFiles
+	*recorder
+}
 
 func (f fakeWorkspaceFiles) ListFiles(_ context.Context, _ scope.Workspace, prefix string, max int) ([]sandboxapi.PlatformFile, error) {
 	f.saw("list %q %d", prefix, max)
@@ -223,7 +226,7 @@ func (fakeSlugs) Slug(context.Context, string) (string, error) { return "acme", 
 
 func TestWorkspaceFilesToolset(t *testing.T) {
 	rec := &recorder{}
-	ts := toolsetNamed(t, Providers{WorkspaceFiles: fakeWorkspaceFiles{rec}, Slugs: fakeSlugs{}}, "workspace_files")
+	ts := toolsetNamed(t, Providers{WorkspaceFiles: fakeWorkspaceFiles{recorder: rec}, Slugs: fakeSlugs{}}, "workspace_files")
 	runToolCases(t, ts, rec, []toolCase{
 		{"workspace_files_list", `{"prefix":"r/"}`, `list "r/" 200`, `{"content_type":null,"last_modified":null,"path":"b","size":0}`, false},
 		{"workspace_files_list", `{"max_items":99999999}`, `list "" 10000`, `"b"`, false},

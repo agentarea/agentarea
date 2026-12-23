@@ -20,6 +20,10 @@ type OpenAPICall struct {
 	Args       map[string]any
 	ToolCallID string
 	Paid       PaidCall
+	// OpenFile opens the files Args name; nil refuses a call that sends one.
+	OpenFile OpenCallFile
+	// Retried: an earlier attempt of this same call may have reached the vendor.
+	Retried bool
 }
 
 // OpenAPIResult is what the call answered (OpenAPITool.execute).

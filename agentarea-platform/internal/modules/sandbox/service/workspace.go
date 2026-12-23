@@ -594,6 +594,27 @@ func (w *Workspaces) Stream(ctx context.Context, workspaceID, taskID, path strin
 	return Verified{Body: body, ContentType: at.contentType, Size: at.size}, nil
 }
 
+// Open is Stream sent on as it is read (Artifacts.Open).
+func (w *Workspaces) Open(ctx context.Context, workspaceID, taskID, path string) (Verified, error) {
+	at, err := w.locate(ctx, workspaceID, taskID, path)
+	if err != nil {
+		return Verified{}, err
+	}
+	rc, info, err := w.Blob.Get(ctx, at.key)
+	if errors.Is(err, blob.ErrNotFound) {
+		return Verified{}, ErrFileNotFound
+	}
+	if err != nil {
+		return Verified{}, err
+	}
+	fail := wsInvalid("workspace file verification failed for %s", domain.PyRepr(path))
+	if info.Size != at.size {
+		_ = rc.Close()
+		return Verified{}, fail
+	}
+	return Verified{Body: verifying(rc, at.size, at.sha, fail), ContentType: at.contentType, Size: at.size}, nil
+}
+
 // DownloadURLs presigns the file at path, or every file under it.
 func (w *Workspaces) DownloadURLs(ctx context.Context, workspaceID, taskID, path string, ttl time.Duration) ([]api.FileURL, error) {
 	clean, err := normalize(strings.TrimSuffix(path, "/"))

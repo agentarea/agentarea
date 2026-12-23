@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -57,7 +58,7 @@ type Deps struct {
 	ClientBundles ClientBundles
 	// SavedTasks reads the saved task a client's call runs, for its policy; nil refuses such calls.
 	SavedTasks agentsapi.Standing
-	Audit         AuditWriter
+	Audit      AuditWriter
 	// Wallets pays the 402s of runs' calls from the agent's wallet; nil pays none.
 	Wallets walletapi.Wallets
 	// HeldCalls is runs' approval gate of calls the policy holds; nil refuses them.
@@ -66,6 +67,9 @@ type Deps struct {
 	ClientCalls runsapi.ClientToolCalls
 	// TaskFiles signs downloads of a runner turn's task files; nil offers no download tool.
 	TaskFiles runsapi.TaskFileURLs
+	// CallerFiles opens a workspace file a caller outside a run sends through a
+	// connection, as that caller may read it; nil sends none.
+	CallerFiles func(ctx context.Context, c authn.Caller, path string) (api.CallFile, error)
 	// TaskAccess is nil when the caller in ctx may act on a task of its
 	// workspace (runs' rule); unset refuses every call made for a task.
 	TaskAccess func(ctx context.Context, taskID string) error

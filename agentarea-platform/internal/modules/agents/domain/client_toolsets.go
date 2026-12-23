@@ -157,6 +157,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "call", DisplayName: "Call connector tool", Description: "Run a tool of a workspace connector that may change something, as found by ``tools_search``.", Effect: "destructive"},
 			{Name: "call_read", DisplayName: "Call read-only connector tool", Description: "Run a read-only tool of a workspace connector, as found by ``tools_search``.", Effect: "read"},
 			{Name: "search", DisplayName: "Search connector tools", Description: "Find tools across the workspace's connected connectors.", Effect: "read"},
+			{Name: "upload_url", DisplayName: "Upload a file for a connector tool", Description: "Get a URL to upload a file a connector tool will send.", Effect: "write"},
 		}},
 		{Namespace: "agentarea/providers", Name: "providers", DisplayName: "LLM Providers", Description: "Manage LLM provider specs and configurations.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "create_config", DisplayName: "Create LLM provider config", Description: "Create a new LLM provider configuration with API key.", Effect: "privileged"},

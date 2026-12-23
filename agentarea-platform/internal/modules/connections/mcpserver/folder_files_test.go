@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -51,6 +52,21 @@ func (f storeFiles) ListFiles(_ context.Context, _ scope.Workspace, prefix strin
 func (f storeFiles) ReadFile(_ context.Context, _ scope.Workspace, p string) ([]byte, error) {
 	*f.asked = append(*f.asked, "read "+p)
 	return []byte("text"), nil
+}
+
+func (f storeFiles) OpenFile(_ context.Context, _ scope.Workspace, p string) (sandboxapi.FileStream, error) {
+	*f.asked = append(*f.asked, "open "+p)
+	return sandboxapi.FileStream{Size: 4}, nil
+}
+
+func (f storeFiles) StageUpload(_ context.Context, _ scope.Workspace, owner, name, _, _ string) (sandboxapi.StagedUpload, error) {
+	*f.asked = append(*f.asked, "stage "+owner+" "+name)
+	return sandboxapi.StagedUpload{ID: "ab/" + name, URL: "https://s3.test/put", ExpiresIn: time.Hour}, nil
+}
+
+func (f storeFiles) OpenStaged(_ context.Context, _ scope.Workspace, owner, id string) (sandboxapi.FileStream, error) {
+	*f.asked = append(*f.asked, "staged "+owner+" "+id)
+	return sandboxapi.FileStream{Size: 4}, nil
 }
 
 func (f storeFiles) PlanUploads(_ context.Context, _ scope.Workspace, _ string, entries []sandboxapi.UploadEntry) ([]sandboxapi.PlannedUpload, error) {
@@ -110,5 +126,36 @@ func TestAFolderGuestReachesOnlyTheFilesOfItsFolders(t *testing.T) {
 	asked = nil
 	if _, err := ts.Call(folderCaller(t, true), authn.Principal{UserID: "u1"}, "workspace_files_list", json.RawMessage(`{}`)); err != nil || len(asked) != 1 || asked[0] != "list " {
 		t.Fatalf("a member lists the whole workspace: %v %v", err, asked)
+	}
+}
+
+func TestAFolderGuestSendsOnlyTheFilesOfItsFolders(t *testing.T) {
+	var asked []string
+	p := Providers{WorkspaceFiles: storeFiles{asked: &asked}, Folders: guestFolders{}}
+	ctx := folderCaller(t, false)
+	c, _ := authn.CallerFrom(ctx)
+	f, err := p.OpenCallerFile(ctx, c, "projects/"+readFolder+"/raw/v.mp4")
+	if err != nil || f.Name != "v.mp4" || f.Size != 4 || len(asked) != 1 {
+		t.Fatalf("opened %+v, asked %v, %v", f, asked, err)
+	}
+	for _, name := range []string{"projects/" + otherFolder + "/v.mp4", "v.mp4", "projects/" + readFolder + "/../" + otherFolder + "/v.mp4"} {
+		if _, err := p.OpenCallerFile(ctx, c, name); err == nil || len(asked) != 1 {
+			t.Fatalf("%s: opened, asked %v", name, asked)
+		}
+	}
+}
+
+func TestAGuestUploadsAFileForACallWithoutAFolder(t *testing.T) {
+	var asked []string
+	p := Providers{WorkspaceFiles: storeFiles{asked: &asked}, Folders: guestFolders{}, ConnectorTools: fakeConnectorTools{&recorder{}}}
+	ctx := folderCaller(t, false)
+	res, err := toolsetNamed(t, p, "tools").Call(ctx, authn.Principal{UserID: "g1"}, "tools_upload_url", json.RawMessage(`{"name":"v.mp4","sha256":"00"}`))
+	if err != nil || res.IsError || !strings.Contains(res.Content[0].Text, `"upload:ab/v.mp4"`) {
+		t.Fatalf("answered %+v %v", res, err)
+	}
+	c, _ := authn.CallerFrom(ctx)
+	f, err := p.OpenCallerFile(ctx, c, "upload:ab/v.mp4")
+	if err != nil || f.Name != "v.mp4" || strings.Join(asked, ",") != "stage g1 v.mp4,staged g1 ab/v.mp4" {
+		t.Fatalf("opened %+v, asked %v, %v", f, asked, err)
 	}
 }

@@ -17,6 +17,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
+- **An API connection can send files.** An operation whose spec takes a file (`multipart/related`, `multipart/form-data`, or a binary body) is offered as a tool, and the agent gives the file's path where the API takes its bytes: AgentArea streams the file to the API, for up to 30 minutes. In a task that is one of the task's files. An MCP client uploads its file with the new `tools_upload_url` (kept for a day, for the caller alone, outside the workspace's files) or names a workspace file it may read. A call that was cut off is not sent again by itself. An existing connection offers such operations after its tools are read again. A task on a connected machine cannot send files yet.
 - A provider signed in with ChatGPT shows how much of the plan is left in each usage window and when it resets (`GET .../provider-configs/{config_id}/plan-usage`).
 - MCP OAuth 2.0 authorization server support with per-user token issuance
 - Compound MCP servers: aggregate multiple MCP servers behind a single endpoint
