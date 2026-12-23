@@ -128,6 +128,11 @@ believing on its own.
 Fix the script when you hit one of these rather than working around it here; a
 skill that documents a lie is worse than a script that tells the truth.
 
+`detect-secrets` runs on every pull request and not in `make check`. It fails on
+anything shaped like a credential, an invented one in a test included. Build the
+value in the test (`"AKIA" + strings.Repeat(...)`) instead of adding it to
+`.secrets.baseline`, which would then hide a real one on that line.
+
 ## Handle failures
 
 If a relevant check fails, fix it or explain the blocker. Do not push and hope CI

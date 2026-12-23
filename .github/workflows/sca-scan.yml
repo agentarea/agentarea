@@ -17,6 +17,20 @@ permissions:
   contents: read
 
 jobs:
+  every-lockfile-listed:
+    name: every lockfile is scanned
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      # The scan reads only the files named below, so one left out goes
+      # unwatched: stealth-browser's did, with a critical advisory in it.
+      - run: |
+          missing=0
+          for f in $(git ls-files | grep -E '(^|/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|uv\.lock|poetry\.lock|Cargo\.lock|go\.mod|requirements[^/]*\.txt)$'); do
+            grep -qxF "        --lockfile=./$f" .github/workflows/sca-scan.yml || { echo "::error file=$f::not in the scan's list in .github/workflows/sca-scan.yml"; missing=1; }
+          done
+          exit $missing
+
   osv-scanner:
     name: osv-scanner
     permissions:
@@ -34,4 +48,5 @@ jobs:
         --lockfile=./docs/package-lock.json
         --lockfile=./mcp-servers/mcp-base/sdk/package-lock.json
         --lockfile=./mcp-servers/mcp-base/requirements.txt
+        --lockfile=./mcp-servers/stealth-browser/package-lock.json
         --lockfile=./agentarea-platform/sandbox-runtime/requirements.txt
