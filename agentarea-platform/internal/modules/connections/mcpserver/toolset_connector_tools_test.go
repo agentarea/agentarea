@@ -24,8 +24,8 @@ func (f fakeConnectorTools) Searchable(_ context.Context, _ authn.Caller, connec
 	}, nil
 }
 
-func (f fakeConnectorTools) Call(_ context.Context, _ authn.Caller, connector, tool string, args json.RawMessage, confirm bool) (connectionsapi.ConnectorCall, error) {
-	f.saw("call %s %s %s %v", connector, tool, args, confirm)
+func (f fakeConnectorTools) Call(_ context.Context, _ authn.Caller, connector, tool string, args json.RawMessage, mode connectionsapi.CallMode) (connectionsapi.ConnectorCall, error) {
+	f.saw("call %s %s %s %+v", connector, tool, args, mode)
 	switch connector {
 	case "none":
 		return connectionsapi.ConnectorCall{}, connectionsapi.ErrNoConnector
@@ -39,6 +39,10 @@ func (f fakeConnectorTools) Call(_ context.Context, _ authn.Caller, connector, t
 		return connectionsapi.ConnectorCall{ConnectorID: "i1", Connector: "Jira", ActionRequired: &connectionsapi.ConnectAction{URL: "https://app/connect", Message: "Open this link"}}, nil
 	case "careful":
 		return connectionsapi.ConnectorCall{Connector: "Jira", Tool: tool, ConfirmationRequired: true}, nil
+	case "reads":
+		return connectionsapi.ConnectorCall{}, &connectionsapi.WrongCallError{Connector: "Jira", Tool: tool, ReadOnly: true}
+	case "writes":
+		return connectionsapi.ConnectorCall{}, &connectionsapi.WrongCallError{Connector: "Jira", Tool: tool}
 	case "media":
 		return connectionsapi.ConnectorCall{ConnectorID: "t1", Connector: "Telegram", Tool: tool, Content: []map[string]any{
 			{"type": "text", "text": "caption"},
@@ -55,15 +59,19 @@ func TestConnectorToolsToolset(t *testing.T) {
 	ts := toolsetNamed(t, Providers{ConnectorTools: fakeConnectorTools{rec}}, "tools")
 	runToolCases(t, ts, rec, []toolCase{
 		{"tools_search", `{"query":"delete_issue"}`, "searchable false",
-			`{"results":[{"connector":"Jira","connector_id":"i1","description":"Remove an issue","hint":"destructive","inputSchema":{"required":["id"],"type":"object"},"tool":"delete_issue"},` +
-				`{"connector":"Jira","connector_id":"i1","description":"List issues","hint":"read-only","inputSchema":{"type":"object"},"tool":"list_issues"},` +
-				`{"connector":"Billing","connector_id":"o1","description":"Fetch an issue invoice","hint":null,"inputSchema":{"type":"object"},"tool":"get_invoice"}],"searched_connectors":2}`, false},
+			`{"results":[{"call_with":"tools_call","connector":"Jira","connector_id":"i1","description":"Remove an issue","hint":"destructive","inputSchema":{"required":["id"],"type":"object"},"tool":"delete_issue"},` +
+				`{"call_with":"tools_call_read","connector":"Jira","connector_id":"i1","description":"List issues","hint":"read-only","inputSchema":{"type":"object"},"tool":"list_issues"},` +
+				`{"call_with":"tools_call","connector":"Billing","connector_id":"o1","description":"Fetch an issue invoice","hint":null,"inputSchema":{"type":"object"},"tool":"get_invoice"}],"searched_connectors":2}`, false},
 		{"tools_search", `{"query":"invoice","connector":"Billing"}`, "searchable true", `"hint":null,"inputSchema":{"type":"object"},"tool":"get_invoice"`, false},
 		{"tools_search", `{"query":"issue","limit":1}`, "", `"tool":"delete_issue"}],"searched_connectors":2}`, false},
 		{"tools_search", `{"query":"x","limit":51}`, "", "limit must be between 1 and 50, got 51", true},
-		{"tools_call", `{"connector":"Jira","tool":"list_issues"}`, "call Jira list_issues {} false",
+		{"tools_call", `{"connector":"Jira","tool":"list_issues"}`, "call Jira list_issues {} {ReadOnly:false Confirm:false}",
 			`{"connector":"Jira","connector_id":"i1","content":[{"text":"done","type":"text"}],"is_error":true,"tool":"list_issues"}`, false},
-		{"tools_call", `{"connector":"Jira","tool":"x","arguments":{"a":1},"confirm":true}`, `call Jira x {"a":1} true`, "", false},
+		{"tools_call", `{"connector":"Jira","tool":"x","arguments":{"a":1},"confirm":true}`, `call Jira x {"a":1} {ReadOnly:false Confirm:true}`, "", false},
+		{"tools_call_read", `{"connector":"Jira","tool":"list_issues"}`, "call Jira list_issues {} {ReadOnly:true Confirm:false}",
+			`{"connector":"Jira","connector_id":"i1","content":[{"text":"done","type":"text"}],"is_error":true,"tool":"list_issues"}`, false},
+		{"tools_call", `{"connector":"reads","tool":"get"}`, "", "get on Jira is read-only; call it with tools_call_read", true},
+		{"tools_call_read", `{"connector":"writes","tool":"add"}`, "", "add on Jira is not marked read-only; call it with tools_call", true},
 		{"tools_call", `{"connector":"none","tool":"x"}`, "", "No connector named 'none'", true},
 		{"tools_call", `{"connector":"twin","tool":"x"}`, "",
 			`{"error": "Connector name 'twin' is ambiguous; pass one of its ids", "connector_ids": ["i1", "i2"]}`, true},

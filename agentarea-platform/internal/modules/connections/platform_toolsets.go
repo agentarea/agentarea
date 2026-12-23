@@ -68,8 +68,8 @@ func (p platformConnectorTools) Searchable(ctx context.Context, c authn.Caller, 
 	return p.h().Searchable(ctx, c, connector)
 }
 
-func (p platformConnectorTools) Call(ctx context.Context, c authn.Caller, connector, tool string, args json.RawMessage, confirm bool) (api.ConnectorCall, error) {
-	return p.h().Call(ctx, c, connector, tool, args, confirm)
+func (p platformConnectorTools) Call(ctx context.Context, c authn.Caller, connector, tool string, args json.RawMessage, mode api.CallMode) (api.ConnectorCall, error) {
+	return p.h().Call(ctx, c, connector, tool, args, mode)
 }
 
 func (p platformMCPServers) GetSpec(ctx context.Context, c authn.Caller, id string) (api.MCPSpec, error) {

@@ -154,7 +154,8 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "update_spec", DisplayName: "Update MCP server spec", Description: "Update fields on an existing MCP server spec. Only fields explicitly", Effect: "write"},
 		}},
 		{Namespace: "agentarea/tools", Name: "tools", DisplayName: "Connector Tools", Description: "Search the tools of the workspace's connectors and call them.", Methods: []ClientPlatformToolsetMethod{
-			{Name: "call", DisplayName: "Call connector tool", Description: "Run a tool of a workspace connector, as found by ``tools_search``.", Effect: "write"},
+			{Name: "call", DisplayName: "Call connector tool", Description: "Run a tool of a workspace connector that may change something, as found by ``tools_search``.", Effect: "destructive"},
+			{Name: "call_read", DisplayName: "Call read-only connector tool", Description: "Run a read-only tool of a workspace connector, as found by ``tools_search``.", Effect: "read"},
 			{Name: "search", DisplayName: "Search connector tools", Description: "Find tools across the workspace's connected connectors.", Effect: "read"},
 		}},
 		{Namespace: "agentarea/providers", Name: "providers", DisplayName: "LLM Providers", Description: "Manage LLM provider specs and configurations.", Methods: []ClientPlatformToolsetMethod{
@@ -162,7 +163,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "delete_config", DisplayName: "Delete LLM provider config", Description: "Delete a provider configuration.", Effect: "destructive"},
 			{Name: "list_configs", DisplayName: "List LLM provider configs", Description: "List configured LLM provider connections.", Effect: "read"},
 			{Name: "list_specs", DisplayName: "List LLM provider specs", Description: "List available LLM provider specifications (e.g. OpenAI, Anthropic).", Effect: "read"},
-			{Name: "update_config", DisplayName: "Update LLM provider config", Description: "Update an existing LLM provider configuration. Unset kwargs leave fields unchanged.", Effect: "privileged"},
+			{Name: "update_config", DisplayName: "Update LLM provider config", Description: "Update an existing LLM provider configuration. Fields left out stay unchanged.", Effect: "privileged"},
 		}},
 		{Namespace: "agentarea/models", Name: "models", DisplayName: "Models", Description: "Inspect model specifications and create/inspect model instances.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "create_instance", DisplayName: "Create model instance", Description: "Connect a model spec to a provider config, making it usable by agents.", Effect: "write"},
