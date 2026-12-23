@@ -35,6 +35,10 @@ type DelegationInput struct {
 	// Step: the child is this step of the parent task. It too runs on the starter's grant,
 	// with the step's own parameters and check.
 	Step *api.TaskStep
+	// SavedTask: Step is a saved task the parent's agent called as a tool, on that agent's own grant.
+	SavedTask bool
+	// Steps are what the saved task is made of; nil for a task its agent does alone.
+	Steps []api.TaskStep
 }
 
 // DelegationOutput: Status created with TaskID and Policy, or failed with Error.
@@ -70,7 +74,7 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		return DelegationOutput{Status: "failed", Error: err.Error()}, nil
 	}
 	authorize := s.mayDelegate
-	if in.Acceptance || in.Step != nil {
+	if in.Acceptance || (in.Step != nil && !in.SavedTask) {
 		authorize = s.starterMayRun
 	}
 	if err := authorize(ctx, p, in.TargetAgentID); errors.Is(err, authz.ErrDenied) {
@@ -138,9 +142,16 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		var definitionID string
 		if in.Step != nil {
 			definitionID = in.Step.DefinitionID
-			for _, k := range api.StepInheritedMetadata() {
-				if v, ok := parent.Metadata[k]; ok {
-					meta[k] = v
+			if !in.SavedTask {
+				for _, k := range api.StepInheritedMetadata() {
+					if v, ok := parent.Metadata[k]; ok {
+						meta[k] = v
+					}
+				}
+			}
+			if len(in.Steps) > 0 {
+				if meta[api.StepsMetadataKey], err = api.StepsMetadata(in.Steps); err != nil {
+					return err
 				}
 			}
 			if in.Step.Acceptance != nil {
@@ -273,6 +284,8 @@ type ContinueInput struct {
 	TargetAgentName string
 	ParentPolicy    api.Policy
 	RunBudget       *money.Decimal
+	// DefinitionID is the saved task whose tool was called; the child must be a run of it.
+	DefinitionID string
 	// ExecutionID is the child workflow the task continues in; empty keeps the
 	// one it has (a run recorded before the id was passed).
 	ExecutionID string
@@ -319,6 +332,8 @@ func (s *Service) ContinueDelegationTask(ctx context.Context, p Principal, in Co
 		return failed(fmt.Sprintf("task %s is not a task this run delegated; omit task_id to start a new one", in.ChildTaskID))
 	case t.AgentID != in.TargetAgentID:
 		return failed(fmt.Sprintf("task %s is another agent's; continue it with that agent's tool", in.ChildTaskID))
+	case in.DefinitionID != "" && (t.Provenance.TaskDefinitionID == nil || *t.Provenance.TaskDefinitionID != in.DefinitionID):
+		return failed(fmt.Sprintf("task %s is not a run of this saved task; continue it with the tool that started it", in.ChildTaskID))
 	case !closedExecutionStatuses(t.Status):
 		return failed(fmt.Sprintf("task %s is still %s; wait for its result", in.ChildTaskID, t.Status))
 	}

@@ -44,6 +44,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	if err := s.validateDelegates(ctx, ws, tools, nil); err != nil {
 		return View{}, err
 	}
+	if err := s.validateTaskTools(ctx, ws, tools); err != nil {
+		return View{}, err
+	}
 	if err := s.requireUsable(ctx, c, tools, nil); err != nil {
 		return View{}, err
 	}
@@ -452,6 +455,9 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 			return View{}, err
 		}
 		if err := s.validateDelegates(ctx, ws, edited, previous); err != nil {
+			return View{}, err
+		}
+		if err := s.validateTaskTools(ctx, ws, edited); err != nil {
 			return View{}, err
 		}
 		if err := s.requireUsable(ctx, c, edited, previous); err != nil {

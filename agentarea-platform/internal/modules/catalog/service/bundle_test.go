@@ -195,6 +195,7 @@ type fakeBundleAgents struct {
 	created []catalogapi.BundleAgentNew
 	updates []catalogapi.BundleAgentUpdate
 	checked []catalogapi.BundleAgentConfig
+	tasks   []catalogapi.BundleAgentTasks
 }
 
 func (f *fakeBundleAgents) next(prefix string) string {
@@ -219,6 +220,11 @@ func (f *fakeBundleAgents) CreateAgent(_ context.Context, _ authn.Caller, in cat
 func (f *fakeBundleAgents) UpdateAgent(_ context.Context, _ authn.Caller, id string, in catalogapi.BundleAgentUpdate) error {
 	f.updates = append(f.updates, in)
 	f.log.add("update agent %s", id)
+	return nil
+}
+func (f *fakeBundleAgents) SetAgentTasks(_ context.Context, _ authn.Caller, id string, in catalogapi.BundleAgentTasks) error {
+	f.tasks = append(f.tasks, in)
+	f.log.add("set tasks of %s %v managed=%v", id, in.Tasks, in.ManagedIDs)
 	return nil
 }
 func (f *fakeBundleAgents) DeleteAgent(_ context.Context, _ authn.Caller, id string) error {
@@ -328,6 +334,7 @@ type fakeBundleRules struct {
 	n     int
 	// loosening is the ceiling problem of a rule by its target.
 	loosening map[string]string
+	fail      error
 }
 
 func (fakeBundleRules) RuleProblem(catalogapi.BundleRule) string { return "" }
@@ -342,6 +349,9 @@ func (f *fakeBundleRules) RuleLive(_ context.Context, _ authn.Caller, id string)
 	return ok, nil
 }
 func (f *fakeBundleRules) CreateRule(_ context.Context, _ authn.Caller, r catalogapi.BundleRule) (string, error) {
+	if f.fail != nil {
+		return "", f.fail
+	}
 	f.n++
 	id := fmt.Sprintf("rule-%d", f.n)
 	f.rules[id] = r

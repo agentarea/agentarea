@@ -13,8 +13,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
 
-// stepCallName names a step's subtask in its events.
-const stepCallName = "task_step"
+const stepCallName = domain.StepCallName
 
 // runnerSessionKey names, in task metadata, the CLI session a runner opened for the task.
 const runnerSessionKey = "runner_session_id"
@@ -38,6 +37,9 @@ type stepRun struct {
 	// ended counts the steps that ran and ended, endedBefore what it was when each step started.
 	ended       int
 	endedBefore map[int]int
+	// approved is what the person who approved a held step wrote, by its key: one put back to wait for
+	// room is not asked about again.
+	approved map[string]string
 }
 
 // waitsForRoom puts a step refused for want of room back among those not started, false when no
@@ -158,7 +160,7 @@ func (r *agentRun) doSteps(ctx workflow.Context, steps []api.TaskStep) (bool, er
 		return false, nil
 	}
 	s := &stepRun{steps: steps, started: map[string]bool{}, running: map[int]*delegation{}, finished: workflow.NewBufferedChannel(ctx, len(steps)),
-		endedBefore: map[int]int{}}
+		endedBefore: map[int]int{}, approved: map[string]string{}}
 	for k := range r.steps.Done {
 		s.started[k] = true
 	}
@@ -291,20 +293,65 @@ func (r *agentRun) startReadySteps(ctx workflow.Context, s *stepRun) error {
 		s.failed = append(s.failed, fmt.Sprintf("Step '%s' did not start: no budget remains for it.", s.steps[ready[0]].Key))
 		return nil
 	}
+	var params map[string]any
+	if r.goal != nil {
+		params = r.goal.Context
+	}
+	actions := make(map[int]domain.ToolAction, len(ready))
 	for _, i := range ready {
 		step := s.steps[i]
-		childID := "step-" + r.executionID + "-" + r.ids.uuid()
-		d := &delegation{call: ToolCall{ID: childID, Name: stepCallName}, budget: share, step: &step,
+		actions[i] = r.stepAction(ctx, step)
+		if _, ok := s.approved[step.Key]; ok && actions[i] == domain.ToolRequireApproval {
+			actions[i] = domain.ToolAllow
+		}
+		switch {
+		case actions[i] == domain.ToolDeny:
+			s.failed = append(s.failed, fmt.Sprintf("Step '%s' did not start: not permitted by policy.", step.Key))
+		case actions[i] == domain.ToolRequireApproval && !domain.StepApprovalsAllowed(params):
+			s.failed = append(s.failed, fmt.Sprintf("Step '%s' did not start: it needs a person's approval, and this task has no one to ask.", step.Key))
+		}
+	}
+	if len(s.failed) > 0 {
+		return nil
+	}
+	var start, held []int
+	for _, i := range ready {
+		step := s.steps[i]
+		d := &delegation{call: ToolCall{ID: "step-" + r.executionID + "-" + r.ids.uuid(), Name: stepCallName}, budget: share, step: &step,
 			local:   &api.Delegate{AgentID: step.AgentID, AgentName: step.AgentName},
 			message: domain.StepMessage(r.task().text(), step, s.steps, r.steps.Done)}
-		s.started[step.Key], s.running[i], s.endedBefore[i] = true, d, s.ended
-		r.emit(ctx, domain.EventDelegationStarted, d.named(map[string]any{
-			"tool_name": d.call.Name, "tool_call_id": d.call.ID, "iteration": r.iteration, "message": truncateRunes(step.Ask, 200),
-			"target_agent_id": step.AgentID, "target_agent_name": step.AgentName, "reserved_budget": share.String(),
-		}))
+		s.started[step.Key], s.running[i] = true, d
+		if actions[i] == domain.ToolRequireApproval {
+			held = append(held, i)
+			continue
+		}
+		r.announceStep(ctx, s, i)
+		start = append(start, i)
 	}
-	err := r.publish(ctx)
-	for _, i := range ready {
+	err := r.holdSteps(ctx, s, held)
+	if err == nil && len(start) > 0 {
+		err = r.publish(ctx)
+	}
+	r.launchSteps(ctx, s, start, err)
+	return err
+}
+
+// announceStep records that the step s.running has at i starts now.
+func (r *agentRun) announceStep(ctx workflow.Context, s *stepRun, i int) {
+	d := s.running[i]
+	s.endedBefore[i] = s.ended
+	if note := s.approved[d.step.Key]; note != "" {
+		d.message += "\n\nThe person who approved this step added:\n\n" + note
+	}
+	r.emit(ctx, domain.EventDelegationStarted, d.named(map[string]any{
+		"tool_name": d.call.Name, "tool_call_id": d.call.ID, "iteration": r.iteration, "message": truncateRunes(d.step.Ask, 200),
+		"target_agent_id": d.step.AgentID, "target_agent_name": d.step.AgentName, "reserved_budget": d.budget.String(),
+	}))
+}
+
+// launchSteps runs the announced steps at the indexes; with err, each ends with it instead.
+func (r *agentRun) launchSteps(ctx workflow.Context, s *stepRun, indexes []int, err error) {
+	for _, i := range indexes {
 		d := s.running[i]
 		workflow.Go(ctx, func(ctx workflow.Context) {
 			if err != nil {
@@ -315,13 +362,15 @@ func (r *agentRun) startReadySteps(ctx workflow.Context, s *stepRun) error {
 			s.finished.Send(ctx, i)
 		})
 	}
-	return err
 }
 
 // settleStep records a step that ended, and how far the steps got, so a run that dies before its
 // end does not pay for it twice; an error means the run itself was stopped.
 func (r *agentRun) settleStep(ctx workflow.Context, s *stepRun, i int) error {
 	d, key := s.running[i], s.steps[i].Key
+	if d.approval != nil {
+		return r.settleHeldStep(ctx, s, i)
+	}
 	delete(s.running, i)
 	if err := r.settleLocal(ctx, d); err != nil {
 		return err
@@ -343,7 +392,7 @@ func (r *agentRun) settleStep(ctx workflow.Context, s *stepRun, i int) error {
 		}
 		r.steps.Done[key] = o
 	}
-	return r.persistStatus(ctx, r.statusOnly("running"))
+	return r.persistStatus(ctx, r.statusOnly(r.stepsStatus()))
 }
 
 // queueFirst puts a message of the run's own before whatever people wrote meanwhile. A turn a

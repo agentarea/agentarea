@@ -107,6 +107,27 @@ A run you started reads `origin: "user"`; one a trigger fired reads
 `origin: "trigger"`, with the trigger in `provenance.origin_id`.
 </Check>
 
+## Let an agent run it
+
+Open the agent's settings, **Team**, and add the task under **Saved tasks**, or
+add it to the agent's `tools`:
+
+```json
+{"type": "task", "name": "Draft post", "settings": {"task_definition_id": "<saved-task-id>"}}
+```
+
+The agent gets a tool of its own for the task. It says in a message what this run
+is about, waits, and reads the result. The task keeps its text, parameters,
+steps and acceptance check. The run is a subtask: it works on a copy of the
+agent's files, delivers what it leaves under `outputs/`, and spends the agent's
+budget. The result gives a `task_id`; passing it back goes on with the same run.
+
+- **Permission.** Whoever adds the task needs `execute` on the agent that runs it.
+  The task's steps and check run on the grant of whoever started the outer run.
+- **Approval.** Turn on **Ask a person before each run**, or write a policy on
+  `tool:task:<saved-task-id>`.
+- **While an agent has it**, the task cannot be deleted or given to another agent.
+
 ## Tasks made of steps
 
 A task can be made of `steps`, each done by the agent it names. A step lists the
@@ -175,6 +196,13 @@ curl -X POST "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/agents/<lead-agent-id>/tas
 - **Budget.** The steps spend the task's budget. Each gets an equal share of what
   is left, counting the steps still to come and, when the task has one, its check;
   what a step does not spend goes back.
+- **Approval.** An `approval` policy on `tool:task:<saved-task-id>` or
+  `tool:agent:<agent-id>` holds that step until a person decides. It is the
+  policy of the agent whose task it is, or of the workspace. The task waits in the
+  Inbox with the results of the steps before, whatever started it, while steps that
+  do not depend on the held one go on. A comment left when approving is added to
+  what the step is asked. A refusal fails the task; a retry asks again. `deny` on
+  the same names fails the task before the step starts.
 - **When a step fails.** Steps already running finish, no other step starts, and
   the task fails with the reason. A retry runs only the steps that are left.
 - **When you stop the task.** Its running steps stop too. A stopped task cannot be
@@ -197,7 +225,8 @@ a saved task, `steps` replaces the whole list; `null` removes it.
     cannot move to another or disappear under it. Point those triggers at
     another saved task, or send `"task_definition_id": null` with
     `task_parameters.text`, then try again. A saved task that is a step of another one cannot be deleted
-    either; the answer names the tasks to take it out of.
+    either; the answer names the tasks to take it out of. The same goes for one an
+    agent has as a tool: the answer names the agents.
   </Accordion>
 </AccordionGroup>
 

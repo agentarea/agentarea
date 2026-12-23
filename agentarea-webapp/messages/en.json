@@ -941,6 +941,19 @@
       "empty": "No delegates. Add agents this agent can hand tasks to.",
       "remove": "Remove {name}"
     },
+    "taskToolsConfig": {
+      "title": "Saved tasks",
+      "note": "Saved tasks this agent can run and wait for. Each one becomes a tool.",
+      "sheetDescription": "Choose the saved tasks this agent can run",
+      "add": "Task",
+      "available": "Saved tasks in this workspace",
+      "noTasks": "No saved tasks in this workspace yet.",
+      "empty": "No saved tasks. Add ones this agent can run itself.",
+      "remove": "Remove {name}",
+      "when": "When to run it",
+      "approval": "Ask a person before each run",
+      "approvalBadge": "Approval"
+    },
     "skillsConfig": {
       "title": "Skills",
       "note": "Skills extend the agent with specialized behaviors and knowledge.",
@@ -4917,6 +4930,9 @@
     "required": "Approval required",
     "requiredForTool": "Approval required for {tool}",
     "willRun": "Approving lets the agent run <b>{tool}</b> with these arguments.",
+    "willStartStep": "Approving starts the step <b>{step}</b>.",
+    "stepResult": "Result of {step}",
+    "stepTask": "What {agent} will be asked",
     "requestedAction": "the requested action",
     "argumentsLoading": "Loading the call to approve…",
     "argumentsFailed": "Could not load the call to approve",
@@ -4924,6 +4940,7 @@
     "noArguments": "The call has no arguments.",
     "commentLabel": "Comment (optional)",
     "commentPlaceholder": "Why you approve or reject — saved with the decision",
+    "stepCommentPlaceholder": "If you approve, the step gets this as an addition to its task",
     "approve": "Approve",
     "reject": "Reject",
     "decisionFailed": "Could not send the decision",

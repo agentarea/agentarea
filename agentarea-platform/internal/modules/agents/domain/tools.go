@@ -1,12 +1,14 @@
 package domain
 
-// Tool types of ToolConfig's discriminated union. A connection of either kind
+// Tool types of ToolConfig's discriminated union. A task is a saved task, named by its
+// settings' TaskDefinitionID. A connection of either kind
 // is one type named by the connection's id; the run reads the kind from the
 // connection (ADR-0071).
 const (
 	ToolCode       = "code"
 	ToolConnection = "connection"
 	ToolAgent      = "agent"
+	ToolTask       = "task"
 )
 
 // ToolPermission is one tool of a connection an agent may call.
@@ -33,10 +35,13 @@ type Settings struct {
 	Models                   *[]ToolModel
 	Allowed                  *[]ToolPermission
 	DescriptionOverride      *string
-	AgentID                  *string
-	A2AURL                   *string
-	AuthSecretName           *string
-	LoadMode                 *string
+	// AgentID is the agent a delegate hands work to; of a task, the agent the saved task
+	// runs, filled in when the tool is saved.
+	AgentID          *string
+	TaskDefinitionID *string
+	A2AURL           *string
+	AuthSecretName   *string
+	LoadMode         *string
 }
 
 // Tool is one ToolConfig. Settings is nil when the config carries none.
@@ -47,4 +52,4 @@ type Tool struct {
 }
 
 // ToolTypes lists the union's tags in declaration order.
-func ToolTypes() []string { return []string{ToolCode, ToolConnection, ToolAgent} }
+func ToolTypes() []string { return []string{ToolCode, ToolConnection, ToolAgent, ToolTask} }

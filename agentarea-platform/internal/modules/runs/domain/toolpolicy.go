@@ -31,6 +31,9 @@ const (
 	ToolWait             = "wait"
 )
 
+// StepCallName names a step's subtask in its events, and its approval.
+const StepCallName = "task_step"
+
 // FilesToolset is the code toolset of the task's files; read_file runs on its caller.
 const FilesToolset = "agentarea/files"
 
@@ -103,7 +106,9 @@ func NamesFor(cfg *api.RunConfig, tool string) ToolNames {
 		restricting := dedupeExcept(append(slices.Clone(b.RestrictingNames), configNames...), append(slices.Clone(b.PolicyNames), tool))
 		return ToolNames{Aliases: slices.Clone(b.PolicyNames), Restricting: restricting, NameAllows: false}
 	}
-	if d, ok := cfg.Delegates[tool]; ok {
+	if d, ok := cfg.Delegates[tool]; ok && d.Saved != nil {
+		return WorkNames(d.Saved.Work)
+	} else if ok {
 		var aliases []string
 		if d.AgentID != "" {
 			aliases = []string{"agent:" + d.AgentID}
@@ -114,6 +119,56 @@ func NamesFor(cfg *api.RunConfig, tool string) ToolNames {
 		return ToolNames{Aliases: slices.Clone(b.PolicyNames), Restricting: dedupeExcept(append(slices.Clone(b.RestrictingNames), configNames...), []string{tool}), NameAllows: true}
 	}
 	return ToolNames{Restricting: configNames, NameAllows: true}
+}
+
+// WorkNames are the names a policy rule may give a saved task or a step of a task: task:<id> of the
+// saved task, and agent:<id> of the agent that does it. A rule on the agent narrows its saved tasks
+// too, but allowing the agent does not allow each of them.
+func WorkNames(work api.TaskStep) ToolNames {
+	agent := "agent:" + work.AgentID
+	if work.DefinitionID == "" {
+		return ToolNames{Aliases: []string{agent}}
+	}
+	return ToolNames{Aliases: []string{"task:" + work.DefinitionID}, Restricting: []string{agent}}
+}
+
+// SavedTaskToolName is the tool a saved task is offered as. Names repeat, and one in another
+// alphabet leaves nothing of itself, so the task's id tells them apart.
+func SavedTaskToolName(name, definitionID string) string {
+	s := strings.Trim(regexp.MustCompile(`[^a-zA-Z0-9]+`).ReplaceAllString(name, "_"), "_")
+	if len(s) > 32 {
+		s = strings.Trim(s[:32], "_")
+	}
+	id := strings.ReplaceAll(definitionID, "-", "")
+	if s != "" {
+		s += "_"
+	}
+	return "run_task_" + strings.ToLower(s) + id[:min(8, len(id))]
+}
+
+// canonicalID is a UUID as rules write it, whichever of the forms the API also reads it came in:
+// upper case, without dashes, in braces, as a urn.
+func canonicalID(id string) string {
+	s := strings.ToLower(strings.TrimSpace(id))
+	s = strings.ReplaceAll(strings.Trim(strings.TrimPrefix(s, "urn:uuid:"), "{}"), "-", "")
+	if len(s) != 32 {
+		return id
+	}
+	return s[:8] + "-" + s[8:12] + "-" + s[12:16] + "-" + s[16:20] + "-" + s[20:]
+}
+
+// CallNames are NamesFor of one call: agentarea/task_definitions run is also the saved task it
+// names, so a rule on that task holds whichever way an agent runs it.
+func CallNames(cfg *api.RunConfig, tool string, args map[string]any) ToolNames {
+	n := NamesFor(cfg, tool)
+	b := cfg.Bindings[tool]
+	if b.Source != "code" || b.Code == nil || b.Code.Namespace != "agentarea/task_definitions" || b.Code.Method != "run" {
+		return n
+	}
+	if id, _ := args["definition_id"].(string); id != "" {
+		n.Restricting = append(slices.Clone(n.Restricting), "task:"+canonicalID(id))
+	}
+	return n
 }
 
 func configAliases(cfg *api.RunConfig, tool string) []string {
@@ -186,6 +241,18 @@ func DecideToolPolicy(p api.Policy, tool string, n ToolNames) (ToolAction, strin
 		}
 	}
 	return ToolAllow, "allowed by task policy"
+}
+
+// DecideStepPolicy is what the policy says of a step starting. The allowlist is left out: it lists the
+// tools the agent may call, and a step is started by the task, not called by its agent.
+func DecideStepPolicy(p api.Policy, step api.TaskStep) ToolAction {
+	if p.Tools != nil {
+		tools := *p.Tools
+		tools.Allowed = nil
+		p.Tools = &tools
+	}
+	action, _ := DecideToolPolicy(p, StepCallName, WorkNames(step))
+	return action
 }
 
 // ToolMatchesAny reports whether a tool name matches any policy pattern (fnmatch).

@@ -200,6 +200,12 @@ func reservedNames(tools []api.ToolDefinition) error {
 func (s *Service) addDelegates(ctx context.Context, p Principal, cfg *api.RunConfig) error {
 	cfg.Delegates = map[string]api.Delegate{}
 	for _, t := range cfg.Agent.Tools {
+		if t.Type == "task" {
+			if err := s.addSavedTask(ctx, p, cfg, t); err != nil {
+				return err
+			}
+			continue
+		}
 		if t.Type != "agent" {
 			continue
 		}
@@ -234,6 +240,73 @@ func (s *Service) addDelegates(ctx context.Context, p Principal, cfg *api.RunCon
 		cfg.Tools = append(cfg.Tools, tool)
 	}
 	return nil
+}
+
+// addSavedTask offers the model a saved task as a tool. One that is gone, or whose agent is, is
+// left out, as a delegate is.
+func (s *Service) addSavedTask(ctx context.Context, p Principal, cfg *api.RunConfig, t api.ToolConfig) error {
+	id := t.Settings.TaskDefinitionID
+	saved, err := s.d.Definitions.SavedTask(ctx, p, id)
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrRefused) {
+		s.d.Log.WarnContext(ctx, "saved task is not available", "task_definition_id", id, "error", err)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	def, d, err := s.agent(ctx, p, saved.Work.AgentID)
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrRefused) || (err == nil && def.Archived) {
+		s.d.Log.WarnContext(ctx, "the agent of a saved task is not available", "task_definition_id", id, "agent_id", saved.Work.AgentID, "error", err)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	saved.Work.AgentName = d.Name
+	name := domain.SavedTaskToolName(saved.Work.Name, saved.Work.DefinitionID)
+	if _, taken := cfg.Bindings[name]; taken {
+		return nonRetryable("ToolResolutionError", fmt.Sprintf("saved task %q and another tool of the agent are both offered to the model as %q; rename one", saved.Work.Name, name), nil)
+	}
+	desc := firstOf(t.Settings.DescriptionOverride, savedTaskSummary(saved.Work.Ask))
+	cfg.Delegates[name] = api.Delegate{AgentID: saved.Work.AgentID, AgentName: d.Name, Description: desc, Saved: &saved}
+	cfg.Tools = append(cfg.Tools, savedTaskTool(name, saved.Work.Name, desc))
+	return nil
+}
+
+// savedTaskSummaryRunes bounds how much of a saved task's text its tool shows.
+const savedTaskSummaryRunes = 400
+
+func savedTaskSummary(ask string) string {
+	r := []rune(ask)
+	if len(r) <= savedTaskSummaryRunes {
+		return ask
+	}
+	return string(r[:savedTaskSummaryRunes]) + "…"
+}
+
+// savedTaskTool is the function definition of a saved task: its text is fixed, the message says
+// what this run of it is about.
+func savedTaskTool(name, taskName, desc string) api.ToolDefinition {
+	return api.ToolDefinition{
+		Name:        name,
+		Description: fmt.Sprintf("Run the saved task '%s' and wait for its result. What it does: %s", taskName, desc),
+		Parameters: map[string]any{
+			"type": "object",
+			"properties": map[string]any{
+				"message": map[string]any{
+					"type": "string",
+					"description": "What this run is about: the subject, which files to use, what to change. " +
+						"The task's own instructions are added to it; do not repeat them.",
+				},
+				"task_id": map[string]any{
+					"type": "string",
+					"description": "To go on with a run of this task that already ended — a correction, an answer to its question — " +
+						"give the task_id its result returned, and say in message what to change. Omit task_id for a new run.",
+				},
+			},
+			"required": []any{"message"},
+		},
+	}
 }
 
 // addRemoteDelegate is the A2A binding of a delegate (A2AAgentTool): its tool runs on the

@@ -285,6 +285,59 @@ func (b BundleAgents) UpdateAgent(ctx context.Context, c authn.Caller, id string
 	return bundleRefusal(err)
 }
 
+// agentToolsWithTasks are the agent's tools once a deploy gives it in's tasks; a task it has already
+// keeps the settings set on it.
+func agentToolsWithTasks(current []domain.Tool, in catalogapi.BundleAgentTasks) []domain.Tool {
+	names := map[string]string{}
+	for _, t := range in.Tasks {
+		names[t.ID] = t.Name
+	}
+	tools, present := []domain.Tool{}, map[string]bool{}
+	for _, t := range current {
+		if t.Type == domain.ToolTask {
+			id := taskToolID(t)
+			name, wanted := names[id]
+			if !wanted && slices.Contains(in.ManagedIDs, id) {
+				continue
+			}
+			if wanted {
+				t.Name, present[id] = name, true
+			}
+		}
+		tools = append(tools, t)
+	}
+	for _, t := range in.Tasks {
+		if !present[t.ID] {
+			id := t.ID
+			tools = append(tools, domain.Tool{Type: domain.ToolTask, Name: t.Name, Settings: &domain.Settings{TaskDefinitionID: &id}})
+		}
+	}
+	return tools
+}
+
+// SetAgentTasks gives the agent the tasks of a deploy as tools.
+func (b BundleAgents) SetAgentTasks(ctx context.Context, c authn.Caller, id string, in catalogapi.BundleAgentTasks) error {
+	s := b.svc()
+	u, err := uuid.Parse(id)
+	if err != nil {
+		return domain.ErrAgentNotFound
+	}
+	a, ok, err := s.load(ctx, c.Workspace, u, true)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return catalogapi.ErrBundleEntityGone
+	}
+	views, err := s.views(ctx, c.Workspace, []domain.Agent{a})
+	if err != nil {
+		return err
+	}
+	tools := agentToolsWithTasks(views[0].Tools, in)
+	_, err = s.Update(ctx, c, id, Patch{Tools: &tools})
+	return bundleRefusal(err)
+}
+
 func (b BundleAgents) DeleteAgent(ctx context.Context, c authn.Caller, id string) error {
 	s := b.svc()
 	u, err := uuid.Parse(id)

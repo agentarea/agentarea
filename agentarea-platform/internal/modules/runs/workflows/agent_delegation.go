@@ -52,6 +52,10 @@ type delegation struct {
 	req       ToolCallRequest
 	// step is the step of the run's saved task the child does; nil for a call of the model's.
 	step *api.TaskStep
+	// saved is the saved task the called tool runs; nil for any other delegation.
+	saved *api.SavedTask
+	// approval is the decision a step waits for before it starts; nil once it is made, or none is needed.
+	approval *Escalation
 	// keepsFiles: nothing the child writes comes into the run's workspace.
 	keepsFiles bool
 
@@ -68,6 +72,14 @@ type delegation struct {
 	// content is the call's tool message once it settled.
 	content string
 	settled bool
+}
+
+// work is what the child is set to do of its own: a step of the run's task, or a saved task.
+func (d *delegation) work() *api.TaskStep {
+	if d.saved != nil {
+		return &d.saved.Work
+	}
+	return d.step
 }
 
 func (r *agentRun) delegates(c ToolCall) bool {
@@ -142,12 +154,18 @@ func (r *agentRun) startDelegation(ctx workflow.Context, c ToolCall, share money
 	d := &delegation{call: c, message: message}
 	data := map[string]any{"tool_name": c.Name, "tool_call_id": c.ID, "iteration": r.iteration, "message": truncateRunes(message, 200)}
 	if target, ok := r.cfg.Delegates[c.Name]; ok {
-		d.local, d.budget = &target, share
+		d.local, d.budget, d.saved = &target, share, target.Saved
 		data["target_agent_id"], data["target_agent_name"] = target.AgentID, target.AgentName
 		data["reserved_budget"] = share.String()
 		if id, _ := args["task_id"].(string); id != "" {
 			d.continues = id
 			data["child_task_id"], data["continued"] = id, true
+		}
+		if d.saved != nil {
+			data["task_definition_id"], data["task_name"] = d.saved.Work.DefinitionID, d.saved.Work.Name
+			if d.continues == "" {
+				d.message = domain.SavedTaskMessage(d.saved.Work.Ask, message)
+			}
 		}
 	} else {
 		b := r.cfg.Bindings[c.Name]
@@ -356,6 +374,9 @@ func (r *agentRun) runChild(ctx workflow.Context, d *delegation, childID string)
 			Principal: r.principal, ParentTaskID: r.taskID, ChildTaskID: continues, TargetAgentID: target.AgentID,
 			TargetAgentName: target.AgentName, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
 		}
+		if d.saved != nil {
+			req.DefinitionID = d.saved.Work.DefinitionID
+		}
 		var out ContinueDelegationTaskResult
 		if err := workflow.ExecuteActivity(activityCtx(rowCtx, api.ActivityContinueDelegationTask, "", 0), api.ActivityContinueDelegationTask, req).Get(rowCtx, &out); err != nil {
 			return AgentRunResult{}, err
@@ -377,7 +398,10 @@ func (r *agentRun) runChild(ctx workflow.Context, d *delegation, childID string)
 		req := CreateDelegationTaskRequest{
 			Principal: r.principal, ParentTaskID: r.taskID, TargetAgentID: target.AgentID, TargetAgentName: target.AgentName,
 			Message: message, ParentPolicy: r.cfg.Policy, RunBudget: &budget, ExecutionID: childID,
-			WorkspaceTaskID: r.filesTask(), OwnFiles: own, Acceptance: d.call.Name == acceptanceCallName, Step: d.step,
+			WorkspaceTaskID: r.filesTask(), OwnFiles: own, Acceptance: d.call.Name == acceptanceCallName, Step: d.work(),
+		}
+		if d.saved != nil {
+			req.SavedTask, req.Steps = true, d.saved.Steps
 		}
 		if err := workflow.ExecuteActivity(activityCtx(rowCtx, api.ActivityCreateDelegationTask, "", 0), api.ActivityCreateDelegationTask, req).Get(rowCtx, &created); err != nil {
 			return AgentRunResult{}, err
@@ -402,15 +426,23 @@ func (r *agentRun) runChild(ctx workflow.Context, d *delegation, childID string)
 			"parent_agent_id": r.principal.AgentID, "parent_task_id": r.taskID,
 		},
 	}
-	if d.step != nil {
-		child.TaskParameters, child.Selections = d.step.Parameters, selectionsOf(d.step.Parameters, r.metadata)
-		for _, k := range api.StepInheritedMetadata() {
-			if v, ok := r.metadata[k]; ok {
-				child.WorkflowMetadata[k] = v
+	if work := d.work(); work != nil {
+		if d.step != nil {
+			for _, k := range api.StepInheritedMetadata() {
+				if v, ok := r.metadata[k]; ok {
+					child.WorkflowMetadata[k] = v
+				}
 			}
+		} else if len(d.saved.Steps) > 0 {
+			steps, err := api.StepsMetadata(d.saved.Steps)
+			if err != nil {
+				return AgentRunResult{}, err
+			}
+			child.WorkflowMetadata[api.StepsMetadataKey] = steps
 		}
-		if d.step.Acceptance != nil {
-			child.WorkflowMetadata[acceptanceKey] = d.step.Acceptance.Metadata()
+		child.TaskParameters, child.Selections = work.Parameters, selectionsOf(work.Parameters, child.WorkflowMetadata)
+		if work.Acceptance != nil {
+			child.WorkflowMetadata[acceptanceKey] = work.Acceptance.Metadata()
 		}
 	}
 	// A child on a runner delivers its outputs/ into the parent's files itself.

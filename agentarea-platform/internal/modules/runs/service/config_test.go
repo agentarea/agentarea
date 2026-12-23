@@ -42,6 +42,9 @@ func (configDefinitions) Skills(context.Context, Principal, api.AgentSpec, []str
 	return nil, nil, nil
 }
 
+func (configDefinitions) SavedTask(context.Context, Principal, string) (api.SavedTask, error) {
+	return api.SavedTask{}, ErrNotFound
+}
 func (configDefinitions) ProjectInstructions(context.Context, Principal, string) ([]string, error) {
 	return nil, nil
 }

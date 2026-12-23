@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -42,6 +43,16 @@ func (e *TaskDefInvalidError) Error() string { return e.Msg }
 type TaskDefInUseError struct {
 	Triggers int64
 	What     string
+}
+
+// TaskDefToolOfError refuses a change to a saved task that agents have as a tool (a 409).
+type TaskDefToolOfError struct {
+	Agents []string
+	What   string
+}
+
+func (e *TaskDefToolOfError) Error() string {
+	return fmt.Sprintf("this saved task is a tool of %s; take it away from there before you %s", strings.Join(e.Agents, ", "), e.What)
 }
 
 func (e *TaskDefInUseError) Error() string {
@@ -137,7 +148,8 @@ func (x *TaskDefs) acceptanceJSON(ctx context.Context, c authn.Caller, sess db.S
 	return json.Marshal(api.TaskAcceptance{AgentID: agent.String(), Repairs: a.Repairs})
 }
 
-// requireUnused is _require_unused.
+// requireUnused is _require_unused: no trigger runs the task and no agent has it as a tool, whose
+// grant is on the agent the task runs.
 func (x *TaskDefs) requireUnused(ctx context.Context, ws scope.Workspace, id uuid.UUID, what string) error {
 	if x.p.Triggers == nil {
 		return &UnwiredError{Feature: "counting the triggers that run a saved task"}
@@ -148,6 +160,16 @@ func (x *TaskDefs) requireUnused(ctx context.Context, ws scope.Workspace, id uui
 	}
 	if n > 0 {
 		return &TaskDefInUseError{Triggers: n, What: what}
+	}
+	var users []string
+	if err := x.s.read(ctx, ws, func(sess db.Session) error {
+		users, err = taskDefStore().ToolOf(ctx, sess, id)
+		return err
+	}); err != nil {
+		return err
+	}
+	if len(users) > 0 {
+		return &TaskDefToolOfError{Agents: users, What: what}
 	}
 	return nil
 }
@@ -298,7 +320,7 @@ func (x *TaskDefs) record(ctx context.Context, c authn.Caller, action string, id
 	}
 }
 
-// Delete is delete: refused while triggers run the definition or others have it as a step; false when there was none.
+// Delete is delete: refused while triggers run the definition, agents have it as a tool or others have it as a step; false when there was none.
 func (x *TaskDefs) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bool, error) {
 	if err := x.requireUnused(ctx, c.Workspace, id, "delete it"); err != nil {
 		return false, err

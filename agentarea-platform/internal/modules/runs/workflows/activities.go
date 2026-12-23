@@ -303,6 +303,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 		ParentTaskID: req.ParentTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
 		Message: req.Message, ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
 		WorkspaceTaskID: req.WorkspaceTaskID, OwnFiles: req.OwnFiles, Acceptance: req.Acceptance, Step: req.Step,
+		SavedTask: req.SavedTask, Steps: req.Steps,
 	})
 	return CreateDelegationTaskResult(out), err
 }
@@ -311,7 +312,7 @@ func (a *Activities) CreateDelegationTask(ctx context.Context, req CreateDelegat
 func (a *Activities) ContinueDelegationTask(ctx context.Context, req ContinueDelegationTaskRequest) (ContinueDelegationTaskResult, error) {
 	out, err := a.svc.ContinueDelegationTask(ctx, principal(req.Principal), service.ContinueInput{
 		ParentTaskID: req.ParentTaskID, ChildTaskID: req.ChildTaskID, TargetAgentID: req.TargetAgentID, TargetAgentName: req.TargetAgentName,
-		ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID,
+		ParentPolicy: req.ParentPolicy, RunBudget: req.RunBudget, ExecutionID: req.ExecutionID, DefinitionID: req.DefinitionID,
 	})
 	if err != nil {
 		return ContinueDelegationTaskResult{}, err

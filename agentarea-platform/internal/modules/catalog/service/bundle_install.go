@@ -39,6 +39,8 @@ type bundleInstaller struct {
 	result         InstallResult
 	created        []created
 	updatedInPlace bool
+	// taskAgents are the ids of the agents this install gave tasks.
+	taskAgents []string
 
 	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs, projectIDs map[string]string
 }
@@ -69,8 +71,8 @@ func (in *bundleInstaller) install(ctx context.Context, b *Bundle, supplied wire
 		}
 	}
 	in.result = InstallResult{BundleName: b.Name, SetupValues: rememberedSetup(b, supplied, prior)}
-	in.created, in.updatedInPlace = nil, false
-	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installProjects, in.installStreams, in.installChannels,
+	in.created, in.updatedInPlace, in.taskAgents = nil, false, nil
+	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installProjects, in.installStreams, in.installChannels,
 		in.installAutomations, in.installPolicies, in.recordOrphans}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
@@ -136,6 +138,9 @@ func (in *bundleInstaller) track(what string, del func(context.Context) error) {
 // undoCreated deletes what this install created, newest first, past failures;
 // unfinishedOnly removes just the parts of the entity the failure interrupted.
 func (in *bundleInstaller) undoCreated(ctx context.Context, unfinishedOnly bool) {
+	if !unfinishedOnly {
+		in.undoAgentTasks(ctx)
+	}
 	recorded := len(in.result.Entities)
 	for len(in.created) > 0 {
 		c := in.created[len(in.created)-1]
@@ -1373,16 +1378,22 @@ func (in *bundleInstaller) installPolicies(ctx context.Context) error {
 			return err
 		}
 		rule := policyAsRule(withApprovers(p, approvers), subjectID)
+		if key, ok := policyTask(p); ok {
+			if in.taskIDs[key] == "" {
+				if err := in.addSkipped(KindPolicy, p.Key, p.Key, fmt.Sprintf("task '%s' was not created", key)); err != nil {
+					return err
+				}
+				continue
+			}
+			rule.Target = taskTargetPrefix + in.taskIDs[key]
+		}
 		if problem := r.RuleProblem(rule); problem != "" {
 			if err := in.addSkipped(KindPolicy, p.Key, p.Key, "would never enforce: "+problem); err != nil {
 				return err
 			}
 			continue
 		}
-		detail, deps := policyDetail(p, approvers.names), []entityRef{{KindAgent, p.Subject}}
-		if workspaceWide {
-			deps = nil
-		}
+		detail, deps := policyDetail(p, approvers.names), policyDeps(p)
 		fp, err := in.fingerprint(p)
 		if err != nil {
 			return err

@@ -95,6 +95,8 @@ type RunDefinitions interface {
 	Skills(ctx context.Context, p Principal, agent api.AgentSpec, skillIDs []string) ([]api.Skill, []api.WithheldSkill, error)
 	// ProjectInstructions are the run project's and its ancestors', root first.
 	ProjectInstructions(ctx context.Context, p Principal, projectID string) ([]string, error)
+	// SavedTask is a saved task of the workspace as it stands now, with its name, agent and steps.
+	SavedTask(ctx context.Context, p Principal, id string) (api.SavedTask, error)
 	Inputs(ctx context.Context, p Principal, req InputsRequest) ([]api.InputFile, error)
 }
 

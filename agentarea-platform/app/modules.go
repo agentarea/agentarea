@@ -374,7 +374,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		Servers:     mcpCaller{t: m.connections.MCPTools()},
 		Graph:       d.Graph,
 		Settings:    d.RunSettings, Telemetry: d.Telemetry, ToolMetrics: d.ToolMetrics, Log: d.Log,
-		Definitions: newRunDefinitions(runTools{t: m.connections.RunTools()}, runSkillsPort{s: m.agents.RunSkills()},
+		Definitions: newRunDefinitions(savedTasks{s: m.agents.Standing()}, runTools{t: m.connections.RunTools()}, runSkillsPort{s: m.agents.RunSkills()},
 			runInstructionsPort{p: m.projects.RunInstructions()}, runInputsPort{i: m.sandbox.RunInputs()}),
 		Skills: skillPackages{s: m.agents.RunSkills()},
 		Vendor: m.connections.SettledCosts(), Counter: d.Counter,

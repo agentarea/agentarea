@@ -12,12 +12,13 @@ import (
 )
 
 // localDelegates are the agents agentID's tools hand work to, as a run reads
-// them: an agent entry with an agent_id and no a2a_url. The agent itself is
+// them: an agent entry with an agent_id and no a2a_url, and the agent of a
+// saved task's entry. The agent itself is
 // left out: it invokes itself already (authz.AgentEnrollment).
 func localDelegates(agentID string, tools []domain.Tool) map[string]bool {
 	out := map[string]bool{}
 	for _, t := range tools {
-		if t.Type != domain.ToolAgent || t.Settings == nil || t.Settings.AgentID == nil || *t.Settings.AgentID == "" {
+		if (t.Type != domain.ToolAgent && t.Type != domain.ToolTask) || t.Settings == nil || t.Settings.AgentID == nil || *t.Settings.AgentID == "" {
 			continue
 		}
 		if t.Settings.A2AURL != nil && *t.Settings.A2AURL != "" {
@@ -44,7 +45,7 @@ func (s *Service) requireDelegates(ctx context.Context, c authn.Caller, agentID 
 			return err
 		}
 		if !ok {
-			return &PermissionError{Msg: "You may not run agent " + id + ", so you cannot make it a delegate."}
+			return &PermissionError{Msg: "You may not run agent " + id + ", so you cannot make it a delegate or give another agent its saved task."}
 		}
 	}
 	return nil

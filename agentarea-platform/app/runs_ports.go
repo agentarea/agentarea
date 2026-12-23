@@ -9,6 +9,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	kscope "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	agentsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -221,8 +222,9 @@ type (
 	}
 )
 
-// runDefinitions is runs' RunDefinitions over its four owners.
+// runDefinitions is runs' RunDefinitions over its owners.
 type runDefinitions struct {
+	savedTasks
 	runTools
 	runSkills
 	runInstructions
@@ -231,11 +233,38 @@ type runDefinitions struct {
 
 // newRunDefinitions is nil until every owner answers its part, so the worker
 // names the port missing instead of failing a run.
-func newRunDefinitions(tools runTools, skills runSkills, instructions runInstructions, inputs runInputs) runsservice.RunDefinitions {
-	if tools.t == nil || skills == nil || instructions == nil || inputs == nil {
+func newRunDefinitions(saved savedTasks, tools runTools, skills runSkills, instructions runInstructions, inputs runInputs) runsservice.RunDefinitions {
+	if saved.s == nil || tools.t == nil || skills == nil || instructions == nil || inputs == nil {
 		return nil
 	}
-	return runDefinitions{tools, skills, instructions, inputs}
+	return runDefinitions{saved, tools, skills, instructions, inputs}
+}
+
+// savedTasks is RunDefinitions.SavedTask over agents.
+type savedTasks struct{ s agentsapi.Standing }
+
+func (t savedTasks) SavedTask(ctx context.Context, p runsservice.Principal, id string) (runsapi.SavedTask, error) {
+	ws, err := runsWorkspace(p)
+	if err != nil {
+		return runsapi.SavedTask{}, err
+	}
+	d, ok, err := t.s.TaskDefinition(ctx, ws, id)
+	if invalid, isInvalid := errors.AsType[*agentsservice.TaskDefInvalidError](err); isInvalid {
+		return runsapi.SavedTask{}, errors.Join(runsservice.ErrRefused, invalid)
+	}
+	if err != nil {
+		return runsapi.SavedTask{}, err
+	}
+	if !ok {
+		return runsapi.SavedTask{}, fmt.Errorf("saved task %s: %w", id, runsservice.ErrNotFound)
+	}
+	work, err := runSteps([]agentsapi.ResolvedTaskStep{{Name: d.Name, Description: d.Description, AgentID: d.AgentID,
+		Parameters: d.Parameters, Acceptance: d.Acceptance, TaskStep: agentsapi.TaskStep{TaskDefinitionID: d.ID}}})
+	if err != nil {
+		return runsapi.SavedTask{}, err
+	}
+	steps, err := runSteps(d.Resolved)
+	return runsapi.SavedTask{Work: work[0], Steps: steps}, err
 }
 
 func runsWorkspace(p runsservice.Principal) (kscope.Workspace, error) {

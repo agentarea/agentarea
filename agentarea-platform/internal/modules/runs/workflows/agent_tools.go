@@ -202,7 +202,7 @@ func (r *agentRun) gate(ctx workflow.Context, c ToolCall) (bool, bool, error) {
 	}
 	action := domain.ToolAllow
 	if c.Name != domain.ToolReadFile {
-		action, _ = domain.DecideToolPolicy(r.cfg.Policy, c.Name, domain.NamesFor(&r.cfg, c.Name))
+		action, _ = domain.DecideToolPolicy(r.cfg.Policy, c.Name, domain.CallNames(&r.cfg, c.Name, args))
 	}
 	switch action {
 	case domain.ToolDeny:
@@ -272,7 +272,7 @@ func (r *agentRun) requireApproval(ctx workflow.Context, c ToolCall, args map[st
 		return false, nil
 	}
 	id := r.ids.uuid()
-	names := domain.NamesFor(&r.cfg, c.Name)
+	names := domain.CallNames(&r.cfg, c.Name, args)
 	esc := &Escalation{
 		EscalationID: id, ToolCallID: c.ID, ToolName: c.Name, ToolArgs: args,
 		Approvers: domain.ApproversForTool(r.cfg.Policy, c.Name, slices.Concat(names.Aliases, names.Restricting)),

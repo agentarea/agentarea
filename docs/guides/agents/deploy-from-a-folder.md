@@ -131,11 +131,12 @@ change the object; changing its `name` does — see
     | `skills` | Keys of skills of this bundle the agent uses |
     | `connections` | Keys of connections of this bundle the agent calls: MCP servers and API connections alike |
     | `delegates` | Keys of agents of this bundle this agent may hand work to. A delegate's result gives its `task_id`; passing it back continues that task instead of starting a new one. A delegate works in a sandbox of its own, started with a copy of this agent's files and attachments; every file it creates or changes comes back at the same path when it finishes (package caches such as `node_modules` stay with it). If another delegate wrote that path in the meantime, the file comes back as `name (2).ext` and the result says so |
+    | `tasks` | Keys of tasks of this bundle this agent may run; each becomes a tool of its own ([Let an agent run it](/guides/triggers/save-a-task#let-an-agent-run-it)) |
     | `limits` | `monthly_<cur>` and `run_<cur>`: the agent's monthly spend cap and the budget of one run. `tasks`: how many times other agents may delegate to it, counted per value of a task metadata key (below) |
     | `builtin_tools` | `ask_human_form: false` switches off the built-in form tool |
 
-    Skills, connections and delegates are listed on each agent and never
-    inherited: `defaults` refuses `skills`, `connections`, `delegates` and `toolsets`,
+    Skills, connections, delegates and tasks are listed on each agent and never
+    inherited: `defaults` refuses `skills`, `connections`, `delegates`, `tasks` and `toolsets`,
     so every grant of access is a line in that agent's file. A delegate that
     is not an agent of the bundle, or agents that delegate in a cycle, fail
     the plan.
@@ -302,6 +303,9 @@ change the object; changing its `name` does — see
     effect: approval
     approvers: [alice@acme.com, user:3f2b7c1e-8a4d-4e5f-9b6a-1c2d3e4f5a6b]
     ```
+
+    `tool:task:<key>` names a task of the bundle: the rule holds the agent's tool
+    for it, and the step that runs it when the agent's task is made of steps.
 
     Each approver is an email or `user:<id>` of a member of the workspace the
     bundle deploys into; one who is not a member blocks the plan. Without

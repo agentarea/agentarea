@@ -189,7 +189,9 @@ type BundleAgent struct {
 	Connections, Skills []string
 	Toolsets            []BundleToolset
 	// Delegates are the keys of the bundle's agents this one may hand work to.
-	Delegates          []string
+	Delegates []string
+	// Tasks are the keys of the bundle's tasks this one may run, each a tool of its own.
+	Tasks              []string
 	ReasoningEffort    *string
 	ReasoningMaxTokens *int64
 	Client             *string
@@ -925,7 +927,7 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 	f := fields{o, loc}
 	before := c.count()
 	out := BundleAgent{Key: c.entityKey(f, "agent"), Name: c.requiredStr(f, "name", 1, BundleMaxNameLength),
-		Connections: []string{}, Skills: []string{}, Toolsets: []BundleToolset{}, Delegates: []string{}}
+		Connections: []string{}, Skills: []string{}, Toolsets: []BundleToolset{}, Delegates: []string{}, Tasks: []string{}}
 	if out.Key == "workspace" {
 		c.valueError("agent key 'workspace' is reserved: a policy subject 'workspace' would mean the whole workspace; name the agent something else",
 			f.at("key"))
@@ -942,7 +944,7 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 	for _, l := range []struct {
 		key string
 		dst *[]string
-	}{{"connections", &out.Connections}, {"skills", &out.Skills}, {"delegates", &out.Delegates}} {
+	}{{"connections", &out.Connections}, {"skills", &out.Skills}, {"delegates", &out.Delegates}, {"tasks", &out.Tasks}} {
 		if v, ok := f.get(l.key); ok {
 			if got, ok := c.strList(v, f.at(l.key)); ok {
 				*l.dst = got
@@ -969,7 +971,7 @@ func bundleAgentFrom(c *checker, v any, loc []any) (BundleAgent, bool) {
 		}
 	}
 	out.RenamedFrom = c.renamedFrom(f)
-	known := []string{"key", "name", "description", "instruction", "model", "connections", "skills", "toolsets", "delegates",
+	known := []string{"key", "name", "description", "instruction", "model", "connections", "skills", "toolsets", "delegates", "tasks",
 		"reasoning_effort", "reasoning_max_tokens", "client", "renamed_from"}
 	c.extra(o, known, loc)
 	if c.count() > before {
@@ -1719,6 +1721,9 @@ func (a BundleAgent) dump() wirejson.Object {
 		{Key: "client", Value: optStrValue(a.Client)}}
 	if len(a.Delegates) > 0 {
 		out = append(out, wirejson.Member{Key: "delegates", Value: strList(a.Delegates)})
+	}
+	if len(a.Tasks) > 0 {
+		out = append(out, wirejson.Member{Key: "tasks", Value: strList(a.Tasks)})
 	}
 	return withRenamedFrom(out, a.RenamedFrom)
 }

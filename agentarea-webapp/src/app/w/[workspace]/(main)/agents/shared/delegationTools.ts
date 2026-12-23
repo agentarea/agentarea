@@ -2,6 +2,7 @@ import type {
   AgentToolConfig,
   AgentToolSettings,
   AgentUpdate,
+  TaskToolConfig,
 } from "@/api/client/types.gen";
 
 type AgentTools = NonNullable<AgentUpdate["tools"]>;
@@ -17,6 +18,18 @@ export function withDelegates(
   delegates: AgentToolConfig[]
 ): AgentTools {
   return [...tools.filter((t) => t.type !== "agent"), ...delegates];
+}
+
+/** The saved tasks the agent runs as tools of its own. */
+export function taskToolsOf(tools: AgentTools): TaskToolConfig[] {
+  return tools.filter((t): t is TaskToolConfig => t.type === "task");
+}
+
+export function withTaskTools(
+  tools: AgentTools,
+  tasks: TaskToolConfig[]
+): AgentTools {
+  return [...tools.filter((t) => t.type !== "task"), ...tasks];
 }
 
 // Mirrors the runtime's tool naming, so two delegates cannot become one tool.

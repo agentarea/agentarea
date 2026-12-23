@@ -23,6 +23,7 @@ func taskRefusal(err error) error {
 	var invalid *TaskDefInvalidError
 	var inUse *TaskDefInUseError
 	var step *TaskDefStepOfError
+	var tool *TaskDefToolOfError
 	switch {
 	case errors.As(err, &invalid):
 		return &catalogapi.BundleRefusal{Msg: invalid.Msg}
@@ -30,6 +31,8 @@ func taskRefusal(err error) error {
 		return &catalogapi.BundleRefusal{Msg: inUse.Error()}
 	case errors.As(err, &step):
 		return &catalogapi.BundleRefusal{Msg: step.Error()}
+	case errors.As(err, &tool):
+		return &catalogapi.BundleRefusal{Msg: tool.Error()}
 	}
 	return err
 }

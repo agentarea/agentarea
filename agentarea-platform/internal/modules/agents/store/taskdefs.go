@@ -135,6 +135,11 @@ func (TaskDefs) UsingStep(ctx context.Context, s db.Session, id uuid.UUID) ([]Ta
 	return New(s.Q()).TaskDefsUsingStep(ctx, TaskDefsUsingStepParams{WorkspaceID: s.Workspace().ID(), StepID: id.String()})
 }
 
+// ToolOf are the names of the workspace's agents that have the definition as a tool, archived ones left out.
+func (TaskDefs) ToolOf(ctx context.Context, s db.Session, id uuid.UUID) ([]string, error) {
+	return New(s.Q()).AgentsWithTaskTool(ctx, AgentsWithTaskToolParams{WorkspaceID: s.Workspace().ID(), DefinitionID: id.String()})
+}
+
 // Delete removes the definition.
 func (TaskDefs) Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, error) {
 	n, err := New(s.Q()).DeleteTaskDef(ctx, DeleteTaskDefParams{WorkspaceID: s.Workspace().ID(), ID: id})

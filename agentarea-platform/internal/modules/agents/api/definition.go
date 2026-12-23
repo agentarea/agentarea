@@ -36,11 +36,12 @@ type ToolSettings struct {
 	LoadMode            string
 	DescriptionOverride string
 	AgentID             string
+	TaskDefinitionID    string
 	A2AURL              string
 	AuthSecretName      string
 }
 
-// Tool is one entry of the agent's tools as saved (Type: code, connection, agent).
+// Tool is one entry of the agent's tools as saved (Type: code, connection, agent, task).
 type Tool struct {
 	Type     string
 	Name     string
