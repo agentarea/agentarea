@@ -795,7 +795,7 @@
    },
    {
     "name": "runs_send_command",
-    "description": "Steer a running execution: queue_message, remove_message, change_model, update_budget.",
+    "description": "Steer a running execution: queue_message, remove_message, change_model.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -809,12 +809,11 @@
        "type": "string"
       },
       "command": {
-       "description": "What to do: queue_message takes `message`, remove_message `message_id`, change_model `model_instance_id`, update_budget `budget_usd`.",
+       "description": "What to do: queue_message takes `message`, remove_message `message_id`, change_model `model_instance_id`.",
        "enum": [
         "queue_message",
         "remove_message",
-        "change_model",
-        "update_budget"
+        "change_model"
        ],
        "title": "Command",
        "type": "string"
@@ -857,19 +856,6 @@
        "default": null,
        "description": "For change_model: model instance id, from `models_list_instances`.",
        "title": "Model Instance Id"
-      },
-      "budget_usd": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "For update_budget: the run's new budget in USD, e.g. \"5.00\".",
-       "title": "Budget Usd"
       }
      },
      "required": [
@@ -6653,7 +6639,7 @@
    },
    {
     "name": "runs_send_command",
-    "description": "Steer a running execution: queue_message, remove_message, change_model, update_budget.",
+    "description": "Steer a running execution: queue_message, remove_message, change_model.",
     "inputSchema": {
      "properties": {
       "run_id": {
@@ -6662,12 +6648,11 @@
        "type": "string"
       },
       "command": {
-       "description": "What to do: queue_message takes `message`, remove_message `message_id`, change_model `model_instance_id`, update_budget `budget_usd`.",
+       "description": "What to do: queue_message takes `message`, remove_message `message_id`, change_model `model_instance_id`.",
        "enum": [
         "queue_message",
         "remove_message",
-        "change_model",
-        "update_budget"
+        "change_model"
        ],
        "title": "Command",
        "type": "string"
@@ -6710,19 +6695,6 @@
        "default": null,
        "description": "For change_model: model instance id, from `models_list_instances`.",
        "title": "Model Instance Id"
-      },
-      "budget_usd": {
-       "anyOf": [
-        {
-         "type": "string"
-        },
-        {
-         "type": "null"
-        }
-       ],
-       "default": null,
-       "description": "For update_budget: the run's new budget in USD, e.g. \"5.00\".",
-       "title": "Budget Usd"
       }
      },
      "required": [

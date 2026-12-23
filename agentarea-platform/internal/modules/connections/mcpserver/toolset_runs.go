@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -130,14 +131,17 @@ func runsTools(r runsapi.PlatformRuns) map[string]toolDef {
 				Message         *string `json:"message"`
 				MessageID       *string `json:"message_id"`
 				ModelInstanceID *string `json:"model_instance_id"`
-				BudgetUSD       *string `json:"budget_usd"`
 			}](args)
 			if err != nil {
 				return nil, err
 			}
+			// Money is not steering: a client asks before runs_continue_run, not before this.
+			if in.Command == runsapi.CommandUpdateBudget {
+				return nil, errors.New("runs_send_command does not change a run's budget: a run that used it up waits, and runs_continue_run grants it more")
+			}
 			ok, err := r.SendCommand(ctx, c, in.RunID, runsapi.RunCommand{
 				Command: in.Command, Message: in.Message, MessageID: in.MessageID,
-				ModelInstanceID: in.ModelInstanceID, BudgetUSD: in.BudgetUSD,
+				ModelInstanceID: in.ModelInstanceID,
 			})
 			if err != nil {
 				return nil, err

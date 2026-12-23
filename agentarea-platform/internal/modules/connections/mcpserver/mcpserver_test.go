@@ -7,6 +7,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -288,14 +289,54 @@ func TestToolsetSelection(t *testing.T) {
 		t.Fatalf("selected: %v", got)
 	}
 	for q, want := range map[string]string{
-		"toolsets=nope": "Unknown toolset 'nope'. Available: agents, runs",
-		"toolsets=":     "'toolsets' names no toolset. Available: agents, runs",
+		"toolsets=nope": "Unknown toolset 'nope'. Available: agents, runs, default, all",
+		"toolsets=":     "'toolsets' names no toolset. Available: agents, runs, default, all",
 	} {
 		r := call(t, h, "/mcp?"+q, "user", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, nil)
 		e, _ := r.body["error"].(map[string]any)
 		if r.status != 400 || e["message"] != want || errCode(r) != CodeInvalidParams {
 			t.Fatalf("%s: %d %v", q, r.status, r.body)
 		}
+	}
+}
+
+// The host that serves only MCP lists the usual toolsets, says which it leaves out, and
+// gives them to an address that names them; the API's host lists every one.
+func TestTheMCPHostListsTheUsualToolsets(t *testing.T) {
+	r := chi.NewRouter()
+	p := NewPlatform(true, Identity("https://api.example", PlatformName, PlatformInstructions), Auth{Gate: gate(), APIURL: "https://api.example", MCPURL: "https://mcp.example"}, nil)
+	seen := new(string)
+	for _, n := range []string{"runs", "secrets", "triggers"} {
+		p.Register(echoToolset{name: n, ns: "agentarea/" + n, seen: seen})
+	}
+	r.Handle(mcpserve.MountSpan, p.Handler(mcpserve.MountSpan))
+	for address, want := range map[string]struct{ tools, leftOut string }{
+		"https://mcp.example/mcp":                           {"runs", "secrets, triggers"},
+		"https://mcp.example/mcp?toolsets=default,triggers": {"runs triggers", "secrets"},
+		"https://mcp.example/mcp?toolsets=secrets":          {"secrets", "runs, triggers"},
+		"https://mcp.example/mcp?toolsets=all":              {"runs secrets triggers", ""},
+		"https://api.example/mcp":                           {"runs secrets triggers", ""},
+		"https://api.example/mcp?toolsets=default":          {"runs", "secrets, triggers"},
+	} {
+		var sets []string
+		for _, n := range toolNames(call(t, r, address, "user", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, nil)) {
+			if set, _, _ := strings.Cut(n, "_"); !slices.Contains(sets, set) {
+				sets = append(sets, set)
+			}
+		}
+		if got := strings.Join(sets, " "); got != want.tools {
+			t.Errorf("%s lists %q, want %q", address, got, want.tools)
+		}
+		hello := call(t, r, address, "user", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`, nil)
+		res, _ := hello.body["result"].(map[string]any)
+		said, _ := res["instructions"].(string)
+		if says := strings.Contains(said, "Not listed at this address"); says != (want.leftOut != "") || (says && !strings.Contains(said, "also has these toolsets: "+want.leftOut+".")) {
+			t.Errorf("%s says %q", address, said[max(0, len(said)-300):])
+		}
+	}
+	left := call(t, r, "https://mcp.example/mcp", "user", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"secrets_drop","arguments":{"workspace":"acme"}}}`, nil)
+	if raw, _ := json.Marshal(left.body); *seen != "" || !strings.Contains(string(raw), "?toolsets=default,secrets") {
+		t.Errorf("a tool left out: ran %q, answered %s", *seen, raw)
 	}
 }
 

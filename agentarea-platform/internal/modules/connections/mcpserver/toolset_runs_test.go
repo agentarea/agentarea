@@ -117,6 +117,7 @@ func TestRunsToolset(t *testing.T) {
 		{"runs_resume", `{"run_id":"r1"}`, "resume r1", `{"resumed":true}`, false},
 		{"runs_send_input", `{"run_id":"r1","input_request_id":"q1","answers":{"a":"b"}}`, "input r1 q1 map[a:b]", `"input_request_id":"q1"`, false},
 		{"runs_send_command", `{"run_id":"r1","command":"queue_message","message":"hi"}`, "command r1 queue_message", `{"command":"queue_message","delivered":true}`, false},
+		{"runs_send_command", `{"run_id":"r1","command":"update_budget","budget_usd":"9"}`, "", "runs_continue_run grants it more", true},
 		{"runs_send_command", `{"run_id":"r1","command":"dance"}`, "command r1 dance", "Unknown command: dance", true},
 		{"runs_resolve_escalation", `{"run_id":"r1","escalation_id":"e1","approved":true,"comment":"ok"}`, `resolve r1 e1 true "ok"`, `{"approved":true,"resolved":true}`, false},
 		{"runs_list_pending_escalations", `{"run_id":"r1"}`, "pending r1", `"tool_name":"shell"`, false},

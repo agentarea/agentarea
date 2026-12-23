@@ -197,6 +197,9 @@ the host to the backend: `/` rewritten to `/mcp`, `/mcp` and everything under it
 `/.well-known/`. The value must be an http(s) origin without a path; anything else
 stops the API at startup.
 
+An address of that host without `?toolsets=` lists the usual toolsets only; see
+[Connect a harness](/guides/mcp/connect-a-harness-to-agentarea#which-tools-an-address-lists).
+
 `AGENTAREA_A2A_AGENT_URL` is where each agent is served over A2A: one host per agent, with
 the agent id as the host's first label, so the agent card sits at
 `/.well-known/agent-card.json` on its own origin. The API answers that host

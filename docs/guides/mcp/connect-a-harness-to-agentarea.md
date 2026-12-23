@@ -8,13 +8,13 @@ related:
   - /guides/mcp/build-a-compound-mcp
   - /concepts/integration/mcp
   - /guides/mcp/issue-access-tokens
-last_updated: 2026-10-01
+last_updated: 2026-12-23
 ---
 
 Do this when a harness should manage AgentArea itself — start and steer runs,
 edit agents, wire triggers — through MCP. Pass `?toolsets=` so the harness
-loads only the toolsets it uses: without it, every platform tool is listed, and
-each one costs the harness context whether it is called or not.
+loads only the toolsets it uses: each tool listed costs the harness context
+whether it is called or not.
 
 AgentArea serves its platform tools at two URLs:
 
@@ -25,6 +25,25 @@ AgentArea serves its platform tools at two URLs:
 
 Prefer the pinned URL for a harness that works in one workspace: the tools are
 smaller and the model cannot act in the wrong workspace.
+
+### Which tools an address lists
+
+On `AGENTAREA_API_URL` both URLs list every toolset. On the host that serves only MCP
+(`AGENTAREA_MCP_URL`, if the deployment has one) they list the usual ones:
+`workspaces`, `agents`, `runs`, `projects`, `workspace_files`, `inbox`, `connections`,
+`tools` and `models`. The rest, such as `triggers`, `members`, `policies` or `secrets`,
+is listed when the address names it.
+
+`?toolsets=` takes the names of toolsets, and on either host two names more:
+
+| Name | Lists |
+|---|---|
+| `default` | The usual toolsets, so `?toolsets=default,triggers` adds triggers to them |
+| `all` | Every toolset |
+
+When an address leaves toolsets out, the server's instructions name them, so the model
+can say what to add instead of that it cannot do the task. This shortens the list; it
+is not access control. What a caller may do is decided on every call.
 
 ## Prerequisites
 

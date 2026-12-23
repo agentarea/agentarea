@@ -26,7 +26,7 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "resolve_escalation", DisplayName: "Resolve run escalation", Description: "Approve or deny a tool escalation a run is blocked on.", Effect: "privileged"},
 			{Name: "resume", DisplayName: "Resume run", Description: "Resume a paused agent execution.", Effect: "write"},
 			{Name: "retry", DisplayName: "Retry failed run", Description: "Re-run the turn a failed run ended on, on the same conversation, with no new message.", Effect: "write"},
-			{Name: "send_command", DisplayName: "Send run command", Description: "Steer a running execution: queue_message, remove_message, change_model, update_budget.", Effect: "write"},
+			{Name: "send_command", DisplayName: "Send run command", Description: "Steer a running execution: queue_message, remove_message, change_model.", Effect: "write"},
 			{Name: "send_input", DisplayName: "Answer run input request", Description: "Answer a run that is waiting on request_user_input.", Effect: "write"},
 			{Name: "start", DisplayName: "Start run", Description: "Start a new agent run, now or once at a future moment.", Effect: "write"},
 		}},
