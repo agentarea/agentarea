@@ -65,6 +65,11 @@ func streamErrorCodeStatus() map[string]int {
 	return map[string]int{
 		"invalid_api_key": 401, "insufficient_quota": 402, "rate_limit_exceeded": 429,
 		"context_length_exceeded": 400, "content_filter": 400, "server_error": 502,
+		// The Responses API's codes for a request it will never take (ResponseError.code).
+		"invalid_prompt": 400, "invalid_image": 400, "invalid_image_format": 400, "invalid_base64_image": 400,
+		"invalid_image_url": 400, "image_too_large": 400, "image_too_small": 400, "image_parse_error": 400,
+		"image_content_policy_violation": 400, "invalid_image_mode": 400, "image_file_too_large": 400,
+		"unsupported_image_media_type": 400, "empty_image_file": 400, "failed_to_download_image": 400, "image_file_not_found": 400,
 	}
 }
 

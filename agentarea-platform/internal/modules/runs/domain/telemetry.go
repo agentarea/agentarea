@@ -30,7 +30,7 @@ func runFailureCode(code string) (string, bool) {
 		return RunFailureInputTimeout, true
 	case "context_window_exceeded", "provider_out_of_credits", "provider_auth", "rate_limited", "model_deprecated", "model_not_found", "provider_content_policy", "provider_bad_request", "provider_unavailable", "usage_unavailable":
 		return RunFailureProvider, true
-	case "credentials_undecryptable", "model_unpriced", "policy_incomplete":
+	case "provider_address_unknown", "credentials_undecryptable", "model_unpriced", "policy_incomplete":
 		return RunFailureConfiguration, true
 	case "pricing_unavailable", "dependency_unavailable":
 		return RunFailureDependency, true

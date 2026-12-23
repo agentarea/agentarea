@@ -76,6 +76,33 @@ func TestARunOnTheWorkspacesOwnAccountOutOfCreditsStopsAtOnce(t *testing.T) {
 	contains(t, statusesOf(f, parentTask), StatusBlocked)
 }
 
+func TestARunThatOutlastsItsProviderNamesTheProvidersFailure(t *testing.T) {
+	f, waited, err := modelOutageRun(t, refusedFirst(1000, "provider_unavailable", true), "")
+	if err == nil || waited < 2*time.Hour {
+		t.Fatalf("the run ended after %v: %v", waited, err)
+	}
+	failed := f.eventData(parentTask, domain.EventLLMFailed)
+	if len(failed) != 1 || failed[0]["failure_reason"] != "provider_unavailable" || failed[0]["error"] != "The provider said no." {
+		t.Fatalf("failed = %+v", failed)
+	}
+}
+
+func TestASpendCapThatRefusesACallStopsTheRunWithItsMessage(t *testing.T) {
+	reason := "person's monthly spend cap reached (1000 RUB/1000 RUB)"
+	f, _, _ := modelOutageRun(t, func(LLMCallRequest, int32) (LLMCallResult, error) {
+		return LLMCallResult{}, temporal.NewNonRetryableApplicationError(reason, "SpendCapReachedError", nil, map[string]any{"reason": reason})
+	}, "")
+	for _, e := range f.events(parentTask) {
+		if e == domain.EventLLMFailed {
+			t.Fatal("the model did not fail; a cap refused the call")
+		}
+	}
+	last := f.eventData(parentTask, domain.EventTaskFailed)
+	if len(last) != 1 || !strings.Contains(last[0]["error"].(string), "person's monthly spend cap") || last[0]["fault"] != FaultWorkspace {
+		t.Fatalf("ended = %+v", last)
+	}
+}
+
 func TestARunWaitsOutAProviderThatIsDown(t *testing.T) {
 	attempts := int(modelCall().MaxAttempts)
 	f, waited, err := modelOutageRun(t, refusedFirst(attempts, "provider_unavailable", true, text("The answer is 42.")), "")

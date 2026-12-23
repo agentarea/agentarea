@@ -3,6 +3,7 @@ package transport
 import (
 	"errors"
 	"fmt"
+	"net"
 	"reflect"
 	"strings"
 	"testing"
@@ -51,7 +52,10 @@ func TestKnownCausesHaveTheirOwnMessage(t *testing.T) {
 		{"context_window_422", httpErr(422, "The input or output tokens must be reduced: too many tokens"), "context_window_exceeded", "context window"},
 		{"context_window_no_status", pyErr("RuntimeError", "context_length_exceeded"), "context_window_exceeded", "context window"},
 		{"content_policy", httpErr(400, "Your request was rejected as a result of our safety system."), "provider_content_policy", "content policy"},
-		{"connect_timeout", transportErr("ConnectTimeout", true, ""), "timeout", "timed out"},
+		{"connect_timeout", transportErr("ConnectTimeout", true, ""), "provider_unavailable", "unavailable"},
+		{"status_522", httpErr(522, "Connection timed out"), "provider_unavailable", "unavailable"},
+		{"no_such_host", &TransportError{Kind: "ConnectError", Err: &net.DNSError{Err: "no such host", Name: "api.exmaple.com", IsNotFound: true}}, "provider_address_unknown", "endpoint url"},
+		{"invalid_prompt", responsesError(map[string]any{"code": "invalid_prompt", "message": "Invalid prompt"}, ""), "provider_bad_request", "invalid prompt"},
 		{"read_timeout", transportErr("ReadTimeout", true, "read operation"), "timeout", "timed out"},
 		{"status_408", httpErr(408, "Request Timeout"), "timeout", "timed out"},
 		{"timed_out_text", pyErr("RuntimeError", "the call timed out"), "timeout", "timed out"},

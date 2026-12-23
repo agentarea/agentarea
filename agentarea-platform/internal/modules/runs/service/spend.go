@@ -34,12 +34,14 @@ type llmCapReached struct {
 	currency   string
 	agent      bool
 	person     bool
+	whole      bool
 }
 
-// monthlyLLMCapReached is the first monthly cap on LLM spend this month's model lines reached.
+// monthlyLLMCapReached is the first monthly cap on LLM spend, or on a person's whole spend, this month's lines reached.
 func (s *Service) monthlyLLMCapReached(ctx context.Context, tx db.Session, caps []api.SpendCap, p Principal, billing string, now time.Time) (*llmCapReached, error) {
 	for _, c := range caps {
-		if c.Category != "llm" || c.Period == "run" {
+		whole := c.OwnUser && c.WholeSpend()
+		if !whole && (c.Category != "llm" || c.Period == "run") {
 			continue
 		}
 		if (c.OwnAgent && p.AgentID == "") || (c.OwnUser && p.UserID == "") {
@@ -50,6 +52,9 @@ func (s *Service) monthlyLLMCapReached(ctx context.Context, tx db.Session, caps 
 			currency = billing
 		}
 		scope := store.SpendScope{Category: domain.CostModel}
+		if whole {
+			scope.Category = ""
+		}
 		if c.OwnAgent {
 			scope.AgentID = p.AgentID
 		}
@@ -61,7 +66,7 @@ func (s *Service) monthlyLLMCapReached(ctx context.Context, tx db.Session, caps 
 			return nil, err
 		}
 		if spent.Cmp(c.Amount) >= 0 {
-			return &llmCapReached{spent: spent, cap: c.Amount, currency: currency, agent: c.OwnAgent, person: c.OwnUser}, nil
+			return &llmCapReached{spent: spent, cap: c.Amount, currency: currency, agent: c.OwnAgent, person: c.OwnUser, whole: whole}, nil
 		}
 	}
 	return nil, nil
@@ -75,7 +80,11 @@ func (r *llmCapReached) message() string {
 	if r.person {
 		scope = "Person's"
 	}
-	return fmt.Sprintf("%s monthly LLM spend cap reached (%s %s/%s %s)", scope, r.spent, r.currency, r.cap, r.currency)
+	kind := "LLM spend"
+	if r.whole {
+		kind = "spend"
+	}
+	return fmt.Sprintf("%s monthly %s cap reached (%s %s/%s %s)", scope, kind, r.spent, r.currency, r.cap, r.currency)
 }
 
 // SpendCapInput are the caps a run checks: frozen, or the ones set now.
@@ -117,7 +126,7 @@ func (s *Service) CheckMonthlySpendCap(ctx context.Context, p Principal, in Spen
 		if budget != nil {
 			capWS, capAgent = budget.MonthlySpendCap, budget.AgentMonthlySpendCap
 			for _, c := range budget.SpendCaps {
-				if c.Category == "llm" && c.Period != "run" {
+				if c.OwnUser && c.WholeSpend() || c.Category == "llm" && c.Period != "run" {
 					llm = append(llm, c)
 				}
 			}

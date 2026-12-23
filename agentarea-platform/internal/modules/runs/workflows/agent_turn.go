@@ -48,7 +48,7 @@ func (r *agentRun) executeIteration(ctx workflow.Context) error {
 	case runLimitReason(err) != "":
 		r.abortTurn(ctx, iteration, runLimitReason(err))
 		return err
-	case appErrorType(err) == ErrSpendCapReached:
+	case spendCapRefusal(ctx, err):
 		r.monthlyCapMessage = causeText(err)
 		r.abortTurn(ctx, iteration, "spend_cap")
 		return r.publish(ctx)
@@ -460,7 +460,7 @@ func (r *agentRun) callLLM(ctx workflow.Context) (llmReply, error) {
 }
 
 func (r *agentRun) reportLLMFailure(ctx workflow.Context, err error) error {
-	if isCancellation(err) || ctx.Err() != nil || runLimitReason(err) == ReasonTokens || appErrorType(err) == ErrSpendCapReached {
+	if isCancellation(err) || ctx.Err() != nil || runLimitReason(err) == ReasonTokens || spendCapRefusal(ctx, err) {
 		return err
 	}
 	lower := strings.ToLower(extractErrorDetails(err))

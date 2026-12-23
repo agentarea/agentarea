@@ -173,7 +173,13 @@ func (s *Surface) refreshGovernance(ctx context.Context, ws scope.Workspace, t T
 	if err != nil {
 		return err
 	}
-	if err := s.enforceBudget(ctx, ws, effective.Budget, t.AgentID, provenanceUser(t.Provenance)); err != nil {
+	budget := effective.Budget
+	if t.CreatedBy != provenanceUser(t.Provenance) {
+		if budget, err = s.ownerBudget(ctx, ws, t.AgentID, t.CreatedBy); err != nil {
+			return err
+		}
+	}
+	if err := s.enforceBudget(ctx, ws, budget, t.AgentID, t.CreatedBy); err != nil {
 		var r *Refusal
 		if errors.As(err, &r) {
 			return r.HTTP()
@@ -475,7 +481,13 @@ func (s *Surface) ContinueExecution(ctx context.Context, taskID string, g Contin
 	if err != nil {
 		return nil, s.internal(ctx, "Failed to continue the task", err)
 	}
-	if err := s.enforceBudget(ctx, c.Workspace, effective.Budget, t.AgentID, provenanceUser(t.Provenance)); err != nil {
+	budget := effective.Budget
+	if t.CreatedBy != provenanceUser(t.Provenance) {
+		if budget, err = s.ownerBudget(ctx, c.Workspace, t.AgentID, t.CreatedBy); err != nil {
+			return nil, s.internal(ctx, "Failed to continue the task", err)
+		}
+	}
+	if err := s.enforceBudget(ctx, c.Workspace, budget, t.AgentID, t.CreatedBy); err != nil {
 		var r *Refusal
 		if errors.As(err, &r) {
 			return nil, r.HTTP()
