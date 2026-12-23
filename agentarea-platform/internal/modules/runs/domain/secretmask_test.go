@@ -1,6 +1,9 @@
 package domain
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestMaskInlineSecretsMatchesPython(t *testing.T) {
 	for in, want := range map[string]string{
@@ -19,7 +22,7 @@ func TestMaskInlineSecretsMatchesPython(t *testing.T) {
 		"x BEARER abcdefgh123":                        "x BEARER [redacted]",
 		"apiKey: abc, API_KEY=def":                    "apiKey: [redacted], API_KEY=[redacted]",
 		"mariadb -h db -psecret":                      "mariadb -h db -p[redacted]",
-		"key AKIA0123456789ABCDEF":                    "key [redacted]",
+		"key AKIA" + strings.Repeat("0A1B", 4):        "key [redacted]",
 		"curl --user=bob:pw http://x":                 "curl --user=bob:[redacted] http://x",
 	} {
 		if got := MaskInlineSecrets(in); got != want {
