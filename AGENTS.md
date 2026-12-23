@@ -88,6 +88,9 @@ make down-dev       # Stop containers
 
 - **NEVER** decide access without the graph (a membership shortcut, a role name, a cached answer) → ask `authz` at the point of use; no grant is deny
 - **NEVER** call `ListObjects` on a request path to filter a list → select rows in the DB, then `authz.ReadableOf` (ADR-0070)
+- **NEVER** turn a graph that cannot answer into "no access" or an empty list → return the error, the request fails
+- **NEVER** hold a `db.Session` across a call to the graph, the object store or another service, nor open a second one inside it → end the read first; under load the holders wait on each other for the pool
+- **NEVER** leave a new lockfile out of `.github/workflows/sca-scan.yml` → it is not scanned; the workflow fails on one it does not list
 - **NEVER** query workspace data outside a `db.Session` → workspace-less access goes through `db.Global`
 - **NEVER** publish events to Redis only → must also store in DB
 - **NEVER** edit a migration that has shipped (`00001_baseline.sql` included) → add the next goose file in `internal/schema/migrations/`

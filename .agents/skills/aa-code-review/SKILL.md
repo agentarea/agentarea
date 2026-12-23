@@ -68,6 +68,11 @@ review the semantic gaps neither those nor CI can detect.
    and encryption are constructor requirements, not `| None` parameters that
    degrade into an unprotected path when unset.
 
+   A dependency that cannot answer is an error, never a refusal or an empty
+   result: "the graph is down" must not read as "you have no access", or a good
+   credential is thrown away and nobody sees the outage. Look for a call to the
+   graph whose error is logged and then answered with `false`, `nil` or `[]`.
+
 6. **Migrations are append-only goose files.** The next number in
    `agentarea-platform/internal/schema/migrations/` (`NNNNN_<slug>.sql`); a
    shipped file, `00001_baseline.sql` included, is never edited. Two branches
@@ -95,6 +100,16 @@ review the semantic gaps neither those nor CI can detect.
   only; `make -C agentarea-platform check` enforces it. A service built in a
   test but not wired in `agentarea-platform/app/` works in that test and
   nowhere else.
+- **A session held too long.** Follow a `db.Session` to its release. A graph
+  check, an object-store read, an HTTP call or a second session in between
+  keeps a pool connection for the length of that call.
+- **Who can reach it.** A diff that adds a listener, or a process that calls an
+  internal service, says who may connect and what proves it is them. OpenFGA,
+  Temporal and the identity admin APIs accept anyone who reaches them unless a
+  deployment restricts it, and a new process that opens the graph needs
+  `AGENTAREA_AUTHZ_FGA_API_TOKEN` wired like the others.
+- **Per-request cost.** Regular expressions, decryption and masking over whole
+  tool bodies on a read path: ask what a page of a hundred costs.
 - **Worker reachability.** Code registered only in the API process is invisible
   to worker-run agents. When a diff adds a capability agents are supposed to use,
   confirm the worker can actually reach it.

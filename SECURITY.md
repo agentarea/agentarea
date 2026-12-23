@@ -84,6 +84,7 @@ When deploying AgentArea, please follow these security best practices:
 - Keep all dependencies up to date
 - Use strong, unique passwords and API keys
 - Restrict egress from the backend, worker and event-service: they call addresses workspace members set, and AgentArea expects your cloud network (or the chart's `platformNetworkPolicy`) to block the cloud metadata endpoint and private ranges for them. See [Configure networking and ingress](https://docs.agentarea.ai/self-host/networking)
+- Restrict who reaches the internal services. OpenFGA, Temporal and the Kratos and Hydra admin APIs answer anyone who can connect: whoever writes the authorization graph or calls the identity admin API can act as anyone. Admit only AgentArea's own components with network policies, and set OpenFGA's preshared key together with `AGENTAREA_AUTHZ_FGA_API_TOKEN`
 - Enable audit logging
 - Regularly backup your data
 - Use a Web Application Firewall (WAF)

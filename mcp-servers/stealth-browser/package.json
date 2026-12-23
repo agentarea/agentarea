@@ -4,5 +4,15 @@
   "description": "An anti-detection browser (camoufox-mcp) with the browser baked in, for the AgentArea MCP image",
   "dependencies": {
     "camoufox-mcp": "1.0.0"
+  },
+  "overrides": {
+    "@hono/node-server": "2.1.6",
+    "adm-zip": "0.6.1",
+    "cross-spawn": "7.1.1",
+    "glob": "14.0.6",
+    "hono": "4.13.28",
+    "minimatch": "11.0.10",
+    "semver": "7.8.6",
+    "zod": "4.6.6"
   }
 }
