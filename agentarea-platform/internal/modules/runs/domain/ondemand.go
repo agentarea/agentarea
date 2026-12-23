@@ -26,7 +26,7 @@ func SetTools(cfg *api.RunConfig, sources []api.ToolSource) {
 	total := 0
 	weight := map[string]int{}
 	for _, t := range DisclosedTools(cfg, cfg.Tools) {
-		weight[t.Name] = len(t.Name) + len(t.Description) + len(schemaJSON(t.Parameters))
+		weight[t.Name] = len(t.Name) + len(t.Description) + len(jsonText(t.Parameters))
 		total += weight[t.Name]
 	}
 	var out, may []api.ToolSource
@@ -132,16 +132,16 @@ func oneLine(s string, limit int) string {
 
 // ToolDeclaration is a tool as load_tools shows it.
 func ToolDeclaration(t api.ToolDefinition) string {
-	return "## " + t.Name + "\n" + strings.TrimSpace(t.Description) + "\nParameters (JSON Schema): " + schemaJSON(t.Parameters)
+	return "## " + t.Name + "\n" + strings.TrimSpace(t.Description) + "\nParameters (JSON Schema): " + jsonText(t.Parameters)
 }
 
-// schemaJSON is a schema as the provider would get it, with whole numbers whole.
-func schemaJSON(schema map[string]any) string {
+// jsonText is v as plain JSON: whole numbers whole, nothing escaped for HTML.
+func jsonText(v any) string {
 	var b strings.Builder
 	enc := json.NewEncoder(&b)
 	enc.SetEscapeHTML(false)
-	if err := enc.Encode(schema); err != nil {
-		return PyDumpsCompact(schema)
+	if err := enc.Encode(v); err != nil {
+		return "{}"
 	}
 	return strings.TrimSpace(b.String())
 }
@@ -288,13 +288,12 @@ func callToolArgs(c ToolCall) string {
 	if strings.TrimSpace(c.Arguments) == "" {
 		args = json.RawMessage("{}")
 	} else if !json.Valid(args) {
-		args = json.RawMessage(schemaJSON(map[string]any{"invalid": c.Arguments}))
+		args = json.RawMessage(jsonText(map[string]any{"invalid": c.Arguments}))
 	}
-	name, err := json.Marshal(c.Name)
-	if err != nil {
-		return "{}"
-	}
-	return `{"tool_name":` + string(name) + `,"arguments":` + string(args) + `}`
+	return jsonText(struct {
+		Tool string          `json:"tool_name"`
+		Args json.RawMessage `json:"arguments"`
+	}{c.Name, args})
 }
 
 // MissingArgs are the arguments t requires that args leaves out.
