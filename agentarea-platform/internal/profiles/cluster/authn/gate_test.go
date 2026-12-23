@@ -265,7 +265,6 @@ func TestAPIKeys(t *testing.T) {
 		{name: "revoked", key: APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: false}},
 		{name: "expired", key: APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true, ExpiresAt: &past}},
 		{name: "creator left the workspace", key: APIKey{WorkspaceID: "ws-foreign", CreatedBy: "u1", IsActive: true}},
-		{name: "graph down denies a member", key: APIKey{WorkspaceID: "ws-joined", CreatedBy: "u1", IsActive: true}, graph: errors.New("fga down")},
 		{name: "graph down keeps an owner", key: APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true}, graph: errors.New("fga down"), ok: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -286,6 +285,17 @@ func TestAPIKeys(t *testing.T) {
 			}
 		})
 	}
+	t.Run("a graph outage is internal, not a refusal of a member's key", func(t *testing.T) {
+		w := newWorld(t)
+		w.graph.err = errors.New("fga down")
+		_, err := w.gate.Verify(ctx, w.key(t, APIKey{WorkspaceID: "ws-joined", CreatedBy: "u1", IsActive: true}))
+		if err == nil {
+			t.Fatal("a key was admitted without the graph")
+		}
+		if _, refused := asRefusal(err); refused {
+			t.Fatalf("an outage was answered as a refusal: %v", err)
+		}
+	})
 	t.Run("unknown key", func(t *testing.T) {
 		w := newWorld(t)
 		_, err := w.gate.Verify(ctx, "aat_nobody")
@@ -615,7 +625,7 @@ func TestPersonalWorkspaceIsReachedByIDOnly(t *testing.T) {
 	}
 }
 
-func TestGraphOutageNarrowsReachToOwnedWorkspaces(t *testing.T) {
+func TestGraphOutageFailsTheRequest(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()
 	w.graph.err = errors.New("fga down")
@@ -623,10 +633,12 @@ func TestGraphOutageNarrowsReachToOwnedWorkspaces(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resolved, err := w.gate.Principal(ctx, p)
-	if err != nil || !slices.Equal(resolved.AccessibleWorkspaces, []string{"ws-own"}) {
-		t.Fatalf("%v %v", resolved.AccessibleWorkspaces, err)
+	if _, err := w.gate.Principal(ctx, p); err == nil {
+		t.Fatal("a graph outage read as the person's memberships being gone")
+	} else if _, refused := asRefusal(err); refused {
+		t.Fatalf("an outage was answered as a refusal: %v", err)
 	}
+	w.graph.err = nil
 	w.store.dbErr = errors.New("db down")
 	if _, err := w.gate.Principal(ctx, p); err == nil {
 		t.Fatal("a database failure read as no workspace")

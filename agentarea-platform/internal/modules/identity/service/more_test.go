@@ -618,7 +618,7 @@ func TestExplorerGrantRevokeAndGraph(t *testing.T) {
 		t.Fatal("unsupported namespace accepted")
 	}
 	g.readFail = &authz.UnavailableError{Op: "read", Err: errors.New("down")}
-	if rels, err := svc.Relationships(ctx, admin, nil); err != nil || len(rels) != 0 {
+	if rels, err := svc.Relationships(ctx, admin, nil); refusalOf(err) == nil || refusalOf(err).Status != 503 {
 		t.Fatalf("graph down %+v %v", rels, err)
 	}
 	g.readFail = nil
@@ -652,6 +652,10 @@ func TestCheckAndResolve(t *testing.T) {
 		{User: subject, Relation: "writer", Object: "resource:" + skill},
 		{User: "User:owner", Relation: "manager", Object: "resource:" + skill},
 	}
+	if res, err := svc.ResolveAccess(ctx, admin, subject, "skill", skill); refusalOf(err) == nil || refusalOf(err).Status != 503 {
+		t.Fatalf("resolve with the graph down %+v %v", res, err)
+	}
+	g.checkFail, g.allowed = nil, false
 	res, err := svc.ResolveAccess(ctx, admin, subject, "skill", skill)
 	if err != nil || res.Allowed || res.Verb != "use" || len(res.Paths) != 2 || *res.EffectiveRelation != "editor" || res.Paths[0].Hops[0].Name != "A" {
 		t.Fatalf("resolve %+v %v", res, err)

@@ -37,7 +37,8 @@ func TestSecretNameIsAboutTheWordNotASubstring(t *testing.T) {
 			t.Errorf("%q is not a secret", name)
 		}
 	}
-	for _, name := range []string{"token", "access_token", "refresh-token", "apiKey", "api_key", "x-api-key", "Authorization", "password", "passwd", "client_secret", "credentials", "bearerToken"} {
+	for _, name := range []string{"token", "access_token", "refresh-token", "apiKey", "api_key", "x-api-key", "Authorization", "password", "passwd", "client_secret", "credentials", "bearerToken",
+		"DBPASSWORD", "accesstoken", "clientsecret", "MYAPIKEY"} {
 		if !SecretName(name) {
 			t.Errorf("%q is a secret", name)
 		}

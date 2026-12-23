@@ -166,12 +166,14 @@ func MaskInlineSecrets(text string) string {
 }
 
 // secretWord reports a word that names a secret in a key: its value is masked.
+// A name written as one word (`DBPASSWORD`, `accesstoken`) ends in one.
 func secretWord(w string) bool {
 	switch w {
-	case "authorization", "credential", "credentials", "passwd", "password", "secret", "token", "apikey":
+	case "authorization", "credential", "credentials":
 		return true
 	}
-	return false
+	return slices.ContainsFunc([]string{"passwd", "password", "secret", "token", "apikey"},
+		func(end string) bool { return strings.HasSuffix(w, end) })
 }
 
 // nameWords splits a key into its lower-case words: `x-api-key`, `apiKey` and

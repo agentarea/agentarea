@@ -86,7 +86,7 @@ func (s *Service) resources() (Resources, error) {
 }
 
 // resourceTuples is _resource_tuples: the grants on each object, read one
-// object at a time; a graph outage reads as no grants.
+// object at a time. A graph that cannot answer is a 503, never "no grants".
 func (s *Service) resourceTuples(ctx context.Context, objectIDs []string) ([]authz.Tuple, error) {
 	ids := slices.Clone(objectIDs)
 	slices.Sort(ids)
@@ -108,7 +108,7 @@ func (s *Service) resourceTuples(ctx context.Context, objectIDs []string) ([]aut
 			return nil, err
 		}
 		s.log.ErrorContext(ctx, "Failed to query resource relationships from graph backend", "error", err)
-		return []authz.Tuple{}, nil
+		return nil, refusal(503, "Graph relationships could not be read")
 	}
 	var out []authz.Tuple
 	for _, b := range batches {
@@ -519,7 +519,7 @@ func (s *Service) ResolveAccess(ctx context.Context, c authn.Caller, subject, ki
 			return Resolution{}, err
 		}
 		s.log.ErrorContext(ctx, "Graph authorization check failed during resolve", "subject", subject, "object", resourceID, "bit", bit, "error", err)
-		allowed = false
+		return Resolution{}, refusal(503, "Graph authorization check failed")
 	}
 	agents, err := s.d.Resources.Agents(ctx, c.Workspace, true)
 	if err != nil {
