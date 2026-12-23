@@ -101,7 +101,10 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 		return skippedResult(fmt.Sprintf("the event comes from task %s, which this trigger started", own)), nil
 	}
 	refusal, err := svc.ConversationRefusal(ctx, ws, t, e)
-	if err != nil {
+	if errors.Is(err, service.ErrAdmissionLookup) {
+		h.d.Log.ErrorContext(ctx, "Event cannot be told from the chat's own talk", "event_id", e.ID, "error", err)
+		return errorResult("conversation: " + err.Error()), nil
+	} else if err != nil {
 		return store.Result{}, err
 	}
 	if refusal != "" {
@@ -126,7 +129,7 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 		if refused != "" {
 			return skippedResult(refused), nil
 		}
-		caller, batchKey = admitted.UserID, firstOf(admitted.Sender, admitted.UserID)
+		caller, batchKey = admitted.UserID, admitted.BatchKey()
 	}
 	stands, err := svc.AgentStands(ctx, ws, t.AgentID)
 	if err != nil {
@@ -177,12 +180,23 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 			te.Data = withText
 		}
 	}
+	var notes []string
+	if door != nil {
+		chat, err := svc.Overheard(ctx, ws, e, *door)
+		if err != nil {
+			return store.Result{}, err
+		}
+		if chat != "" {
+			notes = append(notes, chat)
+		}
+	}
 	cause := store.CauseOf(sub, e)
 	firing, err := svc.Fire(ctx, ws, service.FireRequest{
 		TriggerID:   t.ID,
 		Data:        te.Data,
 		Event:       &te,
 		StreamEvent: &e,
+		Notes:       notes,
 		TaskID:      domain.TaskIDFor(sub.ID, e.ID),
 		Provenance: &runsapi.TaskProvenance{
 			OriginType: "trigger", OriginID: t.ID, CorrelationID: cause.CorrelationID,
@@ -199,6 +213,9 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 		return errorResult("trigger no longer exists"), nil
 	} else if err != nil {
 		return store.Result{}, err
+	}
+	if door != nil && firing.Outcome == service.OutcomeReacted {
+		svc.Seen(ctx, ws, e, *door)
 	}
 	res := store.Result{Verdict: verdictOf(firing.Outcome), Score: firing.Score}
 	if firing.Reason != "" {

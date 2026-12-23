@@ -28,6 +28,7 @@ type Service struct {
 	perms authz.Permissions
 	log   *slog.Logger
 	hub   *noticeHub
+	bots  botHandles
 }
 
 var _ api.Triggers = (*Service)(nil)

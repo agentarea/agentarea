@@ -492,6 +492,32 @@
         "chat_member",
         "chat_join_request"
       ],
+      "conversation": {
+        "opens": [
+          {
+            "value": "{body:message.chat.type|edited_message.chat.type|callback_query.message.chat.type}",
+            "equals": "private"
+          },
+          {
+            "value": "{body:message.reply_to_message.from.username}",
+            "equals": "{bot:username}"
+          },
+          {
+            "value": "{body:message.text|message.caption}",
+            "mentions": "{bot:username}"
+          }
+        ],
+        "addressed_only": true,
+        "overheard": {
+          "author": [
+            "{body:message.from.first_name} {body:message.from.last_name}",
+            "{body:message.from.first_name}"
+          ],
+          "text": "{body:message.text|message.caption}",
+          "quoted_author": "{body:message.reply_to_message.from.first_name}",
+          "quoted": "{body:message.quote.text|message.reply_to_message.text|message.reply_to_message.caption}"
+        }
+      },
       "admission": {
         "identity": "telegram",
         "external_id": "{body:message.from.id|edited_message.from.id|callback_query.from.id|inline_query.from.id|my_chat_member.from.id|chat_member.from.id|chat_join_request.from.id}",
@@ -499,6 +525,7 @@
         "text": "{body:message.text|edited_message.text|message.caption}",
         "private": "{body:message.chat.type|edited_message.chat.type|callback_query.message.chat.type}",
         "is_bot": "{body:message.from.is_bot|edited_message.from.is_bot|callback_query.from.is_bot}",
+        "chats": "any",
         "notice": {
           "method": "POST",
           "url": "https://api.telegram.org/bot{credentials:bot_token}/sendMessage",
@@ -508,6 +535,34 @@
             "link_preview_options": {
               "is_disabled": true
             }
+          }
+        },
+        "shared_notice": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot{credentials:bot_token}/sendMessage",
+          "json": {
+            "chat_id": "{chat}",
+            "text": "{message}",
+            "ephemeral_message_parameters": {
+              "receiver_user_id": "{body:message.from.id}"
+            },
+            "link_preview_options": {
+              "is_disabled": true
+            }
+          }
+        },
+        "shared_seen": {
+          "method": "POST",
+          "url": "https://api.telegram.org/bot{credentials:bot_token}/setMessageReaction",
+          "json": {
+            "chat_id": "{chat}",
+            "message_id": "{body:message.message_id}",
+            "reaction": [
+              {
+                "type": "emoji",
+                "emoji": "👀"
+              }
+            ]
           }
         },
         "bot": {
