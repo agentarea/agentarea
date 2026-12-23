@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -292,6 +293,28 @@ func TestOfferedProviderSpecsHidesRetired(t *testing.T) {
 	}
 	if got, _ := (Specs{}).OfferedProviderSpecs(ctx, s, ptr(false), nil, nil); has(got, live) {
 		t.Fatal("is_builtin=false kept a builtin provider")
+	}
+}
+
+// The catalog holds more than a hundred providers: one late in the alphabet is
+// offered like any other, or a key on it reads as a provider with no models.
+func TestOfferedProviderSpecsListsEveryProvider(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s := session(t, pool)
+	want := map[uuid.UUID]bool{}
+	for i := range 120 {
+		want[insertProvider(t, pool, fmt.Sprintf("ZZ provider %03d", i))] = true
+	}
+	got, err := Specs{}.OfferedProviderSpecs(ctx, s, nil, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range got {
+		delete(want, p.ID)
+	}
+	if len(want) > 0 {
+		t.Fatalf("%d of 120 providers are not offered", len(want))
 	}
 }
 

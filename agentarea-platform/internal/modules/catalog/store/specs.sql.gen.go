@@ -628,7 +628,6 @@ WHERE (NOT EXISTS (SELECT 1 FROM registry_items ri WHERE ri.installed_entity_id 
         AND (ms.workspace_id = $2 OR ms.id = ANY($3::uuid[]))))
   AND ($4::bool IS NULL OR ps.is_builtin = $4::bool)
 ORDER BY ps.is_first_party DESC, lower(ps.name)
-LIMIT 100
 `
 
 type OfferedProviderSpecsParams struct {
@@ -667,7 +666,8 @@ type OfferedProviderSpecsRow struct {
 }
 
 // OfferedProviderSpecs is ProviderSpecRepository.list_specs: offered_to the
-// workspace, its configs' and instances' specs given by models.
+// workspace, its configs' and instances' specs given by models. All of them:
+// the operator's catalog bounds the list, and a key is shown by its spec.
 func (q *Queries) OfferedProviderSpecs(ctx context.Context, arg OfferedProviderSpecsParams) ([]OfferedProviderSpecsRow, error) {
 	rows, err := q.db.Query(ctx, offeredProviderSpecs,
 		arg.ConfigProviders,

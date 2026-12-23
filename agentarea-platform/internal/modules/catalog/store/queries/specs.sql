@@ -126,7 +126,8 @@ LEFT JOIN provider_specs ps ON ps.provider_key = ri.spec->>'provider_key'
 WHERE r.registry_type = 'llm_models' AND ri.registry_active AND ri.id = @id;
 
 -- OfferedProviderSpecs is ProviderSpecRepository.list_specs: offered_to the
--- workspace, its configs' and instances' specs given by models.
+-- workspace, its configs' and instances' specs given by models. All of them:
+-- the operator's catalog bounds the list, and a key is shown by its spec.
 -- name: OfferedProviderSpecs :many
 SELECT id, provider_key, provider_type, name, description, icon, is_builtin, is_first_party, requires_api_key,
     base_url, transport, auth, models_path, list_shape, models_query, reasoning_param, reasoning_efforts,
@@ -138,8 +139,7 @@ WHERE (NOT EXISTS (SELECT 1 FROM registry_items ri WHERE ri.installed_entity_id 
     OR EXISTS (SELECT 1 FROM model_specs ms WHERE ms.provider_spec_id = ps.id
         AND (ms.workspace_id = @workspace_id OR ms.id = ANY(@instance_specs::uuid[]))))
   AND (sqlc.narg(is_builtin)::bool IS NULL OR ps.is_builtin = sqlc.narg(is_builtin)::bool)
-ORDER BY ps.is_first_party DESC, lower(ps.name)
-LIMIT 100;
+ORDER BY ps.is_first_party DESC, lower(ps.name);
 
 -- ModelSpecsOfProviders is the ProviderSpec.model_specs relationship: every
 -- workspace's rows.
