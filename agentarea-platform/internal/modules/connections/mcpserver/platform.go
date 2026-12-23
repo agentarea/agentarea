@@ -221,10 +221,10 @@ func (p *Platform) pinned(mount string) bool { return strings.Contains(mount, "{
 type selectionKey struct{}
 
 // usualToolsets are what the host that serves only MCP offers when the address names no
-// toolset: work with agents, their runs, connected apps and files. Who may do what, keys
-// and money, and the wiring of events and schedules are asked for by name.
+// toolset: work with agents, their runs and schedules, connected apps and files. Who may do
+// what, keys and money, and the wiring of events are asked for by name.
 func usualToolsets() []string {
-	return []string{"workspaces", "agents", "runs", "projects", "workspace_files", "inbox", "connections", "tools", "models"}
+	return []string{"workspaces", "agents", "runs", "projects", "workspace_files", "inbox", "connections", "tools", "models", "triggers"}
 }
 
 // The names ?toolsets= takes beside the toolsets' own.

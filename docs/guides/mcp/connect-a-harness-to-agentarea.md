@@ -31,14 +31,14 @@ smaller and the model cannot act in the wrong workspace.
 On `AGENTAREA_API_URL` both URLs list every toolset. On the host that serves only MCP
 (`AGENTAREA_MCP_URL`, if the deployment has one) they list the usual ones:
 `workspaces`, `agents`, `runs`, `projects`, `workspace_files`, `inbox`, `connections`,
-`tools` and `models`. The rest, such as `triggers`, `members`, `policies` or `secrets`,
-is listed when the address names it.
+`tools`, `models` and `triggers`. The rest, such as `streams`, `members`, `policies` or
+`secrets`, is listed when the address names it.
 
 `?toolsets=` takes the names of toolsets, and on either host two names more:
 
 | Name | Lists |
 |---|---|
-| `default` | The usual toolsets, so `?toolsets=default,triggers` adds triggers to them |
+| `default` | The usual toolsets, so `?toolsets=default,streams` adds streams to them |
 | `all` | Every toolset |
 
 When an address leaves toolsets out, the server's instructions name them, so the model
