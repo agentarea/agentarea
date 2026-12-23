@@ -8,6 +8,8 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"io"
+	"mime/quotedprintable"
 	"net"
 	"net/smtp"
 	"strconv"
@@ -67,6 +69,19 @@ func (e *Error) Error() string { return fmt.Sprintf("smtp %s: %v", e.Stage, e.Er
 func (e *Error) Unwrap() error { return e.Err }
 
 func failed(stage Stage, err error) error { return &Error{Stage: stage, Err: err} }
+
+// BodyEncoding is the Content-Transfer-Encoding of what WriteBody writes.
+const BodyEncoding = "quoted-printable"
+
+// WriteBody writes text as a part's body. A mail's line may have 998 bytes (RFC 5322) and servers
+// refuse a longer one, so text of any line length goes out encoded.
+func WriteBody(w io.Writer, text string) error {
+	qp := quotedprintable.NewWriter(w)
+	if _, err := io.WriteString(qp, text); err != nil {
+		return err
+	}
+	return qp.Close()
+}
 
 // Send delivers raw, a complete RFC 5322 message, from from to to. ctx bounds
 // the whole session.

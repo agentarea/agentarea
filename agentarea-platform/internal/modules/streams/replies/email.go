@@ -142,12 +142,12 @@ func BuildReply(from, to, subject, inReplyTo string, references []string, messag
 	mw := multipart.NewWriter(&body)
 	for _, part := range []struct{ kind, text string }{{"plain", htmlToPlain(message)}, {"html", message}} {
 		pw, err := mw.CreatePart(textproto.MIMEHeader{
-			"Content-Type": {"text/" + part.kind + `; charset="utf-8"`}, "Content-Transfer-Encoding": {"8bit"},
+			"Content-Type": {"text/" + part.kind + `; charset="utf-8"`}, "Content-Transfer-Encoding": {kmail.BodyEncoding},
 		})
 		if err != nil {
 			return nil, err
 		}
-		if _, err := pw.Write([]byte(crlf(part.text))); err != nil {
+		if err := kmail.WriteBody(pw, part.text); err != nil {
 			return nil, err
 		}
 	}
@@ -174,10 +174,6 @@ func BuildReply(from, to, subject, inReplyTo string, references []string, messag
 	b.WriteString("\r\n")
 	b.Write(body.Bytes())
 	return b.Bytes(), nil
-}
-
-func crlf(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
 }
 
 // ReplySubject is reply_subject: one line, "Re: " in front unless it is there.

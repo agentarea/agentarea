@@ -90,6 +90,7 @@ func nullableHint(h string) any {
 func connectorCallError(connector, tool string, err error) error {
 	var ambiguous *connectionsapi.AmbiguousConnectorError
 	var unknown *connectionsapi.UnknownToolError
+	var wrong *connectionsapi.WrongCallError
 	var failed *connectionsapi.ToolCallFailedError
 	switch {
 	case errors.Is(err, connectionsapi.ErrNoConnector):
@@ -102,6 +103,10 @@ func connectorCallError(connector, tool string, err error) error {
 		return jsonToolError(
 			"error", unknown.Connector+" has no tool "+domain.PyRepr(tool),
 			"suggestions", closeMatches(tool, unknown.Names, 5, 0.6))
+	case errors.As(err, &wrong) && wrong.ReadOnly:
+		return &toolError{wrong.Error() + "; call it with tools_call_read"}
+	case errors.As(err, &wrong):
+		return &toolError{wrong.Error() + "; call it with tools_call"}
 	case errors.As(err, &failed):
 		return &toolError{fmt.Sprintf("Calling %s on %s failed: %v", tool, failed.Connector, failed.Err)}
 	}
@@ -209,7 +214,7 @@ func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef 
 					}
 					matches = append(matches, ranked{score, strings.ToLower(conn.Name), tool.Name, map[string]any{
 						"connector_id": conn.ID, "connector": conn.Name, "tool": tool.Name,
-						"description": tool.Description, "hint": nullableHint(tool.Hint),
+						"description": tool.Description, "hint": nullableHint(tool.Hint), "call_with": callWith(tool.Hint),
 						"inputSchema": inputSchemaOrObject(tool.InputSchema),
 					}})
 				}
@@ -230,43 +235,58 @@ func connectorTools(t connectionsapi.PlatformConnectorTools) map[string]toolDef 
 			}
 			return map[string]any{"results": results, "searched_connectors": len(connectors)}, nil
 		}},
-		"call": {title: "Call connector tool", effect: effectWrite, openWorld: true, perObject: true, call: func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
-			in, err := decodeArgs[struct {
-				Connector string          `json:"connector"`
-				Tool      string          `json:"tool"`
-				Arguments json.RawMessage `json:"arguments"`
-				Confirm   bool            `json:"confirm"`
-			}](args)
-			if err != nil {
-				return nil, err
-			}
-			arguments := in.Arguments
-			if len(arguments) == 0 || string(arguments) == "null" {
-				arguments = json.RawMessage(`{}`)
-			}
-			res, err := t.Call(ctx, c, in.Connector, in.Tool, arguments, in.Confirm)
-			if err != nil {
-				return nil, connectorCallError(in.Connector, in.Tool, err)
-			}
-			switch {
-			case res.ActionRequired != nil:
-				return map[string]any{"connector_id": res.ConnectorID, "connector": res.Connector, "action_required": connectActionJSON(res.ActionRequired)}, nil
-			case res.ConfirmationRequired:
-				return map[string]any{"confirmation_required": true, "connector": res.Connector, "tool": res.Tool, "message": confirmMessage}, nil
-			}
-			content, files := splitFiles(res.Content)
-			out := map[string]any{"connector_id": res.ConnectorID, "connector": res.Connector, "tool": res.Tool, "content": content}
-			if res.StructuredContent != nil {
-				out["structuredContent"] = res.StructuredContent
-			}
-			if res.IsError {
-				out["is_error"] = true
-			}
-			if len(files) > 0 {
-				return withBlocks{value: out, blocks: files}, nil
-			}
-			return out, nil
-		}},
+		"call":      {title: "Call connector tool", effect: effectDestructive, openWorld: true, perObject: true, call: callConnector(t, false)},
+		"call_read": {title: "Call read-only connector tool", effect: effectRead, openWorld: true, perObject: true, call: callConnector(t, true)},
+	}
+}
+
+// callWith is the tool that runs a connector's tool with this hint.
+func callWith(hint string) string {
+	if hint == "read-only" {
+		return "tools_call_read"
+	}
+	return "tools_call"
+}
+
+// callConnector runs a connector's tool: a read-only one, or one that may
+// change something.
+func callConnector(t connectionsapi.PlatformConnectorTools, readOnly bool) func(context.Context, authn.Caller, json.RawMessage) (any, error) {
+	return func(ctx context.Context, c authn.Caller, args json.RawMessage) (any, error) {
+		in, err := decodeArgs[struct {
+			Connector string          `json:"connector"`
+			Tool      string          `json:"tool"`
+			Arguments json.RawMessage `json:"arguments"`
+			Confirm   bool            `json:"confirm"`
+		}](args)
+		if err != nil {
+			return nil, err
+		}
+		arguments := in.Arguments
+		if len(arguments) == 0 || string(arguments) == "null" {
+			arguments = json.RawMessage(`{}`)
+		}
+		res, err := t.Call(ctx, c, in.Connector, in.Tool, arguments, connectionsapi.CallMode{ReadOnly: readOnly, Confirm: in.Confirm})
+		if err != nil {
+			return nil, connectorCallError(in.Connector, in.Tool, err)
+		}
+		switch {
+		case res.ActionRequired != nil:
+			return map[string]any{"connector_id": res.ConnectorID, "connector": res.Connector, "action_required": connectActionJSON(res.ActionRequired)}, nil
+		case res.ConfirmationRequired:
+			return map[string]any{"confirmation_required": true, "connector": res.Connector, "tool": res.Tool, "message": confirmMessage}, nil
+		}
+		content, files := splitFiles(res.Content)
+		out := map[string]any{"connector_id": res.ConnectorID, "connector": res.Connector, "tool": res.Tool, "content": content}
+		if res.StructuredContent != nil {
+			out["structuredContent"] = res.StructuredContent
+		}
+		if res.IsError {
+			out["is_error"] = true
+		}
+		if len(files) > 0 {
+			return withBlocks{value: out, blocks: files}, nil
+		}
+		return out, nil
 	}
 }
 

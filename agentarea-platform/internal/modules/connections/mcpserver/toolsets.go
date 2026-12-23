@@ -188,7 +188,7 @@ func (d toolDef) annotations() map[string]any {
 	a := map[string]any{"openWorldHint": d.openWorld}
 	switch d.effect {
 	case effectRead:
-		a["readOnlyHint"] = true
+		a["readOnlyHint"], a["destructiveHint"] = true, false
 	case effectWrite:
 		a["readOnlyHint"], a["destructiveHint"] = false, false
 	case effectDestructive, effectPrivileged:

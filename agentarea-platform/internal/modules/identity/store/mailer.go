@@ -142,17 +142,19 @@ func BuildEmail(from string, e domain.Email, now time.Time) ([]byte, error) {
 	var body bytes.Buffer
 	contentType := `text/plain; charset="utf-8"`
 	if e.HTMLBody == "" {
-		body.WriteString(crlf(e.TextBody))
+		if err := kmail.WriteBody(&body, e.TextBody); err != nil {
+			return nil, err
+		}
 	} else {
 		mw := multipart.NewWriter(&body)
 		for _, part := range []struct{ kind, text string }{{"plain", e.TextBody}, {"html", e.HTMLBody}} {
 			pw, err := mw.CreatePart(textproto.MIMEHeader{
-				"Content-Type": {"text/" + part.kind + `; charset="utf-8"`}, "Content-Transfer-Encoding": {"8bit"},
+				"Content-Type": {"text/" + part.kind + `; charset="utf-8"`}, "Content-Transfer-Encoding": {kmail.BodyEncoding},
 			})
 			if err != nil {
 				return nil, err
 			}
-			if _, err := pw.Write([]byte(crlf(part.text))); err != nil {
+			if err := kmail.WriteBody(pw, part.text); err != nil {
 				return nil, err
 			}
 		}
@@ -170,13 +172,9 @@ func BuildEmail(from string, e domain.Email, now time.Time) ([]byte, error) {
 	header("MIME-Version", "1.0")
 	header("Content-Type", contentType)
 	if e.HTMLBody == "" {
-		header("Content-Transfer-Encoding", "8bit")
+		header("Content-Transfer-Encoding", kmail.BodyEncoding)
 	}
 	b.WriteString("\r\n")
 	b.Write(body.Bytes())
 	return b.Bytes(), nil
-}
-
-func crlf(s string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\n", "\r\n")
 }

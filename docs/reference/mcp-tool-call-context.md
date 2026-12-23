@@ -106,7 +106,7 @@ context claim that `_meta` lacks.
 ### Direct callers
 
 A person working in an MCP App's view (the `/v1/mcp/{instance_id}/mcp` proxy)
-or a client calling a connection (`tools_call`, a registered client's
+or a client calling a connection (`tools_call` or `tools_call_read`, a registered client's
 endpoint) makes a call outside any task. For an instance that takes context,
 that call carries the token with these claims instead of the task's, and no
 `_meta` keys:
@@ -204,7 +204,7 @@ instance `json_spec`), progress notifications included, then fails as
 
 When `content` is empty, the model reads `structuredContent` as text instead.
 
-A client calling a connection through `tools_call` gets the JSON answer as the
+A client calling a connection through `tools_call` or `tools_call_read` gets the JSON answer as the
 first block, and each image, audio or embedded `blob` block after it as the
 server sent it, not as base64 inside the JSON. A registered client's own MCP
 endpoint passes every block on unchanged.
