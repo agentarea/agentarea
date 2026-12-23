@@ -38,11 +38,12 @@ export function closeTab(state: TabState, path: string): TabState {
 }
 
 /** Close tabs whose file no longer exists, e.g. after a delete or a move. */
-export function pruneTabs(state: TabState, existing: Iterable<string>): TabState {
+export function pruneTabs(
+  state: TabState,
+  existing: Iterable<string>
+): TabState {
   const paths = new Set(existing);
-  return state.open
-    .filter((path) => !paths.has(path))
-    .reduce(closeTab, state);
+  return state.open.filter((path) => !paths.has(path)).reduce(closeTab, state);
 }
 
 /** Combine the tab set, which lives in memory, with the file named by the URL.
@@ -54,4 +55,12 @@ export function pruneTabs(state: TabState, existing: Iterable<string>): TabState
 export function withActive(open: string[], active: string | null): TabState {
   if (!active) return { open, active: null };
   return { open: open.includes(active) ? open : [...open, active], active };
+}
+
+/** Point the tab of a renamed file at its new path, keeping its place. */
+export function renameTab(state: TabState, from: string, to: string): TabState {
+  return {
+    open: state.open.map((path) => (path === from ? to : path)),
+    active: state.active === from ? to : state.active,
+  };
 }
