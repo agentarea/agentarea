@@ -254,12 +254,8 @@ func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys ma
 // taskMissing is why t cannot be written: what it runs that this deploy did not create; "" when it can.
 func (in *bundleInstaller) taskMissing(t BundleTask) string {
 	for _, d := range taskDeps(in.pkg, t) {
-		id := in.agentIDs[d.key]
-		if d.kind == KindTask {
-			id = in.taskIDs[d.key]
-		} else if d.kind == KindMCP || d.kind == KindOpenAPI {
-			id = in.connectionID(d.key)
-		}
+		id := map[EntityKind]string{KindAgent: in.agentIDs[d.key], KindTask: in.taskIDs[d.key],
+			KindMCP: in.mcpIDs[d.key], KindOpenAPI: in.openapiIDs[d.key]}[d.kind]
 		if id == "" {
 			return fmt.Sprintf("%s '%s' was not created", d.kind, d.key)
 		}
