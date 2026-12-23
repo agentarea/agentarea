@@ -874,3 +874,41 @@ func TestRequireCredentialUse(t *testing.T) {
 		t.Fatalf("a workspace connection: %v", err)
 	}
 }
+
+// A connection kept the spec of the day it was made, so an operation added to
+// its catalog item never reached it, however often its tools were read again.
+func TestDiscoverToolsFollowsTheCatalogItem(t *testing.T) {
+	var auth []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		auth = r.Header["Authorization"]
+		_, _ = io.WriteString(w, writesPetSpec)
+	}))
+	defer srv.Close()
+	f := newWritesFixture(t, true, governanceapi.Policy{})
+	item := uuid.New()
+	old := writesSpecOf(t, `{"openapi":"3.0.0","info":{"title":"Pets","version":"0"},"paths":{"/pets":{"get":{"operationId":"listPets"}}}}`)
+	v, err := f.svc.CreateConnection(context.Background(), f.caller, ConnectionCreate{
+		Name: "pets", BaseURL: srv.URL, SpecContent: old, Headers: []HeaderIn{{Name: "Authorization", Value: "Bearer k"}},
+	}, &item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		name  string
+		items CatalogItems
+		tools int
+	}{
+		{"an item that left the catalog", retiredItems{}, 1},
+		{"an item with a newer spec", oaItems{item: {ID: item, Spec: map[string]any{"spec_url": srv.URL + "/openapi.json"}}}, 2},
+	} {
+		f.svc.d.CatalogItems = c.items
+		d, err := f.svc.DiscoverTools(context.Background(), f.caller, uuid.MustParse(v.Connection.ID))
+		if err != nil || len(d.Tools) != c.tools || auth != nil {
+			t.Fatalf("%s: %d tools, sent %v, %v", c.name, len(d.Tools), auth, err)
+		}
+	}
+	srv.Close()
+	if _, err := f.svc.DiscoverTools(context.Background(), f.caller, uuid.MustParse(v.Connection.ID)); err == nil {
+		t.Fatal("an unreachable catalog spec was passed over")
+	}
+}
