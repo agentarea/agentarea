@@ -18,7 +18,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/evanw/esbuild/pkg/api"
 	"github.com/tetratelabs/wazero"
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 	"github.com/tetratelabs/wazero/sys"
@@ -33,14 +32,30 @@ var quickjsWASM []byte
 //go:embed prelude.js
 var preludeJS []byte
 
+//go:embed compile.js
+var compileJS []byte
+
+// sucraseJS is sucrase 3.35.1 (MIT) bundled into one module that sets __strip:
+//
+//	import { transform } from "sucrase";
+//	globalThis.__strip = (s) => transform(s, { transforms: ["typescript"], disableESTransforms: true, keepUnusedImports: true }).code;
+//
+// esbuild in.js --bundle --minify --format=esm --target=es2023
+//
+//go:embed sucrase.js
+var sucraseJS []byte
+
 // Limits of one round.
 const (
 	MaxSourceBytes = 64 * 1024
 	memoryPages    = 128 * 16 // 128 MiB of 64 KiB pages
 	roundTimeout   = 10 * time.Second
-	maxReplyBytes  = 32 << 20
+	maxReplyBytes  = 16 << 20
 	maxLogChars    = 4000
+	maxErrorChars  = 4000
 	maxDescribed   = 20
+	// MaxArgsChars bounds one call's arguments, which the run's history carries.
+	MaxArgsChars = 256 * 1024
 )
 
 // Method is one tool as the script sees it: Tool is the run's name of it, Type its
@@ -93,29 +108,6 @@ func (e *SourceError) Error() string { return e.Msg }
 // ErrDiverged is a script that did not repeat the calls it made before.
 var ErrDiverged = errors.New("the script did not repeat its earlier calls")
 
-// Compile turns the body of an async TypeScript function into JavaScript. Types are
-// removed, not checked.
-func Compile(source string) (string, error) {
-	if strings.TrimSpace(source) == "" {
-		return "", &SourceError{Msg: "code must be a non-empty string"}
-	}
-	if len(source) > MaxSourceBytes {
-		return "", &SourceError{Msg: fmt.Sprintf("code is %d bytes, more than the %d allowed", len(source), MaxSourceBytes)}
-	}
-	res := api.Transform("export default async function script() {\n"+source+"\n}\n", api.TransformOptions{
-		Loader: api.LoaderTS, Target: api.ES2023, Charset: api.CharsetUTF8, LogLevel: api.LogLevelSilent,
-	})
-	if len(res.Errors) == 0 {
-		return string(res.Code), nil
-	}
-	m := res.Errors[0]
-	msg := "the code does not parse: " + m.Text
-	if m.Location != nil {
-		msg += fmt.Sprintf(" (line %d: %s)", m.Location.Line-1, strings.TrimSpace(m.Location.LineText))
-	}
-	return "", &SourceError{Msg: msg}
-}
-
 // Engine runs scripts; it compiles QuickJS on first use and is safe for concurrent use.
 type Engine struct {
 	// slots bounds the rounds that run at once, and so their memory.
@@ -146,74 +138,131 @@ func (e *Engine) start() error {
 	return e.err
 }
 
-// Run runs one round of s over the answers its first calls got. An error is the
-// platform's; what the script did wrong is Outcome.Error.
-func (e *Engine) Run(ctx context.Context, s Script, answers []Answer) (Outcome, error) {
-	if err := e.start(); err != nil {
-		return Outcome{}, err
+// Compile turns the body of an async TypeScript function into JavaScript. Types are
+// removed, not checked. The compiler runs in the engine, under a script's limits.
+func (e *Engine) Compile(ctx context.Context, source string) (string, error) {
+	if strings.TrimSpace(source) == "" {
+		return "", &SourceError{Msg: "code must be a non-empty string"}
 	}
-	if answers == nil {
-		answers = []Answer{}
+	if len(source) > MaxSourceBytes {
+		return "", &SourceError{Msg: fmt.Sprintf("code is %d bytes, more than the %d allowed", len(source), MaxSourceBytes)}
 	}
+	var r struct{ JS, Error string }
+	failure, err := e.evaluate(ctx, "compile.js", &r, func(context.Context) (fstest.MapFS, error) {
+		return fstest.MapFS{"compile.js": {Data: compileJS}, "sucrase.js": {Data: sucraseJS},
+			"main.ts": {Data: []byte("export default async function script() {\n" + source + "\n}\n")}}, nil
+	})
+	switch {
+	case err != nil:
+		return "", err
+	case failure != "":
+		return "", &SourceError{Msg: "the code cannot be compiled: " + failure}
+	case r.Error != "":
+		return "", &SourceError{Msg: "the code does not parse: " + r.Error}
+	}
+	return r.JS, nil
+}
+
+// Run runs one round of s over the answers its first settled calls got, which answers
+// reads once the round has its slot. An error is the platform's; what the script did
+// wrong is Outcome.Error.
+func (e *Engine) Run(ctx context.Context, s Script, settled int, answers func(ctx context.Context) ([]Answer, error)) (Outcome, error) {
 	if s.API == nil {
 		s.API = API{}
 	}
-	job, err := json.Marshal(map[string]any{
-		"now": s.Now, "api": s.API, "answers": answers, "maxLog": maxLogChars, "maxDescribed": maxDescribed,
+	var r struct {
+		Pending                []Call
+		Value, Error, Diverged string
+		Logs                   []string
+	}
+	failure, err := e.evaluate(ctx, "prelude.js", &r, func(ctx context.Context) (fstest.MapFS, error) {
+		given := []Answer{}
+		if settled > 0 {
+			var err error
+			if given, err = answers(ctx); err != nil {
+				return nil, err
+			}
+		}
+		job, err := json.Marshal(map[string]any{
+			"now": s.Now, "api": s.API, "answers": given,
+			"maxLog": maxLogChars, "maxDescribed": maxDescribed, "maxError": maxErrorChars, "maxArgs": MaxArgsChars,
+		})
+		if err != nil {
+			return nil, fmt.Errorf("encode the script's job: %w", err)
+		}
+		return fstest.MapFS{"job.json": {Data: job}, "main.js": {Data: []byte(s.JS)}, "prelude.js": {Data: preludeJS}}, nil
 	})
-	if err != nil {
-		return Outcome{}, fmt.Errorf("encode the script's job: %w", err)
+	switch {
+	case err != nil:
+		return Outcome{}, err
+	case failure != "":
+		return Outcome{Error: failure}, nil
+	case r.Diverged != "":
+		return Outcome{}, fmt.Errorf("%w: %s", ErrDiverged, r.Diverged)
+	}
+	// The script can print a reply of its own. Its calls are decided like any others, but
+	// their numbers name them in the ledger, so they must be the next ones.
+	for i, c := range r.Pending {
+		if c.N != settled+i {
+			return Outcome{Error: forgedReply}, nil
+		}
+	}
+	return Outcome{Pending: r.Pending, Value: r.Value, Error: clip(r.Error, 2*maxErrorChars), Logs: r.Logs}, nil
+}
+
+const forgedReply = "the code wrote to the engine's own output"
+
+func clip(s string, limit int) string {
+	if r := []rune(s); len(r) > limit {
+		return string(r[:limit]) + "... [cut]"
+	}
+	return s
+}
+
+// evaluate runs a module of the files in the engine and reads its one JSON reply into
+// out. failure is what the code in the engine did wrong.
+func (e *Engine) evaluate(ctx context.Context, module string, out any, files func(ctx context.Context) (fstest.MapFS, error)) (failure string, err error) {
+	if err := e.start(); err != nil {
+		return "", err
 	}
 	select {
 	case e.slots <- struct{}{}:
 		defer func() { <-e.slots }()
 	case <-ctx.Done():
-		return Outcome{}, ctx.Err()
+		return "", ctx.Err()
 	}
-	files := fstest.MapFS{"job.json": {Data: job}, "main.js": {Data: []byte(s.JS)}, "prelude.js": {Data: preludeJS}}
+	in, err := files(ctx)
+	if err != nil {
+		return "", err
+	}
 	stdout, stderr := &limited{max: maxReplyBytes}, &limited{max: 4096}
 	round, cancel := context.WithTimeout(ctx, roundTimeout)
 	defer cancel()
 	mod, err := e.runtime.InstantiateModule(round, e.module, wazero.NewModuleConfig().WithName("").
-		WithArgs("qjs", "-m", "/in/prelude.js").WithStdout(stdout).WithStderr(stderr).
-		WithFSConfig(wazero.NewFSConfig().WithFSMount(files, "/in")).WithSysNanotime().WithSysWalltime())
+		WithArgs("qjs", "-m", "/in/"+module).WithStdout(stdout).WithStderr(stderr).
+		WithFSConfig(wazero.NewFSConfig().WithFSMount(in, "/in")).WithSysNanotime().WithSysWalltime())
 	if mod != nil {
 		defer func() { _ = mod.Close(context.WithoutCancel(ctx)) }()
 	}
-	return outcome(ctx, round, err, stdout, stderr)
-}
-
-func outcome(ctx, round context.Context, err error, stdout, stderr *limited) (Outcome, error) {
 	var exit *sys.ExitError
-	exited := err == nil || errors.As(err, &exit)
 	switch {
 	case ctx.Err() != nil:
-		return Outcome{}, ctx.Err()
+		return "", ctx.Err()
 	case round.Err() != nil:
-		return Outcome{Error: fmt.Sprintf("the code computed for more than %s between tool calls and was stopped", roundTimeout)}, nil
-	case !exited:
-		return Outcome{}, fmt.Errorf("run the script engine: %w", err)
+		return fmt.Sprintf("the code computed for more than %s between tool calls and was stopped", roundTimeout), nil
+	case err != nil && !errors.As(err, &exit):
+		return "", fmt.Errorf("run the script engine: %w", err)
 	case stdout.cut:
-		return Outcome{Error: fmt.Sprintf("the result is larger than %d MiB", maxReplyBytes>>20)}, nil
-	case stdout.Len() == 0 && strings.Contains(stderr.String(), "out of memory"):
-		return Outcome{Error: "the code ran out of memory"}, nil
+		return fmt.Sprintf("the result is larger than %d MiB", maxReplyBytes>>20), nil
+	case strings.Contains(stderr.String(), "out of memory"):
+		return "the code ran out of memory", nil
 	case stdout.Len() == 0:
-		return Outcome{}, fmt.Errorf("the script engine gave no reply: %s", stderr.String())
+		return "the code stopped on an error nothing caught: " + clip(strings.TrimSpace(stderr.String()), 1000), nil
 	}
-	var r struct {
-		Pending  []Call   `json:"pending"`
-		Value    string   `json:"value"`
-		Error    string   `json:"error"`
-		Diverged string   `json:"diverged"`
-		Logs     []string `json:"logs"`
+	if err := json.Unmarshal(stdout.Bytes(), out); err != nil {
+		return forgedReply, nil //nolint:nilerr // only the code in the engine can have written it
 	}
-	if err := json.Unmarshal(stdout.Bytes(), &r); err != nil {
-		return Outcome{Error: "the code wrote to the engine's own output"}, nil //nolint:nilerr // only the script can have
-	}
-	if r.Diverged != "" {
-		return Outcome{}, fmt.Errorf("%w: %s", ErrDiverged, r.Diverged)
-	}
-	return Outcome{Pending: r.Pending, Value: r.Value, Error: r.Error, Logs: r.Logs}, nil
+	return "", nil
 }
 
 // limited keeps the first max bytes written to it.

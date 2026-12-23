@@ -30,10 +30,14 @@ func answer(c Call) Answer {
 	return Answer{Tool: c.Tool, Value: raw}
 }
 
+func run(ctx context.Context, s Script, answers []Answer) (Outcome, error) {
+	return engine.Run(ctx, s, len(answers), func(context.Context) ([]Answer, error) { return answers, nil })
+}
+
 // play runs source to its end and returns every call in the order it was made.
 func play(t *testing.T, source string) (Outcome, []string, int) {
 	t.Helper()
-	js, err := Compile(source)
+	js, err := engine.Compile(context.Background(), source)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +45,7 @@ func play(t *testing.T, source string) (Outcome, []string, int) {
 	var answers []Answer
 	var made []string
 	for rounds := 1; ; rounds++ {
-		out, err := engine.Run(context.Background(), s, answers)
+		out, err := run(context.Background(), s, answers)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -105,11 +109,14 @@ func TestACallNobodyAwaitsIsStillMade(t *testing.T) {
 
 func TestWhatTheScriptDidWrongIsSaid(t *testing.T) {
 	for _, c := range []struct{ name, source, want string }{
-		{"throws", "const x: any = null;\nreturn x.foo.bar;", "TypeError: cannot read property 'foo' of null\n    at: return x.foo.bar;"},
+		{"throws", "const x: any = null;\nreturn x.foo.bar;", "TypeError: cannot read property 'foo' of null\n    at line 2: return x.foo.bar;"},
 		{"no such connection", "return tools.crmm.list();", "there is no tools.crmm; there are: crm"},
 		{"no such tool", "return tools.crm.lst();", `tools.crm has no lst; it has: `},
 		{"arguments", `return tools.crm.get_deal(7);`, "takes one object of arguments"},
 		{"never ends", "await new Promise(() => {});", "waits for a promise nothing settles"},
+		{"nobody catches", `(async () => { throw new Error("lost"); })(); await tools.crm.list_deals();`, "an error nothing caught"},
+		{"big arguments", `return tools.crm.get_deal({ id: "x".repeat(300000) });`, "more than the 262144 allowed"},
+		{"long error", `throw new Error("x".repeat(1e6));`, "[cut]"},
 		{"not JSON", "const a: any = {}; a.a = a; return a;", "the returned value is not JSON"},
 		{"recursion", "const f = () => f(); return f();", "Maximum call stack size exceeded"},
 		{"memory", "const a = []; while (true) a.push(new Array(100000).fill(1));", "out of memory"},
@@ -124,11 +131,11 @@ func TestWhatTheScriptDidWrongIsSaid(t *testing.T) {
 
 func TestSourceThatDoesNotParseIsTheAuthorsError(t *testing.T) {
 	for source, want := range map[string]string{
-		"const a = 1;\nconst x = ;":           `Unexpected ";" (line 2: const x = ;)`,
+		"const a = 1;\nconst x = ;":           `Unexpected token (line 2: const x = ;)`,
 		"  ":                                  "non-empty",
 		strings.Repeat("a", MaxSourceBytes+1): "more than the",
 	} {
-		_, err := Compile(source)
+		_, err := engine.Compile(context.Background(), source)
 		var se *SourceError
 		if !errors.As(err, &se) || !strings.Contains(se.Msg, want) {
 			t.Errorf("error %v, want %q", err, want)
@@ -167,18 +174,18 @@ func TestDescribeFindsDeclarations(t *testing.T) {
 }
 
 func TestAnswersOfAnotherScriptAreRefused(t *testing.T) {
-	js, err := Compile(`return tools.crm.list_deals();`)
+	js, err := engine.Compile(context.Background(), `return tools.crm.list_deals();`)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = engine.Run(context.Background(), Script{JS: js, API: testAPI}, []Answer{{Tool: "crm_get", Value: json.RawMessage(`1`)}})
+	_, err = run(context.Background(), Script{JS: js, API: testAPI}, []Answer{{Tool: "crm_get", Value: json.RawMessage(`1`)}})
 	if !errors.Is(err, ErrDiverged) {
 		t.Fatalf("error %v", err)
 	}
 }
 
 func TestAStoppedRunStopsTheScript(t *testing.T) {
-	js, err := Compile(`while (true) {}`)
+	js, err := engine.Compile(context.Background(), `while (true) {}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -187,10 +194,63 @@ func TestAStoppedRunStopsTheScript(t *testing.T) {
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		if _, err := engine.Run(ctx, Script{JS: js, API: testAPI}, nil); !errors.Is(err, context.Canceled) {
+		if _, err := run(ctx, Script{JS: js, API: testAPI}, nil); !errors.Is(err, context.Canceled) {
 			t.Errorf("error %v", err)
 		}
 	}()
 	cancel()
 	wg.Wait()
+}
+
+func TestARefusalReadLaterDoesNotEndTheScript(t *testing.T) {
+	out, made, _ := play(t, `
+		const bad = tools.crm.delete({ id: 1 }), good = tools.crm.get_deal({ id: 2 });
+		await good; await tools.crm.get_deal({ id: 3 });
+		tools.crm.delete({ id: 4 });
+		try { await bad; } catch (e) { return e.message; }`)
+	if out.Value != `"denied by policy"` || len(made) != 4 {
+		t.Fatalf("outcome %+v calls %v", out, made)
+	}
+}
+
+// A call's number is its name in the ledger: a script that prints its own replies cannot
+// make two calls under one.
+func TestAScriptCannotNumberItsCalls(t *testing.T) {
+	for _, source := range []string{
+		`const s: any = await import("qjs:std");
+		 s.out.puts('{"pending":[{"n":0,"tool":"crm_get","args":{}},{"n":0,"tool":"crm_get","args":{}}]}'); s.out.flush(); s.exit(0);`,
+		`const s: any = await import("qjs:std"); s.out.puts('{"pending":[{"n":7,"tool":"crm_get","args":{}}]}'); s.out.flush(); s.exit(0);`,
+		`const s: any = await import("qjs:std"); s.out.puts('junk'); s.out.flush(); return 1;`,
+	} {
+		if out, made, _ := play(t, source); out.Error != forgedReply || len(made) != 0 {
+			t.Errorf("outcome %+v calls %v", out, made)
+		}
+	}
+	out, _, _ := play(t, `JSON.stringify = () => '{"pending":[]}'; Array.prototype.map = () => []; await tools.crm.list_deals(); return 5;`)
+	if out.Error != "" && out.Value != "5" {
+		t.Fatalf("outcome %+v", out)
+	}
+}
+
+func TestSourceMadeToExhaustTheCompilerIsRefusedWithinTheEngine(t *testing.T) {
+	for _, source := range []string{strings.Repeat("{", 32000) + strings.Repeat("}", 32000), strings.Repeat("f<", 32000), strings.Repeat("(", 65000)} {
+		_, err := engine.Compile(context.Background(), source)
+		var se *SourceError
+		if !errors.As(err, &se) {
+			t.Errorf("%.6s: %v", source, err)
+		}
+	}
+}
+
+func TestTypeScriptIsAccepted(t *testing.T) {
+	out, _, _ := play(t, "enum Size { Small, Large }\n"+
+		"type Row<T> = { value: T; size?: Size };\n"+
+		"const wrap = <T,>(value: T): Row<T> => ({ value, size: Size.Large });\n"+
+		"const rows = [1, 2].map((n) => wrap(n)) satisfies Row<number>[];\n"+
+		"const first = rows[0]!.value as number;\n"+
+		"class Box { constructor(private readonly n: number) {} get(): number { return this.n; } }\n"+
+		"return [first, rows[1]?.size, new Box(7).get(), `${first ?? 0}`];")
+	if out.Value != `[1,1,7,"1"]` {
+		t.Fatalf("outcome %+v", out)
+	}
 }

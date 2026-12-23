@@ -6,7 +6,9 @@
 import * as std from "qjs:std";
 import * as os from "qjs:os";
 
-const job = JSON.parse(std.loadFile("/in/job.json"));
+// The script may change any global it sees; the prelude keeps the ones it answers with.
+const { parse, stringify } = JSON;
+const job = parse(std.loadFile("/in/job.json"));
 const out = std.out, exit = std.exit, later = (f) => os.setTimeout(f, 0);
 for (const k of ["std", "os", "bjson", "setTimeout", "setInterval", "clearTimeout", "clearInterval",
   "print", "scriptArgs", "navigator", "performance", "gc"]) delete globalThis[k];
@@ -23,16 +25,17 @@ Math.random = () => {
 };
 
 const source = std.loadFile("/in/main.js").split("\n");
+const cut = (s) => (s.length > job.maxError ? s.slice(0, job.maxError) + "... [cut]" : s);
 const describeError = (e) => {
-  if (!(e instanceof Error)) return "thrown: " + show(e);
+  if (!(e instanceof Error)) return cut("thrown: " + show(e));
   const at = /main\.js:(\d+)/.exec(e.stack || "");
   const line = at ? (source[at[1] - 1] || "").trim().slice(0, 200) : "";
-  return `${e.name}: ${e.message}` + (line ? `\n    at: ${line}` : "");
+  return cut(`${e.name}: ${e.message}`) + (line ? `\n    at line ${at[1] - 1}: ${line}` : "");
 };
 const show = (v) => {
   if (typeof v === "string") return v;
   if (v instanceof Error) return describeError(v);
-  try { return JSON.stringify(v) ?? String(v); } catch { return String(v); }
+  try { return stringify(v) ?? String(v); } catch { return String(v); }
 };
 const logs = [];
 let logged = 0;
@@ -52,8 +55,12 @@ let asked = 0, waiting = [], ended = null;
 const call = (tool, args) => {
   if (args === null || (args !== undefined && typeof args !== "object") || Array.isArray(args))
     throw new TypeError(`${tool} takes one object of arguments`);
-  const sent = JSON.parse(JSON.stringify(args ?? {}));
-  return new Promise((ok, no) => waiting.push({ n: asked++, tool, args: sent, ok, no }));
+  const text = stringify(args ?? {});
+  if (text.length > job.maxArgs)
+    throw new RangeError(`the arguments of ${tool} take ${text.length} characters, more than the ${job.maxArgs} allowed`);
+  const answer = new Promise((ok, no) => waiting.push({ n: asked++, tool, args: parse(text), ok, no }));
+  answer.catch(() => {}); // a refusal the script reads later, or never, does not end it
+  return answer;
 };
 const names = (o) => Object.keys(o).slice(0, 40).join(", ");
 const closed = (o, missing) => new Proxy(Object.freeze(o), {
@@ -87,7 +94,7 @@ globalThis.describe = (query = "") => {
   return more > 0 ? `${top}\n// ${more} more match; narrow the query` : top;
 };
 
-const reply = (o) => { out.puts(JSON.stringify({ ...o, logs })); out.flush(); exit(0); };
+const reply = (o) => { out.puts(stringify({ ...o, logs })); out.flush(); exit(0); };
 const settle = () => {
   if (!waiting.length)
     return reply(ended ?? { error: "the script waits for a promise nothing settles" });
@@ -105,7 +112,7 @@ const settle = () => {
 
 import("/in/main.js").then((m) => m.default()).then(
   (v) => {
-    try { ended = { done: true, value: v === undefined ? undefined : JSON.stringify(v) }; }
+    try { ended = { done: true, value: v === undefined ? undefined : stringify(v) }; }
     catch (e) { ended = { error: "the returned value is not JSON: " + describeError(e) }; }
   },
   (e) => { ended = { error: describeError(e) }; },
