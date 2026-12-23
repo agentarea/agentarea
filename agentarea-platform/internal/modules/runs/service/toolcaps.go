@@ -13,6 +13,7 @@ import (
 // toolCallScope is what of a call the caps narrow by.
 type toolCallScope struct {
 	TaskID, AgentID    string
+	UserID             string
 	ClientID           string
 	HasConnection      bool
 	ConnectionID, Tool string
@@ -33,6 +34,8 @@ func monthlyLabel(narrowed string) string {
 		return "workspace monthly"
 	case "agent":
 		return "agent monthly"
+	case "person":
+		return "person's monthly"
 	case "tools":
 		return "monthly tools"
 	}
@@ -63,7 +66,8 @@ func toolSpendCaps(budget *api.BudgetPolicy, call toolCallScope, billing string)
 			c.ClientID != "" && c.ClientID != call.ClientID,
 			c.ConnectionID != "" && (!call.HasConnection || c.ConnectionID != call.ConnectionID),
 			c.Tool != "" && (!call.HasConnection || c.Tool != call.Tool),
-			c.OwnAgent && call.AgentID == "":
+			c.OwnAgent && call.AgentID == "",
+			c.OwnUser && call.UserID == "":
 			continue
 		}
 		narrowed := ""
@@ -78,6 +82,8 @@ func toolSpendCaps(budget *api.BudgetPolicy, call toolCallScope, billing string)
 			narrowed = "tools"
 		case c.OwnAgent:
 			narrowed = "agent"
+		case c.OwnUser:
+			narrowed = "person"
 		}
 		label := monthlyLabel(narrowed)
 		if perRun {
@@ -86,6 +92,9 @@ func toolSpendCaps(budget *api.BudgetPolicy, call toolCallScope, billing string)
 		scope := store.SpendScope{ConnectionID: c.ConnectionID, Tool: c.Tool, ClientID: c.ClientID}
 		if c.OwnAgent {
 			scope.AgentID = call.AgentID
+		}
+		if c.OwnUser {
+			scope.UserID = call.UserID
 		}
 		if perRun {
 			scope.TaskID = call.TaskID

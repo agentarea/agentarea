@@ -486,6 +486,9 @@ func (a *accumulator) applyCap(r Rule, kind string, params any) error {
 		case period == "month" && r.SubjectType == "agent":
 			m := api.ToMoney(amount)
 			a.b().AgentMonthlySpendCapUSD = &m
+		case period == "month" && r.SubjectType == "user":
+			// The person's own spend: MonthlySpendCapUSD would count the whole workspace's.
+			return a.addSpendCap(r, amount, false, params)
 		case period == "month":
 			m := api.ToMoney(amount)
 			a.b().MonthlySpendCapUSD = &m
@@ -547,7 +550,7 @@ func (a *accumulator) collect(model string, c api.Checker) {
 }
 
 func (a *accumulator) addSpendCap(r Rule, amount any, run bool, params any) error {
-	sc := api.SpendCap{AmountUSD: api.ToMoney(amount), OwnAgent: r.SubjectType == "agent"}
+	sc := api.SpendCap{AmountUSD: api.ToMoney(amount), OwnAgent: r.SubjectType == "agent", OwnUser: r.SubjectType == "user"}
 	var c api.Checker
 	for _, f := range []struct {
 		key string

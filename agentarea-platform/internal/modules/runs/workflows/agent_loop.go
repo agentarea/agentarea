@@ -405,7 +405,7 @@ func (r *agentRun) checkMonthlySpendCap(ctx workflow.Context) error {
 	}
 	var llmCaps []api.SpendCap
 	for _, c := range b.SpendCaps {
-		if c.Category == "llm" && c.Period == "" {
+		if c.OwnUser && c.WholeSpend() || c.Category == "llm" && c.Period == "" {
 			llmCaps = append(llmCaps, c)
 		}
 	}

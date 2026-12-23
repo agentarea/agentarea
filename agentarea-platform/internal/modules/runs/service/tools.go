@@ -394,7 +394,7 @@ func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Pr
 		budget = mergeBudget(live, in.Policy.Budget)
 	}
 	caps := toolSpendCaps(budget, toolCallScope{
-		TaskID: in.TaskID, AgentID: p.AgentID, ClientID: in.ClientID, HasConnection: conn != nil, ConnectionID: connID(conn), Tool: connTool(conn),
+		TaskID: in.TaskID, AgentID: p.AgentID, UserID: p.UserID, ClientID: in.ClientID, HasConnection: conn != nil, ConnectionID: connID(conn), Tool: connTool(conn),
 	}, string(s.d.Pricing.Currency()))
 	if len(caps) == 0 {
 		return "", nil

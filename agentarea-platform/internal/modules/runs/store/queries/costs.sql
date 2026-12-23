@@ -18,6 +18,7 @@ WHERE c.workspace_id = @workspace_id AND c.occurred_at >= @since
   AND NOT EXISTS (SELECT 1 FROM cost_entries n WHERE n.supersedes_id = c.id)
   AND (c.currency = @currency OR c.currency IS NULL)
   AND (sqlc.narg(agent_id)::uuid IS NULL OR c.agent_id = sqlc.narg(agent_id)::uuid)
+  AND (sqlc.narg(user_id)::text IS NULL OR c.created_by = sqlc.narg(user_id)::text)
   AND (sqlc.narg(task_id)::uuid IS NULL OR c.task_id = sqlc.narg(task_id)::uuid)
   AND (sqlc.narg(category)::text IS NULL OR c.category = sqlc.narg(category)::text)
   AND (sqlc.narg(connection_id)::text IS NULL OR (c.subject_type = 'tool' AND c.subject_id = sqlc.narg(connection_id)::text))

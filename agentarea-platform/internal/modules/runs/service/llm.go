@@ -220,6 +220,7 @@ func (s *Service) callLLM(ctx context.Context, p Principal, in LLMCall) (LLMResu
 	reply, err := s.d.Models.Call(ctx, modelsapi.Principal(p), modelsapi.Call{
 		Model: in.Model, Messages: modelMessages(messages), Tools: modelTools(in.Tools), Temperature: in.Temperature, MaxTokens: maxTokens,
 		ReasoningEffort: in.ReasoningEffort, ReasoningMaxTokens: in.ReasoningMaxTokens, Funded: f.platformFunded, OnChunk: onChunk,
+		CacheKey: in.TaskID,
 	})
 	if err == nil && reply.Usage.Total <= 0 {
 		if reply.Interrupted {

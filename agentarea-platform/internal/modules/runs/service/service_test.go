@@ -385,7 +385,7 @@ func TestModelCallCapsNarrowByModelAndLLMTool(t *testing.T) {
 			{Amount: money.MustParse("4"), Category: "llm"},
 		},
 	}
-	caps := modelCallCaps(budget, modelCall{TaskID: "t1", Model: "gemini-4-argon", Tool: "llm_call"}, "a1", "EUR")
+	caps := modelCallCaps(budget, modelCall{TaskID: "t1", Model: "gemini-4-argon", Tool: "llm_call"}, Principal{AgentID: "a1"}, "EUR")
 	var labels []string
 	for _, c := range caps {
 		labels = append(labels, c.Label)
@@ -397,7 +397,7 @@ func TestModelCallCapsNarrowByModelAndLLMTool(t *testing.T) {
 		caps[2].Scope != (store.SpendScope{Tool: "llm_call", Category: domain.CostModel}) || caps[0].Currency != "EUR" {
 		t.Fatalf("scopes %+v", caps)
 	}
-	if got := modelCallCaps(budget, modelCall{Model: "gemini-4-argon"}, "a1", "EUR"); len(got) != 1 {
+	if got := modelCallCaps(budget, modelCall{Model: "gemini-4-argon"}, Principal{AgentID: "a1"}, "EUR"); len(got) != 1 {
 		t.Fatalf("outside a run %+v", got)
 	}
 	if got := toolSpendCaps(&api.BudgetPolicy{SpendCaps: budget.SpendCaps[:4]}, toolCallScope{TaskID: "t1", Tool: "llm_call"}, "EUR"); len(got) != 0 {

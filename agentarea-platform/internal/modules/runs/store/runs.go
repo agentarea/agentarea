@@ -392,6 +392,7 @@ func (Runs) InsertCostLine(ctx context.Context, s db.Session, l domain.CostLine,
 // SpendScope narrows a ledger sum; empty fields do not narrow.
 type SpendScope struct {
 	AgentID      string
+	UserID       string
 	TaskID       string
 	Category     string
 	ConnectionID string
@@ -416,7 +417,7 @@ func (Runs) SumSpendSince(ctx context.Context, s db.Session, since time.Time, cu
 	}
 	return New(s.Q()).SumSpendSince(ctx, SumSpendSinceParams{
 		WorkspaceID: s.Workspace().ID(), Since: tstz(since), Currency: text(currency),
-		AgentID: agentID, TaskID: taskID, Category: text(scope.Category),
+		AgentID: agentID, UserID: text(scope.UserID), TaskID: taskID, Category: text(scope.Category),
 		ConnectionID: text(scope.ConnectionID), Tool: text(scope.Tool), Model: text(scope.Model), ClientID: clientID,
 	})
 }

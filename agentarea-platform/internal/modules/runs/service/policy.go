@@ -55,7 +55,7 @@ func toRunBudget(b *governanceapi.Budget) *api.BudgetPolicy {
 		out.SpendCaps = make([]api.SpendCap, len(b.SpendCaps))
 		for i, c := range b.SpendCaps {
 			out.SpendCaps[i] = api.SpendCap{
-				Amount: c.AmountUSD, OwnAgent: c.OwnAgent, ClientID: deref(c.ClientID), ConnectionID: deref(c.ConnectionID),
+				Amount: c.AmountUSD, OwnAgent: c.OwnAgent, OwnUser: c.OwnUser, ClientID: deref(c.ClientID), ConnectionID: deref(c.ConnectionID),
 				Tool: deref(c.Tool), Model: deref(c.Model), Currency: deref(c.Currency), Category: deref(c.Category), Period: deref(c.Period),
 			}
 		}
@@ -76,7 +76,7 @@ func fromRunPolicy(p api.Policy) governanceapi.Policy {
 			gb.SpendCaps = make([]governanceapi.SpendCap, len(b.SpendCaps))
 			for i, c := range b.SpendCaps {
 				gb.SpendCaps[i] = governanceapi.SpendCap{
-					AmountUSD: c.Amount, OwnAgent: c.OwnAgent, ClientID: ref(c.ClientID), ConnectionID: ref(c.ConnectionID),
+					AmountUSD: c.Amount, OwnAgent: c.OwnAgent, OwnUser: c.OwnUser, ClientID: ref(c.ClientID), ConnectionID: ref(c.ConnectionID),
 					Tool: ref(c.Tool), Model: ref(c.Model), Currency: ref(c.Currency), Category: ref(c.Category), Period: ref(c.Period),
 				}
 			}

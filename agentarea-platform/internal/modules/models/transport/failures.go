@@ -3,6 +3,7 @@ package transport
 import (
 	"encoding/json"
 	"errors"
+	"net"
 	"regexp"
 	"strings"
 	"time"
@@ -138,13 +139,15 @@ func providerMessage(errs []error) string {
 	return truncate(text, providerMessageLimit)
 }
 
+const providerDown = "The model provider is unavailable right now. Please try again later."
+
 // Classify is classify_llm_failure; false when the failure is not one it recognises.
 func Classify(err error) (Failure, bool) {
 	errs := chain(err)
 	parts := make([]string, len(errs))
 	status := 0
 	var resetsAt int64
-	timeout, transport := false, false
+	timeout, transport, unreachable, noHost := false, false, false, false
 	for i, e := range errs {
 		parts[i] = typeName(e) + " " + e.Error()
 		var h *ProviderHTTPError
@@ -158,6 +161,11 @@ func Classify(err error) (Failure, bool) {
 		if errors.As(e, &te) {
 			transport = true
 			timeout = timeout || te.Timeout
+			unreachable = unreachable || te.Kind == "ConnectTimeout"
+		}
+		var dns *net.DNSError
+		if errors.As(e, &dns) && dns.IsNotFound {
+			noHost = true
 		}
 	}
 	text := strings.ToLower(strings.Join(parts, " "))
@@ -179,6 +187,9 @@ func Classify(err error) (Failure, bool) {
 	switch {
 	case rejected && says(text, contextWindowPhrases()):
 		return Failure{"context_window_exceeded", "The conversation no longer fits the model's context window. Start a new run or choose a model with a larger context window.", "ContextWindowExceeded", false}, true
+	case status == 402 && strings.Contains(text, "in-flight requests"):
+		// The account has credits, held for calls now running: the provider asks to try again.
+		return Failure{"rate_limited", "The model provider is busy with this account's other requests. Please try again in a moment.", "RateLimitError", true}, true
 	case status == 402 || jsonCode402.MatchString(text) || says(text, outOfCreditsPhrases()):
 		return Failure{"provider_out_of_credits", outOfCredits, "ProviderQuotaExceeded", false}, true
 	case status == 401 || status == 403 || strings.Contains(text, "invalid api key") || strings.Contains(text, "incorrect api key") || strings.Contains(text, "unauthorized"):
@@ -195,12 +206,17 @@ func Classify(err error) (Failure, bool) {
 		return Failure{"model_not_found", "The configured model was not found. Please check the model name or select a different one.", "ModelNotFound", false}, true
 	case rejected && says(text, contentPolicyPhrases()):
 		return Failure{"provider_content_policy", "The model provider refused the request under its content policy.", "ContentPolicyViolation", false}, true
+	case noHost:
+		// Tried again at once for a resolver's hiccup, but no outage: a mistyped address never answers.
+		return Failure{"provider_address_unknown", "The model provider's address does not exist. Check the endpoint URL in the provider settings.", "ProviderUnavailable", true}, true
+	case (hasStatus && status >= 500) || unreachable:
+		return Failure{"provider_unavailable", providerDown, "ProviderUnavailable", true}, true
 	case status == 408 || timeout || strings.Contains(text, "timed out"):
 		return Failure{"timeout", "The AI model request timed out. Please try again.", "TimeoutError", true}, true
 	case hasStatus && status >= 400 && status < 500:
 		return Failure{"provider_bad_request", "The model provider rejected the request: " + providerMessage(errs), "ProviderBadRequest", false}, true
-	case (hasStatus && status >= 500) || transport:
-		return Failure{"provider_unavailable", "The model provider is unavailable right now. Please try again later.", "ProviderUnavailable", true}, true
+	case transport:
+		return Failure{"provider_unavailable", providerDown, "ProviderUnavailable", true}, true
 	}
 	return Failure{}, false
 }

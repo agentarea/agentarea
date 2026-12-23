@@ -28,11 +28,15 @@ const (
 	ErrGovernanceDenied          = "GovernanceDeniedError"
 	ErrEscalationRequired        = "EscalationRequiredError"
 	ErrSpendCapReached           = "SpendCapReached"
-	ErrDependencyUnavailable     = "DependencyUnavailable"
-	ErrSandboxUnavailable        = "SandboxUnavailable"
-	ErrServiceUnreachable        = "ServiceUnreachable"
-	ErrUnfinishedReply           = "UnfinishedReply"
-	ErrLoopDetected              = "LoopDetected"
+	// errSpendCapRefused is the type the gate of a model call raises (service.spendCapReached).
+	errSpendCapRefused       = "SpendCapReachedError"
+	ErrDependencyUnavailable = "DependencyUnavailable"
+	// ErrModelUnavailable is a wait for the model provider given up; it carries the provider's last failure.
+	ErrModelUnavailable   = "ModelUnavailable"
+	ErrSandboxUnavailable = "SandboxUnavailable"
+	ErrServiceUnreachable = "ServiceUnreachable"
+	ErrUnfinishedReply    = "UnfinishedReply"
+	ErrLoopDetected       = "LoopDetected"
 )
 
 // Failure reasons a stop at a limit records.
@@ -71,6 +75,21 @@ func appErrorType(err error) string {
 		return appErr.Type()
 	}
 	return ""
+}
+
+// versionSpendCapStop: a spend cap that refuses a model call stops the run with
+// the cap's message; before it the run failed as if the model had.
+const versionSpendCapStop = "spend-cap-stop"
+
+// spendCapRefusal is whether a spend cap refused the call that failed with err.
+func spendCapRefusal(ctx workflow.Context, err error) bool {
+	switch appErrorType(err) {
+	case ErrSpendCapReached:
+		return true
+	case errSpendCapRefused:
+		return workflow.GetVersion(ctx, versionSpendCapStop, workflow.DefaultVersion, 1) != workflow.DefaultVersion
+	}
+	return false
 }
 
 // runLimitReason maps a limit error to its failure reason (run_limit_reason).
