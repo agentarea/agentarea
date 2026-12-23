@@ -25,6 +25,14 @@ const codexRequirementsFile = "/etc/codex/requirements.toml"
 const unsandboxedRefused = "This machine runs only sandboxed turns, and the client's sandbox is off. " +
 	"Turn the client's sandbox on, or start the machine with --allow-unsandboxed (AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED=true)"
 
+// unjailedRefused is why a turn of a CLI other than Codex does not run on a machine that does not allow it.
+const unjailedRefused = "This machine runs only sandboxed turns, and this CLI has no command sandbox: what it runs may do whatever the machine's user may. " +
+	"Start the machine with --allow-unsandboxed (AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED=true) to run it"
+
+// HasJail reports whether a harness kind keeps the commands of a sandboxed turn off the rest of
+// the machine. Only Codex does: Claude Code and ACP agents run theirs as the machine's user.
+func HasJail(kind string) bool { return kind == kindCodex }
+
 // requirementsMissing is why a sandboxed Codex turn cannot run: no approval could reach a host off the list.
 const requirementsMissing = codexRequirementsFile + " must turn on Codex's managed network proxy, so a person can allow a host " +
 	"the client does not list; run `agentarea dataplane --setup-codex` on the machine, or turn the client's sandbox off"

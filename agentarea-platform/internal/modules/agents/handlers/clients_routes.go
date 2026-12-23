@@ -120,6 +120,8 @@ func mapClientError(err error) (*httpx.Error, bool) {
 	switch {
 	case errors.Is(err, service.ErrClientNotFound):
 		return httpx.HTTPError(http.StatusNotFound, "Client not found"), true
+	case errors.Is(err, service.ErrClientMachineManage):
+		return httpx.HTTPError(http.StatusForbidden, err.Error()), true
 	case errors.Is(err, service.ErrClientNoRunner), errors.Is(err, service.ErrClientMachineUnusable), errors.Is(err, service.ErrClientMachineKind):
 		return httpx.HTTPError(http.StatusUnprocessableEntity, err.Error()), true
 	case errors.As(err, &inUse):

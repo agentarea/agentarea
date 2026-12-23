@@ -455,9 +455,15 @@ func (r *runner) start(a *turnAssign) {
 	r.running[a.TurnID] = run
 	r.mu.Unlock()
 	s := &turnSink{r: r, run: run}
-	if !sandboxed(a) && !r.m.cfg.AllowUnsandboxed {
-		go s.finished(statusFailed, failure(unsandboxedRefused))
-		return
+	if !r.m.cfg.AllowUnsandboxed {
+		switch {
+		case !sandboxed(a):
+			go s.finished(statusFailed, failure(unsandboxedRefused))
+			return
+		case !HasJail(r.kind):
+			go s.finished(statusFailed, failure(unjailedRefused))
+			return
+		}
 	}
 	switch r.kind {
 	case kindClaude:

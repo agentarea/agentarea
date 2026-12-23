@@ -48,14 +48,17 @@ opened on the machine.
     ```bash
     agentarea dataplane --api https://api.example.com --login --workspace acme \
       --state-dir ~/.agentarea/machine \
-      --role harness --harness codex --harness claude
+      --role harness --harness codex
     ```
+
+    For Claude Code add `--harness claude --allow-unsandboxed`, after reading
+    [Sandbox](#sandbox).
 
     `--login` opens the sign-in page (and prints its URL for a machine without
     a browser), creates a join token that admits this one machine for ten
-    minutes, joins with it, revokes your sign-in's token and keeps nothing of
-    it. `--workspace` is needed only when you are in more than one workspace.
-    Later starts use the key and need neither.
+    minutes, joins with it and keeps nothing of your sign-in. `--workspace` is
+    needed only when you are in more than one workspace. Later starts use the
+    key and need neither.
 
     On a machine without a browser, the sign-in still returns to the machine
     itself, on `http://127.0.0.1:<port>/callback`, the first free of ports
@@ -120,23 +123,35 @@ Other harness flags:
 | `--login-from` | `~/.codex` for Codex | Where the CLI's sign-in lives; turns use it and cannot read it |
 | `--capacity` | `2` | Turns one client runs at once |
 | `--allow-domain` | none | A host every sandboxed turn may reach, besides the client's allowed domains; repeatable |
-| `--allow-unsandboxed` | off | Run the turns of clients whose sandbox is off; see [Sandbox](#sandbox) |
+| `--allow-unsandboxed` | off | Run turns without a command sandbox: Claude Code, ACP agents, and Codex clients whose sandbox is off; see [Sandbox](#sandbox) |
 | `--acp-command` | none | The command of the `acp` harness |
 | `--pass-env` | none | An env var an ACP harness keeps; repeatable |
 
 ## Sandbox
 
-A client's turns run sandboxed unless its **Sandbox** setting is off: the CLI's
-commands see only the task's folder and reach only the allowed hosts; anything
-else waits for a person's approval. The machine's state directory, which holds
+Only Codex has a command sandbox. Its commands see only the task's folder and
+reach only the allowed hosts, unless the client's **Sandbox** setting is off;
+anything else waits for approval. The machine's state directory, which holds
 its key, is outside the reach of sandboxed turns only.
 
-A machine runs the turns of a client whose sandbox is off only when started
-with `--allow-unsandboxed` (or `AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED=true`);
-otherwise it fails them and says so. Such a turn runs with everything the
-machine's user may do: it can read the machine's key and its CLI logins. Allow
-it only on a machine that runs nothing else you need to keep from the
-client's agents.
+Claude Code and ACP agents have no command sandbox: what they run may do
+whatever the machine's user may, including reading the machine's key and the
+CLI logins. The same is true of a Codex client whose sandbox is off.
+
+A machine runs turns without a sandbox only when started with
+`--allow-unsandboxed` (or `AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED=true`).
+Without it the machine does not start with `--harness claude` or an ACP
+harness, and it fails the turns of a client whose sandbox is off and says so.
+Allow it only on a machine that holds nothing you need to keep from the people
+who can use its clients: a container or a separate user is safest.
+
+### Who can do what
+
+- Anyone who can use a client can run an agent on it, so on its machine too.
+- Only someone who may manage the machine can approve what a CLI asks for
+  there. Whoever started the task can refuse it, not approve it.
+- While a client is bound, only someone who may manage the machine can turn its
+  sandbox off, allow more hosts or change its kind.
 
 Codex needs its managed network proxy
 turned on once per machine, in `/etc/codex/requirements.toml`; the command asks

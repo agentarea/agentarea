@@ -46,6 +46,13 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 			Permissions: func(ctx context.Context, c authn.Caller, permission, resourceType, resourceID string) error {
 				return authz.NewPermissions(d.Graph, d.Log).Require(ctx, c, permission, resourceType, resourceID)
 			},
+			ManagesClientMachine: func(ctx context.Context, c authn.Caller, clientID string) (bool, error) {
+				client, found, err := p.Agents.RunnerClients().Client(ctx, c.Workspace, clientID)
+				if err != nil || !found || client.DataplaneID == "" {
+					return false, err
+				}
+				return d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, client.DataplaneID)
+			},
 			Steps: func(ctx context.Context, c authn.Caller, raw json.RawMessage) ([]runsapi.TaskStep, error) {
 				defs := p.Agents.TaskDefsToolset()
 				if defs == nil {

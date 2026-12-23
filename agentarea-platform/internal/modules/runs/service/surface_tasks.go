@@ -1134,6 +1134,15 @@ func (s *Surface) ResolveEscalation(ctx context.Context, agentID, taskID string,
 	if !callerCanApprove(c, e.Approvers) {
 		return nil, httpx.HTTPError(http.StatusForbidden, "You are not an approver of this escalation")
 	}
+	if r.Approved {
+		ok, err := s.mayApproveOnMachine(ctx, c, t)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, httpx.HTTPError(http.StatusForbidden, machineApproval)
+		}
+	}
 	sig := api.ResolveEscalationSignal{EscalationID: r.EscalationID, Approved: r.Approved, Comment: r.Comment, ResolvedBy: c.UserID}
 	if !s.signal(ctx, execID, api.SignalResolveEscalation, sig) {
 		return nil, httpx.HTTPError(http.StatusInternalServerError, "Failed to resolve escalation")

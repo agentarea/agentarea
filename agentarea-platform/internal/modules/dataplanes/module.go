@@ -222,6 +222,14 @@ func (m *Module) connected(ctx context.Context, s tunnel.Socket, done <-chan str
 	if h != nil {
 		h.Held(ctx, api.Held{WorkspaceID: s.WorkspaceID, MachineID: s.MachineID, Done: done, Transport: through})
 	}
+	d, found, err := m.svc.Machine(ctx, s.WorkspaceID, s.MachineID)
+	if err != nil {
+		m.d.Log.ErrorContext(ctx, "could not read the roles of a connected data plane", "dataplane_id", s.MachineID, "error", err)
+		return
+	}
+	if found && !d.Has(api.RoleMCP) {
+		return
+	}
 	if l := m.attached(); l != nil {
 		if err := l.Connected(ctx, s.WorkspaceID, s.MachineID); err != nil {
 			m.d.Log.ErrorContext(ctx, "could not reconcile a connected data plane", "dataplane_id", s.MachineID, "error", err)

@@ -153,7 +153,13 @@ function RunnerSandbox({ client }: { client: ClientResponse }) {
         }
       />
       <div className="space-y-2 px-[15px] py-3">
-        <p className="note">{sandbox ? t("sandboxOn") : t("sandboxOff")}</p>
+        <p className="note">
+          {!sandbox
+            ? t("sandboxOff")
+            : client.kind === "codex"
+              ? t("sandboxOn")
+              : t("sandboxAsks")}
+        </p>
         {error && <FormError>{error}</FormError>}
       </div>
     </SectionCard>
@@ -266,7 +272,12 @@ function RunnerMachine({
             ? t("noneOffered")
             : machines === null
               ? t("hidden")
-              : t("description", { kind: client.kind })}
+              : t("description", {
+                  flags:
+                    client.kind === "codex"
+                      ? "codex"
+                      : `${client.kind} --allow-unsandboxed`,
+                })}
         </p>
         {error && <FormError>{error}</FormError>}
       </div>

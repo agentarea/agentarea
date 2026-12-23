@@ -78,8 +78,11 @@ type SurfaceDeps struct {
 	Counter analytics.Counter
 	// Admission lets a task start or reopen; nil admits every one.
 	Admission TaskAdmission
-	Now       func() time.Time
-	Log       *slog.Logger
+	// ManagesClientMachine is whether c may manage the machine clientID's turns run on, asked of
+	// the graph; false when it runs on none. nil refuses every approval of a harness turn.
+	ManagesClientMachine func(ctx context.Context, c authn.Caller, clientID string) (bool, error)
+	Now                  func() time.Time
+	Log                  *slog.Logger
 }
 
 // Surface serves the runs routes.
@@ -328,6 +331,24 @@ func (s *Surface) mayAct(ctx context.Context, c authn.Caller, t Task) (bool, err
 		return false, nil
 	}
 	return false, err
+}
+
+// machineApproval is what a caller who may not manage the machine is told.
+const machineApproval = "This runs on a machine you may not manage; only who manages it may approve what the CLI asks there"
+
+// mayApproveOnMachine is whether c may let the task's CLI do what it asks. On a harness client's
+// machine that is more than its sandbox allows, with the machine user's rights, so only who
+// manages the machine decides it, not whoever started the task.
+func (s *Surface) mayApproveOnMachine(ctx context.Context, c authn.Caller, t Task) (bool, error) {
+	raw, _ := t.Metadata.Get(runnerClientKey)
+	client, _ := raw.(string)
+	if client == "" {
+		return true, nil
+	}
+	if s.d.ManagesClientMachine == nil {
+		return false, errors.New("approving a harness turn needs the machines' managers (dataplanes)")
+	}
+	return s.d.ManagesClientMachine(ctx, c, client)
 }
 
 // humanOnly refuses an agent what only a person may do on a run: decide a

@@ -324,6 +324,28 @@ func TestClientsLifecycle(t *testing.T) {
 	if v, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || v.DataplaneID == nil || *v.DataplaneID != machine {
 		t.Fatalf("bound %+v %v", v.DataplaneID, err)
 	}
+	if _, err := xm.Update(ctx, c, id, ClientPatch{Sandbox: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	off, kind := false, "claude"
+	g.mu.Lock()
+	g.deny[machine.String()] = true
+	g.mu.Unlock()
+	for name, p := range map[string]ClientPatch{"sandbox": {Sandbox: &off}, "kind": {Kind: &kind}, "domain": {AllowDomains: &[]string{"evil.test"}}} {
+		if _, err := xm.Update(ctx, c, id, p); !errors.Is(err, ErrClientMachineManage) {
+			t.Errorf("%s loosened on a machine the caller may not manage: %v", name, err)
+		}
+	}
+	renamed := "Renamed"
+	if _, err := xm.Update(ctx, c, id, ClientPatch{Name: &renamed}); err != nil {
+		t.Errorf("rename: %v", err)
+	}
+	g.mu.Lock()
+	delete(g.deny, machine.String())
+	g.mu.Unlock()
+	if _, err := xm.Update(ctx, c, id, ClientPatch{AllowDomains: &[]string{"ok.test"}}); err != nil {
+		t.Errorf("a manager adds a domain: %v", err)
+	}
 	var bound []store.ClientRow
 	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
 		var err error

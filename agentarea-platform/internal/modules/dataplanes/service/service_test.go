@@ -320,11 +320,14 @@ func (c *fakeClients) UnbindMachine(_ context.Context, _ db.Session, machineID s
 }
 
 // fakeTurns records the clients whose turns in progress were stopped, and why.
-type fakeTurns struct{ stopped []string }
+type fakeTurns struct {
+	stopped []string
+	err     error
+}
 
 func (t *fakeTurns) StopClientTurns(_ context.Context, ws scope.Workspace, clientID, reason string) error {
 	t.stopped = append(t.stopped, ws.ID()+"/"+clientID+": "+reason)
-	return nil
+	return t.err
 }
 
 func newFixture() *fixture {
@@ -462,6 +465,22 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	reason := ": The machine this client's turns ran on was revoked."
 	if want := []string{ws1 + "/client-1" + reason, ws1 + "/client-2" + reason}; !slices.Equal(f.turns.stopped, want) {
 		t.Fatalf("revoking stopped %v, want %v", f.turns.stopped, want)
+	}
+}
+
+// A revoked machine loses its socket, and every client's turns are asked to stop, even when
+// stopping them fails.
+func TestRevokingDropsTheSocketThoughTheTurnsCannotBeStopped(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	j := f.join(t, "box-1")
+	f.clients.on = map[string][]string{j.ID: {"client-1", "client-2"}}
+	f.turns.err = errors.New("temporal is down")
+	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), j.ID); !errors.Is(err, f.turns.err) {
+		t.Fatalf("revoke: %v", err)
+	}
+	if !slices.Equal(f.links.dropped, []string{j.ID}) || len(f.turns.stopped) != 2 {
+		t.Fatalf("dropped %v, stopped %v", f.links.dropped, f.turns.stopped)
 	}
 }
 
@@ -636,6 +655,11 @@ func TestAWorkspaceNotOnTheListHasNoMachines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	joined, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "turns"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := joined.Key
 	id := f.machine(t, "box", 8*gib)
 	f.svc.d.Only = []string{ws1}
 	if err := errors.Join(f.svc.Choose(ctx, c, id), f.svc.ChooseAny(ctx, c), f.svc.Usable(ctx, ws1, id)); err != nil {
@@ -662,6 +686,15 @@ func TestAWorkspaceNotOnTheListHasNoMachines(t *testing.T) {
 	}
 	if err := f.svc.Leave(ctx, c, id); err != nil {
 		t.Errorf("a connection cannot be moved back to the platform: %v", err)
+	}
+	if _, found, err := f.svc.Machine(ctx, ws1, id); found || err != nil {
+		t.Errorf("harness turns are served: %v %v", found, err)
+	}
+	if _, found, err := f.svc.LockedMachine(ctx, db.NewTxSession(c.Workspace, nil), id); found || err != nil {
+		t.Errorf("a client can be bound: %v %v", found, err)
+	}
+	if _, err := f.svc.AuthenticateMachine(ctx, key); !errors.Is(err, api.ErrKeyRefused) {
+		t.Errorf("a machine uploads: %v", err)
 	}
 }
 

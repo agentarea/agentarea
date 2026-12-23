@@ -742,7 +742,7 @@ func TestATurnIsRefusedOnAMachineItsBinderMayNoLongerManage(t *testing.T) {
 	}
 	r.graph.set(binder, machineID, true, nil)
 	r.clients.bind(clientID, uuid.NewString())
-	if err := run(); !errors.As(err, &appErr) || appErr.Type != "MachineNotAllowed" {
+	if err := run(); !errors.As(err, &appErr) || appErr.Type != workflows.RunnerLostType || appErr.NonRetryable {
 		t.Fatalf("client moved to another machine: %v", err)
 	}
 }

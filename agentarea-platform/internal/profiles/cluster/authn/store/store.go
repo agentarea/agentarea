@@ -24,11 +24,13 @@ var _ authn.Store = (*Store)(nil)
 // New reads and writes through q, which must reach the primary.
 func New(q db.Querier) *Store { return &Store{q: q} }
 
+// apiKeyByHash passes over a harness runner's key (client_id): those are gone, and one a pod of the
+// previous release issued since must not become its creator's full key.
 const apiKeyByHash = `
 SELECT id::text, workspace_id, created_by, is_active, expires_at, last_accessed_at,
        agent_id::text
 FROM api_keys
-WHERE token_hash = $1`
+WHERE token_hash = $1 AND client_id IS NULL`
 
 // APIKeyByHash finds a key of any workspace: the key names its workspace.
 func (s *Store) APIKeyByHash(ctx context.Context, tokenHash string) (authn.APIKey, bool, error) {

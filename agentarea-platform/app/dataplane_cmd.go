@@ -130,6 +130,9 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if allowUnsandboxedTurns && !runsHarness {
 		return fmt.Errorf("%w: --allow-unsandboxed is for the harness role", ErrUsage)
 	}
+	if err := needsNoJail(harnesses, allowUnsandboxedTurns); err != nil {
+		return err
+	}
 	if *login && join != "" {
 		return fmt.Errorf("%w: --login mints its own join token; give no other", ErrUsage)
 	}
@@ -255,6 +258,16 @@ func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, a
 	return harness.New(harness.Config{API: api, Key: key, Root: root, LoginFrom: loginFrom, Hidden: []string{state},
 		AllowDomains: splitList(allowDomains), Capacity: capacity, Harnesses: kinds, ACPCommand: strings.Fields(acpCommand),
 		PassEnv: splitList(passEnv), AllowUnsandboxed: allowUnsandboxed, Log: log.With("component", "harness")})
+}
+
+// needsNoJail refuses a machine that would fail every turn of one of its harnesses.
+func needsNoJail(kinds []string, allowUnsandboxed bool) error {
+	for _, kind := range kinds {
+		if !allowUnsandboxed && !harness.HasJail(kind) {
+			return fmt.Errorf("%w: %s has no command sandbox, so what it runs may do whatever this machine's user may; start with --allow-unsandboxed to accept that", ErrUsage, kind)
+		}
+	}
+	return nil
 }
 
 func splitList(values []string) []string {

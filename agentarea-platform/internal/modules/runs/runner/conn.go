@@ -779,6 +779,10 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 	if !ok {
 		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("agent or client of task %s not found", req.TaskID))
 	}
+	if client.DataplaneID != c.machineID {
+		// Bound elsewhere since this socket opened: the run assigns the turn again, there.
+		return nil, workflows.RunnerActor{}, "", &durable.ApplicationError{Type: workflows.RunnerLostType, Message: "the client moved to another machine"}
+	}
 	allowed, err := mayRunOn(ctx, c.d.Graph, client, c.machineID)
 	if err != nil {
 		return nil, workflows.RunnerActor{}, "", err

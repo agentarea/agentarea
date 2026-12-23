@@ -24,6 +24,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - OAuth link flow for connecting external MCP providers to workspaces
 - A task webhook can subscribe to chosen event types with `webhook.events` (delegations, approvals, input requests, budget). Without it the webhook is sent the three terminal events, as before.
 - A task can be given connections of either kind for one run with `parameters.connections`, a list of connection ids. An API connection selected this way is called on the starter's right, as an MCP server already was. The older names `mcps`, `mcp` and `mcp_servers` are still read; when more than one is sent, `connections` is used. The web app sends `connections`, and its task, agent and trigger pickers list connections of both kinds.
+- A workspace machine can run the turns of a harness client (Codex, Claude Code or an ACP agent) as well as MCP servers. Only who manages the machine binds a client to it, approves what a CLI asks for there, or loosens a bound client. Turns without a command sandbox, which includes all of Claude Code's and ACP agents', need `--allow-unsandboxed` on the machine. See [Run a harness on your machine](/guides/agents/run-a-harness-on-your-machine). Releases attach the `agentarea` binary for Linux and macOS.
 
 ### Changed
 - **The files an MCP server keeps between runs stay where they were made.** A server starts with them only on the same machine and with the same image, command, state directory and environment variables; anywhere else it starts without them. Files not used for 30 days, and those of a deleted connection, are deleted. Files kept before this release belong to the first start after it.
@@ -36,6 +37,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - Workspace billing routes moved under the workspace: `/v1/workspaces/{workspace}/billing/*`.
 
 ### Removed
+- **`agentarea runner` and runner keys.** Codex, Claude Code and ACP agents now run on a workspace machine: `agentarea dataplane --login --role harness --harness codex`, then choose the machine on the client's page. Every runner key is deleted by the upgrade, `/v1/runner/connect` and `/v1/runner/whoami` are gone, and a machine still running `agentarea runner` has to join again. Its turns in progress fail.
 - `GET /connections/{id}/files`, the **Download** button and `agentarea mcp files pull`: the files may hold logins and are no longer given out. `POST` on the same path adds files and `DELETE` deletes them.
 - **One connection API.** An MCP server and an API connection are one entity, a connection, and every operation on one lives under `/v1/workspaces/{workspace}/connections`. The per-kind routes are gone, with no alias; move a client to the route on the right:
 

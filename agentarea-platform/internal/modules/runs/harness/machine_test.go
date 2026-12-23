@@ -284,6 +284,22 @@ func TestAnUnsandboxedTurnIsRefusedUnlessTheMachineAllowsIt(t *testing.T) {
 	}
 }
 
+// Only Codex jails a CLI's commands: another CLI's turn has the machine user's full access
+// whatever the client's sandbox says.
+func TestACLIWithoutACommandJailIsRefusedUnlessTheMachineAllowsIt(t *testing.T) {
+	onPath(t)
+	p := newPlatform(t, Config{Harnesses: []string{"claude"}})
+	ws := p.connect("claude")
+	next(t, ws)
+	welcome(t, ws)
+	send(t, ws, assignTurn("a3f1c2d4-0000-4000-8000-000000000051", "a3f1c2d4-0000-4000-8000-000000000052", "hi", true))
+	f := until(t, ws, typed("turn.finished"))
+	last := f[len(f)-1]
+	if last["status"] != "failed" || text(last["error"]) != unjailedRefused || !strings.Contains(unjailedRefused, "--allow-unsandboxed") {
+		t.Fatalf("finished %v", last)
+	}
+}
+
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -316,7 +332,7 @@ func approveFirst(t *testing.T, ws *websocket.Conn, turnID string, approved bool
 
 func TestASecondSocketForTheClientTakesOverItsRunningTurnAndItsQueuedEnd(t *testing.T) {
 	onPath(t)
-	p := newPlatform(t, Config{Harnesses: []string{"claude"}})
+	p := newPlatform(t, Config{Harnesses: []string{"claude"}, AllowUnsandboxed: true})
 	first := p.connect("claude")
 	sameJSON(t, next(t, first), `{"type":"hello","capacity":1,"version":"runner/2","turns":[]}`)
 	welcome(t, first)
@@ -365,7 +381,7 @@ func TestASecondSocketForTheClientTakesOverItsRunningTurnAndItsQueuedEnd(t *test
 
 func TestACancelledClaudeTurnClosesTheCallsItCutShort(t *testing.T) {
 	onPath(t)
-	p := newPlatform(t, Config{Harnesses: []string{"claude"}})
+	p := newPlatform(t, Config{Harnesses: []string{"claude"}, AllowUnsandboxed: true})
 	ws := p.connect("claude")
 	next(t, ws)
 	welcome(t, ws)
@@ -397,7 +413,7 @@ func TestACancelledClaudeTurnClosesTheCallsItCutShort(t *testing.T) {
 
 func TestTheMachineRefusesAKindItDoesNotRun(t *testing.T) {
 	agent := fakeCLI(t, t.TempDir(), "agent", "acp")
-	p := newPlatform(t, Config{Harnesses: []string{"claude", "acp"}, ACPCommand: []string{agent}})
+	p := newPlatform(t, Config{Harnesses: []string{"claude", "acp"}, ACPCommand: []string{agent}, AllowUnsandboxed: true})
 	if _, res, err := p.dial("gemini"); err == nil || res == nil || res.StatusCode != http.StatusConflict {
 		t.Fatalf("a gemini socket: %v %v", res, err)
 	}

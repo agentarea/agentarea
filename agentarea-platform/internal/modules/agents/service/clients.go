@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -33,6 +34,9 @@ var ErrClientNotFound = errors.New("client not found")
 
 // ErrClientNoRunner is a client whose kind no machine runs, bound to a machine.
 var ErrClientNoRunner = errors.New("only a harness client runs on a machine")
+
+// ErrClientMachineManage refuses to loosen a client bound to a machine the caller may not manage.
+var ErrClientMachineManage = errors.New("this client runs on a machine you may not manage: only who manages it may turn the sandbox off, allow more domains or change the kind")
 
 // ErrClientMachineUnusable is a machine a client cannot be bound to: none of the
 // workspace's, one the caller may not manage, revoked, or not running harnesses.
@@ -286,6 +290,15 @@ func (x *Clients) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p Cl
 		if err != nil || !ok {
 			return err
 		}
+		if row.DataplaneID != nil && p.loosens(row) {
+			may, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, row.DataplaneID.String())
+			if err != nil {
+				return err
+			}
+			if !may {
+				return ErrClientMachineManage
+			}
+		}
 		if p.Name != nil {
 			row.Name = *p.Name
 		}
@@ -318,6 +331,22 @@ func (x *Clients) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p Cl
 		return ClientView{}, ErrClientNotFound
 	}
 	return x.one(ctx, c.Workspace, id)
+}
+
+// loosens reports whether the patch lets the client's turns do more on the machine it is bound to
+// than who bound it there agreed to.
+func (p ClientPatch) loosens(row store.ClientRow) bool {
+	if (p.Sandbox != nil && !*p.Sandbox && row.Sandbox) || (p.Kind != nil && *p.Kind != row.Kind) {
+		return true
+	}
+	if p.AllowDomains == nil {
+		return false
+	}
+	var have []string
+	if err := json.Unmarshal(row.AllowDomains, &have); err != nil {
+		return true
+	}
+	return slices.ContainsFunc(*p.AllowDomains, func(d string) bool { return !slices.Contains(have, d) })
 }
 
 // Delete is delete_client: refused while agents run on it; the graph tuples go after the commit.

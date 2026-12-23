@@ -117,6 +117,14 @@ func TestAPIKeysAgainstTheBaselineSchema(t *testing.T) {
 		k.ExpiresAt == nil || k.ExpiresAt.Location() != time.UTC || k.ExpiresAt.Sub(futureNaive).Abs() > time.Millisecond {
 		t.Fatalf("%+v", k)
 	}
+	// A runner key a pod of the previous release issued after the migration deleted them is no key.
+	client := "4e4e4e4e-0000-4000-8000-" + suffix[:6] + "000003"
+	exec(`INSERT INTO clients (id, created_at, updated_at, workspace_id, created_by, name) VALUES ($1, now(), now(), $2, $3, 'codex')`, client, ws, owner)
+	runnerKey := mint(true, nil, nil)
+	exec(`UPDATE api_keys SET client_id = $1 WHERE token_hash = $2`, client, port.HashAPIKey(runnerKey))
+	if _, ok, err := s.APIKeyByHash(ctx, port.HashAPIKey(runnerKey)); ok || err != nil {
+		t.Fatalf("a leftover runner key authenticates: %v %v", ok, err)
+	}
 	if _, ok, err := s.APIKeyByHash(ctx, "0000"); ok || err != nil {
 		t.Fatalf("unknown hash: %v %v", ok, err)
 	}

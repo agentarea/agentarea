@@ -296,13 +296,18 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	if _, err := authz.DeleteIdempotent(ctx, s.d.Graph, boundTuple(c.Workspace.ID(), id)); err != nil {
 		return fmt.Errorf("unbind data plane %s from its workspace: %w", id, err)
 	}
+	// The machine is unbound for good now, so a retry finds no clients: do all of it, whatever fails.
+	var failed error
+	if err := s.d.Links.Disconnect(ctx, id); err != nil {
+		failed = fmt.Errorf("drop the socket of data plane %s: %w", id, err)
+	}
 	for _, client := range unbound {
 		if err := s.d.Turns.StopClientTurns(ctx, c.Workspace, client, "The machine this client's turns ran on was revoked."); err != nil {
-			return fmt.Errorf("stop the turns of client %s on revoked data plane %s: %w", client, id, err)
+			failed = errors.Join(failed, fmt.Errorf("stop the turns of client %s on revoked data plane %s: %w", client, id, err))
 		}
 	}
-	if err := s.d.Links.Disconnect(ctx, id); err != nil {
-		return fmt.Errorf("drop the socket of data plane %s: %w", id, err)
+	if failed != nil {
+		return failed
 	}
 	s.d.Log.InfoContext(ctx, "data plane revoked", "dataplane_id", id, "workspace_id", c.Workspace.ID(), "by", c.UserID)
 	return nil
@@ -623,6 +628,9 @@ func machineOf(d domain.Dataplane) api.Machine {
 
 // Machine is the workspace's machine by id.
 func (s *Service) Machine(ctx context.Context, workspaceID, machineID string) (api.Machine, bool, error) {
+	if s.off(workspaceID) != nil {
+		return api.Machine{}, false, nil
+	}
 	ws, err := scope.NewWorkspace(workspaceID, "")
 	if err != nil {
 		return api.Machine{}, false, err
@@ -642,6 +650,9 @@ func (s *Service) Machine(ctx context.Context, workspaceID, machineID string) (a
 // LockedMachine is the session workspace's machine, held against a concurrent revoke
 // until the session's transaction ends; false when it has none.
 func (s *Service) LockedMachine(ctx context.Context, ss db.Session, machineID string) (api.Machine, bool, error) {
+	if s.off(ss.Workspace().ID()) != nil {
+		return api.Machine{}, false, nil
+	}
 	d, found, err := s.d.Store.LockedDataplane(ctx, ss, machineID)
 	if err != nil || !found {
 		return api.Machine{}, false, err
@@ -655,6 +666,9 @@ func (s *Service) AuthenticateMachine(ctx context.Context, key string) (api.Mach
 	d, err := s.Authenticate(ctx, key)
 	if err != nil {
 		return api.Machine{}, err
+	}
+	if err := s.off(d.WorkspaceID); err != nil {
+		return api.Machine{}, fmt.Errorf("%w: %w", domain.ErrKeyRefused, err)
 	}
 	ok, err := s.d.Graph.Check(ctx, workspaceSubject(d.WorkspaceID), authz.RelWorkspace, authz.TypeDataplane, d.ID)
 	if err != nil {

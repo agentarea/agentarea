@@ -3,7 +3,8 @@
 -- harness client names the one machine of its own workspace its turns run on; revoking the
 -- machine unbinds it. Runner keys, the separate identity a harness runner held, are deleted.
 -- Their column api_keys.client_id stays for pods of the previous release during a rolling
--- deploy; a later migration drops it.
+-- deploy; a later migration deletes any key such a pod still issued and drops it. No key with
+-- client_id set authenticates meanwhile.
 
 -- +goose Up
 ALTER TABLE public.dataplanes ADD COLUMN roles jsonb DEFAULT '["mcp"]'::jsonb NOT NULL;

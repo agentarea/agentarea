@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
@@ -121,5 +122,16 @@ func TestUnsandboxedTurnsAreAllowedByTheFlagOrTheEnvironment(t *testing.T) {
 	}
 	if _, err := allowUnsandboxed(env("maybe"), false); err == nil {
 		t.Fatal("an unreadable value was taken for false")
+	}
+}
+
+func TestAHarnessWithoutACommandJailNeedsTheMachinesConsent(t *testing.T) {
+	if err := errors.Join(needsNoJail([]string{"codex"}, false), needsNoJail([]string{"codex", "claude", "opencode"}, true)); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"claude", "acp", "opencode"} {
+		if err := needsNoJail([]string{"codex", kind}, false); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "--allow-unsandboxed") {
+			t.Errorf("%s: %v", kind, err)
+		}
 	}
 }
