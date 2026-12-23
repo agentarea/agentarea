@@ -19,7 +19,7 @@ export function ActiveLink({ href, children, className }: ActiveLinkProps) {
       href={href}
       aria-current={isActive ? "page" : undefined}
       className={cn(
-        "flex items-center gap-1 p-1 text-xs border-b border-transparent border-b-[1.5px]",
+        "flex items-center gap-1 p-1 text-caption border-b border-transparent border-b-[1.5px]",
         "transition-colors duration-300",
         className,
         isActive

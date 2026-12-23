@@ -342,14 +342,14 @@ export default function McpAppFrame({
         aria-busy={status === "loading"}
       />
       {status === "loading" && (
-        <div className="absolute inset-0 flex items-center justify-center bg-background/90 text-sm text-muted-foreground">
+        <div className="absolute inset-0 flex items-center justify-center bg-background/90 text-body text-muted-foreground">
           {t("loading")}
         </div>
       )}
       {status === "error" && failure && (
         <div className="absolute inset-0 flex items-center justify-center bg-background/95 p-6">
           <div
-            className="max-w-lg rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive"
+            className="max-w-lg rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-body text-status-danger"
             role="alert"
           >
             <p className="font-medium">{t(failure.title)}</p>

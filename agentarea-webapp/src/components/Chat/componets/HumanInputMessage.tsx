@@ -98,7 +98,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
     const label = (htmlFor?: string) => (
       <Label
         htmlFor={htmlFor}
-        className="flex items-center gap-1.5 text-xs font-medium text-foreground"
+        className="flex items-center gap-1.5 text-caption font-medium text-foreground"
       >
         {field.type === "secret" && (
           <Lock className="h-3 w-3 text-muted-foreground" />
@@ -120,7 +120,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
               value={value as string}
               onChange={(e) => setValue(field.id, e.target.value)}
             />
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-meta text-muted-foreground">
               Stored securely — the agent receives a reference, never the value.
             </span>
           </div>
@@ -134,7 +134,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
               id={inputId}
               value={value as string}
               onChange={(e) => setValue(field.id, e.target.value)}
-              className="min-h-[70px] text-sm"
+              className="min-h-[70px] text-body"
             />
           </div>
         );
@@ -161,7 +161,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
         return (
           <label
             key={field.id}
-            className="flex items-center gap-2 text-sm text-foreground"
+            className="flex items-center gap-2 text-control text-foreground"
           >
             <Checkbox
               checked={value as boolean}
@@ -181,7 +181,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
               {(field.options ?? []).map((opt) => (
                 <label
                   key={opt}
-                  className="flex items-center gap-2 text-sm text-foreground"
+                  className="flex items-center gap-2 text-control text-foreground"
                 >
                   <input
                     type="radio"
@@ -207,7 +207,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
                 return (
                   <label
                     key={opt}
-                    className="flex items-center gap-2 text-sm text-foreground"
+                    className="flex items-center gap-2 text-control text-foreground"
                   >
                     <Checkbox
                       checked={checked}
@@ -245,8 +245,8 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
   if (isResolved) {
     return (
       <MessageWrapper type="tool-result">
-        <details className="group min-w-0 flex-1 text-[13px] leading-5">
-          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-1 py-0.5 text-foreground/80 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <details className="group min-w-0 flex-1 text-compact">
+          <summary className="flex cursor-pointer list-none items-center gap-2 rounded-md px-1 py-0.5 text-muted-foreground outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
             <StatusIndicator kind="done" size="sm">
               Information provided
             </StatusIndicator>
@@ -303,7 +303,7 @@ const HumanInputMessage: React.FC<Props> = ({ data }) => {
             {submitting ? "Submitting…" : "Submit"}
           </Button>
           {submissionError && (
-            <p role="alert" className="text-xs text-destructive">
+            <p role="alert" className="text-caption text-status-danger">
               {submissionError}
             </p>
           )}

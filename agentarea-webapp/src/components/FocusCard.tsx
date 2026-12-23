@@ -53,7 +53,7 @@ export function FocusHeader({
       )}
       <div className="space-y-1">
         <h1 className="text-balance">{title}</h1>
-        <p className="text-xs text-muted-foreground">{subtitle}</p>
+        <p className="text-caption text-muted-foreground">{subtitle}</p>
       </div>
     </header>
   );
@@ -69,7 +69,7 @@ export function FocusDetail({
 }) {
   return (
     <div className="space-y-1">
-      <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+      <dt className="text-caption font-medium text-muted-foreground">{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
   );
@@ -97,8 +97,8 @@ export function FocusStep({
           aria-label={title}
         />
         <div className="min-w-0 space-y-1">
-          <p className="text-sm font-medium">{title}</p>
-          <p className="break-words text-xs text-muted-foreground">{detail}</p>
+          <p className="text-body font-medium">{title}</p>
+          <p className="break-words text-caption text-muted-foreground">{detail}</p>
         </div>
       </div>
       {children && <div className="flex flex-col gap-2">{children}</div>}

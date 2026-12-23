@@ -31,7 +31,7 @@ export function StreamsPanel({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="border-b border-zinc-200 px-10 pb-5 pt-7 dark:border-zinc-700">
+      <div className="border-b border-border px-10 pb-5 pt-7">
         <BoardSectionHeader
           icon={<EntityIcon kind="stream" />}
           color="hsl(var(--foreground))"
@@ -52,7 +52,7 @@ export function StreamsPanel({
         />
       </div>
       {recent.length === 0 ? (
-        <p className="px-10 py-5 text-[13px] text-muted-foreground">
+        <p className="px-10 py-5 text-compact text-muted-foreground">
           {streams === null ? t("streamsLoadFailed") : tEvents("noEvents")}
         </p>
       ) : (

@@ -25,7 +25,7 @@ export function TopAgentsList({
         return (
           <li
             key={a.agent_id}
-            className="flex min-w-0 items-center gap-2 text-[13px]"
+            className="flex min-w-0 items-center gap-2 text-compact"
           >
             <AgentAvatar
               agent={{ id: a.agent_id, name: a.agent_name }}
@@ -43,7 +43,7 @@ export function TopAgentsList({
                 {t("deletedAgent")}
               </span>
             )}
-            <span className="ml-auto shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
+            <span className="ml-auto shrink-0 text-caption tabular-nums text-muted-foreground">
               {share.toFixed(0)}%
             </span>
             <span className="w-[72px] shrink-0 text-right font-semibold tabular-nums">

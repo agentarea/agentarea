@@ -92,7 +92,7 @@ export default function InvitationDialog() {
               <FailureMessage failure={state.failure} />
             )}
             {preview && (
-              <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <p className="flex items-center gap-1.5 text-body text-muted-foreground">
                 <Clock className="h-3.5 w-3.5 shrink-0" />
                 {t("expires", {
                   date: format.dateTime(new Date(preview.expires_at), {

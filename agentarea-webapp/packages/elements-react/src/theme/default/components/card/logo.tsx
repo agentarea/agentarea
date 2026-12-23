@@ -13,21 +13,33 @@ import { useOryConfiguration } from "@ory/elements-react"
  * @see {@link @ory/elements-react!OryElementsConfiguration}
  */
 export function DefaultCardLogo() {
-  const config = useOryConfiguration()
+  const { project } = useOryConfiguration()
+  const { logo_light_url: light, logo_dark_url: dark } = project
 
-  if (config.project.logo_light_url) {
+  if (light) {
     return (
-      <img
-        src={config.project.logo_light_url}
-        className="h-full max-h-9 self-start"
-        alt="Logo"
-      />
+      <>
+        <img
+          src={light}
+          className="h-full max-h-9 self-start"
+          data-theme-logo={dark ? "light" : undefined}
+          alt="Logo"
+        />
+        {dark && (
+          <img
+            src={dark}
+            className="hidden h-full max-h-9 self-start"
+            data-theme-logo="dark"
+            alt="Logo"
+          />
+        )}
+      </>
     )
   }
 
   return (
     <h1 className="text-xl leading-normal font-semibold text-interface-foreground-default-primary">
-      {config.project.name}
+      {project.name}
     </h1>
   )
 }

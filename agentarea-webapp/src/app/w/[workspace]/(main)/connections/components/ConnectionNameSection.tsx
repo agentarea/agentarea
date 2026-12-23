@@ -106,7 +106,7 @@ export function ConnectionNameSection({
             autoFocus
           />
         ) : (
-          <p className="text-sm">{name}</p>
+          <p className="text-body">{name}</p>
         )}
       </div>
     </SectionCard>

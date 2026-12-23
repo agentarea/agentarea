@@ -20,7 +20,7 @@ export default function SkillFiles({ files, onFileSelect, selectedFile }: SkillF
   }));
 
   return (
-    <Section title={tDetail("files")} contentClassName="space-y-3 text-xs">
+    <Section title={tDetail("files")} contentClassName="space-y-3 text-caption">
       {browsedFiles.length > 0 ? (
         <FileTree
           files={browsedFiles}

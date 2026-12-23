@@ -3,7 +3,7 @@ import { avatarHueStyle, type AvatarHue } from "@/lib/avatar-hue";
 import { cn } from "@/lib/utils";
 
 /** Default background for the `soft` chip when no `color` is given. */
-const SOFT_DEFAULT_COLOR = "#71717a";
+const SOFT_DEFAULT_COLOR = "hsl(var(--muted-foreground))";
 
 /** Below this a squircle and a plain radius differ by less than half a pixel. */
 const SQUIRCLE_FROM = 40;

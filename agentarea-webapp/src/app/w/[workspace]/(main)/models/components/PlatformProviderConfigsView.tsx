@@ -68,7 +68,7 @@ export default function PlatformProviderConfigsView({
         <Badge
           variant="success"
           size="sm"
-          className="w-fit bg-green-50 text-green-700 border-green-200"
+          className="w-fit bg-status-success/10 text-status-success border-status-success/40"
         >
           {badgeLabel}
         </Badge>

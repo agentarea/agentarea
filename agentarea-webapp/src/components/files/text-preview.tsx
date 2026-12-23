@@ -104,7 +104,7 @@ export function GridPreview({ rows }: { rows: string[][] }) {
 
   if (rows.length === 0) {
     return (
-      <div className="p-4 text-sm text-muted-foreground">{t("emptyFile")}</div>
+      <div className="p-4 text-body text-muted-foreground">{t("emptyFile")}</div>
     );
   }
 
@@ -119,13 +119,13 @@ export function GridPreview({ rows }: { rows: string[][] }) {
       header: "#",
       accessor: "id",
       headerClassName: "w-10",
-      cellClassName: "w-10 text-xs tabular-nums text-muted-foreground",
+      cellClassName: "w-10 text-caption tabular-nums text-muted-foreground",
     },
     ...Array.from({ length: width }, (_, column) => ({
       header: header[column] ?? "",
       accessor: `column-${column}`,
       headerClassName: "whitespace-nowrap",
-      cellClassName: "max-w-[360px] truncate whitespace-nowrap text-xs",
+      cellClassName: "max-w-[360px] truncate whitespace-nowrap text-caption",
       render: (_: unknown, row?: GridRow) => row?.cells[column] ?? "",
     })),
   ];
@@ -133,7 +133,7 @@ export function GridPreview({ rows }: { rows: string[][] }) {
   return (
     <div className="space-y-2 p-4">
       <Table<GridRow> data={data} columns={columns} />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         {truncated
           ? t("csvTruncated", { count: MAX_CSV_ROWS })
           : t("csvRows", { count: body.length })}
@@ -167,7 +167,7 @@ function fenceFor(text: string): string {
 const FILE_CODE_BLOCK = cn(
   "[&_[data-streamdown=code-block]]:my-0 [&_[data-streamdown=code-block]]:gap-0 [&_[data-streamdown=code-block]]:rounded-none [&_[data-streamdown=code-block]]:border-0 [&_[data-streamdown=code-block]]:bg-transparent [&_[data-streamdown=code-block]]:p-0",
   "[&_[data-streamdown=code-block-header]]:hidden",
-  "[&_[data-streamdown=code-block-body]]:text-xs"
+  "[&_[data-streamdown=code-block-body]]:text-caption"
 );
 
 const SCROLL_LINES = "[&_[data-streamdown=code-block-body]]:overflow-x-auto";
@@ -189,7 +189,7 @@ function CodePreview({
     <Streamdown
       controls={false}
       className={cn(
-        "max-w-none p-4 text-xs [&_pre]:my-0",
+        "max-w-none p-4 text-caption [&_pre]:my-0",
         FILE_CODE_BLOCK,
         wrap ? WRAP_LINES : SCROLL_LINES
       )}
@@ -229,7 +229,7 @@ export function TextPreview({
       return <CodePreview text={text} lang={variant.lang} wrap={wrap} />;
     case "plain":
       return (
-        <pre className="whitespace-pre-wrap break-words p-4 text-xs font-mono">
+        <pre className="whitespace-pre-wrap break-words p-4 text-caption font-mono">
           {text}
         </pre>
       );

@@ -78,7 +78,7 @@ function ServiceIcon({ service }: { service: ServiceGroup }) {
   }
   if (service.isMcp) {
     return (
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-primary/15 text-[9px] font-semibold uppercase text-primary">
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-primary/15 text-meta font-semibold uppercase text-link">
         {service.name.charAt(0)}
       </span>
     );
@@ -108,10 +108,10 @@ export default function ActivitySummary({
   }
 
   return (
-    <Section title={t("activitySummary")} contentClassName="space-y-3 text-xs">
+    <Section title={t("activitySummary")} contentClassName="space-y-3 text-caption">
       {summary.services.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("servicesUsed")}
           </div>
           <div className="space-y-1.5">
@@ -128,18 +128,18 @@ export default function ActivitySummary({
                     {service.isMcp ? service.name : t("builtinTools")}
                   </span>
                   {service.isMcp ? (
-                    <span className="rounded bg-primary/10 px-1 py-0.5 text-[9px] font-medium uppercase tracking-wide text-primary">
+                    <span className="rounded bg-primary/10 px-1 py-0.5 text-meta font-medium uppercase tracking-wide text-link">
                       MCP
                     </span>
                   ) : (
                     service.durationSec > 0 && (
-                      <span className="flex items-center gap-0.5 text-[10px] text-muted-foreground">
+                      <span className="flex items-center gap-0.5 text-meta text-muted-foreground">
                         <Clock className="h-2.5 w-2.5" />
                         {formatDuration(service.durationSec)}
                       </span>
                     )
                   )}
-                  <span className="text-[10px] text-muted-foreground">
+                  <span className="text-meta text-muted-foreground">
                     {service.count}
                   </span>
                 </button>
@@ -150,19 +150,19 @@ export default function ActivitySummary({
                         <button
                           type="button"
                           onClick={() => scrollToToolCall(tool.callIds[0])}
-                          className="flex w-full items-center gap-1.5 text-left hover:text-primary"
+                          className="flex w-full items-center gap-1.5 text-left hover:text-link"
                           title={t("jumpToUsage")}
                         >
-                          <span className="flex-1 truncate text-[11px] text-foreground/90">
+                          <span className="flex-1 truncate text-meta text-foreground/90">
                             {describeToolCall(tool.name).text}
                           </span>
                           {tool.count > 1 && (
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-meta text-muted-foreground">
                               ×{tool.count}
                             </span>
                           )}
                           {tool.failed > 0 && (
-                            <span className="text-[10px] text-destructive">
+                            <span className="text-meta text-status-danger">
                               {t("toolFailed", { count: tool.failed })}
                             </span>
                           )}
@@ -170,7 +170,7 @@ export default function ActivitySummary({
                         {tool.uses.map((u, i) => (
                           <div
                             key={i}
-                            className="truncate pl-0 font-mono text-[10px] text-muted-foreground"
+                            className="truncate pl-0 font-mono text-meta text-muted-foreground"
                             title={u}
                           >
                             {u}
@@ -188,7 +188,7 @@ export default function ActivitySummary({
 
       {summary.learnedSkills.length > 0 && (
         <div className="space-y-1.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="flex items-center gap-1.5 text-meta font-medium uppercase tracking-wide text-muted-foreground">
             <Sparkles className="h-3 w-3" />
             {t("learnedSkills")}
           </div>
@@ -199,7 +199,7 @@ export default function ActivitySummary({
                 type="button"
                 onClick={() => scrollToToolCall(skill.callId)}
                 title={t("jumpToUsage")}
-                className="inline-flex h-auto items-center rounded-md bg-muted px-2 py-0.5 text-[10px] font-normal text-foreground/80 transition-colors hover:bg-muted/70"
+                className="inline-flex h-auto items-center rounded-md bg-muted px-2 py-0.5 text-meta font-normal text-muted-foreground transition-colors hover:bg-muted/70"
               >
                 {skill.name}
               </button>
@@ -209,7 +209,7 @@ export default function ActivitySummary({
       )}
 
       {hasUsage && (
-        <div className="flex items-center justify-between border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center justify-between border-t border-border/60 pt-2 text-meta text-muted-foreground">
           <span>{t("usage")}</span>
           <span className="tabular-nums">
             {summary.totalTokens.toLocaleString()} {t("tokensShort")} ·{" "}

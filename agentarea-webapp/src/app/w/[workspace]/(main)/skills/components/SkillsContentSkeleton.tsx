@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Mirrors SkillsCard: tile + name, two-line description, source/scope footer.
 function SkillCardSkeleton() {
   return (
-    <div className="rounded-[10px] border border-zinc-200 bg-background p-3.5 dark:border-zinc-800">
+    <div className="rounded-[10px] border border-border bg-background p-3.5">
       <div className="mb-[9px] flex items-center gap-[9px]">
         <Skeleton className="h-[30px] w-[30px] rounded-[8px]" />
         <Skeleton className="h-4 w-2/3" />
@@ -23,7 +23,7 @@ function SkillCardSkeleton() {
 // Mirrors SkillRow (InteractiveListRow): tile + name + description + badges.
 function SkillRowSkeleton() {
   return (
-    <div className="flex items-center gap-3 border-b border-zinc-200 px-4 py-2.5 dark:border-zinc-700">
+    <div className="flex items-center gap-3 border-b border-border px-4 py-2.5">
       <Skeleton className="h-[22px] w-[22px] shrink-0 rounded-[6px]" />
       <Skeleton className="h-3.5 w-40 shrink-0" />
       <Skeleton className="h-3 flex-1" />

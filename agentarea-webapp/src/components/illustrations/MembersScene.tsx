@@ -17,12 +17,12 @@ const D = 6;
 
 /** The owner already there, then the people who followed the link. */
 const PEOPLE = [
-  { y: 90, fill: "fill-primary", text: "text-primary", w: 70, owner: true },
-  { y: 124, fill: "fill-violet-500", text: "text-violet-500", w: 84, at: 0.26 },
+  { y: 90, fill: "fill-primary", text: "text-link", w: 70, owner: true },
+  { y: 124, fill: "fill-link", text: "text-link", w: 84, at: 0.26 },
   {
     y: 158,
-    fill: "fill-emerald-500",
-    text: "text-emerald-600",
+    fill: "fill-status-success",
+    text: "text-status-success",
     w: 62,
     at: 0.46,
   },
@@ -70,7 +70,7 @@ export default function MembersScene() {
       <Lifted>
         <Card x={40} y={70} w={192} h={82} rx={14} />
       </Lifted>
-      <Tile x={70} y={96} size={30} icon={Link2} iconClassName="text-primary" />
+      <Tile x={70} y={96} size={30} icon={Link2} iconClassName="text-link" />
       <Bar x={92} y={90} w={80} h={6} tone="strong" />
       <Bar x={92} y={101} w={50} />
       <rect

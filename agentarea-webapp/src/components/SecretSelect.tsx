@@ -98,7 +98,7 @@ export function SecretSelect({
             aria-required={required}
             disabled={disabled && created.length === 0}
             className={cn(
-              "h-10 w-full justify-between bg-white px-3 font-normal shadow-sm hover:bg-white dark:bg-zinc-900 dark:hover:bg-zinc-900",
+              "h-10 w-full justify-between bg-card px-3 font-normal shadow-sm hover:bg-card",
               className
             )}
           >

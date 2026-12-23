@@ -191,14 +191,14 @@ export async function TriggerOverviewView({
   const failing = failure.consecutive > 0;
 
   return (
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       {/* ===== hero ===== */}
       <OverviewHero
         mark={
           <span className="mt-0.5 grid h-[34px] w-[34px] shrink-0 place-items-center rounded-[5px] border border-border/60 bg-muted/50">
             <SourceGlyph
               cron={Boolean(model.cron)}
-              className="h-[19px] w-[19px] text-foreground/80"
+              className="h-[19px] w-[19px] text-muted-foreground"
             />
           </span>
         }
@@ -206,7 +206,7 @@ export async function TriggerOverviewView({
         status={
           <TriggerStatusBadge
             status={model.status}
-            className="whitespace-nowrap text-[13px] font-medium"
+            className="whitespace-nowrap text-control font-medium"
           />
         }
         description={model.description}
@@ -215,7 +215,7 @@ export async function TriggerOverviewView({
         meta={
           <>
             <HeroMeta icon={<SourceGlyph cron={Boolean(model.cron)} />}>
-              <b className="font-medium text-foreground/80">
+              <b className="font-medium text-muted-foreground">
                 {model.scheduleText}
               </b>
             </HeroMeta>
@@ -223,7 +223,7 @@ export async function TriggerOverviewView({
               <HeroMeta icon={<ENTITY_ICONS.stream />}>
                 <Link
                   href={`/events/${model.stream.id}`}
-                  className="font-medium text-foreground/80 underline-offset-2 hover:underline"
+                  className="font-medium text-muted-foreground underline-offset-2 hover:underline"
                 >
                   {model.stream.name}
                 </Link>
@@ -233,7 +233,7 @@ export async function TriggerOverviewView({
               <HeroMeta icon={<ENTITY_ICONS.agent />}>
                 <Link
                   href={`/agents/${model.agent.id}`}
-                  className="font-medium text-foreground/80 underline-offset-2 hover:underline"
+                  className="font-medium text-muted-foreground underline-offset-2 hover:underline"
                 >
                   {model.agent.name}
                 </Link>
@@ -241,7 +241,7 @@ export async function TriggerOverviewView({
             )}
             <HeroMeta icon={<Clock />}>
               {t("lastRun")}{" "}
-              <b className="font-medium text-foreground/80">
+              <b className="font-medium text-muted-foreground">
                 {relLabel(last, t) ?? t("never")}
               </b>
             </HeroMeta>
@@ -333,7 +333,7 @@ export async function TriggerOverviewView({
             <SectionCard>
               <SectionCardHead icon={<FileText />} title={t("task")} />
               {model.taskText.trim() ? (
-                <p className="m-0 whitespace-pre-wrap px-[15px] py-3 text-[12.5px] leading-[1.6] text-foreground/90">
+                <p className="m-0 whitespace-pre-wrap px-[15px] py-3 text-compact text-foreground/90">
                   {model.taskText}
                 </p>
               ) : (
@@ -448,7 +448,7 @@ export async function TriggerOverviewView({
                 }
                 trailing={
                   model.cron?.expression ? (
-                    <code className="font-mono text-[11px]">
+                    <code className="font-mono text-meta">
                       {model.cron.expression}
                     </code>
                   ) : undefined
@@ -466,7 +466,7 @@ export async function TriggerOverviewView({
                   trailing={
                     <Link
                       href={`/events/${model.stream.id}`}
-                      className="hover:underline"
+                      className="text-link hover:underline"
                     >
                       {model.stream.lastEventAt ? (
                         <TableDateDisplay
@@ -474,7 +474,7 @@ export async function TriggerOverviewView({
                           relative
                         />
                       ) : (
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-caption text-muted-foreground">
                           {t("noEventsYet")}
                         </span>
                       )}
@@ -589,11 +589,11 @@ function ExecutionRow({
       dividerClassName="border-b border-border/60"
       contentClassName="gap-3"
       end={
-        <span className="flex items-center gap-[10px] text-[12px] text-muted-foreground">
+        <span className="flex items-center gap-[10px] text-caption text-muted-foreground">
           <span
             className={cn(
               "tabular-nums",
-              cost != null && cost > 0 && "font-medium text-foreground/80"
+              cost != null && cost > 0 && "font-medium text-muted-foreground"
             )}
           >
             {cost != null ? formatTriggerCost(cost, currency, locale) : "—"}
@@ -601,7 +601,7 @@ function ExecutionRow({
           <StatusIndicator
             size="sm"
             kind={presentation.kind}
-            className="shrink-0 whitespace-nowrap text-[12px] font-medium"
+            className="shrink-0 whitespace-nowrap text-caption font-medium"
           >
             {executionStatusLabel(presentation, t)}
           </StatusIndicator>
@@ -609,8 +609,8 @@ function ExecutionRow({
       }
     >
       <div className="min-w-0 flex-1">
-        <div className="truncate text-[12.5px] font-medium">{when}</div>
-        <div className="mt-px truncate text-[11px] text-muted-foreground">
+        <div className="truncate text-control font-medium">{when}</div>
+        <div className="mt-px truncate text-meta text-muted-foreground">
           {sub}
         </div>
       </div>

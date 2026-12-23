@@ -212,7 +212,7 @@ const TriggersConfig = ({
                   />
                   <label
                     htmlFor={`trigger-enabled-${key}`}
-                    className="cursor-pointer text-xs text-foreground"
+                    className="cursor-pointer text-caption text-foreground"
                   >
                     {t("triggerEnabled")}
                   </label>
@@ -301,7 +301,7 @@ const TriggersConfig = ({
                         </SelectContent>
                       </Select>
                       {showErrors && !spec.stream_id && (
-                        <p role="alert" className="text-sm text-destructive">
+                        <p role="alert" className="text-body text-status-danger">
                           {t("triggerStreamRequired")}
                         </p>
                       )}
@@ -326,7 +326,7 @@ const TriggersConfig = ({
                     {tTrigger("taskInstructions")}
                   </FormLabel>
                   {spec.trigger_type === "stream" && (
-                    <p className="text-xs text-muted-foreground">
+                    <p className="text-caption text-muted-foreground">
                       {tTrigger("taskTextFromStream")}
                     </p>
                   )}

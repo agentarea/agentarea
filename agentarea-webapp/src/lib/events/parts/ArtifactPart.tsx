@@ -33,7 +33,7 @@ export const ArtifactPart: React.FC<{ part: Part }> = ({ part }) => {
       name={name}
       href={href}
       mimeType={mimeType}
-      className="px-1 py-0.5 text-[13px] leading-5"
+      className="px-1 py-0.5 text-compact"
     />
   );
 };

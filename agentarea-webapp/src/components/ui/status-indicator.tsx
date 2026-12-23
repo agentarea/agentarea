@@ -22,22 +22,22 @@ const KIND_STYLES = {
   draft: { Icon: CircleDashed, color: "text-muted-foreground" },
   queued: { Icon: Circle, color: "text-muted-foreground" },
   scheduled: { Icon: Clock, color: "text-muted-foreground" },
-  running: { Icon: LoaderCircle, color: "text-[color:var(--status-info)]" },
+  running: { Icon: LoaderCircle, color: "text-status-info" },
   attention: {
     Icon: CircleAlert,
-    color: "text-[color:var(--status-attention)]",
+    color: "text-status-attention",
   },
   paused: { Icon: CirclePause, color: "text-muted-foreground" },
-  active: { Icon: CircleDot, color: "text-[color:var(--status-success)]" },
+  active: { Icon: CircleDot, color: "text-status-success" },
   off: { Icon: CircleMinus, color: "text-muted-foreground" },
-  done: { Icon: CircleCheck, color: "text-primary" },
-  failed: { Icon: CircleX, color: "text-[color:var(--status-danger)]" },
+  done: { Icon: CircleCheck, color: "text-status-info" },
+  failed: { Icon: CircleX, color: "text-status-danger" },
   cancelled: { Icon: CircleSlash, color: "text-muted-foreground" },
 } satisfies Record<StatusKind, { Icon: LucideIcon; color: string }>;
 
 const SIZE_STYLES = {
-  default: { root: "gap-1.5 text-[12.5px]", icon: "h-3.5 w-3.5" },
-  sm: { root: "gap-1 text-xs", icon: "h-3 w-3" },
+  default: { root: "gap-1.5 text-caption", icon: "h-3.5 w-3.5" },
+  sm: { root: "gap-1 text-caption", icon: "h-3 w-3" },
 } satisfies Record<StatusIndicatorSize, { root: string; icon: string }>;
 
 export type { StatusIndicatorSize, StatusKind } from "@/lib/status";
@@ -70,7 +70,7 @@ export function StatusIndicator({
   return (
     <span
       className={cn(
-        "inline-flex w-fit items-center font-normal",
+        "inline-flex w-fit items-center",
         sizeStyles.root,
         className
       )}

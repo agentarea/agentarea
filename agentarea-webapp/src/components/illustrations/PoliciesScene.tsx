@@ -20,21 +20,21 @@ const D = 6;
 const RULES = [
   {
     y: 90,
-    pill: "fill-emerald-500",
+    pill: "fill-status-success",
     tool: Search,
     w: 64,
     from: 0.2,
   },
   {
     y: 124,
-    pill: "fill-amber-500",
+    pill: "fill-status-attention",
     tool: Mail,
     w: 76,
     from: 0.3,
   },
   {
     y: 158,
-    pill: "fill-red-500",
+    pill: "fill-status-danger",
     tool: Trash2,
     w: 58,
   },
@@ -44,7 +44,7 @@ const RULES = [
 export default function PoliciesScene() {
   return (
     <Scene>
-      <Tile x={76} y={110} size={48} icon={Bot} iconClassName="text-primary" />
+      <Tile x={76} y={110} size={48} icon={Bot} iconClassName="text-link" />
       <Route
         d="M100 110 C 140 110, 160 110, 196 110"
         end={[196, 110]}
@@ -110,25 +110,25 @@ export default function PoliciesScene() {
       <Done x={486} y={76} r={6} dur={D} at={0.36} />
       {/* Approval: it waits for a person. */}
       <Appear at={0.46} dur={D}>
-        <circle cx="486" cy="108" r="6" className="fill-amber-500" />
+        <circle cx="486" cy="108" r="6" className="fill-status-attention" />
         <Glyph
           icon={Clock}
           x={486}
           y={108}
           size={8}
-          className="text-white"
+          className="text-primary-foreground"
           strokeWidth={2.75}
         />
       </Appear>
       {/* Denied: it never leaves the policy. */}
       <Appear at={0.42} dur={D}>
-        <circle cx="386" cy="158" r="7" className="fill-red-500" />
+        <circle cx="386" cy="158" r="7" className="fill-status-danger" />
         <Glyph
           icon={X}
           x={386}
           y={158}
           size={9}
-          className="text-white"
+          className="text-primary-foreground"
           strokeWidth={3}
         />
       </Appear>

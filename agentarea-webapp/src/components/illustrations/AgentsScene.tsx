@@ -38,13 +38,13 @@ const PARTS: {
     icon: Cpu,
     tile: [92, 158],
     d: "M116 158 C 170 158, 180 122, 230 122",
-    tint: "text-primary",
+    tint: "text-link",
   },
   {
     icon: Sparkles,
     tile: [488, 62],
     d: "M464 62 C 410 62, 400 140, 350 140",
-    tint: "text-primary",
+    tint: "text-link",
   },
   {
     icon: Server,
@@ -85,7 +85,7 @@ export default function AgentsScene() {
         <Card x={210} y={40} w={160} h={140} rx={14} />
       </Lifted>
       <circle cx="238" cy="68" r="15" className="fill-primary" opacity="0.14" />
-      <Glyph icon={Bot} x={238} y={68} size={17} className="text-primary" />
+      <Glyph icon={Bot} x={238} y={68} size={17} className="text-link" />
       <Bar x={260} y={61} w={74} h={6} tone="strong" />
       <Bar x={260} y={72} w={50} />
       {PARTS.map((part, k) => {

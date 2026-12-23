@@ -40,7 +40,7 @@ function hostOf(url: string): string {
 }
 
 const externalLinkClass =
-  "font-medium text-foreground/80 underline-offset-2 hover:underline";
+  "font-medium text-muted-foreground underline-offset-2 hover:underline";
 
 export default function OpenAPIConnectionOverview({
   connection,
@@ -75,19 +75,19 @@ export default function OpenAPIConnectionOverview({
   const lastCallAt = relativeParts(lastDispatch?.at, now, locale);
 
   return (
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       <OverviewHero
         mark={
           <OpenAPIConnectionMark
             connection={connection}
-            className="mt-0.5 h-[34px] w-[34px] rounded-[5px] text-[11px]"
+            className="mt-0.5 h-[34px] w-[34px] rounded-[5px] text-meta"
           />
         }
         title={connection.name}
         status={
           <StatusIndicator
             kind={connectionState.kind}
-            className="whitespace-nowrap text-[13px] font-medium"
+            className="whitespace-nowrap text-control font-medium"
           >
             {tState(connectionState.key)}
           </StatusIndicator>
@@ -188,7 +188,7 @@ export default function OpenAPIConnectionOverview({
                 {connection.base_url ? (
                   <CopyableText text={connection.base_url} />
                 ) : (
-                  <p className="text-[12.5px] text-muted-foreground">
+                  <p className="text-compact text-muted-foreground">
                     {t("baseUrlByPlatform")}
                   </p>
                 )}
@@ -197,7 +197,7 @@ export default function OpenAPIConnectionOverview({
                 {connection.spec_url ? (
                   <CopyableText text={connection.spec_url} />
                 ) : (
-                  <p className="text-[12.5px] text-muted-foreground">
+                  <p className="text-compact text-muted-foreground">
                     {t("specPasted")}
                   </p>
                 )}

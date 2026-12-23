@@ -102,7 +102,7 @@ export default function ModelPicker({
         {open ? (
           <div className="flex items-center gap-2 w-full">
             <Select onValueChange={handleSelect} defaultValue={currentModelId}>
-              <SelectTrigger className="h-7 text-xs">
+              <SelectTrigger className="h-7 text-caption">
                 <SelectValue placeholder={t("selectModel")} />
               </SelectTrigger>
               <SelectContent>
@@ -110,7 +110,7 @@ export default function ModelPicker({
                   <SelectItem
                     key={model.id}
                     value={model.id}
-                    className="text-xs"
+                    className="text-caption"
                   >
                     <ModelBadge
                       size="sm"
@@ -131,7 +131,7 @@ export default function ModelPicker({
             <Button
               variant="ghost"
               size="sm"
-              className="h-7 px-2 text-xs"
+              className="h-7 px-2 text-caption"
               onClick={() => setOpen(false)}
               disabled={submitting}
             >
@@ -142,7 +142,7 @@ export default function ModelPicker({
           <Button
             variant="outline"
             size="sm"
-            className="h-7 px-2 text-xs"
+            className="h-7 px-2 text-caption"
             onClick={handleOpen}
             disabled={loading}
           >

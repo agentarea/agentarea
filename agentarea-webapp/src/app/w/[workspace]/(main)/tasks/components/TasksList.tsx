@@ -38,13 +38,13 @@ interface TasksListProps {
 function CreatedAgo({ iso }: { iso: string }) {
   const format = useFormatter();
   const label = relativeTime(format, iso, new Date());
-  if (!label) return <span className="text-xs text-muted-foreground">—</span>;
+  if (!label) return <span className="text-caption text-muted-foreground">—</span>;
   return (
     <Hint label={formatDate(format, iso, "dateTime")}>
       <time
         dateTime={iso}
         suppressHydrationWarning
-        className="text-xs text-muted-foreground"
+        className="text-caption text-muted-foreground"
       >
         {label}
       </time>
@@ -73,7 +73,7 @@ export default function TasksList({
     ),
     description: (value: string) => (
       <Hint label={value || undefined}>
-        <p className="line-clamp-1 break-words text-[13px] leading-5 text-foreground">
+        <p className="line-clamp-1 break-words text-compact leading-5 text-foreground">
           {value || t("noDescription")}
         </p>
       </Hint>
@@ -82,7 +82,7 @@ export default function TasksList({
       <AgentLink
         agent={{ id: row.agent_id, name: value || "Unknown Agent" }}
         size="xs"
-        nameClassName="text-xs font-normal"
+        nameClassName="text-caption font-normal"
       />
     ),
     // One column, not two: where a task came from and who it belongs to are
@@ -100,7 +100,7 @@ export default function TasksList({
     ),
     end_user_id: (value: string | null | undefined) => (
       <Hint label={value ?? undefined}>
-        <span className="block truncate text-xs text-foreground">
+        <span className="block truncate text-caption text-foreground">
           {value || "—"}
         </span>
       </Hint>
@@ -108,7 +108,7 @@ export default function TasksList({
     total_cost: (value: string | number | null | undefined) => {
       const num = value != null ? Number(value) : null;
       return (
-        <div className="font-mono text-xs tabular-nums text-muted-foreground">
+        <div className="font-mono text-caption tabular-nums text-muted-foreground">
           {num != null && !isNaN(num) ? (
             <TaskCostDisplay amount={num} />
           ) : (

@@ -62,7 +62,7 @@ export function McpToolSettings({
         />
         <label
           htmlFor={`${id}-all-tools`}
-          className="cursor-pointer text-xs text-foreground"
+          className="cursor-pointer text-caption text-foreground"
         >
           {t("create.allToolsIncludingNew")}
         </label>

@@ -40,9 +40,9 @@ import ProcessingPill from "./ProcessingPill";
 
 type Translator = ReturnType<typeof useTranslations>;
 
-const FOLD = "group rounded-md border border-zinc-200 dark:border-zinc-700";
+const FOLD = "group rounded-md border border-border";
 const FOLD_SUMMARY =
-  "cursor-pointer select-none px-3 py-2 text-xs uppercase tracking-wide text-muted-foreground";
+  "cursor-pointer select-none px-3 py-2 text-caption uppercase tracking-wide text-muted-foreground";
 
 const HANDLER_ICON: Record<HandlerResponse["kind"], EntityKind> = {
   trigger: "trigger",
@@ -139,7 +139,7 @@ export default function FeedEventPanel({
         label={streamName}
         title={event.summary ?? event.kind}
       />
-      <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 text-xs text-muted-foreground">
+      <div className="-mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-3 text-caption text-muted-foreground">
         <span className="flex min-w-0 items-center gap-1.5">
           <SourceTypeMark
             type={sourceType}
@@ -169,7 +169,7 @@ export default function FeedEventPanel({
 
         <InfoPanelSection
           title={t("panel.handlers")}
-          contentClassName="space-y-0.5 text-xs"
+          contentClassName="space-y-0.5 text-caption"
         >
           <Handlers
             handlers={event.handlers}
@@ -191,7 +191,7 @@ export default function FeedEventPanel({
         {event.attachments.length > 0 && (
           <InfoPanelSection
             title={tDetail("attachments")}
-            contentClassName="space-y-0.5 text-xs"
+            contentClassName="space-y-0.5 text-caption"
           >
             {event.attachments.map((file, index) => (
               <InfoPanelRow
@@ -219,7 +219,7 @@ export default function FeedEventPanel({
 
         <details className={FOLD}>
           <summary className={FOLD_SUMMARY}>{t("panel.details")}</summary>
-          <div className="space-y-3 border-t border-zinc-200 p-3 text-xs dark:border-zinc-700">
+          <div className="space-y-3 border-t border-border p-3 text-caption">
             <InfoPanelField label={tDetail("key")} icon={Hash}>
               <CopyableText text={event.key} />
             </InfoPanelField>
@@ -298,7 +298,7 @@ function Facts({ facts }: { facts: [string, ReactNode][] }) {
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1">
       {shown.map(([label, value]) => (
         <div key={label} className="contents">
-          <dt className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <dt className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {label}
           </dt>
           <dd className="min-w-0 text-foreground">{value}</dd>
@@ -381,7 +381,7 @@ function Handlers({
                         key={id}
                         href={openEvent(id)}
                         scroll={false}
-                        className="font-mono text-primary hover:underline"
+                        className="font-mono text-link hover:underline"
                         title={id}
                       >
                         {id.slice(0, 8)}

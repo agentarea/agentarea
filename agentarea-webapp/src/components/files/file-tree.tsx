@@ -153,7 +153,7 @@ function FileRow({
         type="button"
         onClick={() => onSelect(file)}
         aria-pressed={checked}
-        className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left text-sm"
+        className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left text-control"
         style={{ paddingLeft: `${depth * 16 + 8}px` }}
       >
         <FileTypeIcon name={node.name} className="h-3.5 w-3.5" />
@@ -175,7 +175,7 @@ function FileRow({
           type="button"
           onClick={() => onDelete(file)}
           aria-label={`Delete ${node.name}`}
-          className="mr-1 hidden shrink-0 rounded p-1 text-muted-foreground hover:text-destructive group-hover:block focus-visible:block"
+          className="mr-1 hidden shrink-0 rounded p-1 text-muted-foreground hover:text-status-danger group-hover:block focus-visible:block"
         >
           <Trash2 className="h-3.5 w-3.5" />
         </button>
@@ -231,7 +231,7 @@ function FolderRow({
           className={cn(
             "flex items-center rounded hover:bg-muted",
             selectedFolder === node.path &&
-              "bg-primary/10 text-primary dark:text-primary-foreground",
+              "bg-primary/10 text-link",
             extraClassName
           )}
         >
@@ -257,13 +257,13 @@ function FolderRow({
               onSelectFolder(node.path);
             }}
             aria-current={selectedFolder === node.path ? "location" : undefined}
-            className="flex min-w-0 flex-1 items-center gap-2 rounded py-1.5 pr-2 text-left text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
+            className="flex min-w-0 flex-1 items-center gap-2 rounded py-1.5 pr-2 text-left text-control focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
             title={node.path}
           >
             {expanded ? (
-              <FolderOpen className="h-4 w-4 shrink-0 text-primary/80" />
+              <FolderOpen className="h-4 w-4 shrink-0 text-link" />
             ) : (
-              <Folder className="h-4 w-4 shrink-0 text-primary/80" />
+              <Folder className="h-4 w-4 shrink-0 text-link" />
             )}
             <span className="truncate">{node.name}</span>
           </button>
@@ -280,7 +280,7 @@ function FolderRow({
               type="button"
               {...extra}
               className={cn(
-                "flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-sm md:min-h-6",
+                "flex min-h-11 min-w-0 flex-1 items-center gap-1.5 rounded px-2 py-1 text-left text-control md:min-h-6",
                 !folderCheck && "hover:bg-muted",
                 extraClassName
               )}
@@ -298,7 +298,7 @@ function FolderRow({
                 <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
               )}
               <span className="truncate font-medium">{node.name}</span>
-              <span className="text-xs text-muted-foreground">
+              <span className="text-caption text-muted-foreground">
                 {node.children.size}
               </span>
             </button>

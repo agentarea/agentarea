@@ -24,7 +24,7 @@ export default function InfoPanelValueBox({
   newTab?: boolean;
 }) {
   const boxClassName = cn(
-    "truncate rounded-md border border-border/50 bg-muted/30 p-1.5 text-xs text-foreground",
+    "truncate rounded-md border border-border/50 bg-muted/30 p-1.5 text-caption text-foreground",
     mono && "font-mono",
     className
   );

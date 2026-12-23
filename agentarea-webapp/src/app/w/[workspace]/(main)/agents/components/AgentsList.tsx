@@ -54,7 +54,7 @@ export default async function AgentsList({
     // The cell is one cut line; the whole text is on hover.
     description: (value: string) => (
       <Hint label={value}>
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block truncate text-caption text-muted-foreground">
           {value || "-"}
         </span>
       </Hint>

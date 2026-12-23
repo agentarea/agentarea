@@ -250,7 +250,7 @@ export default function NetworkGraphView({
               onSelectEdge={selectEdge}
             />
           ) : visible.nodes.length === 0 ? (
-            <div className="flex h-full items-center justify-center px-6 text-center text-sm text-muted-foreground">
+            <div className="flex h-full items-center justify-center px-6 text-center text-body text-muted-foreground">
               {t(`lenses.${lens}.empty`)}
             </div>
           ) : (
@@ -299,7 +299,7 @@ export default function NetworkGraphView({
               <PopoverContent
                 align="end"
                 side="bottom"
-                className="w-64 space-y-3 p-3 text-xs text-muted-foreground"
+                className="w-64 space-y-3 p-3 text-caption text-muted-foreground"
               >
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1 tabular-nums">
                   <span>{t("counts.agents", { count: counts.agents })}</span>

@@ -288,7 +288,7 @@ export const ToolPart: React.FC<{
         : `${text} · done`;
 
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-[13px] leading-[21px]">
+    <div className="flex min-w-0 flex-col gap-1 text-compact">
       {hasExpandableDetails ? (
         <details
           className="group/tool min-w-0"
@@ -309,7 +309,7 @@ export const ToolPart: React.FC<{
               className={
                 hasSummarySubject
                   ? "shrink-0 text-muted-foreground"
-                  : "min-w-0 truncate font-medium text-foreground/80"
+                  : "min-w-0 truncate font-medium text-muted-foreground"
               }
             >
               {actionVerb}
@@ -330,7 +330,7 @@ export const ToolPart: React.FC<{
             ) : code ? (
               <code
                 title={command ?? code}
-                className="min-w-0 truncate font-mono text-[12px] font-medium text-foreground/80"
+                className="min-w-0 truncate font-mono text-caption font-medium text-muted-foreground"
               >
                 {code}
               </code>
@@ -343,7 +343,7 @@ export const ToolPart: React.FC<{
               <StatusIndicator
                 kind="cancelled"
                 size="sm"
-                className="shrink-0 text-[12px] text-muted-foreground"
+                className="shrink-0 text-caption text-muted-foreground"
               >
                 {denialLabel}
               </StatusIndicator>
@@ -364,18 +364,18 @@ export const ToolPart: React.FC<{
           </summary>
           <div className="mt-1 overflow-hidden rounded-xl border border-border bg-muted/25">
             <div className="flex items-center justify-between gap-3 px-3 py-1.5">
-              <span className="font-medium text-foreground/75">
+              <span className="font-medium text-muted-foreground">
                 {shellTool ? "Shell" : "Tool details"}
               </span>
               {copyText && <CopyToolDetailsButton value={copyText} />}
             </div>
             {shellTool && command ? (
               <>
-                <pre className="max-h-40 overflow-auto border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-[12px] leading-5 text-foreground [overflow-wrap:normal]">
+                <pre className="max-h-40 overflow-auto border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-caption text-foreground [overflow-wrap:normal]">
                   <code className="whitespace-pre">$ {command}</code>
                 </pre>
                 {hasShellParameters && (
-                  <pre className="max-h-32 overflow-auto border-t border-border/70 px-3 py-2 font-mono text-[12px] leading-5 text-muted-foreground [overflow-wrap:normal]">
+                  <pre className="max-h-32 overflow-auto border-t border-border/70 px-3 py-2 font-mono text-caption text-muted-foreground [overflow-wrap:normal]">
                     <code className="whitespace-pre">
                       {formatValue(shellParameters)}
                     </code>
@@ -383,7 +383,7 @@ export const ToolPart: React.FC<{
                 )}
               </>
             ) : hasArguments ? (
-              <pre className="max-h-48 overflow-auto border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-[12px] leading-5 text-foreground [overflow-wrap:normal]">
+              <pre className="max-h-48 overflow-auto border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-caption text-foreground [overflow-wrap:normal]">
                 <code className="whitespace-pre">
                   {formatValue(displayArgsRecord)}
                 </code>
@@ -402,13 +402,13 @@ export const ToolPart: React.FC<{
             {hasOutput && (
               <div className="max-h-64 overflow-auto border-t border-border/70 bg-background/70 px-3 py-2">
                 {shellTool ? (
-                  <pre className="min-w-max whitespace-pre font-mono text-[12px] leading-5 text-foreground">
+                  <pre className="min-w-max whitespace-pre font-mono text-caption text-foreground">
                     {formatValue(result)}
                   </pre>
                 ) : typeof result === "string" ? (
                   <MessageMarkdown content={readableToolText(result)} />
                 ) : (
-                  <pre className="min-w-max whitespace-pre font-mono text-[12px] leading-5 text-foreground">
+                  <pre className="min-w-max whitespace-pre font-mono text-caption text-foreground">
                     {formatValue(result)}
                   </pre>
                 )}
@@ -418,14 +418,14 @@ export const ToolPart: React.FC<{
               <pre
                 className={
                   denialLabel
-                    ? "max-h-48 overflow-auto whitespace-pre border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-[12px] leading-5 text-muted-foreground"
-                    : "max-h-48 overflow-auto whitespace-pre border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-[12px] leading-5 text-red-600 dark:text-red-400"
+                    ? "max-h-48 overflow-auto whitespace-pre border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-caption text-muted-foreground"
+                    : "max-h-48 overflow-auto whitespace-pre border-t border-border/70 bg-background/70 px-3 py-2 font-mono text-caption text-status-danger"
                 }
               >
                 {error}
               </pre>
             )}
-            <div className="flex items-center justify-end gap-2 border-t border-border/70 px-3 py-1.5 text-[12px] text-muted-foreground">
+            <div className="flex items-center justify-end gap-2 border-t border-border/70 px-3 py-1.5 text-caption text-muted-foreground">
               <StatusIndicator kind={statusKind} size="sm">
                 {completionLabel}
               </StatusIndicator>
@@ -448,7 +448,7 @@ export const ToolPart: React.FC<{
               className={
                 hasSummarySubject
                   ? "truncate text-muted-foreground"
-                  : "min-w-0 truncate font-medium text-foreground/80"
+                  : "min-w-0 truncate font-medium text-muted-foreground"
               }
             >
               {actionVerb}
@@ -492,7 +492,7 @@ export const ToolPart: React.FC<{
             )}
           </div>
           {showUnavailableDetails ? (
-            <p className="px-1 text-[11px] text-muted-foreground">
+            <p className="px-1 text-meta text-muted-foreground">
               {TOOL_DETAILS_UNAVAILABLE}
             </p>
           ) : null}

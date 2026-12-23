@@ -84,7 +84,7 @@ export default function WorkspaceLogoControl({
         onChange={upload}
       />
       {error && (
-        <p role="alert" className="max-w-sm text-xs text-destructive">
+        <p role="alert" className="max-w-sm text-caption text-status-danger">
           {error}
         </p>
       )}

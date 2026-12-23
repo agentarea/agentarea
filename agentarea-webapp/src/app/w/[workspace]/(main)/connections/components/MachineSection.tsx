@@ -122,7 +122,7 @@ export function MachineSection({
             {error && <FormError>{error}</FormError>}
           </>
         ) : (
-          <p className="text-[12.5px]">
+          <p className="text-caption">
             {runOn === "machines"
               ? t("any")
               : !machineId

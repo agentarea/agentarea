@@ -124,7 +124,7 @@ export default function ProjectsTree({
                 aria-hidden
               />
               <div className="ml-1 min-w-0">
-                <div className="truncate text-[13px] font-medium">
+                <div className="truncate text-compact font-medium">
                   {name}
                   {!open && (
                     <span className="ml-2 font-normal text-muted-foreground">
@@ -133,7 +133,7 @@ export default function ProjectsTree({
                   )}
                 </div>
                 {row.description && (
-                  <div className="max-w-xl truncate text-xs text-muted-foreground">
+                  <div className="max-w-xl truncate text-caption text-muted-foreground">
                     {row.description}
                   </div>
                 )}
@@ -149,7 +149,7 @@ export default function ProjectsTree({
       headerClassName: "w-[180px]",
       render: (activity: string | null, row: FolderTreeRow) => (
         <Fold open={shown.has(row.id)}>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {activity ?? "—"}
           </span>
         </Fold>

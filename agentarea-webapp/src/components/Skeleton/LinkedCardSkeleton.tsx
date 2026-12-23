@@ -31,8 +31,8 @@ export default function LinkedCardSkeleton({
     <Card
       className={cn(
         "relative flex h-full cursor-default flex-col justify-between px-4 py-4",
-        "border border-zinc-200 dark:border-zinc-800",
-        "bg-white dark:bg-zinc-900",
+        "border border-border",
+        "bg-card",
         className
       )}
       aria-hidden="true"

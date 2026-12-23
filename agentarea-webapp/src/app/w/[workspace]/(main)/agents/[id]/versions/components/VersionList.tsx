@@ -41,7 +41,7 @@ export default function VersionList({
   return (
     <nav
       aria-label={t("list")}
-      className="shrink-0 overflow-hidden rounded-md border border-zinc-200 bg-white card-shadow dark:border-zinc-700 dark:bg-zinc-800 max-lg:max-h-72 max-lg:overflow-y-auto lg:w-72"
+      className="shrink-0 overflow-hidden rounded-md border border-border bg-card card-shadow max-lg:max-h-72 max-lg:overflow-y-auto lg:w-72"
     >
       {versions.map((version) => {
         const active = version.number === selected;
@@ -53,20 +53,20 @@ export default function VersionList({
             scroll={false}
             aria-current={active ? "true" : undefined}
             className={cn(
-              "block border-b border-zinc-200 px-4 py-2.5 last:border-b-0 hover:bg-muted/60 dark:border-zinc-700 dark:hover:bg-zinc-700/20",
-              active && "bg-muted/60 dark:bg-zinc-700/20"
+              "block border-b border-border px-4 py-2.5 last:border-b-0 hover:bg-muted/60",
+              active && "bg-muted/60"
             )}
           >
-            <span className="flex items-center gap-2 text-[13px] font-medium">
+            <span className="flex items-center gap-2 text-control">
               {t("title", { number: version.number })}
               {version.current && (
                 <Badge variant="secondary">{t("current")}</Badge>
               )}
             </span>
-            <span className="mt-0.5 block text-xs text-foreground/80">
+            <span className="mt-0.5 block text-caption text-foreground/80">
               {what(version)}
             </span>
-            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+            <span className="mt-0.5 block truncate text-caption text-muted-foreground">
               {by && `${by} · `}
               <EventTime value={version.created_at} style="dateTime" />
             </span>

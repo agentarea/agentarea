@@ -418,7 +418,7 @@ export function InboxClient({
     filter === "blocked" && blockedTasks.length > 0 ? (
       confirmDismissAll ? (
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">
+          <span className="text-caption text-muted-foreground">
             {t("dismissAllConfirm", { count: blockedTasks.length })}
           </span>
           <InboxDoneButton onClick={() => void dismissMany(blockedTasks)}>

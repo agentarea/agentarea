@@ -84,7 +84,7 @@ export function FolderTable({
       {entry.isFile ? (
         <FileTypeIcon name={entry.name} />
       ) : (
-        <Folder className="h-4 w-4 shrink-0 fill-primary/10 text-primary/80" />
+        <Folder className="h-4 w-4 shrink-0 fill-link/10 text-link" />
       )}
       <span className="min-w-0 max-w-[40vw] truncate md:max-w-sm">
         {entry.name}
@@ -108,7 +108,7 @@ export function FolderTable({
       sortable: true,
       headerClassName: "hidden lg:table-cell",
       cellClassName:
-        "hidden whitespace-nowrap text-xs text-muted-foreground lg:table-cell",
+        "hidden whitespace-nowrap text-caption text-muted-foreground lg:table-cell",
       render: (_, entry) => {
         if (!entry) return null;
         // A folder shows when something inside it last changed.
@@ -128,7 +128,7 @@ export function FolderTable({
       sortable: true,
       headerClassName: "text-right",
       cellClassName:
-        "whitespace-nowrap text-right text-xs tabular-nums text-muted-foreground",
+        "whitespace-nowrap text-right text-caption tabular-nums text-muted-foreground",
       render: (_, entry) => {
         if (!entry) return null;
         if (!entry.file) {
@@ -148,7 +148,7 @@ export function FolderTable({
           <Button
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+            className="h-7 w-7 text-muted-foreground hover:text-status-danger"
             aria-label={t("deleteFile", { name: entry.name })}
             onClick={() => entry.file && onDelete(entry.file)}
           >
@@ -171,7 +171,7 @@ export function FolderTable({
             placeholder={t("search")}
             value={search}
             onChange={(event) => onSearchChange(event.target.value)}
-            className="h-8 pl-8 pr-8 text-xs"
+            className="h-8 pl-8 pr-8 text-caption"
           />
           {search && (
             <button
@@ -242,8 +242,8 @@ export function FolderTable({
           )}
         >
           <Upload className="h-7 w-7 text-muted-foreground" />
-          <span className="text-sm font-medium">{t("dropOrBrowse")}</span>
-          <span className="text-xs text-muted-foreground">
+          <span className="text-body font-medium">{t("dropOrBrowse")}</span>
+          <span className="text-caption text-muted-foreground">
             {t("emptyDescription")}
           </span>
         </button>

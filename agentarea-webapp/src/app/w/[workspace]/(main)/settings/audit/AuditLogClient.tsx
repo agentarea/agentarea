@@ -33,11 +33,11 @@ function AuditDetails({ event }: { event: AuditEvent }) {
   if (details.length === 0 && argumentKeys.length === 0) return null;
 
   return (
-    <dl className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+    <dl className="mt-1 space-y-0.5 text-caption text-muted-foreground">
       {details.map(({ key, value }) => (
         <div key={key} className="flex min-w-0 gap-1">
           <dt className="shrink-0">{t(key)}:</dt>
-          <dd className="min-w-0 break-words text-foreground/80">
+          <dd className="min-w-0 break-words text-muted-foreground">
             {key === "tool" ? (
               <span className="font-mono">{value}</span>
             ) : (
@@ -49,7 +49,7 @@ function AuditDetails({ event }: { event: AuditEvent }) {
       {argumentKeys.length > 0 && (
         <div className="flex min-w-0 gap-1">
           <dt className="shrink-0">{t("arguments")}:</dt>
-          <dd className="min-w-0 break-words font-mono text-foreground/80">
+          <dd className="min-w-0 break-words font-mono text-muted-foreground">
             {argumentKeys.join(", ")}
           </dd>
         </div>
@@ -96,7 +96,7 @@ function DetailsCell({
       {expanded ? (
         <AuditChangeList changes={event.changes} className="space-y-1" />
       ) : fields.length > 0 ? (
-        <span className="break-words font-mono text-xs text-muted-foreground">
+        <span className="break-words font-mono text-caption text-muted-foreground">
           {fields.join(", ")}
         </span>
       ) : (
@@ -175,7 +175,7 @@ export default function AuditLogClient({
               e.stopPropagation();
               setExpandedId(expanded ? null : event.id);
             }}
-            className="-m-1 grid h-6 w-6 place-items-center rounded text-muted-foreground/70 hover:bg-muted hover:text-foreground"
+            className="-m-1 grid h-6 w-6 place-items-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
           >
             <Chevron className="h-3.5 w-3.5" />
           </button>
@@ -216,7 +216,7 @@ export default function AuditLogClient({
       header: t("table.ip"),
       cellClassName: "w-[120px]",
       render: (value: string | null) => (
-        <span className="font-mono text-xs text-muted-foreground">
+        <span className="font-mono text-caption text-muted-foreground">
           {value || "—"}
         </span>
       ),

@@ -26,7 +26,7 @@ export function InboxSelectionBar({
 
   return (
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border bg-primary/10 px-3 py-2">
-      <span className="mr-auto text-[12.5px] font-semibold text-primary">
+      <span className="mr-auto text-compact font-semibold text-link">
         {t("selection.count", { count: checkedCount })}
       </span>
       {onApprove && (

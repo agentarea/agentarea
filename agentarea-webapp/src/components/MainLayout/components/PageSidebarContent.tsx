@@ -109,7 +109,7 @@ function PageNavRow({ item, active }: { item: PageNavItem; active: boolean }) {
         >
           <item.icon />
           <span>{item.title}</span>
-          <span className="ml-auto text-[11px] text-muted-foreground">
+          <span className="ml-auto text-meta text-muted-foreground">
             {item.soon}
           </span>
         </SidebarMenuButton>

@@ -59,7 +59,7 @@ export default function AgentHeaderControls({
       <Button
         asChild
         size="sm"
-        className="h-7 gap-1.5 px-3 text-[12.5px] font-semibold"
+        className="h-7 gap-1.5 px-3 text-compact font-semibold"
       >
         <Link href={`/agents/${agentRef}/new-task`}>
           <Play strokeWidth={2} />

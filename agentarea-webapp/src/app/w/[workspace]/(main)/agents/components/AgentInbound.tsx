@@ -67,7 +67,7 @@ function Section({
 }) {
   return (
     <span className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-medium uppercase tracking-wide text-white/50">
+      <span className="text-meta font-medium uppercase tracking-wide text-background/50">
         {title} · {count}
       </span>
       {children}
@@ -88,13 +88,13 @@ function Row({
     <span className="flex items-center gap-2 whitespace-nowrap">
       {mark}
       <span>{name}</span>
-      {detail && <span className="text-white/50">{detail}</span>}
+      {detail && <span className="text-background/50">{detail}</span>}
     </span>
   );
 }
 
 const HINT_MARK = "h-4 w-4 shrink-0";
-const HINT_GLYPH = "text-white/60";
+const HINT_GLYPH = "text-background/60";
 
 /**
  * Where the agent takes tasks from. Chats show as their services' logos, the
@@ -215,7 +215,7 @@ export function AgentInbound({ inbound }: { inbound: Inbound | undefined }) {
     <Hint label={hint}>
       <span
         aria-label={summary}
-        className="inline-flex items-center gap-3 whitespace-nowrap text-xs text-muted-foreground"
+        className="inline-flex items-center gap-3 whitespace-nowrap text-caption text-muted-foreground"
       >
         {shownKinds.length > 0 && (
           <span className="inline-flex items-center gap-1">

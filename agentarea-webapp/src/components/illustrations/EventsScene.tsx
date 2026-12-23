@@ -8,10 +8,10 @@ const ROW = 26;
 const TOP = 64;
 
 const SOURCES = [
-  { y: 40, icon: Webhook, color: "#2252B3" },
-  { y: 86, icon: Mail, color: "#ef4444" },
-  { y: 132, icon: Rss, color: "#f97316" },
-  { y: 178, icon: GitBranch, color: "#8b5cf6" },
+  { y: 40, icon: Webhook, color: "hsl(var(--link))" },
+  { y: 86, icon: Mail, color: "hsl(var(--status-danger))" },
+  { y: 132, icon: Rss, color: "hsl(var(--muted-foreground))" },
+  { y: 178, icon: GitBranch, color: "hsl(var(--link))" },
 ];
 
 const ARRIVALS = SOURCES.map((_, k) => 0.06 + k * 0.24 + 0.14);

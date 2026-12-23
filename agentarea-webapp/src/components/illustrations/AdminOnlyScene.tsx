@@ -24,25 +24,25 @@ function LockBadge() {
   return (
     <g>
       <Appear at={0} until={OPEN} dur={D}>
-        <circle cx="528" cy="78" r="11" className="fill-amber-500" />
+        <circle cx="528" cy="78" r="11" className="fill-status-attention" />
         <Glyph
           icon={Lock}
           x={528}
           y={78}
           size={11}
-          className="text-white"
+          className="text-primary-foreground"
           strokeWidth={2.5}
         />
       </Appear>
       {moving && (
         <Appear at={OPEN} dur={D}>
-          <circle cx="528" cy="78" r="11" className="fill-emerald-500" />
+          <circle cx="528" cy="78" r="11" className="fill-status-success" />
           <Glyph
             icon={LockOpen}
             x={528}
             y={78}
             size={11}
-            className="text-white"
+            className="text-primary-foreground"
             strokeWidth={2.5}
           />
         </Appear>
@@ -60,7 +60,7 @@ export default function AdminOnlyScene() {
         y={110}
         size={48}
         icon={UserRound}
-        iconClassName="text-sky-500"
+        iconClassName="text-link"
       />
 
       {/* The member asks an admin… */}
@@ -79,7 +79,7 @@ export default function AdminOnlyScene() {
         y={56}
         size={44}
         icon={ShieldCheck}
-        iconClassName="text-primary"
+        iconClassName="text-link"
       />
       {/* …and the admin opens the area. */}
       <Route

@@ -43,7 +43,7 @@ export function HeroDescription({
         id={descriptionId}
         ref={ref}
         className={cn(
-          "m-0 min-w-0 flex-1 text-[12.5px] text-muted-foreground [text-wrap:pretty]",
+          "m-0 min-w-0 flex-1 text-compact text-muted-foreground [text-wrap:pretty]",
           !open && "line-clamp-1"
         )}
       >

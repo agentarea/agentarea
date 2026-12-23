@@ -128,7 +128,7 @@ export default function RegistriesClient({
       cellClassName: "max-w-[280px]",
       render: (_, registry) =>
         registry ? (
-          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
             {registry.source_type === "github" ? (
               <FolderGit2 aria-hidden className="h-3.5 w-3.5 shrink-0" />
             ) : (
@@ -176,13 +176,13 @@ export default function RegistriesClient({
       description={t("workspaceSection.description")}
     >
       {!canAdminister && (
-        <p className="mb-3 text-xs text-muted-foreground">{t("adminOnly")}</p>
+        <p className="mb-3 text-caption text-muted-foreground">{t("adminOnly")}</p>
       )}
       {notice?.tone === "error" && (
         <FormError className="mb-3">{notice.message}</FormError>
       )}
       {notice?.tone === "info" && (
-        <p role="status" className="mb-3 text-sm text-muted-foreground">
+        <p role="status" className="mb-3 text-body text-muted-foreground">
           {notice.message}
         </p>
       )}

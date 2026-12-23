@@ -176,7 +176,7 @@ export function SecretRowActions({ secret }: { secret: Secret }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       {deleteError && (
-        <span className="text-xs text-destructive" role="alert">
+        <span className="text-caption text-status-danger" role="alert">
           {deleteError}
         </span>
       )}

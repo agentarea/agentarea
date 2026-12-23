@@ -21,7 +21,7 @@ function Thought({ text, live }: { text: string; live: boolean }) {
       onClick={() => setOpen((v) => !v)}
       aria-expanded={whole}
       className={cn(
-        "mb-1 block w-full whitespace-pre-wrap text-left text-xs leading-5 text-muted-foreground transition-colors hover:text-foreground",
+        "mb-1 block w-full whitespace-pre-wrap text-left text-caption text-muted-foreground transition-colors hover:text-foreground",
         !whole && "line-clamp-3"
       )}
     >

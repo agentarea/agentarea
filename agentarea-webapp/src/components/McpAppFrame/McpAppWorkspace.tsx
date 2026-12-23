@@ -112,7 +112,7 @@ export default function McpAppWorkspace({
           className="flex min-h-0 w-[42%] min-w-[360px] max-w-[720px] flex-col border-l border-border/70"
         >
           <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/20 px-4 py-2">
-            <h2 className="truncate text-sm font-semibold">{panelTitle}</h2>
+            <h2 className="truncate text-body font-semibold">{panelTitle}</h2>
             <Button
               variant="ghost"
               size="icon"
@@ -124,7 +124,7 @@ export default function McpAppWorkspace({
             </Button>
           </div>
           {panel.state === "opening" && (
-            <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            <div className="flex flex-1 items-center justify-center text-body text-muted-foreground">
               {t("loading")}
             </div>
           )}
@@ -132,7 +132,7 @@ export default function McpAppWorkspace({
             <div className="flex flex-1 items-center justify-center p-6">
               <div
                 role="alert"
-                className="max-w-sm rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-sm text-destructive"
+                className="max-w-sm rounded-lg border border-destructive/30 bg-destructive/5 p-5 text-body text-status-danger"
               >
                 <p className="font-medium">{t("openAppError")}</p>
                 <p className="mt-2 break-words">{panel.error}</p>

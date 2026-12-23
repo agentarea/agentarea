@@ -38,7 +38,7 @@ export function InstallAgentButton({ agentRef }: { agentRef: string }) {
       <StartAgentButton size="xs" onClick={onInstall} isLoading={pending}>
         Add to workspace
       </StartAgentButton>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && <p className="text-caption text-status-danger">{error}</p>}
     </div>
   );
 }

@@ -206,7 +206,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
     >
       {saveError && <FormError>{saveError}</FormError>}
       {saved && (
-        <p role="status" className="text-xs text-muted-foreground">
+        <p role="status" className="text-caption text-muted-foreground">
           {tCommon("saved")}
         </p>
       )}
@@ -238,7 +238,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
           <div className="grid gap-4">
             <div className="flex items-center gap-2">
               <Badge variant="outline">x402</Badge>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-body text-muted-foreground">
                 Coinbase Protocol
               </span>
             </div>
@@ -314,7 +314,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
                   onChange={(e) => edit(setX402PrivateKey)(e.target.value)}
                 />
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Encrypted and stored server-side. Never transmitted in
                 plaintext.
               </p>
@@ -328,7 +328,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
           <div className="grid gap-4">
             <div className="flex items-center gap-2">
               <Badge variant="outline">MPP</Badge>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-body text-muted-foreground">
                 Stripe / Tempo Protocol
               </span>
             </div>
@@ -388,7 +388,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
                   onChange={(e) => edit(setMppTempoKey)(e.target.value)}
                 />
               )}
-              <p className="text-xs text-muted-foreground">
+              <p className="text-caption text-muted-foreground">
                 Encrypted and stored server-side. Never transmitted in
                 plaintext.
               </p>
@@ -401,7 +401,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
         <div className="grid gap-4">
           <div className="gap-1 flex flex-col">
             <FormLabel icon={DollarSign}>Service Budget</FormLabel>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               Maximum amount the agent can spend on paid external services per
               period.
             </p>
@@ -447,7 +447,7 @@ export default function WalletFormContent({ agentId }: WalletFormContentProps) {
         <div className="flex justify-start">
           <button
             type="button"
-            className="text-sm text-destructive hover:underline"
+            className="text-control text-status-danger hover:underline"
             onClick={handleDelete}
             disabled={deleting}
           >

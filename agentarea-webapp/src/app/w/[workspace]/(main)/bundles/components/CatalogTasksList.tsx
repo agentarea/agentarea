@@ -45,7 +45,7 @@ export default async function CatalogTasksList({
       : null;
 
   const from = (task: CatalogTask) => (
-    <span className="truncate text-xs text-muted-foreground">
+    <span className="truncate text-caption text-muted-foreground">
       <Link href={bundleHref(task)} className="hover:underline">
         {task.bundleTitle}
       </Link>
@@ -61,7 +61,7 @@ export default async function CatalogTasksList({
         <div className="min-w-0">
           <div className="font-medium">{String(name)}</div>
           {task?.prompt && (
-            <div className="mt-1 max-w-xl text-xs text-muted-foreground line-clamp-2">
+            <div className="mt-1 max-w-xl text-caption text-muted-foreground line-clamp-2">
               {task.prompt}
             </div>
           )}
@@ -77,7 +77,7 @@ export default async function CatalogTasksList({
       header: t("price"),
       accessor: "runCap",
       render: (cap: unknown) => (
-        <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+        <span className="whitespace-nowrap text-caption tabular-nums text-muted-foreground">
           {money(cap as RunCap | null) ?? t("paidAsItRunsShort")}
         </span>
       ),
@@ -106,7 +106,7 @@ export default async function CatalogTasksList({
             {from(task)}
           </div>
           {task.prompt && (
-            <p className="line-clamp-3 text-xs text-muted-foreground">
+            <p className="line-clamp-3 text-caption text-muted-foreground">
               {task.prompt}
             </p>
           )}

@@ -63,7 +63,7 @@ export default async function CatalogConnectPage({
     >
       {!item ? (
         <div className="py-6">
-          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-body text-status-danger">
             {apiErrorMessage(result, t("catalogConnect.loadFailed"))} (id:{" "}
             {itemId})
           </div>

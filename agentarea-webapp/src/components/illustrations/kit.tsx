@@ -340,7 +340,7 @@ export function Hub({
 export function Parcel({
   icon,
   className = "fill-primary",
-  iconClassName = "text-white",
+  iconClassName = "text-primary-foreground",
 }: {
   icon?: LucideIcon;
   className?: string;
@@ -505,7 +505,7 @@ export function Typing({
   dur,
   at,
   gap = 12,
-  color = "#a1a1aa",
+  color = "hsl(var(--muted-foreground))",
   accent,
   bullet,
   begin = 0,

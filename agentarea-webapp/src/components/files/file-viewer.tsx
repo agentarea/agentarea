@@ -390,7 +390,7 @@ function HistoryPanel({
       className="flex w-72 shrink-0 flex-col border-l bg-background max-md:hidden"
     >
       <div className="flex h-9 shrink-0 items-center justify-between border-b pl-3 pr-1.5">
-        <span className="text-xs font-medium">{t("history")}</span>
+        <span className="text-caption font-medium">{t("history")}</span>
         <Button
           size="icon"
           variant="ghost"
@@ -401,7 +401,7 @@ function HistoryPanel({
           <X className="h-3.5 w-3.5" />
         </Button>
       </div>
-      <div className="min-h-0 flex-1 overflow-auto p-3 text-xs">
+      <div className="min-h-0 flex-1 overflow-auto p-3 text-caption">
         {loading ? (
           <div className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -425,7 +425,7 @@ function HistoryPanel({
                   <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
                     <span className="text-foreground">{describe(event)}</span>
                     <span
-                      className="text-[11px] text-muted-foreground"
+                      className="text-meta text-muted-foreground"
                       title={
                         date
                           ? format.dateTime(date, {
@@ -718,7 +718,7 @@ export function FileViewerContent({
       <div className="flex shrink-0 items-center gap-2 border-b px-3 py-2">
         <FileTypeIcon name={fileName} className="h-3.5 w-3.5 shrink-0" />
         <span
-          className="flex min-w-0 flex-1 items-center gap-1 text-xs"
+          className="flex min-w-0 flex-1 items-center gap-1 text-body"
           title={file.path}
         >
           {folders.map((folder, index) => (
@@ -767,7 +767,7 @@ export function FileViewerContent({
             {live && autosave !== "idle" && (
               <span
                 role="status"
-                className="shrink-0 text-xs text-muted-foreground"
+                className="shrink-0 text-caption text-muted-foreground"
               >
                 {autosave === "saving" ? t("saving") : t("saved")}
               </span>
@@ -837,7 +837,7 @@ export function FileViewerContent({
               <Button
                 size="icon"
                 variant="ghost"
-                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
+                className="h-7 w-7 shrink-0 text-muted-foreground hover:text-status-danger"
                 aria-label={t("deleteFile", { name: fileName })}
                 onClick={() => onDelete(file)}
               >
@@ -890,12 +890,12 @@ export function FileViewerContent({
               spellCheck={false}
               autoFocus
               aria-label={t("edit")}
-              className="h-full min-h-full resize-none rounded-none border-0 font-mono text-xs focus-visible:ring-0"
+              className="h-full min-h-full resize-none rounded-none border-0 font-mono text-caption focus-visible:ring-0"
             />
           )}
 
           {!loading && error && (
-            <div className="flex h-full items-center justify-center text-sm text-destructive">
+            <div className="flex h-full items-center justify-center text-body text-status-danger">
               {error}
             </div>
           )}
@@ -970,7 +970,7 @@ export function FileViewerContent({
           )}
 
           {!loading && !error && kind === "binary" && (
-            <div className="flex h-full flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+            <div className="flex h-full flex-col items-center justify-center gap-3 text-body text-muted-foreground">
               <span>{t("noPreview")}</span>
               <Button size="sm" variant="outline" onClick={handleDownload}>
                 <Download className="mr-1.5" />

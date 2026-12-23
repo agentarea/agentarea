@@ -91,7 +91,7 @@ function GrantRow({ grant, t }: { grant: MemberGrant; t: Translator }) {
       `grantKind.${grant.namespace in GRANT_ICON ? grant.namespace : "other"}`
     ),
     trailing: (
-      <span className="text-[12px] font-medium text-foreground/80">
+      <span className="text-caption font-medium text-muted-foreground">
         {t(`grantRelation.${grant.relation}`)}
       </span>
     ),
@@ -160,7 +160,7 @@ export async function MemberOverviewView({
   );
 
   return (
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       <OverviewHero
         mark={
           <PersonAvatar
@@ -195,7 +195,7 @@ export async function MemberOverviewView({
           <>
             {model.secondary && (
               <HeroMeta icon={<Mail />}>
-                <b className="font-medium text-foreground/80">
+                <b className="font-medium text-muted-foreground">
                   {model.secondary}
                 </b>
               </HeroMeta>
@@ -210,7 +210,7 @@ export async function MemberOverviewView({
             {model.inviter ? (
               <HeroMeta icon={<UserPlus />}>
                 {t("invitedBy")}{" "}
-                <b className="font-medium text-foreground/80">
+                <b className="font-medium text-muted-foreground">
                   {model.inviter.name ?? shortId(model.inviter.id)}
                 </b>
               </HeroMeta>
@@ -423,7 +423,7 @@ export async function MemberOverviewView({
               ) : (
                 <>
                   {activeAutomations.length > 0 && (
-                    <p className="m-0 border-b border-border/60 px-[15px] py-2 text-[11px] text-muted-foreground">
+                    <p className="m-0 border-b border-border/60 px-[15px] py-2 text-meta text-muted-foreground">
                       {model.isSelf
                         ? t("automationsOutliveSelf")
                         : t("automationsOutlive", { member: model.label })}

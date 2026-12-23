@@ -8,7 +8,7 @@ export default function AuthLayout({
       className="flex min-h-screen items-center justify-center relative"
       style={{
         background: `
-          radial-gradient(circle, rgba(156, 163, 175, 0.3) 1px, transparent 1px)
+          radial-gradient(circle, hsl(var(--input) / 0.3) 1px, transparent 1px)
         `,
         backgroundSize: "24px 24px",
         backgroundPosition: "0 0",

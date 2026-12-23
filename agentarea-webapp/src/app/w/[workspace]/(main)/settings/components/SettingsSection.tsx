@@ -31,7 +31,7 @@ export function SettingsSectionHeading({
     <div className="space-y-0.5">
       <h3>{title}</h3>
       {description && (
-        <p className="text-xs text-muted-foreground">{description}</p>
+        <p className="text-caption text-muted-foreground">{description}</p>
       )}
     </div>
   );
@@ -51,7 +51,7 @@ export function SettingsFooter({
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 bg-muted/20 px-4 py-2.5">
       {status != null && (
-        <div className="mr-auto min-w-0 text-xs text-muted-foreground">
+        <div className="mr-auto min-w-0 text-caption text-muted-foreground">
           {status}
         </div>
       )}

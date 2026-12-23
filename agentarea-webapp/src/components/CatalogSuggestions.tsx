@@ -57,7 +57,7 @@ export default function CatalogSuggestions({
   return (
     <div className="mx-auto mt-2 w-full max-w-3xl">
       <div className="min-h-[174px]">
-        <p className="mb-2 text-center text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+        <p className="mb-2 text-center text-meta font-semibold uppercase tracking-wide text-muted-foreground">
           {heading}
         </p>
         {state === "loading" ? (
@@ -82,24 +82,24 @@ export default function CatalogSuggestions({
                 <Link
                   key={it.id}
                   href={`/explore?type=${type}&item=${it.id}`}
-                  className="flex min-h-[70px] items-start gap-2.5 rounded-lg border border-border/60 bg-white px-3 py-2.5 text-sm transition-[transform,border-color,box-shadow] hover:-translate-y-px hover:border-border hover:shadow-sm dark:bg-zinc-900"
+                  className="flex min-h-[70px] items-start gap-2.5 rounded-lg border border-border/60 bg-card px-3 py-2.5 text-body transition-[transform,border-color,box-shadow] hover:-translate-y-px hover:border-border hover:shadow-sm"
                 >
                   <EntityMark
                     identity={it.identity}
                     brandFallback={false}
-                    className="h-7 w-7 shrink-0 rounded-md text-[10px]"
+                    className="h-7 w-7 shrink-0 rounded-md text-meta"
                   />
                   <span className="min-w-0">
                     <span className="block truncate font-medium">
                       {it.title}
                     </span>
                     {it.description && (
-                      <span className="mt-0.5 line-clamp-2 block text-[11px] leading-4 text-muted-foreground">
+                      <span className="mt-0.5 line-clamp-2 block text-meta text-muted-foreground">
                         {it.description}
                       </span>
                     )}
                     {(it.source || it.popularityLabel) && (
-                      <span className="mt-1 block truncate text-[10px] text-muted-foreground">
+                      <span className="mt-1 block truncate text-meta text-muted-foreground">
                         {[it.source, it.popularityLabel]
                           .filter(Boolean)
                           .join(" · ")}
@@ -111,7 +111,7 @@ export default function CatalogSuggestions({
             })}
           </div>
         ) : (
-          <p className="flex min-h-[132px] items-center justify-center text-xs text-muted-foreground">
+          <p className="flex min-h-[132px] items-center justify-center text-caption text-muted-foreground">
             {state === "error"
               ? "Catalog recommendations are unavailable right now."
               : "No catalog recommendations yet."}

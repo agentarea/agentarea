@@ -87,11 +87,11 @@ export function OneTimeSecretField({
         onCopyError={() => setCopyFailed(true)}
       />
       {copyFailed && (
-        <p className="text-xs text-destructive" role="alert">
+        <p className="text-caption text-status-danger" role="alert">
           {t("copyFailed")}
         </p>
       )}
-      <p className="flex items-start gap-1.5 text-xs text-foreground">
+      <p className="flex items-start gap-1.5 text-caption text-foreground">
         <TriangleAlert className="mt-px h-3.5 w-3.5 shrink-0" />
         <span>{warning}</span>
       </p>
@@ -112,7 +112,7 @@ export function SuccessModalDetail({
   return (
     <div className="space-y-2">
       <FormLabel icon={icon}>{label}</FormLabel>
-      <p className="text-sm text-muted-foreground">{children}</p>
+      <p className="text-body text-muted-foreground">{children}</p>
     </div>
   );
 }

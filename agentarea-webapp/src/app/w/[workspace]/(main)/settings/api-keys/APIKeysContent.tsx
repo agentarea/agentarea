@@ -44,7 +44,7 @@ export default async function APIKeysContent() {
   return (
     <>
       {!canAdminister && (
-        <p className="mb-3 text-xs text-muted-foreground">
+        <p className="mb-3 text-caption text-muted-foreground">
           {tAdmin("areas.apiKeys.description")}
         </p>
       )}

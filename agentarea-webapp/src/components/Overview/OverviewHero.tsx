@@ -32,7 +32,7 @@ export function OverviewHero({
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="m-0 text-[18px] font-semibold tracking-[-0.022em]">
+              <h2 className="m-0 text-section-title font-semibold tracking-[-0.022em]">
                 {title}
               </h2>
               {status}
@@ -47,7 +47,7 @@ export function OverviewHero({
             )}
 
             {meta && (
-              <div className="mt-1 flex flex-wrap items-center gap-y-1 text-[12px] text-muted-foreground">
+              <div className="mt-1 flex flex-wrap items-center gap-y-1 text-caption text-muted-foreground">
                 {meta}
               </div>
             )}

@@ -123,7 +123,7 @@ export default function ChannelsScene() {
         from={0.6}
         to={0.84}
       >
-        <Parcel icon={MessageCircle} className="fill-emerald-500" />
+        <Parcel icon={MessageCircle} className="fill-status-success" />
       </Route>
       <Hub x={290} y={96} />
 
@@ -131,7 +131,7 @@ export default function ChannelsScene() {
         <Card x={418} y={66} w={120} h={66} />
       </Lifted>
       <circle cx="442" cy="90" r="13" className="fill-primary" opacity="0.14" />
-      <Glyph icon={Bot} x={442} y={90} size={15} className="text-primary" />
+      <Glyph icon={Bot} x={442} y={90} size={15} className="text-link" />
       <Bar x={462} y={84} w={56} tone="strong" />
       <Bar x={462} y={94} w={38} />
       <Typing

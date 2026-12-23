@@ -123,7 +123,7 @@ export default function ModelInfo({
   if (!agent) {
     return (
       <Section title={t("agentInfo")}>
-        <div className="text-xs text-muted-foreground">
+        <div className="text-caption text-muted-foreground">
           {t("failedToLoadAgent")}
         </div>
       </Section>
@@ -136,14 +136,14 @@ export default function ModelInfo({
   const skills = agentSkillViews(agent.skills);
 
   return (
-    <Section title={t("agentInfo")} contentClassName="space-y-4 text-xs">
+    <Section title={t("agentInfo")} contentClassName="space-y-4 text-caption">
       {/* Agent Name */}
       {!hideAgentHeader && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("agent")}
           </div>
-          <div className="text-sm font-semibold text-foreground">
+          <div className="text-body font-semibold text-foreground">
             {agent.name}
           </div>
         </div>
@@ -154,7 +154,7 @@ export default function ModelInfo({
 
       {/* Model */}
       <div className="space-y-1.5">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
           {t("model")}
         </div>
         {agent.client ? (
@@ -162,7 +162,7 @@ export default function ModelInfo({
             {agent.client.default_model && (
               <ModelBadge modelDisplayName={agent.client.default_model} />
             )}
-            <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            <div className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground">
               {task ? t("ranOn") : t("runsOn")}
               <HarnessClientLink client={agent.client} />
             </div>
@@ -192,7 +192,7 @@ export default function ModelInfo({
         agent.description.trim().length > 0 &&
         !hideDescription && (
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
               {t("descriptionGoal")}
             </div>
             <ExpandableText content={agent.description} />
@@ -204,7 +204,7 @@ export default function ModelInfo({
         agent.instruction.trim().length > 0 &&
         !hideInstruction && (
           <div className="space-y-1.5">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
               {t("instruction")}
             </div>
             <ExpandableText content={agent.instruction} />
@@ -214,7 +214,7 @@ export default function ModelInfo({
       {/* Triggers */}
       {validTriggers.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("triggers")}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -223,7 +223,7 @@ export default function ModelInfo({
                 key={tr.id ?? index}
                 variant="outline"
                 className={cn(
-                  "h-auto px-2 py-0.5 text-[10px] font-normal",
+                  "h-auto px-2 py-0.5 text-meta font-normal",
                   tr.is_active === false && "opacity-50"
                 )}
                 title={tr.description || tr.trigger_type || undefined}
@@ -237,7 +237,7 @@ export default function ModelInfo({
 
       {/* Tools */}
       <div className="space-y-1.5">
-        <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+        <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
           {t("tools")}
         </div>
         <div>
@@ -248,7 +248,7 @@ export default function ModelInfo({
       {/* Skills */}
       {skills.length > 0 && (
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("skills")}
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -256,7 +256,7 @@ export default function ModelInfo({
               <Badge
                 key={skill.id}
                 variant="secondary"
-                className="text-[10px] font-normal px-2 py-0.5 h-auto bg-purple-50 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50 border-purple-200 dark:border-purple-800"
+                className="text-meta font-normal px-2 py-0.5 h-auto bg-accent-subtle text-accent-subtle-foreground hover:bg-accent-subtle border-link"
               >
                 {skill.name}
               </Badge>

@@ -38,7 +38,7 @@ export default async function OffsetPagination({
           {t("previousPage")}
         </Button>
       )}
-      <span className="text-sm tabular-nums">{t("pageNumber", { page })}</span>
+      <span className="text-body tabular-nums">{t("pageNumber", { page })}</span>
       {hasNext ? (
         <Button asChild variant="outline" size="sm">
           <Link href={pageHref(path, searchParams, page + 1)}>

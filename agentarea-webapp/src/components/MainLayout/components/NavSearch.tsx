@@ -47,7 +47,7 @@ export function NavSearch({ sections }: { sections: Sections }) {
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-background px-2 text-[13px] text-muted-foreground shadow-sm transition-colors hover:border-zinc-300 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring dark:hover:border-zinc-600"
+          className="flex h-8 w-full items-center gap-2 rounded-md border border-sidebar-border bg-background px-2 text-compact text-muted-foreground shadow-sm transition-colors hover:border-border hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <Search className="size-4 shrink-0" strokeWidth={1.75} />
           <span className="min-w-0 flex-1 truncate text-left">

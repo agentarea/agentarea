@@ -41,11 +41,11 @@ export default function SettingsRow({
     <div className="flex min-h-[58px] flex-wrap items-center gap-x-4 gap-y-2 border-b border-border/60 px-4 py-3 last:border-b-0">
       {tile}
       <div className="min-w-0 flex-1 basis-40">
-        <Title htmlFor={htmlFor} className="block text-sm font-medium">
+        <Title htmlFor={htmlFor} className="block text-body font-medium">
           {title}
         </Title>
         {description != null && (
-          <div className="mt-0.5 text-xs text-muted-foreground">
+          <div className="mt-0.5 text-caption text-muted-foreground">
             {description}
           </div>
         )}

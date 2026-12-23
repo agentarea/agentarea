@@ -33,11 +33,11 @@ function Row({
 }) {
   return (
     <div className="flex items-start justify-between gap-2 py-1">
-      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-        <Icon className="h-3 w-3 shrink-0 text-primary" />
+      <div className="flex items-center gap-1.5 text-meta font-medium uppercase tracking-wide text-muted-foreground">
+        <Icon className="h-3 w-3 shrink-0 text-link" />
         {label}
       </div>
-      <div className="min-w-0 text-right text-[12px] text-foreground">
+      <div className="min-w-0 text-right text-caption text-foreground">
         {value}
       </div>
     </div>
@@ -50,7 +50,7 @@ function Chips({ items }: { items: string[] }) {
       {items.map((it) => (
         <span
           key={it}
-          className="inline-flex items-center rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-[10px]"
+          className="inline-flex items-center rounded-md bg-muted/60 px-1.5 py-0.5 font-mono text-meta"
         >
           {it}
         </span>
@@ -70,7 +70,7 @@ export default function PolicyInfo({
 
   if (error) {
     return (
-      <Section title={t("policy")} contentClassName="text-xs">
+      <Section title={t("policy")} contentClassName="text-caption">
         <FormError>{error}</FormError>
       </Section>
     );
@@ -120,8 +120,8 @@ export default function PolicyInfo({
 
   if (!hasAny) {
     return (
-      <Section title={t("policy")} contentClassName="text-xs">
-        <div className="py-1 text-[12px] text-muted-foreground">
+      <Section title={t("policy")} contentClassName="text-caption">
+        <div className="py-1 text-caption text-muted-foreground">
           {t("policyNone")}
         </div>
       </Section>
@@ -131,7 +131,7 @@ export default function PolicyInfo({
   return (
     <Section
       title={t("policy")}
-      contentClassName="text-xs divide-y divide-border/50"
+      contentClassName="text-caption divide-y divide-border/50"
     >
       {hasTools && (
         <Row
@@ -145,7 +145,7 @@ export default function PolicyInfo({
                 </span>
               ) : allowed.length > 0 ? (
                 <div className="flex items-center justify-end gap-1.5">
-                  <span className="text-[10px] text-green-600 dark:text-green-500">
+                  <span className="text-meta text-status-success">
                     {t("policyAllowed")}
                   </span>
                   <Chips items={allowed} />
@@ -153,7 +153,7 @@ export default function PolicyInfo({
               ) : null}
               {denied.length > 0 && (
                 <div className="flex items-center justify-end gap-1.5">
-                  <span className="text-[10px] text-destructive">
+                  <span className="text-meta text-status-danger">
                     {t("policyDenied")}
                   </span>
                   <Chips items={denied} />
@@ -229,14 +229,14 @@ export default function PolicyInfo({
           icon={ShieldCheck}
           label={t("policyContentSafety")}
           value={
-            <div className="space-y-0.5 text-[11px]">
+            <div className="space-y-0.5 text-meta">
               {promptInjection != null && (
                 <div>
                   {t("policyPromptInjection")}:{" "}
                   <span
                     className={
                       promptInjection
-                        ? "text-green-600 dark:text-green-500"
+                        ? "text-status-success"
                         : "text-muted-foreground"
                     }
                   >

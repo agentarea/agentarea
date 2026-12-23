@@ -90,7 +90,7 @@ function DetailSection({
 }) {
   return (
     <section className="space-y-1.5">
-      <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
+      <div className="flex items-center gap-1.5 text-meta text-muted-foreground">
         {label}
         {hint && (
           <TooltipProvider>
@@ -99,7 +99,7 @@ function DetailSection({
                 <button
                   type="button"
                   onClick={(e) => e.stopPropagation()}
-                  className="inline-flex text-muted-foreground/60 hover:text-muted-foreground"
+                  className="inline-flex text-muted-foreground hover:text-muted-foreground"
                   aria-label={label}
                 >
                   <Info className="h-3 w-3" />
@@ -123,20 +123,20 @@ function PrincipalList({ principals }: { principals: ToolPrincipal[] }) {
   const t = useTranslations(TOOLS_NAMESPACE);
 
   return principals.length === 0 ? (
-    <p className="text-[12.5px] text-muted-foreground">{t("equippedNone")}</p>
+    <p className="text-compact text-muted-foreground">{t("equippedNone")}</p>
   ) : (
     <div className="-mx-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
       {principals.map((principal) => (
         <Link
           key={principal.agentId}
           href={`/agents/${principal.slug ?? principal.agentId}`}
-          className="group/agent inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-[12.5px] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          className="group/agent inline-flex h-7 items-center gap-1.5 rounded-md px-1.5 text-compact focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
         >
           <AgentAvatar
             agent={{ id: principal.agentId, name: principal.name }}
             size="xs"
           />
-          <span className="font-medium transition-colors group-hover/agent:text-accent">
+          <span className="font-medium transition-colors group-hover/agent:text-link">
             {principal.name}
           </span>
           {principal.viaAllTools && (
@@ -162,8 +162,8 @@ function EquippedCount({ principals }: { principals: ToolPrincipal[] }) {
         <TooltipTrigger asChild>
           <span
             className={cn(
-              "inline-flex cursor-default items-center gap-1 text-[12px] tabular-nums",
-              principals.length ? "text-foreground/70" : "text-muted-foreground"
+              "inline-flex cursor-default items-center gap-1 text-caption tabular-nums",
+              principals.length ? "text-muted-foreground" : "text-muted-foreground"
             )}
           >
             <Users className="h-3 w-3" />
@@ -206,7 +206,7 @@ function DescriptionSummary({ markdown }: { markdown: string }) {
   return (
     <MessageMarkdown
       content={splitMarkdownSummary(markdown).summary}
-      className="line-clamp-2 !text-[12.5px] !leading-[18px] !text-muted-foreground [&_p]:!my-0 [&_p]:inline"
+      className="line-clamp-2 !text-compact !text-muted-foreground [&_p]:!my-0 [&_p]:inline"
     />
   );
 }
@@ -221,11 +221,11 @@ function ToolName({ row }: { row: ToolRow }) {
   const title = titleAddsToName(row.name, rawTitle) ? rawTitle : null;
   return (
     <div className="flex min-w-0 flex-col gap-0.5">
-      <span className="break-all font-mono text-[12.5px] font-medium">
+      <span className="break-all font-mono text-control font-medium">
         {row.name}
       </span>
       {title && (
-        <span className="break-words text-[12px] text-muted-foreground">
+        <span className="break-words text-caption text-muted-foreground">
           {title}
         </span>
       )}
@@ -381,7 +381,7 @@ function ToolDetails({
             content={
               narrow ? row.description : markdownBeyondSummary(row.description)
             }
-            className="!text-[13px] !leading-[20px]"
+            className="!text-compact"
           />
         </DetailSection>
       )}
@@ -692,7 +692,7 @@ export function ToolsTable({
 
   return (
     <div className="space-y-3">
-      {label && <p className="text-sm font-medium">{label}</p>}
+      {label && <p className="text-body font-medium">{label}</p>}
       {!givenFacets && (
         <div className="flex h-9 items-center">
           <ToolsToolbar facets={facets} />

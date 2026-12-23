@@ -292,7 +292,7 @@ export const FileChip: React.FC<{
           onOpen();
         }}
         className={cn(
-          "inline-flex max-w-full items-center gap-1.5 align-middle text-sky-700 underline decoration-sky-700/35 underline-offset-2 hover:decoration-sky-700 dark:text-sky-400 dark:decoration-sky-400/40",
+          "inline-flex max-w-full items-center gap-1.5 align-middle text-link underline decoration-link/35 underline-offset-2 hover:decoration-link",
           className
         )}
       >

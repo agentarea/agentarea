@@ -18,7 +18,7 @@ export default function NotFoundScene() {
         y={110}
         size={48}
         icon={Link2}
-        iconClassName="text-primary"
+        iconClassName="text-link"
       />
       <Route
         d="M108 110 C 150 110, 180 96, 216 96"
@@ -68,7 +68,7 @@ export default function NotFoundScene() {
         y={124}
         size={52}
         icon={House}
-        iconClassName="text-emerald-600"
+        iconClassName="text-status-success"
       />
       <Done x={504} y={100} r={7} dur={D} at={MISS + 0.3} />
     </Scene>

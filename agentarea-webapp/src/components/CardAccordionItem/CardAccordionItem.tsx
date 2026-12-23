@@ -72,7 +72,7 @@ export function CardAccordionItem({
         )}
       >
         {iconSrc && <Image src={iconSrc} alt="" width={16} height={16} className="h-4 w-4 shrink-0" />}
-        <h3 className="truncate text-sm font-medium transition-colors duration-300 group-hover:text-accent group-data-[state=open]:text-accent dark:group-hover:text-accent dark:group-data-[state=open]:text-accent">
+        <h3 className="truncate text-body font-medium transition-colors duration-300 group-hover:text-link group-data-[state=open]:text-link dark:group-hover:text-link dark:group-data-[state=open]:text-link">
           {title}
         </h3>
       </div>
@@ -96,7 +96,7 @@ export function CardAccordionItem({
           hideChevron
             ? null
             : chevron || (
-                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-[transform,color] duration-300 group-hover:text-accent group-data-[state=open]:rotate-90" />
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-[transform,color] duration-300 group-hover:text-link group-data-[state=open]:rotate-90" />
               )
         }
         onClick={onHeaderClick}

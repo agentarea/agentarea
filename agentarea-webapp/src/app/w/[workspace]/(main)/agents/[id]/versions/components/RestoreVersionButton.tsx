@@ -50,7 +50,7 @@ export default function RestoreVersionButton({
       description={t("restoreDescription")}
       body={
         missing.length > 0 ? (
-          <div className="text-[13px]">
+          <div className="text-compact">
             <p>{t("restoreMissing")}</p>
             <ul className="mt-1 list-disc pl-5 text-muted-foreground">
               {missing.map((name, index) => (

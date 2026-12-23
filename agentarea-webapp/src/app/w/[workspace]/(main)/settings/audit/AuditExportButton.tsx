@@ -52,8 +52,8 @@ export default function AuditExportButton() {
           role={notice.failed ? "alert" : "status"}
           title={notice.text}
           className={cn(
-            "max-w-[40vw] truncate text-xs sm:max-w-80",
-            notice.failed ? "text-destructive" : "text-muted-foreground"
+            "max-w-[40vw] truncate text-caption sm:max-w-80",
+            notice.failed ? "text-status-danger" : "text-muted-foreground"
           )}
         >
           {notice.text}

@@ -7,9 +7,9 @@ const SIGN = { same: " ", added: "+", removed: "−", changed: "~" } as const;
 
 const TINT = {
   same: "",
-  added: "bg-emerald-50 dark:bg-emerald-950/40",
-  removed: "bg-red-50 dark:bg-red-950/40",
-  changed: "bg-amber-50 dark:bg-amber-950/40",
+  added: "bg-status-success/10",
+  removed: "bg-status-danger/10",
+  changed: "bg-accent-subtle",
 } as const;
 
 function Row({
@@ -34,7 +34,7 @@ function Row({
       <span
         className={cn(
           "min-w-0 whitespace-pre-wrap break-words",
-          mono && "font-mono text-xs leading-5"
+          mono && "font-mono text-caption leading-5"
         )}
       >
         {children}
@@ -49,7 +49,7 @@ function TextDiff({ lines }: { lines: DiffLine[] }) {
     line.type === "gap" ? (
       <p
         key={index}
-        className="bg-muted/40 px-4 py-1 text-xs text-muted-foreground"
+        className="bg-muted/40 px-4 py-1 text-caption text-muted-foreground"
       >
         {t("sameLines", { count: line.count })}
       </p>
@@ -76,7 +76,7 @@ export default function VersionChanges({
   const t = useTranslations("AgentsPage.versionsPage");
   if (!changes || changes.length === 0) {
     return (
-      <p className="text-[13px] text-muted-foreground">
+      <p className="text-compact text-muted-foreground">
         {changes ? t("noDifference") : empty}
       </p>
     );
@@ -85,7 +85,7 @@ export default function VersionChanges({
     <div>
       {changes.map((change) => (
         <Panel key={change.field} title={t(`fields.${change.field}`)}>
-          <div className="py-2 text-[13px]">
+          <div className="py-2 text-compact">
             {change.field === "instruction" ? (
               <TextDiff lines={change.lines} />
             ) : (

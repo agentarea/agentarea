@@ -21,7 +21,7 @@ export type KbdProps = {
 
 const VARIANTS = {
   default: "border-border/60 bg-muted/40 text-muted-foreground",
-  inverse: "border-white/20 bg-white/10 text-white/80",
+  inverse: "border-input/20 bg-card/10 text-primary-foreground/80",
 };
 
 /**
@@ -32,7 +32,7 @@ export function Kbd({ keys, children, className, variant = "default" }: KbdProps
   return (
     <kbd
       className={cn(
-        "pointer-events-none inline-flex h-[18px] select-none items-center gap-0.5 rounded border px-1 font-mono text-[10px] font-medium",
+        "pointer-events-none inline-flex h-[18px] select-none items-center gap-0.5 rounded border px-1 font-mono text-meta font-medium",
         VARIANTS[variant],
         className
       )}
@@ -41,7 +41,7 @@ export function Kbd({ keys, children, className, variant = "default" }: KbdProps
         ? keys.map((key, i) => (
             <span
               key={i}
-              className={cn(GLYPHS.has(key) && "text-[11px] leading-none")}
+              className={cn(GLYPHS.has(key) && "text-meta leading-none")}
             >
               {key}
             </span>

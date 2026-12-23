@@ -678,7 +678,7 @@ function TagInput({
           {values.map((value) => (
             <span
               key={value}
-              className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-mono text-xs"
+              className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 font-mono text-caption"
             >
               {value}
               <button
@@ -816,15 +816,15 @@ function ToolSelector({
                   className="pointer-events-none mt-0.5"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-foreground">
+                  <span className="block truncate text-body font-medium text-foreground">
                     {tool.label}
                   </span>
-                  <span className="mt-0.5 flex flex-wrap gap-x-2 text-[11px] text-muted-foreground">
+                  <span className="mt-0.5 flex flex-wrap gap-x-2 text-meta text-muted-foreground">
                     <span>{sourceLabel}</span>
                     <span>{agentLabel}</span>
                   </span>
                   {tool.description && (
-                    <span className="mt-1 line-clamp-2 block text-xs text-muted-foreground">
+                    <span className="mt-1 line-clamp-2 block text-caption text-muted-foreground">
                       {tool.description}
                     </span>
                   )}
@@ -833,13 +833,13 @@ function ToolSelector({
                       {tool.parameterKeys.slice(0, 4).map((param) => (
                         <span
                           key={param}
-                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-meta text-muted-foreground"
                         >
                           {param}
                         </span>
                       ))}
                       {tool.parameterKeys.length > 4 && (
-                        <span className="px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
+                        <span className="px-1.5 py-0.5 text-meta text-muted-foreground">
                           +{tool.parameterKeys.length - 4}
                         </span>
                       )}
@@ -851,13 +851,13 @@ function ToolSelector({
           })}
         </div>
       ) : (
-        <p className="m-0 text-[12px] text-muted-foreground">
+        <p className="m-0 text-caption text-muted-foreground">
           {emptyText}
         </p>
       )}
 
       <details className="border-t border-border/60 pt-3">
-        <summary className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground">
+        <summary className="cursor-pointer text-caption font-medium text-muted-foreground hover:text-foreground">
           {t("tools.advancedSelector")}
         </summary>
         <div className="mt-3">
@@ -912,9 +912,9 @@ function ApproverSelector({
               <span
                 key={ref}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs",
+                  "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-caption",
                   unsupported
-                    ? "bg-destructive/10 text-destructive"
+                    ? "bg-destructive/10 text-status-danger"
                     : "bg-muted"
                 )}
               >
@@ -935,7 +935,7 @@ function ApproverSelector({
         </div>
       )}
       {unsupportedCount > 0 && (
-        <p className="text-xs text-destructive">
+        <p className="text-caption text-status-danger">
           {t("approvers.unsupportedHint", { count: unsupportedCount })}
         </p>
       )}
@@ -967,10 +967,10 @@ function ApproverSelector({
                 className="pointer-events-none mt-0.5"
               />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium text-foreground">
+                <span className="block truncate text-body font-medium text-foreground">
                   {label}
                 </span>
-                <span className="mt-1 block truncate text-xs text-muted-foreground">
+                <span className="mt-1 block truncate text-caption text-muted-foreground">
                   {member.email && member.email !== label
                     ? member.email
                     : member.user_id}
@@ -1479,7 +1479,7 @@ export default function PolicyEditor({
             />
             <div className="space-y-3 px-[15px] py-3">
               {isEdit ? (
-                <p className="m-0 text-[13px] font-medium">{scopeLabel}</p>
+                <p className="m-0 text-control font-medium">{scopeLabel}</p>
               ) : (
                 <SegmentedControl<ScopeMode>
                   value={scopeMode}
@@ -1491,7 +1491,7 @@ export default function PolicyEditor({
                   ]}
                 />
               )}
-              <p className="m-0 text-[12px] text-muted-foreground">
+              <p className="m-0 text-caption text-muted-foreground">
                 {t("scope.policyDescription", {
                   scope: t(
                     subjectType === "workspace"
@@ -1553,7 +1553,7 @@ export default function PolicyEditor({
                       ))}
                     </div>
                   ) : (
-                    <p className="m-0 text-[12px] text-muted-foreground">
+                    <p className="m-0 text-caption text-muted-foreground">
                       {t("scope.addAgentsPrompt")}
                     </p>
                   )}
@@ -1609,15 +1609,15 @@ export default function PolicyEditor({
                     }
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-[12.5px] font-medium">
+                      <div className="truncate text-control font-medium">
                         {effectLabel(draft.effect)}
                         {!draft.form.enabled && (
-                          <span className="ml-2 text-[11px] font-normal text-muted-foreground">
+                          <span className="ml-2 text-meta font-normal text-muted-foreground">
                             {t("sections.disabled")}
                           </span>
                         )}
                       </div>
-                      <div className="mt-px truncate text-[11px] text-muted-foreground">
+                      <div className="mt-px truncate text-meta text-muted-foreground">
                         {describe(draft)}
                       </div>
                     </div>
@@ -1632,7 +1632,7 @@ export default function PolicyEditor({
               icon={<EffectIcon />}
               title={isEdit ? effectLabel(effect) : t("sections.configuration")}
               action={
-                <span className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                <span className="flex items-center gap-2 text-caption text-muted-foreground">
                   <Label htmlFor="policy-enabled" className="font-normal">
                     {t("sections.enabled")}
                   </Label>
@@ -1646,7 +1646,7 @@ export default function PolicyEditor({
             />
             <div className="space-y-4 px-[15px] py-4">
               {isEdit ? (
-                <p className="m-0 text-[12px] text-muted-foreground">
+                <p className="m-0 text-caption text-muted-foreground">
                   {t("sections.ruleTypeFixed")}
                 </p>
               ) : (
@@ -1759,7 +1759,7 @@ export default function PolicyEditor({
                   emptyText={t("tools.noToolsAttached")}
                   connectionNames={connectionNames}
                 />
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {t("tools.everyCallHint")}
                 </p>
               </div>
@@ -1778,7 +1778,7 @@ export default function PolicyEditor({
                     emptyText={t("tools.noToolsAttached")}
                     connectionNames={connectionNames}
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {t("tools.everyCallHint")}
                   </p>
                 </div>
@@ -1789,7 +1789,7 @@ export default function PolicyEditor({
                     values={form.approvers}
                     onChange={(next) => update("approvers", next)}
                   />
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {t("approvers.emptyHelp")}
                   </p>
                 </div>
@@ -1816,7 +1816,7 @@ export default function PolicyEditor({
                       <SelectItem value="allow">{t("install.allow")}</SelectItem>
                     </SelectContent>
                   </Select>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-caption text-muted-foreground">
                     {t("install.semantics")}
                   </p>
                 </div>
@@ -1860,7 +1860,7 @@ export default function PolicyEditor({
                       return (
                         <label
                           key={registry.id}
-                          className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-sm transition-colors hover:bg-muted/40"
+                          className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-2 text-control transition-colors hover:bg-muted/40"
                         >
                           <Checkbox
                             checked={form.installTargets.includes(target)}
@@ -1871,7 +1871,7 @@ export default function PolicyEditor({
                           <span className="min-w-0 flex-1 truncate">
                             {registry.name}
                           </span>
-                          <span className="text-xs text-muted-foreground">
+                          <span className="text-caption text-muted-foreground">
                             {registry.registry_type}
                           </span>
                           <RegistryBadge trust={registry.trust} />
@@ -1881,12 +1881,12 @@ export default function PolicyEditor({
                   </div>
                 </div>
 
-                <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <p className="flex items-center gap-1 text-caption text-muted-foreground">
                   <LinkIcon className="h-3 w-3" />
                   {t("install.workspaceOnly")}{" "}
                   <Link
                     href="/settings/registries"
-                    className="text-primary underline-offset-4 hover:underline"
+                    className="text-link underline-offset-4 hover:underline"
                   >
                     {t("install.manageRegistries")}
                   </Link>

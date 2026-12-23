@@ -77,7 +77,7 @@ export const BadgeSuggestions: React.FC<BadgeSuggestionsProps> = ({
     <div className={CONTAINER}>
       <p
         className={cn(
-          "px-3 pb-1.5 text-xs text-zinc-400 dark:text-zinc-500",
+          "px-3 pb-1.5 text-caption text-muted-foreground",
           ENTER
         )}
       >
@@ -86,14 +86,14 @@ export const BadgeSuggestions: React.FC<BadgeSuggestionsProps> = ({
       <ul className="flex flex-col">
         {suggestions.map((badge, index) => {
           const row = cn(
-            "group flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left text-[13px] leading-5",
-            "transition-colors hover:bg-muted/70 dark:hover:bg-zinc-800/80",
+            "group flex w-full min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-left text-compact",
+            "transition-colors hover:bg-muted/70 dark:hover:bg-muted/80",
             "focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
           );
           const Glyph = badge.href ? Plug : Sparkles;
           const body = (
             <>
-              <span className="flex size-4 shrink-0 items-center justify-center text-zinc-400 transition-colors group-hover:text-foreground dark:text-zinc-500">
+              <span className="flex size-4 shrink-0 items-center justify-center text-muted-foreground transition-colors group-hover:text-foreground">
                 {/* A plain img, like the trigger listing: these URLs come from
                     the catalog, so the set of hosts is not known ahead of time
                     and cannot be declared to next/image. Greyed until hovered
@@ -113,7 +113,7 @@ export const BadgeSuggestions: React.FC<BadgeSuggestionsProps> = ({
               <span className="shrink-0 font-medium text-foreground/90">
                 {badge.label}
               </span>
-              <span className="min-w-0 truncate text-xs text-zinc-400 dark:text-zinc-500">
+              <span className="min-w-0 truncate text-caption text-muted-foreground">
                 {badge.hint}
               </span>
             </>

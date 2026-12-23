@@ -40,7 +40,7 @@ export default function SkillVersion({
   if (!skill.version || skill.version === UNPINNED) {
     // A skill saved before versions were recorded has none; what it runs is its first.
     return (
-      <span className="whitespace-nowrap text-[11.5px] tabular-nums text-muted-foreground">
+      <span className="whitespace-nowrap text-caption tabular-nums text-muted-foreground">
         v{Math.max(skill.revision ?? 0, 1)}
       </span>
     );
@@ -49,7 +49,7 @@ export default function SkillVersion({
 
   if (!update || !skill.latest_version) {
     return (
-      <span className="whitespace-nowrap text-[11.5px] tabular-nums text-muted-foreground">
+      <span className="whitespace-nowrap text-caption tabular-nums text-muted-foreground">
         {label(skill.version)}
       </span>
     );
@@ -76,7 +76,7 @@ export default function SkillVersion({
       />
       {error && (
         <span
-          className="max-w-[200px] truncate text-[11.5px] text-destructive"
+          className="max-w-[200px] truncate text-caption text-status-danger"
           title={error}
         >
           {error}

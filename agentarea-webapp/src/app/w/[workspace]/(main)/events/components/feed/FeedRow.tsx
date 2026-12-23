@@ -153,9 +153,9 @@ export default function FeedRow({
       onClick={onOpen}
       selected={selected}
       showIndicator={false}
-      className="gap-3 py-1.5 text-[13px]"
+      className="gap-3 py-1.5 text-compact"
       start={
-        <span className="w-16 whitespace-nowrap font-mono text-[12px] text-muted-foreground tabular-nums">
+        <span className="w-16 whitespace-nowrap font-mono text-caption text-muted-foreground tabular-nums">
           <EventTime value={event.received_at} style="time" />
         </span>
       }
@@ -182,7 +182,7 @@ export default function FeedRow({
           )}
         </span>
         <span
-          className="hidden w-48 shrink-0 truncate text-[12px] text-muted-foreground md:block"
+          className="hidden w-48 shrink-0 truncate text-caption text-muted-foreground md:block"
           title={
             source
               ? [source.name, source.typeName, streamName]
@@ -195,7 +195,7 @@ export default function FeedRow({
         </span>
         <span
           className={cn(
-            "shrink-0 justify-end text-[12px] md:flex md:w-44",
+            "shrink-0 justify-end text-caption md:flex md:w-44",
             result ? "flex" : "hidden"
           )}
         >
@@ -209,7 +209,7 @@ export default function FeedRow({
 function Count({ count }: { count: number }) {
   if (count < 2) return null;
   return (
-    <span className="shrink-0 rounded-full bg-muted px-[7px] text-[11.5px] leading-[17px] text-muted-foreground tabular-nums">
+    <span className="shrink-0 rounded-full bg-muted px-[7px] text-caption text-muted-foreground tabular-nums">
       ×{count}
     </span>
   );

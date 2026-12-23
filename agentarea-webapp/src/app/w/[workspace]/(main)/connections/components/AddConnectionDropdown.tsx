@@ -25,19 +25,19 @@ const OPTIONS: ConnectionOption[] = [
   {
     id: "catalog",
     href: "/explore?type=connections",
-    iconClass: "bg-primary/10 text-primary dark:bg-white/10 dark:text-white",
+    iconClass: "bg-primary/10 text-link dark:bg-card/10",
     icon: <LayoutGrid className="h-5 w-5" />,
   },
   {
     id: "mcp",
     href: "/connections/add",
-    iconClass: "bg-[#5e6ad2]/10 dark:bg-white/10",
+    iconClass: "bg-accent-subtle",
     // mcp.svg is fill="currentColor"; render it as a mask so its color is
     // driven by `background-color` — blue in light, white in dark.
     icon: (
       <span
         aria-hidden
-        className="h-5 w-5 bg-primary [mask-image:url(/mcp.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain] [-webkit-mask-image:url(/mcp.svg)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:contain] dark:bg-white"
+        className="h-5 w-5 bg-primary [mask-image:url(/mcp.svg)] [mask-position:center] [mask-repeat:no-repeat] [mask-size:contain] [-webkit-mask-image:url(/mcp.svg)] [-webkit-mask-position:center] [-webkit-mask-repeat:no-repeat] [-webkit-mask-size:contain] dark:bg-card"
       />
     ),
   },
@@ -46,7 +46,7 @@ const OPTIONS: ConnectionOption[] = [
     href: "/connections/add-openapi",
     iconClass: "",
     icon: (
-      <OpenAPIConnectionMark className="h-[42px] w-[42px] rounded-md text-[12px]" />
+      <OpenAPIConnectionMark className="h-[42px] w-[42px] rounded-md text-caption" />
     ),
   },
 ];
@@ -90,7 +90,7 @@ export function AddConnectionDropdown() {
                 {/* solid fill fades in on hover */}
                 <span
                   aria-hidden
-                  className="pointer-events-none absolute inset-0 z-0 rounded-[7px] bg-muted/60 opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-white/[0.07]"
+                  className="pointer-events-none absolute inset-0 z-0 rounded-[7px] bg-muted/60 opacity-0 transition-opacity duration-300 ease-out group-hover:opacity-100 group-focus-visible:opacity-100 dark:bg-card/[0.07]"
                 />
                 <span
                   className={cn(
@@ -101,14 +101,14 @@ export function AddConnectionDropdown() {
                   {option.icon}
                 </span>
                 <span className="relative z-[1] min-w-0 flex-1">
-                  <span className="mb-1 block text-[12.5px] font-semibold uppercase leading-none tracking-[0.03em]">
+                  <span className="mb-1 block text-compact font-semibold uppercase leading-none tracking-[0.03em]">
                     {t(`${option.id}.title`)}
                   </span>
-                  <span className="block text-xs leading-normal text-muted-foreground">
+                  <span className="block text-caption text-muted-foreground">
                     {t(`${option.id}.description`)}
                   </span>
                 </span>
-                <ArrowUpRight className="relative z-[1] h-[18px] w-[18px] shrink-0 -translate-x-1.5 text-muted-foreground opacity-0 transition-[transform,color,opacity] group-hover:translate-x-0 group-hover:text-primary group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:text-primary group-focus-visible:opacity-100" />
+                <ArrowUpRight className="relative z-[1] h-[18px] w-[18px] shrink-0 -translate-x-1.5 text-muted-foreground opacity-0 transition-[transform,color,opacity] group-hover:translate-x-0 group-hover:text-link group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:text-link group-focus-visible:opacity-100" />
               </button>
               <BlueprintDivider />
             </Fragment>

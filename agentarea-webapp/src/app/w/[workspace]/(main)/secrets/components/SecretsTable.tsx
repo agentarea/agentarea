@@ -55,10 +55,10 @@ function CellLines({
   secondary?: React.ReactNode;
 }) {
   return (
-    <span className="flex min-w-0 flex-col gap-0.5 text-xs">
+    <span className="flex min-w-0 flex-col gap-0.5 text-caption">
       <span className="flex min-w-0 items-center gap-2">{primary}</span>
       {secondary ? (
-        <span className="truncate text-xs text-muted-foreground">
+        <span className="truncate text-caption text-muted-foreground">
           {secondary}
         </span>
       ) : null}
@@ -111,7 +111,7 @@ function UsedByCell({ secret }: { secret: Secret }) {
           ) : href ? (
             <Link
               href={href}
-              className="truncate underline-offset-2 hover:text-primary hover:underline"
+              className="truncate underline-offset-2 hover:text-link hover:underline"
             >
               {owner.name}
             </Link>
@@ -127,7 +127,7 @@ function UsedByCell({ secret }: { secret: Secret }) {
   const used = secret.used_by ?? [];
   if (used.length === 0) {
     return (
-      <span className="text-xs text-muted-foreground">{t("notUsed")}</span>
+      <span className="text-caption text-muted-foreground">{t("notUsed")}</span>
     );
   }
 
@@ -157,7 +157,7 @@ export function SecretsTable({ secrets }: { secrets: Secret[] }) {
       accessor: "description",
       cellClassName: "max-w-[300px]",
       render: (value) => (
-        <span className="block truncate text-xs text-muted-foreground">
+        <span className="block truncate text-caption text-muted-foreground">
           {(value as string | null | undefined) || "-"}
         </span>
       ),

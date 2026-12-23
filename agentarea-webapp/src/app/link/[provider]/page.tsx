@@ -109,7 +109,7 @@ export default async function LinkPage({
         />
       ) : (
         <>
-          <dl className="space-y-3 text-sm">
+          <dl className="space-y-3 text-body">
             <FocusDetail label={t("bot")}>{botLabel}</FocusDetail>
             <FocusDetail label={t("workspace")}>
               {offer.data.workspace_name}

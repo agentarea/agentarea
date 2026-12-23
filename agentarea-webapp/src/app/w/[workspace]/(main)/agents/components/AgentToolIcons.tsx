@@ -19,10 +19,10 @@ type AgentToolIconsProps = {
 };
 
 const CIRCLE =
-  "flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900";
+  "flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-border bg-card";
 
 const INITIALS_MARK =
-  "grid h-full w-full place-items-center bg-zinc-900 text-[8px] font-semibold leading-none text-white dark:bg-zinc-100 dark:text-zinc-950";
+  "grid h-full w-full place-items-center bg-foreground text-[8px] font-semibold leading-none text-background";
 
 /** A ref that resolved to nothing — the runtime skips it, so say so. */
 function isUnresolved(tool: AgentToolIcon): boolean {
@@ -40,8 +40,8 @@ function ToolChip({ tool }: { tool: AgentToolIcon }) {
 /** The AgentArea "A" in a small dark disc, pinned to a glyph's corner. */
 function PlatformBadge() {
   return (
-    <span className="absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-zinc-900 ring-[1.5px] ring-white dark:bg-zinc-100 dark:ring-zinc-900">
-      <AgentAreaMark className="h-[6px] w-[6px] text-white dark:text-zinc-900" />
+    <span className="absolute -bottom-0.5 -right-0.5 grid h-3 w-3 place-items-center rounded-full bg-foreground ring-[1.5px] ring-card">
+      <AgentAreaMark className="h-[6px] w-[6px] text-background" />
     </span>
   );
 }
@@ -161,7 +161,7 @@ function HintGlyph({ tool }: { tool: AgentToolIcon }) {
   }
   if (tool.kind === "openapi" && tool.initials) {
     return (
-      <span className="grid h-4 w-4 shrink-0 place-items-center rounded-sm bg-white text-[7px] font-semibold leading-none text-zinc-900">
+      <span className="grid h-4 w-4 shrink-0 place-items-center rounded-sm bg-background text-[7px] font-semibold leading-none text-foreground">
         {tool.initials}
       </span>
     );
@@ -172,7 +172,7 @@ function HintGlyph({ tool }: { tool: AgentToolIcon }) {
       : fallbackIcon(tool);
   return createElement(icon, {
     "aria-hidden": true,
-    className: "h-4 w-4 shrink-0 text-white/60",
+    className: "h-4 w-4 shrink-0 text-background/60",
   });
 }
 
@@ -188,7 +188,7 @@ function ToolListHint({
 }) {
   return (
     <span className="flex min-w-[160px] flex-col gap-1.5 py-1">
-      <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-white/50">
+      <span className="flex items-center gap-1.5 text-meta font-medium uppercase tracking-wide text-background/50">
         {mark}
         {title}
       </span>
@@ -223,7 +223,7 @@ export function AgentToolPills({
         <Hint key={index} label={toolTitle(tool)}>
           <span
             className={cn(
-              "inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11.5px] text-foreground/80",
+              "inline-flex min-w-0 items-center gap-1.5 rounded-full border border-border bg-muted/40 px-2 py-0.5 text-caption text-muted-foreground",
               isUnresolved(tool) && "border-dashed opacity-60"
             )}
           >
@@ -261,7 +261,7 @@ export function AgentToolIcons({
             <ToolListHint title={moreTitle} tools={tools.slice(maxDisplay)} />
           }
         >
-          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-zinc-200 bg-white text-center text-xs font-light text-zinc-400 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200">
+          <div className="flex h-6 w-6 items-center justify-center rounded-full border border-border bg-card text-center text-caption text-muted-foreground">
             +{extra}
           </div>
         </Hint>
@@ -286,7 +286,7 @@ export function AgentConnections({
   const { connections, builtin } = splitAgentTools(tools);
 
   if (connections.length === 0 && builtin.length === 0) {
-    return <span className="text-xs text-muted-foreground">—</span>;
+    return <span className="text-caption text-muted-foreground">—</span>;
   }
 
   return (
@@ -299,7 +299,7 @@ export function AgentConnections({
           label={
             <ToolListHint
               title={t("platformTools")}
-              mark={<AgentAreaMark className="h-2.5 w-2.5 text-white/70" />}
+              mark={<AgentAreaMark className="h-2.5 w-2.5 text-background/70" />}
               tools={builtin}
             />
           }
@@ -309,7 +309,7 @@ export function AgentConnections({
             className="inline-flex shrink-0 items-center gap-1"
           >
             <PlatformChip icon={Wrench} />
-            <span className="text-xs tabular-nums text-muted-foreground">
+            <span className="text-caption tabular-nums text-muted-foreground">
               {builtin.length}
             </span>
           </span>

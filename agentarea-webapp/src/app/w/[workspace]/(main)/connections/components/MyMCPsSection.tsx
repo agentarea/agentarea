@@ -228,7 +228,7 @@ export function MyMCPsSection({
             <div className="min-w-0">
               <div className="flex min-w-0 items-center gap-1.5">
                 <Hint label={cleanDescription(item.description) || undefined}>
-                  <div className="truncate text-[13px] font-medium text-foreground">
+                  <div className="truncate text-control text-foreground">
                     {value}
                   </div>
                 </Hint>
@@ -240,7 +240,7 @@ export function MyMCPsSection({
                 )}
               </div>
               {rowSubtitle(item) && (
-                <div className="truncate text-[11px] text-muted-foreground">
+                <div className="truncate text-meta text-muted-foreground">
                   {rowSubtitle(item)}
                 </div>
               )}
@@ -254,7 +254,7 @@ export function MyMCPsSection({
       render: (_: unknown, item: TableRow) => {
         const connectionUsage = item._usage;
         if (!connectionUsage) {
-          return <span className="text-[12px] text-muted-foreground">—</span>;
+          return <span className="text-caption text-muted-foreground">—</span>;
         }
         const { agents, folders } = connectionUsage;
         const parts = [
@@ -268,13 +268,13 @@ export function MyMCPsSection({
         if (!parts.length) {
           return (
             <Hint label={t("table.unused")}>
-              <span className="text-[12px] text-muted-foreground">—</span>
+              <span className="text-caption text-muted-foreground">—</span>
             </Hint>
           );
         }
         return (
           <Hint label={folders.length > 1 ? folders.join(", ") : undefined}>
-            <span className="line-clamp-1 text-[12.5px] text-foreground/80">
+            <span className="line-clamp-1 text-caption text-foreground/80">
               {parts.join(" · ")}
             </span>
           </Hint>
@@ -322,7 +322,7 @@ export function MyMCPsSection({
             </StatusIndicator>
             {secondary && (
               <Hint label={connectionState.error ?? undefined}>
-                <span className="line-clamp-1 pl-3.5 text-[11px] text-muted-foreground">
+                <span className="line-clamp-1 pl-3.5 text-meta text-muted-foreground">
                   {secondary}
                 </span>
               </Hint>

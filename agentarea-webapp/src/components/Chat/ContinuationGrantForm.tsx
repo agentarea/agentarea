@@ -97,17 +97,17 @@ export function ContinuationGrantForm({
         <StatusIndicator kind="attention" size="sm">
           {t(`title.${limit === null ? "unknown" : failureReason}`)}
         </StatusIndicator>
-        <p className="text-xs text-muted-foreground">{t("hint")}</p>
+        <p className="text-caption text-muted-foreground">{t("hint")}</p>
       </div>
       <div className="flex flex-wrap items-end gap-3">
         {continuationFields(failureReason).map((field) => {
           const input = INPUT_PROPS[field];
           return (
-            <label key={field} className="space-y-1 text-xs font-medium">
+            <label key={field} className="space-y-1 text-caption font-medium">
               {label(field)}
               <input
                 className={cn(
-                  "block h-9 rounded-md border bg-background px-3 text-sm",
+                  "block h-9 rounded-md border bg-background px-3 text-compact",
                   input.width
                 )}
                 min={input.min}

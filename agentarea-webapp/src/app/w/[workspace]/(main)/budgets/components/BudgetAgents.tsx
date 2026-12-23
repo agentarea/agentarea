@@ -28,7 +28,7 @@ export function BudgetAgents({
       {agents.length > 0 ? (
         <TopAgentsList agents={agents} total={total} currency={currency} />
       ) : (
-        <p className="text-[13px] text-muted-foreground">{t("agentsEmpty")}</p>
+        <p className="text-compact text-muted-foreground">{t("agentsEmpty")}</p>
       )}
     </div>
   );

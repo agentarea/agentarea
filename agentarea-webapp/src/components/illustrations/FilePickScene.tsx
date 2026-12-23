@@ -46,7 +46,7 @@ export default function FilePickScene() {
             x={84 + indent}
             y={y}
             size={11}
-            className={icon === Folder ? "text-amber-500" : undefined}
+            className={icon === Folder ? "text-status-attention" : undefined}
           />
           <Bar x={96 + indent} y={y - 2.5} w={w} h={5} tone="strong" />
         </g>
@@ -71,7 +71,7 @@ export default function FilePickScene() {
           x={302}
           y={64}
           size={11}
-          className="text-primary"
+          className="text-link"
         />
         <Bar x={314} y={61.5} w={64} h={5} tone="strong" />
         <line x1="284" y1="80" x2="520" y2="80" className="stroke-border" />

@@ -12,8 +12,8 @@ export default function AgentCardSkeleton() {
     <Card
       className={cn(
         "relative flex h-full flex-col justify-between overflow-hidden p-0",
-        "border border-zinc-200 dark:border-zinc-800",
-        "bg-white dark:bg-zinc-900"
+        "border border-border",
+        "bg-card"
       )}
       aria-hidden="true"
     >
@@ -25,12 +25,12 @@ export default function AgentCardSkeleton() {
             <Skeleton className="h-4 w-32" />
           </div>
           {/* description — two lines, as the card always reserves */}
-          <div className="flex min-h-[2lh] flex-col justify-center gap-1.5 text-[13px] leading-snug">
+          <div className="flex min-h-[2lh] flex-col justify-center gap-1.5 text-compact leading-snug">
             <Skeleton className="h-3 w-full" />
             <Skeleton className="h-3 w-2/3" />
           </div>
           {/* model · last run · where tasks come from */}
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-4 text-body">
             <Skeleton className="h-5 w-24 rounded-full" />
             <Skeleton className="h-4 w-16" />
             <Skeleton className="h-4 w-10" />
@@ -40,7 +40,7 @@ export default function AgentCardSkeleton() {
         <div
           className={cn(
             "relative overflow-hidden border-t",
-            "border-zinc-200/60 dark:border-zinc-700/60",
+            "border-border/60",
             "pl-[16px] pr-[8px] py-[10px] md:pl-[20px] md:pr-[10px] lg:pl-[24px] lg:pr-[10px]"
           )}
         >

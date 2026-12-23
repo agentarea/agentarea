@@ -27,7 +27,7 @@ const ACTORS: {
   {
     y: 60,
     icon: UserRound,
-    className: "text-sky-500",
+    className: "text-link",
     row: 82,
     from: 0.04,
     w: 92,
@@ -35,7 +35,7 @@ const ACTORS: {
   {
     y: 110,
     icon: Bot,
-    className: "text-primary",
+    className: "text-link",
     row: 116,
     from: 0.22,
     w: 76,
@@ -43,7 +43,7 @@ const ACTORS: {
   {
     y: 160,
     icon: KeyRound,
-    className: "text-amber-500",
+    className: "text-status-attention",
     row: 150,
     from: 0.4,
     w: 84,

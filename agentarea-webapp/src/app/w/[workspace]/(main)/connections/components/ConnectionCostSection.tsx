@@ -118,7 +118,7 @@ export function ConnectionCostSection({
       />
 
       {!editing ? (
-        <p className="px-[15px] py-3 text-[12.5px]">
+        <p className="px-[15px] py-3 text-compact">
           {t(`summary.${current.mode}`, {
             amount: current.amount,
             currency: current.currency,
@@ -180,7 +180,7 @@ export function ConnectionCostSection({
                 <FormLabel htmlFor="cost-quantity">{t("quantity")}</FormLabel>
                 <Input
                   id="cost-quantity"
-                  className="font-mono text-xs"
+                  className="font-mono text-caption"
                   value={form.quantity}
                   onChange={(e) => set({ quantity: e.target.value })}
                   placeholder="num_pages | $.usage.pages"
@@ -195,7 +195,7 @@ export function ConnectionCostSection({
                 <FormLabel htmlFor="cost-path">{t("path")}</FormLabel>
                 <Input
                   id="cost-path"
-                  className="font-mono text-xs"
+                  className="font-mono text-caption"
                   value={form.path}
                   onChange={(e) => set({ path: e.target.value })}
                   placeholder="$.cost"

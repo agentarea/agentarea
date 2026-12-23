@@ -31,7 +31,7 @@ export function AgentLastTask({
 
   if (!task) {
     return (
-      <span className={cn("text-xs text-muted-foreground", className)}>
+      <span className={cn("text-caption text-muted-foreground", className)}>
         {t("noTasksYet")}
       </span>
     );
@@ -46,7 +46,7 @@ export function AgentLastTask({
     <Hint label={request}>
       <span
         className={cn(
-          "flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground",
+          "flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground",
           className
         )}
       >

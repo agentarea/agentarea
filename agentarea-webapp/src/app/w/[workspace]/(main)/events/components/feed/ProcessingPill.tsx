@@ -77,7 +77,7 @@ export default function ProcessingPill({
           title={title}
         />
         {processing.status === "handled" && progress.tasks > 0 && (
-          <span className="truncate text-[11px] text-muted-foreground">
+          <span className="truncate text-meta text-muted-foreground">
             {t("list.tasks", { count: progress.tasks })}
           </span>
         )}
@@ -96,7 +96,7 @@ export default function ProcessingPill({
         {label}
       </StatusIndicator>
       {details.length > 0 && (
-        <span className="truncate text-[11px] text-muted-foreground">
+        <span className="truncate text-meta text-muted-foreground">
           {details.join(", ")}
         </span>
       )}

@@ -10,11 +10,7 @@
 }
 
 .markdown-editor-wrapper:focus-within {
-  border-color: hsl(var(--primary)) !important;
-}
-
-.dark .markdown-editor-wrapper:focus-within {
-  border-color: hsl(var(--accent-foreground)) !important;
+  border-color: hsl(var(--ring)) !important;
 }
 
 .markdown-editor-wrapper > div {
@@ -29,7 +25,7 @@
 .markdown-editor-wrapper .ProseMirror {
   outline: none !important;
   font-size: inherit;
-  line-height: 24px;
+  line-height: var(--line-height-compact);
   color: hsl(var(--foreground));
   background: transparent;
   white-space: pre-wrap;
@@ -93,45 +89,48 @@
 
 /* Typography */
 .markdown-editor-wrapper .ProseMirror h1 {
-  font-size: 1.5rem;
-  font-weight: 600;
+  font-size: var(--font-size-title);
+  line-height: var(--line-height-title);
+  font-weight: 700;
   margin: 1rem 0 0.5rem;
-  line-height: 1.2;
   color: hsl(var(--foreground));
 }
 
 .markdown-editor-wrapper .ProseMirror h2 {
-  font-size: 1.25rem;
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: 600;
   margin: 1rem 0 0.5rem;
-  line-height: 1.2;
   color: hsl(var(--foreground));
 }
 
 .markdown-editor-wrapper .ProseMirror h3 {
-  font-size: 1.125rem;
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: 600;
   margin: 1rem 0 0.5rem;
-  line-height: 1.2;
   color: hsl(var(--foreground));
 }
 
 .markdown-editor-wrapper .ProseMirror h4 {
-  font-size: 1rem;
+  font-size: var(--font-size-section);
+  line-height: var(--line-height-section);
   font-weight: 600;
   margin: 0.5rem 0;
   color: hsl(var(--foreground));
 }
 
 .markdown-editor-wrapper .ProseMirror h5 {
-  font-size: 0.875rem;
+  font-size: var(--font-size-body);
+  line-height: var(--line-height-body);
   font-weight: 600;
   margin: 0.5rem 0;
   color: hsl(var(--foreground));
 }
 
 .markdown-editor-wrapper .ProseMirror h6 {
-  font-size: 0.75rem;
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-caption);
   font-weight: 600;
   margin: 0.5rem 0;
   color: hsl(var(--foreground));
@@ -180,8 +179,8 @@
   color: hsl(var(--foreground));
   padding: 0.125rem 0.375rem;
   border-radius: 0.25rem;
-  font-size: 0.875em;
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: var(--font-size-compact);
+  font-family: var(--font-mono);
   font-weight: normal;
 }
 
@@ -197,7 +196,7 @@
 .markdown-editor-wrapper .ProseMirror pre code {
   background: none;
   padding: 0;
-  font-size: 0.875rem;
+  font-size: var(--font-size-compact);
   color: inherit;
 }
 
@@ -212,7 +211,7 @@
 
 /* Links */
 .markdown-editor-wrapper .ProseMirror a {
-  color: hsl(var(--primary));
+  color: hsl(var(--link));
   text-decoration: underline;
   cursor: pointer;
 }

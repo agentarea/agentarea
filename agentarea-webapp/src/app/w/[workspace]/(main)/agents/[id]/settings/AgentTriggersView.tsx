@@ -86,11 +86,11 @@ function Section({
         </Button>
       </div>
       {failed ? (
-        <p className="text-xs text-destructive">{failedText}</p>
+        <p className="text-caption text-destructive">{failedText}</p>
       ) : triggers.length > 0 ? (
         <TriggersTable triggers={triggers} hideAgentColumn />
       ) : (
-        <p className="text-xs text-muted-foreground">{emptyText}</p>
+        <p className="text-caption text-muted-foreground">{emptyText}</p>
       )}
     </div>
   );

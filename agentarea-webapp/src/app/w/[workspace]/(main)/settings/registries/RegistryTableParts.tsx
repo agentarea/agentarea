@@ -30,7 +30,7 @@ function SyncCell({ registry }: { registry: RegistryRow }) {
       </StatusIndicator>
       {registry.last_sync_error && (
         <p
-          className="max-w-[260px] truncate text-xs text-red-600 dark:text-red-400"
+          className="max-w-[260px] truncate text-caption text-status-danger"
           title={registry.last_sync_error}
         >
           {registry.last_sync_error}
@@ -51,11 +51,11 @@ export function useRegistryColumns<T extends RegistryRow>() {
     render: (_, registry) =>
       registry ? (
         <div className="min-w-0">
-          <span className="block truncate text-[13px] font-medium">
+          <span className="block truncate text-control font-medium">
             {registry.name}
           </span>
           {registry.description && (
-            <span className="block truncate text-xs text-muted-foreground">
+            <span className="block truncate text-caption text-muted-foreground">
               {registry.description}
             </span>
           )}
@@ -67,7 +67,7 @@ export function useRegistryColumns<T extends RegistryRow>() {
     header: t("table.type"),
     accessor: "registry_type",
     headerClassName: "w-[130px]",
-    cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+    cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
     render: (value, registry) => (
       <div className="space-y-0.5">
         <span className="block">
@@ -94,7 +94,7 @@ export function useRegistryColumns<T extends RegistryRow>() {
     header: t("table.items"),
     accessor: "item_count",
     headerClassName: "w-[70px] text-right",
-    cellClassName: "text-right tabular-nums text-xs",
+    cellClassName: "text-right tabular-nums text-caption",
     render: (value) => String(value),
   };
 

@@ -62,7 +62,7 @@ export default function StreamSourcesPane({
       aria-label={t("streamPage.sources")}
       className="flex max-h-64 shrink-0 flex-col overflow-y-auto border-b border-border md:max-h-none md:w-[300px] md:border-b-0 md:border-r"
     >
-      <div className="px-4 pb-1 pt-4 text-[11.5px] font-medium uppercase tracking-wide text-muted-foreground">
+      <div className="px-4 pb-1 pt-4 text-caption font-medium uppercase tracking-wide text-muted-foreground">
         {t("streamPage.sources")}
         {sources.length > 0 && (
           <span className="ml-1.5 tabular-nums">{sources.length}</span>
@@ -70,10 +70,10 @@ export default function StreamSourcesPane({
       </div>
       {sources.length === 0 ? (
         <div className="px-4 py-3">
-          <div className="text-[13px] font-medium text-foreground">
+          <div className="text-compact font-medium text-foreground">
             {t("streamPage.noSources")}
           </div>
-          <p className="mt-1 text-[12.5px] text-muted-foreground">
+          <p className="mt-1 text-compact text-muted-foreground">
             {t("sources.empty")}
           </p>
         </div>
@@ -107,11 +107,11 @@ export default function StreamSourcesPane({
                     hueKey={display.name}
                   />
                   <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[13px] font-medium text-foreground">
+                    <span className="truncate text-compact font-medium text-foreground">
                       {display.name}
                     </span>
                     {display.name !== display.typeName && (
-                      <span className="truncate text-[11.5px] text-muted-foreground">
+                      <span className="truncate text-caption text-muted-foreground">
                         {display.typeName}
                       </span>
                     )}
@@ -120,7 +120,7 @@ export default function StreamSourcesPane({
                 </button>
                 {chosen && (
                   <div className="flex flex-col gap-2 px-2 pb-2.5 pl-[46px]">
-                    <span className="text-[12px] text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       {t(`streamPage.deliveries.${source.kind}`)}
                       {source.poll_error && (
                         <span className="text-destructive">

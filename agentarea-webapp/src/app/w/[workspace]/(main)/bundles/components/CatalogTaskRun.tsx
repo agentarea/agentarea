@@ -294,30 +294,30 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
           >
             <BlueprintFields>
               {step.kind === "checking" && (
-                <StatusIndicator kind="running" size="sm" className="text-sm">
+                <StatusIndicator kind="running" size="sm" className="text-body">
                   {t("checking")}
                 </StatusIndicator>
               )}
               {step.kind === "starting" && (
-                <StatusIndicator kind="running" size="sm" className="text-sm">
+                <StatusIndicator kind="running" size="sm" className="text-body">
                   {t("starting")}
                 </StatusIndicator>
               )}
               {step.kind === "error" && (
-                <StatusIndicator kind="failed" size="sm" className="text-sm">
+                <StatusIndicator kind="failed" size="sm" className="text-body">
                   {step.message}
                 </StatusIndicator>
               )}
               {step.kind === "ready" && (
-                <p className="text-sm">
+                <p className="text-body">
                   {t("willInstall", { agents: step.agents })}
                 </p>
               )}
               {step.kind === "installed" && (
-                <p className="text-sm">{t("alreadyInstalled")}</p>
+                <p className="text-body">{t("alreadyInstalled")}</p>
               )}
               {step.kind === "setup" && (
-                <div className="space-y-2 text-sm">
+                <div className="space-y-2 text-body">
                   <p>{t("needsSetup")}</p>
                   <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
                     {step.missing.map((m, i) => (
@@ -334,12 +334,12 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
               )}
               {exhausted &&
                 (step.kind === "ready" || step.kind === "installed") && (
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-body text-muted-foreground">
                     {canTopUp ? t("balanceOut") : t("balanceOutMember")}
                   </p>
                 )}
               {task.prompt && step.kind !== "error" && (
-                <p className="line-clamp-4 whitespace-pre-line text-xs text-muted-foreground">
+                <p className="line-clamp-4 whitespace-pre-line text-caption text-muted-foreground">
                   {task.prompt}
                 </p>
               )}
