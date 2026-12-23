@@ -52,6 +52,7 @@ import {
   FileViewerContent,
   type FetchHistoryFn,
   type FetchUrlFn,
+  type RenameFileFn,
   type SaveFileFn,
 } from "./file-viewer";
 import { FolderTable } from "./folder-table";
@@ -112,6 +113,7 @@ export function FileBrowser({
   onNewFolder,
   onNewFile,
   onSave,
+  onRename,
   onBrowseFiles,
   onBrowseFolder,
   rootLabel,
@@ -147,6 +149,8 @@ export function FileBrowser({
   onNewFile?: () => void;
   /** Saves an edited text file; without it files are only viewed. */
   onSave?: SaveFileFn;
+  /** Lets the name in a file's header rename it. */
+  onRename?: RenameFileFn;
   onBrowseFiles?: () => void;
   onBrowseFolder?: () => void;
   /** What the files are, above the tree; the workspace by default. */
@@ -519,6 +523,7 @@ export function FileBrowser({
                           fetchHistory={fetchHistory}
                           onDelete={onDelete}
                           onSave={onSave}
+                          onRename={onRename}
                         />
                       </TaskFileLinkContext.Provider>
                     </TaskFileOpenContext.Provider>
@@ -631,4 +636,10 @@ export function useFileBrowserState(
   return [state, update];
 }
 
-export type { BrowsedFile, FetchUrlFn, FetchHistoryFn, SaveFileFn };
+export type {
+  BrowsedFile,
+  FetchUrlFn,
+  FetchHistoryFn,
+  RenameFileFn,
+  SaveFileFn,
+};

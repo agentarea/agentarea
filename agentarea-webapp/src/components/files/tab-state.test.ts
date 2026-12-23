@@ -3,6 +3,7 @@ import {
   closeTab,
   openTab,
   pruneTabs,
+  renameTab,
   showFolder,
   withActive,
   type TabState,
@@ -105,5 +106,19 @@ describe("withActive", () => {
 
   it("shows the folder when the URL names no file", () => {
     expect(withActive(["a.md"], null)).toEqual(state(["a.md"], null));
+  });
+});
+
+describe("renameTab", () => {
+  it("keeps a renamed tab in its place and on screen", () => {
+    expect(renameTab(state(["a.md", "b.md"], "a.md"), "a.md", "c.md")).toEqual(
+      state(["c.md", "b.md"], "c.md")
+    );
+  });
+
+  it("leaves the other tabs alone", () => {
+    expect(renameTab(state(["a.md", "b.md"], "b.md"), "a.md", "c.md")).toEqual(
+      state(["c.md", "b.md"], "b.md")
+    );
   });
 });

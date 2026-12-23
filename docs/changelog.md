@@ -24,6 +24,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - OAuth link flow for connecting external MCP providers to workspaces
 - A task webhook can subscribe to chosen event types with `webhook.events` (delegations, approvals, input requests, budget). Without it the webhook is sent the three terminal events, as before.
 - A task can be given connections of either kind for one run with `parameters.connections`, a list of connection ids. An API connection selected this way is called on the starter's right, as an MCP server already was. The older names `mcps`, `mcp` and `mcp_servers` are still read; when more than one is sent, `connections` is used. The web app sends `connections`, and its task, agent and trigger pickers list connections of both kinds.
+- A Markdown file is renamed from its name in the header, in **Files** and in a project's files. **New file** makes an "Untitled" note at once, with its name selected to type over.
 
 ### Changed
 - **The files an MCP server keeps between runs stay where they were made.** A server starts with them only on the same machine and with the same image, command, state directory and environment variables; anywhere else it starts without them. Files not used for 30 days, and those of a deleted connection, are deleted. Files kept before this release belong to the first start after it.

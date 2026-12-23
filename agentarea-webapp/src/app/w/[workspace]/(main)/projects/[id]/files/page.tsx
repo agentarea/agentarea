@@ -7,13 +7,15 @@ import {
   FileBrowser,
   useFileBrowserState,
   type BrowsedFile,
+  type RenameFileFn,
   type SaveFileFn,
 } from "@/components/files/file-browser";
+import { retitledPath, untitledPath } from "@/components/files/file-name";
 import {
   NewFolderDialog,
   pathTaken,
 } from "@/components/files/new-folder-dialog";
-import { openTab } from "@/components/files/tab-state";
+import { openTab, renameTab } from "@/components/files/tab-state";
 import FormError from "@/components/FormError";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
@@ -165,6 +167,58 @@ export default function ProjectFilesPage() {
     }
   };
 
+  // A note is renamed from its name in the header, through the same workspace
+  // store a move uses; a folder guest cannot reach it yet.
+  const canRename = canWrite && historyReadable;
+  const renameFile: RenameFileFn = async (file, title) => {
+    const path = retitledPath(file.path, title);
+    if (!path) return;
+    const name = path.split("/").pop() ?? path;
+    if (files.some((other) => other.path === path)) {
+      throw new Error(tFiles("folderExists"));
+    }
+    const result = await moveWorkspaceFileAction(
+      `projects/${projectId}/${file.path}`,
+      `projects/${projectId}/${path}`
+    );
+    if (result.error) {
+      throw new Error(apiErrorMessage(result, tFiles("moveFailed", { name })));
+    }
+    const listed = await listProjectFilesAction(projectId);
+    if (listed.error) throw new Error(apiErrorMessage(listed, t("loadFailed")));
+    // The listing and the tab change together: a listing without the old
+    // path would otherwise close its tab before it points at the new one.
+    setFiles(listed.data?.files ?? []);
+    setDirectories(listed.data?.directories ?? []);
+    setBrowserState({
+      ...browserState,
+      tabs: renameTab(browserState.tabs, file.path, path),
+    });
+  };
+
+  // As in a notes app: a new note is made at once as "Untitled", its name
+  // selected in the header to be typed over. Without renaming, ask first.
+  const newFile = async () => {
+    if (!canRename) {
+      setFileDialog(true);
+      return;
+    }
+    const path = untitledPath(
+      browserState.folder,
+      tFiles("untitled"),
+      files.map((file) => file.path)
+    );
+    const failed = await saveText(path, "");
+    if (failed) {
+      setUploadError(failed);
+      return;
+    }
+    setBrowserState({
+      ...browserState,
+      tabs: openTab(browserState.tabs, path),
+    });
+  };
+
   // A project's files sit under projects/<id>/ in the workspace store, so a
   // member who reads the workspace's files moves them there; a folder guest
   // cannot, and gets no drag-to-move.
@@ -249,8 +303,9 @@ export default function ProjectFilesPage() {
         directories={directories}
         busy={uploading}
         onNewFolder={canWrite ? () => setFolderDialog(true) : undefined}
-        onNewFile={canWrite ? () => setFileDialog(true) : undefined}
+        onNewFile={canWrite ? () => void newFile() : undefined}
         onSave={canWrite ? saveFile : undefined}
+        onRename={canRename ? renameFile : undefined}
         onUploadFiles={canWrite ? uploadDropped : undefined}
         onMove={canWrite && historyReadable ? moveFile : undefined}
         onBrowseFiles={
