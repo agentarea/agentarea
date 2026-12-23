@@ -50,6 +50,9 @@ type Result struct {
 	StatusCode int
 	// Body is the decoded (transformed) JSON response, untruncated, for the meter.
 	Body any
+	// Cause is why no response came back, for the log: Error leaves out what
+	// the agent must not see.
+	Cause error
 }
 
 func failed(msg string) Result { return Result{Error: msg} }
@@ -229,7 +232,17 @@ func Do(client *http.Client, req *http.Request, op Operation) Result {
 		case isTimeout(err):
 			return failed("HTTP timeout: " + err.Error())
 		}
-		return failed("HTTP request error: " + err.Error())
+		// The *url.Error around the cause names the URL, credentials included.
+		cause := err
+		if u, ok := errors.AsType[*url.Error](err); ok {
+			cause = u.Err
+		}
+		res := failed("HTTP request error: " + cause.Error())
+		if r, ok := errors.AsType[*readError](err); ok {
+			res.Error, cause = "HTTP request error: "+r.Error(), r.err
+		}
+		res.Cause = cause
+		return res
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, MaxResponseBytes+1))

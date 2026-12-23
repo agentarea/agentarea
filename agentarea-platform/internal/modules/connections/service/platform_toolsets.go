@@ -370,7 +370,7 @@ func (s *Service) runInstanceTool(ctx context.Context, c authn.Caller, inst doma
 // CallOpenAPITool is call_openapi_tool: the operation run as c, judged by
 // c's policy and audited against the connection.
 func (s *Service) CallOpenAPITool(ctx context.Context, c authn.Caller, connectionID, operation string, args json.RawMessage) (ToolResult, error) {
-	return s.callConnectionTool(ctx, c, connectionID, operation, args, true, s.callerFiles(c, true))
+	return s.callConnectionTool(ctx, c, connectionID, operation, args, true, s.callerFiles(c, readsWorkspaceFiles(ctx)))
 }
 
 // OperationHints is _openapi_hints: each operation's safety hint from its

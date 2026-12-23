@@ -88,7 +88,7 @@ const (
 func stagedPath(owner, id string) (string, error) {
 	dir, name, ok := strings.Cut(id, "/")
 	raw, err := hex.DecodeString(dir)
-	if !ok || err != nil || len(raw) != 16 || name == "" || domain.PosixName(name) != name {
+	if owner == "" || !ok || err != nil || len(raw) != 16 || name == "" || domain.PosixName(name) != name {
 		return "", fmt.Errorf("%w: %s", api.ErrInvalidPath, domain.PyRepr(id))
 	}
 	return callUploads + fmt.Sprintf("%x", sha256.Sum256([]byte(owner))) + "/" + id, nil
@@ -139,6 +139,17 @@ func (f platformFiles) dropStaleUploads(ctx context.Context, ws scope.Workspace)
 
 func (f platformFiles) OpenStaged(ctx context.Context, ws scope.Workspace, owner, id string) (api.FileStream, error) {
 	p, err := stagedPath(owner, id)
+	if err != nil {
+		return api.FileStream{}, err
+	}
+	scoped, err := f.s.art.scope(ws.ID())
+	if err != nil {
+		return api.FileStream{}, err
+	}
+	info, err := scoped.Stat(ctx, p)
+	if errors.Is(err, blob.ErrNotFound) || err == nil && f.s.d.Now().Sub(info.LastModified) >= callUploadTTL {
+		return api.FileStream{}, api.ErrFileNotFound
+	}
 	if err != nil {
 		return api.FileStream{}, err
 	}

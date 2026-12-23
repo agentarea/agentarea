@@ -57,6 +57,10 @@ func TestACallerSendsAWorkspaceFileThroughAConnection(t *testing.T) {
 	if text := send(turn); text != "A task on a connected machine cannot send files through a connection" {
 		t.Fatalf("a runner's turn: %q", text)
 	}
+	res, err := f.svc.CallOpenAPITool(withoutWorkspaceFiles(context.Background()), f.caller, v.Connection.ID, "send", json.RawMessage(`{"body":"projects/p/v.mp4"}`))
+	if err != nil || !res.IsError || !strings.Contains(res.Text, "does not carry the workspace_files toolset") {
+		t.Fatalf("tools_call of a client without workspace_files: %+v %v", res, err)
+	}
 	f.svc.d.Policies = writesPolicies{governanceapi.Policy{Tools: &governanceapi.Tools{Denied: []string{workspaceReadTool}}}}
 	if text := send(f.caller); !strings.HasPrefix(text, "Sending a workspace file needs the right to read it: ") {
 		t.Fatalf("a caller who may not read files: %q", text)

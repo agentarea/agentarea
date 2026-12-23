@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -218,6 +219,7 @@ func TestAFilesTypeIsOneTheAPITakes(t *testing.T) {
 		{[]string{"application/zip"}, "application/octet-stream", "application/zip"},
 		{[]string{"application/zip"}, "image/png", ""},
 		{[]string{"video/*"}, "application/octet-stream", ""},
+		{[]string{"audio/wav"}, "audio/vnd.wave", "audio/wav"},
 	} {
 		if got := offeredType(c.types, c.own); got != c.want {
 			t.Errorf("%s to %v goes as %q, want %q", c.own, c.types, got, c.want)
@@ -233,5 +235,66 @@ func TestAnOptionalUploadBodyMayBeLeftOut(t *testing.T) {
 	}
 	if raw, _ := json.Marshal(get(op.InputSchema, "required", nil)); string(raw) != "[]" {
 		t.Fatalf("required %s", raw)
+	}
+}
+
+func TestAFileBehindAReferenceIsFoundOrRefused(t *testing.T) {
+	schemas := `"components":{"schemas":{"F":{"type":"string","format":"binary"},"Tree":{"type":"object","properties":{"kids":{"type":"array","items":{"$ref":"#/components/schemas/Tree"}}}},
+"Loop":{"anyOf":[{"$ref":"#/components/schemas/Loop"}]}}}`
+	open := func(context.Context, string) (api.CallFile, error) {
+		return api.CallFile{Name: "a", Size: 1, Body: io.NopCloser(strings.NewReader("x"))}, nil
+	}
+	for _, c := range []struct {
+		schema  string
+		value   any
+		sends   bool
+		refused bool
+	}{
+		{`{"type":"array","items":{"$ref":"#/components/schemas/F"}}`, []any{"a"}, true, false},
+		{`{"anyOf":[{"$ref":"#/components/schemas/F"},{"type":"null"}]}`, "a", true, false},
+		{`{"allOf":[{"$ref":"#/components/schemas/F"}]}`, "a", true, false},
+		{`{"type":"object","properties":{"f":{"$ref":"#/components/schemas/F"}}}`, map[string]any{"f": "a"}, false, true},
+		{`{"$ref":"#/components/schemas/Tree"}`, map[string]any{}, false, false},
+		{`{"$ref":"#/components/schemas/Loop"}`, "a", false, false},
+	} {
+		ops, err := ParseOperations(doc(t, `{"openapi":"3.1.0","paths":{"/x":{"post":{"requestBody":{"content":{"multipart/form-data":{"schema":{"type":"object","properties":{"v":`+
+			c.schema+`}}}}}}}},`+schemas+`}`), nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, _, err = Build(context.Background(), Request{Op: ops[0], BaseURL: "https://x.test", Args: map[string]any{"body": map[string]any{"v": c.value}}, OpenFile: open})
+		if ops[0].SendsFile() != c.sends || (err != nil) != c.refused {
+			t.Errorf("%s: sends a file %v, %v", c.schema, ops[0].SendsFile(), err)
+		}
+	}
+}
+
+func TestAMalformedAlternativeTypeLeavesTheOthers(t *testing.T) {
+	ops, err := ParseOperations(doc(t, `{"openapi":"3.0.0","paths":{"/x":{"post":{"requestBody":{"content":{"application/xml":null,"video/mp4":{"schema":{"type":"string","format":"binary"}}}}}}}}`), nil)
+	if err != nil || len(ops) != 1 || !ops[0].SendsFile() {
+		t.Fatalf("%+v %v", ops, err)
+	}
+}
+
+func TestAFailedSendKeepsCredentialsAndCausesFromTheAgent(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { _, _ = io.Copy(io.Discard, r.Body) }))
+	defer srv.Close()
+	op := opsByName(t)["raw"]
+	broken := io.MultiReader(strings.NewReader("x"), iotest.ErrReader(errors.New("s3 bucket/key reset")))
+	req, _, err := Build(context.Background(), Request{Op: op, BaseURL: srv.URL + "/TOKEN", Query: map[string]string{"key": "SECRET"}, Args: map[string]any{"body": "a"},
+		OpenFile: func(context.Context, string) (api.CallFile, error) {
+			return api.CallFile{Name: "a", ContentType: "video/mp4", Size: 9, Body: io.NopCloser(broken)}, nil
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	res := Do(srv.Client(), req, op)
+	if res.Error != "HTTP request error: the file could not be read to its end" || res.Cause == nil || !strings.Contains(res.Cause.Error(), "s3 bucket/key reset") {
+		t.Fatalf("answered %q for %v", res.Error, res.Cause)
+	}
+	srv.Close()
+	req, _, _ = Build(context.Background(), Request{Op: opsByName(t)["form"], BaseURL: srv.URL + "/TOKEN", Query: map[string]string{"key": "SECRET"}, Args: map[string]any{}})
+	if res := Do(srv.Client(), req, op); res.Success || strings.Contains(res.Error, "SECRET") || strings.Contains(res.Error, "TOKEN") {
+		t.Fatalf("answered %q", res.Error)
 	}
 }

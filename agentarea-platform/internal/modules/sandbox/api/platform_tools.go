@@ -50,8 +50,7 @@ type PlatformFiles interface {
 	// files left out: ErrFileNotFound or ErrInvalidPath when it cannot. The caller closes Body.
 	OpenFile(ctx context.Context, ws scope.Workspace, path string) (FileStream, error)
 	// StageUpload presigns a PUT of a file owner sends through a connection. It
-	// is kept apart from the workspace's files, for owner alone, and deleted
-	// after a day; ErrInvalidPath for a name or digest the store refuses.
+	// is kept apart from the workspace's files, for owner alone and for a day; ErrInvalidPath for a name or digest the store refuses.
 	StageUpload(ctx context.Context, ws scope.Workspace, owner, name, sha256, contentType string) (StagedUpload, error)
 	// OpenStaged streams a file owner staged, by its StagedUpload.ID.
 	OpenStaged(ctx context.Context, ws scope.Workspace, owner, id string) (FileStream, error)

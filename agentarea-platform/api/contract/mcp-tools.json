@@ -5510,7 +5510,7 @@
    },
    {
     "name": "tools_upload_url",
-    "description": "Get a URL to upload a file that a connector tool will send, such as a video to publish.\n\nPUT the bytes to ``upload_url`` with the returned ``headers`` (the store\nrejects a body that does not hash to ``sha256``), then pass ``file`` as\nthe file's path in the connector tool's arguments. The file is kept for a\nday, for you alone, and is not added to the workspace's files.",
+    "description": "Get a URL to upload a file that a connector tool will send, such as a video to publish.\n\nPUT the bytes to ``upload_url`` with the returned ``headers`` (the store\nrejects a body that does not hash to ``sha256``), then pass ``file`` as\nthe file's path in the connector tool's arguments. The file can be sent\nfor a day, by you alone, and is not added to the workspace's files.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -10747,7 +10747,7 @@
    },
    {
     "name": "tools_upload_url",
-    "description": "Get a URL to upload a file that a connector tool will send, such as a video to publish.\n\nPUT the bytes to ``upload_url`` with the returned ``headers`` (the store\nrejects a body that does not hash to ``sha256``), then pass ``file`` as\nthe file's path in the connector tool's arguments. The file is kept for a\nday, for you alone, and is not added to the workspace's files.",
+    "description": "Get a URL to upload a file that a connector tool will send, such as a video to publish.\n\nPUT the bytes to ``upload_url`` with the returned ``headers`` (the store\nrejects a body that does not hash to ``sha256``), then pass ``file`` as\nthe file's path in the connector tool's arguments. The file can be sent\nfor a day, by you alone, and is not added to the workspace's files.",
     "inputSchema": {
      "properties": {
       "name": {

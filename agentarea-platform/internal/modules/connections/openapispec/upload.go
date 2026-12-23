@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
 	"net/textproto"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -25,12 +27,24 @@ const (
 const fileArgument = "The file to send, by its path: in a task, one of the task's files as its shell sees it " +
 	"(outputs/video.mp4); from an MCP client, the file tools_upload_url returned, or a workspace file as workspace_files_list names it."
 
+// maxSchemaDepth ends the walk of a schema that refers to itself.
+const maxSchemaDepth = 32
+
+// fileSchemas finds the files in a spec's schemas, through its references.
+type fileSchemas struct{ spec wirejson.Object }
+
 // isFile reports a schema of raw bytes: OpenAPI 3.0's format binary, 3.1's
-// contentMediaType, or either made nullable.
-func isFile(schema any) bool {
-	o, ok := asObject(schema)
-	if !ok {
+// contentMediaType, or either composed or made nullable.
+func (f fileSchemas) isFile(schema any) bool { return f.file(schema, 0) }
+
+func (f fileSchemas) file(schema any, depth int) bool {
+	o, ok := asObject(resolveRef(schema, f.spec, nil))
+	if !ok || depth > maxSchemaDepth {
 		return false
+	}
+	isFile := func(v any) bool { return f.file(v, depth+1) }
+	if all, _ := get(o, "allOf", nil).([]any); slices.ContainsFunc(all, isFile) {
+		return true
 	}
 	for _, key := range []string{"anyOf", "oneOf"} {
 		options, _ := get(o, key, nil).([]any)
@@ -60,21 +74,33 @@ func isFile(schema any) bool {
 }
 
 // isFileList reports an array of files.
-func isFileList(schema any) bool {
-	o, _ := asObject(schema)
-	return get(o, "type", nil) == "array" && isFile(get(o, "items", nil))
+func (f fileSchemas) isFileList(schema any) bool {
+	o, _ := asObject(resolveRef(schema, f.spec, nil))
+	return get(o, "type", nil) == "array" && f.isFile(get(o, "items", nil))
 }
 
-// holdsFile reports a file anywhere inside schema.
-func holdsFile(schema any) bool {
+// holdsFile reports a file anywhere inside schema; seen are the references
+// followed already.
+func (f fileSchemas) holdsFile(schema any, seen map[string]bool) bool {
 	if list, ok := schema.([]any); ok {
-		return slices.ContainsFunc(list, holdsFile)
+		return slices.ContainsFunc(list, func(v any) bool { return f.holdsFile(v, seen) })
 	}
 	o, ok := asObject(schema)
 	if !ok {
 		return false
 	}
-	return isFile(schema) || slices.ContainsFunc(o, func(m wirejson.Member) bool { return holdsFile(m.Value) })
+	if ref, ok := get(o, "$ref", nil).(string); ok {
+		if seen[ref] {
+			return false
+		}
+		seen[ref] = true
+		target, _ := asObject(resolveRef(schema, f.spec, nil))
+		if has(target, "$ref") {
+			return false
+		}
+		return f.holdsFile(target, seen)
+	}
+	return f.isFile(o) || slices.ContainsFunc(o, func(m wirejson.Member) bool { return f.holdsFile(m.Value, seen) })
 }
 
 // pathSchema is a file's schema as the agent fills it: a path.
@@ -95,6 +121,7 @@ func uploadBody(body, content, spec wirejson.Object, where string) (*RequestBody
 	if body == nil || has(content, "application/json") {
 		return nil, nil
 	}
+	files := fileSchemas{spec}
 	rb := &RequestBody{Required: get(body, "required", false), Upload: true}
 	for _, ct := range []string{multipartRelated, multipartForm} {
 		if !has(content, ct) {
@@ -105,7 +132,7 @@ func uploadBody(body, content, spec wirejson.Object, where string) (*RequestBody
 			return nil, err
 		}
 		rb.ContentType = ct
-		if !rb.setParts(schema, spec) {
+		if !rb.setParts(schema, files) {
 			return nil, nil
 		}
 		return rb, nil
@@ -113,9 +140,9 @@ func uploadBody(body, content, spec wirejson.Object, where string) (*RequestBody
 	for _, m := range content {
 		schema, err := mediaSchema(content, m.Key, spec, where)
 		if err != nil {
-			return nil, err
+			continue // one of several types; the operation is judged by those that read
 		}
-		if isFile(schema) || !truthy(schema) && m.Key == octetStream {
+		if files.isFile(schema) || !truthy(schema) && m.Key == octetStream {
 			rb.FileTypes = append(rb.FileTypes, m.Key)
 			rb.Schema = pathSchema(schema)
 		}
@@ -130,20 +157,20 @@ func uploadBody(body, content, spec wirejson.Object, where string) (*RequestBody
 
 // setParts sets the schema and the files of a multipart body, false when it
 // declares no parts or a file inside one.
-func (rb *RequestBody) setParts(schema any, spec wirejson.Object) bool {
+func (rb *RequestBody) setParts(schema any, files fileSchemas) bool {
 	o, _ := asObject(schema)
 	props, _ := asObject(get(o, "properties", nil))
 	filled := make(wirejson.Object, len(props))
 	for i, p := range props {
-		v := resolveRef(p.Value, spec, nil)
+		v := resolveRef(p.Value, files.spec, nil)
 		switch {
-		case isFile(v):
+		case files.isFile(v):
 			rb.Files = append(rb.Files, p.Key)
 			v = pathSchema(v)
-		case isFileList(v):
+		case files.isFileList(v):
 			rb.Files = append(rb.Files, p.Key)
 			v = wirejson.Object{{Key: "type", Value: "array"}, {Key: "items", Value: pathSchema(v)}}
-		case holdsFile(v):
+		case files.holdsFile(v, map[string]bool{}):
 			return false
 		}
 		filled[i] = wirejson.Member{Key: p.Key, Value: v}
@@ -166,6 +193,20 @@ type payload struct {
 	files       []io.Closer
 	contentType string
 	size        int64
+}
+
+// readError is a file that failed while it was sent.
+type readError struct{ err error }
+
+func (e *readError) Error() string { return "the file could not be read to its end" }
+func (e *readError) Unwrap() error { return e.err }
+
+func (p *payload) Read(b []byte) (int, error) {
+	n, err := p.Reader.Read(b)
+	if err != nil && !errors.Is(err, io.EOF) {
+		err = &readError{err}
+	}
+	return n, err
 }
 
 func (p *payload) Close() error {
@@ -198,24 +239,43 @@ func openFile(ctx context.Context, open api.OpenCallFile, name string, v any) (a
 type laterFile struct {
 	open func() (api.CallFile, error)
 	size int64
-	body io.ReadCloser
+	// mu guards the fields below: a transport may close a body while it is read.
+	mu     sync.Mutex
+	body   io.ReadCloser
+	closed bool
 }
 
-func (l *laterFile) Read(p []byte) (int, error) {
+func (l *laterFile) opened() (io.ReadCloser, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.closed {
+		return nil, io.ErrClosedPipe
+	}
 	if l.body == nil {
 		f, err := l.open()
 		if err != nil {
-			return 0, err
+			return nil, err
 		}
 		l.body = f.Body
 		if f.Size != l.size {
-			return 0, fmt.Errorf("%s changed while the files before it were sent", f.Name)
+			return nil, fmt.Errorf("%s changed while the files before it were sent", f.Name)
 		}
 	}
-	return l.body.Read(p)
+	return l.body, nil
+}
+
+func (l *laterFile) Read(p []byte) (int, error) {
+	body, err := l.opened()
+	if err != nil {
+		return 0, err
+	}
+	return body.Read(p)
 }
 
 func (l *laterFile) Close() error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.closed = true
 	if l.body == nil {
 		return nil
 	}
@@ -245,7 +305,10 @@ func offeredType(types []string, own string) string {
 	base, _, _ := strings.Cut(own, ";")
 	base = strings.TrimSpace(base)
 	for _, t := range types {
-		if family, any := strings.CutSuffix(t, "*"); t == base || t == "*/*" || any && strings.HasPrefix(base, family) {
+		if canonicalType(t) == canonicalType(base) {
+			return t
+		}
+		if family, any := strings.CutSuffix(t, "*"); t == "*/*" || any && strings.HasPrefix(base, family) {
 			return own
 		}
 	}
@@ -256,6 +319,21 @@ func offeredType(types []string, own string) string {
 		return types[0]
 	}
 	return ""
+}
+
+// canonicalType is a media type under the one of its names most APIs list.
+func canonicalType(t string) string {
+	switch t {
+	case "audio/vnd.wave", "audio/x-wav", "audio/wave":
+		return "audio/wav"
+	case "audio/mp3":
+		return "audio/mpeg"
+	case "image/jpg":
+		return "image/jpeg"
+	case "application/x-zip-compressed":
+		return "application/zip"
+	}
+	return t
 }
 
 // multipartPayload writes the fields first and the files after them: an API

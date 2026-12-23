@@ -211,6 +211,9 @@ func TestAStagedUploadIsItsOwnersAndLastsADay(t *testing.T) {
 		if _, err := pf.StageUpload(ctx, f.ws, "u2", "x", digest, ""); err != nil {
 			t.Fatal(err)
 		}
+		if _, err := pf.OpenStaged(ctx, f.ws, "u1", up.ID); (err == nil) != c.kept {
+			t.Fatalf("opened after %s: %v", c.after, err)
+		}
 		if ok, err := f.svc.Artifacts().Exists(ctx, wsID, stored); ok != c.kept || err != nil {
 			t.Fatalf("after %s kept = %v %v", c.after, ok, err)
 		}

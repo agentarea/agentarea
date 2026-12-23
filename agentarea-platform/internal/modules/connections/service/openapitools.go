@@ -123,7 +123,7 @@ func (s *Service) ConnectionTools(ctx context.Context, c authn.Caller, connectio
 // CallConnectionTool is call_openapi_tool: one operation of the connection
 // run as c, judged by c's policy under OpenAPIToolNames.
 func (s *Service) CallConnectionTool(ctx context.Context, c authn.Caller, connectionID, tool string, args json.RawMessage) (ToolResult, error) {
-	return s.callConnectionTool(ctx, c, connectionID, tool, args, true, s.callerFiles(c, true))
+	return s.callConnectionTool(ctx, c, connectionID, tool, args, true, s.callerFiles(c, readsWorkspaceFiles(ctx)))
 }
 
 // callConnectionTool runs the operation; judge false is for a caller that
@@ -194,6 +194,16 @@ func (s *Service) runOperation(ctx context.Context, c authn.Caller, conn domain.
 	}
 	return ToolResult{Text: text, IsError: !res.Success}, nil
 }
+
+type noWorkspaceFilesKey struct{}
+
+// withoutWorkspaceFiles marks the calls a client makes that does not carry the
+// tool reading workspace files, for a call it makes through tools_call.
+func withoutWorkspaceFiles(ctx context.Context) context.Context {
+	return context.WithValue(ctx, noWorkspaceFilesKey{}, true)
+}
+
+func readsWorkspaceFiles(ctx context.Context) bool { return ctx.Value(noWorkspaceFilesKey{}) == nil }
 
 func refuseFiles(msg string) api.OpenCallFile {
 	return func(context.Context, string) (api.CallFile, error) {
@@ -364,7 +374,7 @@ func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID 
 	}
 	res := openapispec.Do(client, req, *op)
 	if !res.Success && res.StatusCode == 0 {
-		s.d.Log.WarnContext(ctx, "OpenAPI call failed", "method", op.Method, "url", urlTemplate, "error", res.Error)
+		s.d.Log.WarnContext(ctx, "OpenAPI call failed", "method", op.Method, "url", urlTemplate, "error", res.Error, "cause", res.Cause)
 		if op.SendsFile() {
 			res.Error += ". The file may have arrived. " + checkArrived
 		}

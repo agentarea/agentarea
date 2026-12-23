@@ -584,6 +584,9 @@ func (b *clientBackend) CallTool(ctx context.Context, name string, args json.Raw
 	}
 	if b.platformNames[name] {
 		return b.governed(ctx, name, args, nil, func() (any, error) {
+			if !b.platformNames[workspaceReadTool] {
+				ctx = withoutWorkspaceFiles(ctx)
+			}
 			return b.platform.CallCarried(ctx, b.c, name, args)
 		})
 	}
