@@ -90,6 +90,19 @@ func (Clients) Get(ctx context.Context, s db.Session, id uuid.UUID) (ClientRow, 
 	return clientRow(r), true, nil
 }
 
+// Locked is Get held against another change until the session's transaction ends: what a client
+// may do and the machine it is bound to are decided against each other.
+func (Clients) Locked(ctx context.Context, s db.Session, id uuid.UUID) (ClientRow, bool, error) {
+	r, err := New(s.Q()).LockedClient(ctx, LockedClientParams{WorkspaceID: s.Workspace().ID(), ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ClientRow{}, false, nil
+	}
+	if err != nil {
+		return ClientRow{}, false, err
+	}
+	return clientRow(GetClientRow(r)), true, nil
+}
+
 // IDs are the ids of every client of the workspace.
 func (Clients) IDs(ctx context.Context, s db.Session) ([]uuid.UUID, error) {
 	return New(s.Q()).ListClientIDs(ctx, s.Workspace().ID())

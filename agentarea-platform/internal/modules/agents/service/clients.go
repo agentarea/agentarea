@@ -285,12 +285,15 @@ func (x *Clients) Get(ctx context.Context, c authn.Caller, id uuid.UUID) (Client
 func (x *Clients) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p ClientPatch) (ClientView, error) {
 	var found bool
 	if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		row, ok, err := clientStore().Get(ctx, sess, id)
+		row, ok, err := clientStore().Locked(ctx, sess, id)
 		found = ok
 		if err != nil || !ok {
 			return err
 		}
 		if row.DataplaneID != nil && p.loosens(row) {
+			if c.Credential != nil && c.Credential.Kind == authn.KindTurn {
+				return ErrClientMachineManage // the model speaks, even in a manager's own turn
+			}
 			may, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, row.DataplaneID.String())
 			if err != nil {
 				return err
@@ -619,7 +622,7 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 	}
 	var found, left bool
 	if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
-		row, ok, err := clientStore().Get(ctx, sess, id)
+		row, ok, err := clientStore().Locked(ctx, sess, id)
 		if err != nil || !ok {
 			return err
 		}

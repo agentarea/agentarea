@@ -6,6 +6,11 @@ VALUES (@id, @now, @now, @workspace_id, @created_by, @name, @description, @kind,
 SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients WHERE workspace_id = @workspace_id AND id = @id;
 
+-- name: LockedClient :one
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+FROM clients WHERE workspace_id = @workspace_id AND id = @id
+FOR UPDATE;
+
 -- name: ListClients :many
 SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients

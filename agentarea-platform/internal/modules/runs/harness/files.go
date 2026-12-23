@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"syscall"
 )
 
 // codexRequirementsFile is where Codex reads the machine's requirements; only they let a person approve a host.
@@ -332,25 +333,45 @@ func taskFiles(dir, base string) ([]string, error) {
 	return files, nil
 }
 
+// readTaskFile reads one listed file of the task folder. The turn may have left something running
+// that swaps it for a link or a pipe since it was listed, and this process is not sandboxed: the
+// opened file is what is checked, and a link out of the folder does not open.
+func readTaskFile(root *os.Root, rel string) (data []byte, err error) {
+	f, err := root.OpenFile(filepath.FromSlash(rel), os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	data, err = io.ReadAll(io.LimitReader(f, maxUploadBytes+1))
+	if err == nil && len(data) > maxUploadBytes {
+		return nil, fmt.Errorf("larger than %d bytes", maxUploadBytes)
+	}
+	return data, err
+}
+
 // uploadTaskFiles copies the task folder up, so the platform opens what the CLI made.
 func uploadTaskFiles(ctx context.Context, client *http.Client, api *url.URL, key, taskID, cwd string, log *slog.Logger) error {
 	files, err := taskFiles(cwd, "")
 	if err != nil {
 		return err
 	}
+	root, err := os.OpenRoot(cwd)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = root.Close() }()
 	for _, rel := range files {
-		path := filepath.Join(cwd, filepath.FromSlash(rel))
-		info, err := os.Stat(path)
+		data, err := readTaskFile(root, rel)
 		if err != nil {
-			return err
-		}
-		if info.Size() > maxUploadBytes {
-			log.Warn("A task file is too large to upload", "file", rel, "max_bytes", maxUploadBytes)
+			log.Warn("A task file was not uploaded", "file", rel, "error", err.Error())
 			continue
-		}
-		data, err := os.ReadFile(path)
-		if err != nil {
-			return err
 		}
 		segments := strings.Split(rel, "/")
 		for i, s := range segments {

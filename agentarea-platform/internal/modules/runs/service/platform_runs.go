@@ -413,7 +413,7 @@ func (p PlatformRuns) escalationAuthority(ctx context.Context, c authn.Caller, r
 
 func (p PlatformRuns) ResolveEscalation(ctx context.Context, c authn.Caller, runID, escalationID string, approved bool, comment string) (bool, error) {
 	ctx = authn.WithCaller(ctx, c)
-	if c.ActsAsAgent() {
+	if inTurn(c) {
 		return false, toolRefusal(humanOnly)
 	}
 	t, mayAct, err := p.escalationAuthority(ctx, c, runID)

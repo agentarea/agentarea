@@ -351,6 +351,12 @@ func (s *Surface) mayApproveOnMachine(ctx context.Context, c authn.Caller, t Tas
 	return s.d.ManagesClientMachine(ctx, c, client)
 }
 
+// inTurn is a caller acting through a turn's token: the model speaks, even when the turn is a
+// person's own.
+func inTurn(c authn.Caller) bool {
+	return c.ActsAsAgent() || (c.Credential != nil && c.Credential.Kind == authn.KindTurn)
+}
+
 // humanOnly refuses an agent what only a person may do on a run: decide a
 // held call, answer a question, grant it more to spend.
 const humanOnly = "Only a person may do this; an agent acting in a run may not"

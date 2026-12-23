@@ -103,5 +103,13 @@ func TestOnlyWhoManagesTheMachineApprovesWhatItsCLIAsks(t *testing.T) {
 		if err := resolve(onMachine, true); err != nil || len(x.signals) != 3 {
 			t.Fatalf("%s: the machine's manager approves: %v %v", name, err, x.signals)
 		}
+		person := starter
+		starter.Credential = &authn.Credential{Kind: authn.KindTurn, KeyID: "turn-1", Surface: authn.SurfaceAPI}
+		ctx = authn.WithCaller(context.Background(), starter)
+		if err := resolve(onMachine, true); !refusedAsAgent(err) || len(x.signals) != 3 {
+			t.Fatalf("%s: the model approved in the manager's own turn: %v %v", name, err, x.signals)
+		}
+		starter = person
+		ctx = authn.WithCaller(context.Background(), starter)
 	}
 }

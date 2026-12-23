@@ -393,6 +393,52 @@ func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnD
 	return items, nil
 }
 
+const lockedClient = `-- name: LockedClient :one
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+FROM clients WHERE workspace_id = $1 AND id = $2
+FOR UPDATE
+`
+
+type LockedClientParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+type LockedClientRow struct {
+	ID               uuid.UUID
+	WorkspaceID      string
+	CreatedBy        string
+	Name             string
+	Description      pgtype.Text
+	Kind             string
+	Models           []byte
+	DefaultModel     pgtype.Text
+	AllowDomains     []byte
+	Sandbox          bool
+	DataplaneID      uuid.NullUUID
+	DataplaneBoundBy pgtype.Text
+}
+
+func (q *Queries) LockedClient(ctx context.Context, arg LockedClientParams) (LockedClientRow, error) {
+	row := q.db.QueryRow(ctx, lockedClient, arg.WorkspaceID, arg.ID)
+	var i LockedClientRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.CreatedBy,
+		&i.Name,
+		&i.Description,
+		&i.Kind,
+		&i.Models,
+		&i.DefaultModel,
+		&i.AllowDomains,
+		&i.Sandbox,
+		&i.DataplaneID,
+		&i.DataplaneBoundBy,
+	)
+	return i, err
+}
+
 const removeClientConnection = `-- name: RemoveClientConnection :exec
 DELETE FROM client_connections WHERE client_id = $1 AND connection_id = $2
 `

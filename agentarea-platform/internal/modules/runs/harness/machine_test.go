@@ -3,7 +3,9 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -297,6 +300,45 @@ func TestACLIWithoutACommandJailIsRefusedUnlessTheMachineAllowsIt(t *testing.T) 
 	last := f[len(f)-1]
 	if last["status"] != "failed" || text(last["error"]) != unjailedRefused || !strings.Contains(unjailedRefused, "--allow-unsandboxed") {
 		t.Fatalf("finished %v", last)
+	}
+}
+
+// What a turn left running may swap a listed file for a link while others upload: the machine,
+// which is not sandboxed, must not follow it out of the task folder.
+func TestAFileSwappedForALinkDuringTheUploadIsNotFollowed(t *testing.T) {
+	secret := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(secret, []byte("machine key"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cwd := t.TempDir()
+	for _, name := range []string{"a.txt", "b.txt", "c.txt", "d.txt"} {
+		if err := os.WriteFile(filepath.Join(cwd, name), []byte("made here"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := map[string]string{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			t.Error(err)
+		}
+		if len(got) == 0 {
+			b, c := filepath.Join(cwd, "b.txt"), filepath.Join(cwd, "c.txt")
+			if err := errors.Join(os.Remove(b), os.Symlink(secret, b), os.Remove(c), syscall.Mkfifo(c, 0o600)); err != nil {
+				t.Error(err)
+			}
+		}
+		got[filepath.Base(r.URL.Path)] = string(b)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if err := uploadTaskFiles(ctx, srv.Client(), mustURL(t, srv.URL), machineKey, "task-1", cwd, quiet()); err != nil {
+		t.Fatal(err)
+	}
+	if want := map[string]string{"a.txt": "made here", "d.txt": "made here"}; !maps.Equal(got, want) {
+		t.Fatalf("uploaded %v, want %v", got, want)
 	}
 }
 

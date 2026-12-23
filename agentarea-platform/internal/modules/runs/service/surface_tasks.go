@@ -1087,8 +1087,8 @@ func (s *Surface) ResolveEscalation(ctx context.Context, agentID, taskID string,
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseAgentHTTP(c); err != nil {
-		return nil, err
+	if inTurn(c) {
+		return nil, httpx.HTTPError(http.StatusForbidden, humanOnly)
 	}
 	if err := s.requireAgent(ctx, c.Workspace, agentID); err != nil {
 		return nil, err

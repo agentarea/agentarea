@@ -343,6 +343,11 @@ func TestClientsLifecycle(t *testing.T) {
 	g.mu.Lock()
 	delete(g.deny, machine.String())
 	g.mu.Unlock()
+	turn := c
+	turn.Credential = &authn.Credential{Kind: authn.KindTurn, KeyID: "turn-1", Surface: authn.SurfaceAPI}
+	if _, err := xm.Update(ctx, turn, id, ClientPatch{Sandbox: &off}); !errors.Is(err, ErrClientMachineManage) {
+		t.Errorf("the model loosened the client in a manager's own turn: %v", err)
+	}
 	if _, err := xm.Update(ctx, c, id, ClientPatch{AllowDomains: &[]string{"ok.test"}}); err != nil {
 		t.Errorf("a manager adds a domain: %v", err)
 	}
