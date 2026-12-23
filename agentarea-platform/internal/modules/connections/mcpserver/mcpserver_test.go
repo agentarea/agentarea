@@ -306,17 +306,17 @@ func TestTheMCPHostListsTheUsualToolsets(t *testing.T) {
 	r := chi.NewRouter()
 	p := NewPlatform(true, Identity("https://api.example", PlatformName, PlatformInstructions), Auth{Gate: gate(), APIURL: "https://api.example", MCPURL: "https://mcp.example"}, nil)
 	seen := new(string)
-	for _, n := range []string{"runs", "secrets", "triggers"} {
+	for _, n := range []string{"runs", "secrets", "streams"} {
 		p.Register(echoToolset{name: n, ns: "agentarea/" + n, seen: seen})
 	}
 	r.Handle(mcpserve.MountSpan, p.Handler(mcpserve.MountSpan))
 	for address, want := range map[string]struct{ tools, leftOut string }{
-		"https://mcp.example/mcp":                           {"runs", "secrets, triggers"},
-		"https://mcp.example/mcp?toolsets=default,triggers": {"runs triggers", "secrets"},
-		"https://mcp.example/mcp?toolsets=secrets":          {"secrets", "runs, triggers"},
-		"https://mcp.example/mcp?toolsets=all":              {"runs secrets triggers", ""},
-		"https://api.example/mcp":                           {"runs secrets triggers", ""},
-		"https://api.example/mcp?toolsets=default":          {"runs", "secrets, triggers"},
+		"https://mcp.example/mcp":                           {"runs", "secrets, streams"},
+		"https://mcp.example/mcp?toolsets=default,streams": {"runs streams", "secrets"},
+		"https://mcp.example/mcp?toolsets=secrets":          {"secrets", "runs, streams"},
+		"https://mcp.example/mcp?toolsets=all":              {"runs secrets streams", ""},
+		"https://api.example/mcp":                           {"runs secrets streams", ""},
+		"https://api.example/mcp?toolsets=default":          {"runs", "secrets, streams"},
 	} {
 		var sets []string
 		for _, n := range toolNames(call(t, r, address, "user", `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, nil)) {
