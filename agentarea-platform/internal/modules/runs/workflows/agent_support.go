@@ -48,8 +48,10 @@ const (
 
 // Timings of the agent run (constants.py).
 const (
-	continuationTimeout  = 24 * time.Hour
-	delegationTimeout    = 6 * time.Hour
+	continuationTimeout = 24 * time.Hour
+	delegationTimeout   = 6 * time.Hour
+	// savedStepsTimeout is a saved task's whose steps may wait for a person over a weekend.
+	savedStepsTimeout    = 7 * 24 * time.Hour
 	inputRequestTimeout  = 30 * time.Minute
 	contextMaxPayload    = 1_500_000
 	outputOffloadChars   = 8000

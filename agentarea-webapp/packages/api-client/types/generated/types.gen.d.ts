@@ -333,7 +333,7 @@ export type AgentCreateRequest = {
      *
      * Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
      */
-    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig>;
     /**
      * Triggers
      *
@@ -411,7 +411,7 @@ export type AgentPresetResponse = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig>;
     /**
      * Triggers
      */
@@ -512,7 +512,7 @@ export type AgentResponse = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig> | null;
     /**
      * Update Available
      */
@@ -652,7 +652,7 @@ export type AgentUpdate = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig> | null;
 };
 /**
  * AgentVersionSummary
@@ -727,7 +727,7 @@ export type AgentVersionMissing = {
     /**
      * Kind
      */
-    kind: 'model' | 'client' | 'connection' | 'agent' | 'tool' | 'skill';
+    kind: 'model' | 'client' | 'connection' | 'agent' | 'tool' | 'skill' | 'task';
     /**
      * Id
      */
@@ -817,7 +817,7 @@ export type AgentVersionDetail = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig>;
     /**
      * Skills
      */
@@ -1617,6 +1617,12 @@ export type BundleAgent = {
      * Built-in toolsets to attach: a name, e.g. "agentarea/files", or a BundleToolset with the toolset's settings.
      */
     toolsets?: Array<string | BundleToolset>;
+    /**
+     * Tasks
+     *
+     * BundleTask keys this agent may run; each becomes a tool of its own.
+     */
+    tasks?: Array<string>;
 };
 /**
  * BundleAutomation
@@ -2810,6 +2816,40 @@ export type ChatGptSignInResponse = {
      * False while the user has not entered the code yet
      */
     signed_in: boolean;
+};
+/**
+ * PlanUsageResponse
+ */
+export type PlanUsageResponse = {
+    /**
+     * Windows
+     *
+     * The plan's usage windows, the shorter first
+     */
+    windows: Array<PlanUsageWindow>;
+};
+/**
+ * PlanUsageWindow
+ */
+export type PlanUsageWindow = {
+    /**
+     * Used Percent
+     *
+     * Share of the window spent, 0 to 100
+     */
+    used_percent: number;
+    /**
+     * Window Minutes
+     *
+     * Length of the window: 300 is five hours, 10080 a week
+     */
+    window_minutes: number | null;
+    /**
+     * Resets At
+     *
+     * When the window starts over, Unix seconds
+     */
+    resets_at: number | null;
 };
 /**
  * CheckRequest
@@ -13786,6 +13826,51 @@ export type ClientDataplane = {
     dataplane_id: string | null;
 };
 /**
+ * TaskToolSettings
+ *
+ * Settings of a saved task an agent runs as a tool.
+ */
+export type TaskToolSettings = {
+    /**
+     * Agent Id
+     *
+     * The agent the saved task runs; filled in when the tool is saved.
+     */
+    agent_id?: string | null;
+    /**
+     * Description Override
+     *
+     * When to run the task, told to the model in place of the task's own text.
+     */
+    description_override?: string | null;
+    /**
+     * Requires User Confirmation
+     */
+    requires_user_confirmation?: boolean | null;
+    /**
+     * Task Definition Id
+     *
+     * The saved task.
+     */
+    task_definition_id: string;
+};
+/**
+ * TaskToolConfig
+ *
+ * A saved task as a tool: the agent runs it with a message of its own and waits for its result.
+ */
+export type TaskToolConfig = {
+    /**
+     * Name
+     */
+    name: string;
+    settings: TaskToolSettings;
+    /**
+     * Type
+     */
+    type?: 'task';
+};
+/**
  * AgentCreateRequest
  *
  * ``AgentCreate`` plus the triggers created with the agent.
@@ -13868,7 +13953,7 @@ export type AgentCreateRequestWritable = {
      *
      * Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
      */
-    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable | TaskToolConfig>;
     /**
      * Triggers
      *
@@ -13909,7 +13994,7 @@ export type AgentPresetResponseWritable = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable | TaskToolConfig>;
     /**
      * Triggers
      */
@@ -14010,7 +14095,7 @@ export type AgentResponseWritable = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable | TaskToolConfig> | null;
     /**
      * Update Available
      */
@@ -14086,7 +14171,7 @@ export type AgentUpdateWritable = {
     /**
      * Tools
      */
-    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable> | null;
+    tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable | TaskToolConfig> | null;
 };
 /**
  * AgentVersionDetail
@@ -14168,7 +14253,7 @@ export type AgentVersionDetailWritable = {
     /**
      * Tools
      */
-    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable | TaskToolConfig>;
     /**
      * Skills
      */
@@ -19471,6 +19556,31 @@ export type CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompleteP
     200: ChatGptSignInResponse;
 };
 export type CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponse = CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponses[keyof CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponses];
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetData = {
+    body?: never;
+    path: {
+        /**
+         * Config Id
+         */
+        config_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage';
+};
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetError = GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors[keyof GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors];
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanUsageResponse;
+};
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse = GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses[keyof GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses];
 export type ListProviderSpecsV1ProviderSpecsGetData = {
     body?: never;
     path?: never;

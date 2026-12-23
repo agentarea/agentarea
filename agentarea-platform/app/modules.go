@@ -173,7 +173,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 				return d.secretCatalog(nil, ws, actor)
 			},
 			Workspace: e.Workspace, Admin: e.Admin, Gate: e.gate, Authenticate: e.Principal,
-			Agents: m.agents.AgentTools(), ClientBundles: m.agents.ClientBundles(), KV: connections.RedisKV(d.Redis),
+			Agents: m.agents.AgentTools(), ClientBundles: m.agents.ClientBundles(), SavedTasks: m.agents.Standing(), KV: connections.RedisKV(d.Redis),
 			Config: d.Connections, APIURL: d.APIURL, AppURL: d.AppURL, Log: d.Log, Counter: d.Counter}
 		if d.Outbound != nil {
 			cd.Out = d.Outbound
@@ -374,7 +374,8 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		Servers:     mcpCaller{t: m.connections.MCPTools()},
 		Graph:       d.Graph,
 		Settings:    d.RunSettings, Telemetry: d.Telemetry, ToolMetrics: d.ToolMetrics, Log: d.Log,
-		Definitions: newRunDefinitions(runTools{t: m.connections.RunTools()}, runSkillsPort{s: m.agents.RunSkills()},
+		SavedTasks: m.agents.Standing(),
+		Definitions: newRunDefinitions(savedTasks{s: m.agents.Standing()}, runTools{t: m.connections.RunTools()}, runSkillsPort{s: m.agents.RunSkills()},
 			runInstructionsPort{p: m.projects.RunInstructions()}, runInputsPort{i: m.sandbox.RunInputs()}),
 		Skills: skillPackages{s: m.agents.RunSkills()},
 		Vendor: m.connections.SettledCosts(), Counter: d.Counter,

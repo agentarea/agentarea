@@ -44,6 +44,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	if err := s.validateDelegates(ctx, ws, tools, nil); err != nil {
 		return View{}, err
 	}
+	if err := s.validateTaskTools(ctx, ws, tools); err != nil {
+		return View{}, err
+	}
 	if err := s.requireUsable(ctx, c, tools, nil); err != nil {
 		return View{}, err
 	}
@@ -80,6 +83,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	err = retrySlug(func() error {
 		return s.write(ctx, ws, func(sess db.Session) error {
 			if err := s.insertAgent(ctx, sess, c, &a, skillIDs, targets, now); err != nil {
+				return err
+			}
+			if err := s.keepTaskTools(ctx, sess, tools); err != nil {
 				return err
 			}
 			if err := s.syncLoans(ctx, a.ID, tools, nil); err != nil {
@@ -454,6 +460,9 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 		if err := s.validateDelegates(ctx, ws, edited, previous); err != nil {
 			return View{}, err
 		}
+		if err := s.validateTaskTools(ctx, ws, edited); err != nil {
+			return View{}, err
+		}
 		if err := s.requireUsable(ctx, c, edited, previous); err != nil {
 			return View{}, err
 		}
@@ -534,6 +543,9 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 			return nil
 		}
 		if err := s.syncApprovals(ctx, sess, c, a.ID, targets, true); err != nil {
+			return err
+		}
+		if err := s.keepTaskTools(ctx, sess, stored); err != nil {
 			return err
 		}
 		if err := s.syncDelegates(ctx, a.ID, stored, previous); err != nil {

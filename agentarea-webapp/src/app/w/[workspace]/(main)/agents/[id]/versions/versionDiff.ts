@@ -97,6 +97,12 @@ function toolItem(tool: Tool): VersionItem {
         id: tool.settings?.agent_id || tool.name,
         name: tool.name,
       };
+    case "task":
+      return {
+        kind: "tool",
+        id: tool.settings.task_definition_id,
+        name: tool.name,
+      };
     default:
       return { kind: "tool", id: tool.name };
   }

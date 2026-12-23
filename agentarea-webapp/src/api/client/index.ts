@@ -2369,6 +2369,8 @@ export type {
   TaskResponse,
   TaskStep,
   TaskSummary,
+  TaskToolConfig,
+  TaskToolSettings,
   TaskWebhook,
   TaskWithAgent,
   TelegramLinkRequest,

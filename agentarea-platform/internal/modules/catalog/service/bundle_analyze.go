@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -713,6 +714,7 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 		},
 		func() error { return a.populateAgentEntities(ctx, b, &entities) },
 		func() error { return a.analyzeTasks(ctx, b, agentKeys, &entities, &issues) },
+		func() error { a.agentsWithMovedTasks(b, entities); a.movedTaskProblems(b, &issues); return nil },
 		func() error {
 			return a.analyzeProjects(ctx, b, map[EntityKind]map[string]bool{KindAgent: agentKeys, KindSkill: skillKeys}, &entities, &issues)
 		},
@@ -1367,11 +1369,14 @@ func (a *bundleAnalyzer) analyzeSkills(ctx context.Context, b *Bundle, entities 
 }
 
 func (a *bundleAnalyzer) analyzeAgents(b *Bundle, skillKeys, setupKeys, agentKeys, unsupported map[string]bool, issues *[]PreviewIssue) {
-	if _, cycle := agentOrder(b.Agents); cycle != nil {
+	if cycle := taskCycle(b); cycle != nil {
 		*issues = append(*issues, blockIssue(cycle[0], cycleText(cycle)))
 	}
 	for _, ag := range b.Agents {
 		if problem := delegateProblem(ag, agentKeys); problem != "" {
+			*issues = append(*issues, blockIssue(ag.Key, problem))
+		}
+		if problem := agentTasksProblem(ag, b.Tasks); problem != "" {
 			*issues = append(*issues, blockIssue(ag.Key, problem))
 		}
 		for _, ref := range ag.Connections {
@@ -1635,11 +1640,19 @@ func (a *bundleAnalyzer) analyzePolicies(ctx context.Context, b *Bundle, agentKe
 					p.Key, problem)))
 			}
 		}
-		deps, detail := []entityRef{{KindAgent, p.Subject}}, policyDetail(p, approvers.names)
-		if workspaceWide {
-			deps = nil
+		taskKey, onTask := policyTask(p)
+		if onTask && !slices.ContainsFunc(b.Tasks, func(t BundleTask) bool { return t.Key == taskKey }) {
+			*issues = append(*issues, blockIssue(p.Key, fmt.Sprintf("policy '%s' is about task '%s', which is not a task of this bundle", p.Key, taskKey)))
 		}
-		status, err := a.plan(ctx, KindPolicy, p, deps, func() (*string, error) {
+		detail := policyDetail(p, approvers.names)
+		status, err := a.plan(ctx, KindPolicy, p, policyDeps(p), func() (*string, error) {
+			if onTask {
+				id := a.plannedID(KindTask, taskKey)
+				if id == nil {
+					return nil, nil
+				}
+				rp.Target = taskTargetPrefix + *id
+			}
 			if workspaceWide {
 				return a.existence.findPolicy(ctx, rp, nil)
 			}

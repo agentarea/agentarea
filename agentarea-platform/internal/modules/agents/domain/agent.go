@@ -79,6 +79,7 @@ const (
 	CodeInvalidModelID   = "invalid_model_id"
 	CodeInvalidClientID  = "invalid_client_id"
 	CodeInvalidDelegate  = "invalid_delegate"
+	CodeInvalidTaskTool  = "invalid_task_tool"
 	CodeInvalidMCPTool   = "invalid_mcp_tool"
 	CodeInvalidCodeTools = "bad_request"
 )

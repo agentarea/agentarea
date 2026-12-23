@@ -99,8 +99,8 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 			err = s.codeTools(ctx, r, c)
 		case "connection":
 			err = s.connectionTools(ctx, ws, req.Agent, r, c, kinds)
-		case "agent":
-			// Delegates, local and remote, are offered by runs.
+		case "agent", "task":
+			// Delegates, local and remote, and saved tasks are offered by runs.
 		default:
 			s.d.Log.WarnContext(ctx, "unknown tool type", "type", c.Type, "name", c.Name)
 		}

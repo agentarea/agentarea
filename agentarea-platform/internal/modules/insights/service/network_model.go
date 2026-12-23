@@ -288,7 +288,8 @@ func BuildTopology(in GraphInput) Topology {
 			sv, _ := tool.Get("settings")
 			settings, _ := sv.(wirejson.Object)
 			switch typ {
-			case "agent":
+			case "agent", "task":
+				// A saved task is work handed to the agent that runs it.
 				bound, _ := objStr(settings, "agent_id")
 				if bound != "" && live[bound] && bound != a.ID && !seenDelegates[bound] {
 					seenDelegates[bound] = true

@@ -22,6 +22,7 @@ type fakeBundleTasks struct {
 	// steps are the tasks each saved task has as steps.
 	steps map[string][]string
 	n     int
+	fail  error
 }
 
 func (f *fakeBundleTasks) TasksWithStep(_ context.Context, _ authn.Caller, id string) ([]catalogapi.BundleTaskHolder, error) {
@@ -66,6 +67,9 @@ func (f *fakeBundleTasks) CreateTask(_ context.Context, _ authn.Caller, s catalo
 	return id, nil
 }
 func (f *fakeBundleTasks) UpdateTask(_ context.Context, _ authn.Caller, id string, s catalogapi.BundleTaskSpec) error {
+	if f.fail != nil {
+		return f.fail
+	}
 	f.log.add("update task %s %s for %s prompt=%q", id, s.Name, s.AgentID, s.Prompt)
 	return nil
 }

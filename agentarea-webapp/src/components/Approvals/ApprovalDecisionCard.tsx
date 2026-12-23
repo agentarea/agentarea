@@ -8,7 +8,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Textarea } from "@/components/ui/textarea";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { EscalationArguments } from "./EscalationArguments";
+import { EscalationArguments, TASK_STEP } from "./EscalationArguments";
 import { usePendingEscalation } from "./usePendingEscalation";
 
 export type ApprovalDecisionResult = { error?: unknown } | void;
@@ -80,8 +80,12 @@ export function ApprovalDecisionCard({
         </StatusIndicator>
       </div>
       <p className="leading-relaxed text-foreground/85">
-        {t.rich("willRun", {
+        {t.rich(tool === TASK_STEP ? "willStartStep" : "willRun", {
           tool: tool || t("requestedAction"),
+          step:
+            pending.state === "loaded"
+              ? String(pending.escalation?.tool_args.step ?? "")
+              : "",
           b: (chunks) => (
             <b className="font-semibold text-foreground">{chunks}</b>
           ),
@@ -101,7 +105,11 @@ export function ApprovalDecisionCard({
               id={commentId}
               value={comment}
               onChange={(event) => setComment(event.target.value)}
-              placeholder={t("commentPlaceholder")}
+              placeholder={t(
+                tool === TASK_STEP
+                  ? "stepCommentPlaceholder"
+                  : "commentPlaceholder"
+              )}
               className="min-h-[56px] bg-background text-body"
               disabled={Boolean(deciding)}
             />

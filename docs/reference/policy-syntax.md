@@ -112,6 +112,7 @@ tools the tool is then denied.
 | OpenAPI operation | `openapi:<connection id>:<tool>` | The LLM-facing operation name, the spec's `operationId`, the connection's name and its id alone |
 | Delegate to a workspace agent | `agent:<agent id>` | The LLM-facing `delegate_to_<name>` and the delegate's name |
 | Delegate to a remote agent | `a2a:<agent address>` | The LLM-facing `delegate_to_<name>` and the delegate's name |
+| Saved task | `task:<saved task id>` | The LLM-facing `run_task_<name>_<id>` and `agent:<agent id>` of the agent that runs it |
 | Built-in or platform tool | The LLM-facing name | Its config name (a code toolset's namespace) |
 
 Connection names are not unique, and any workspace member can add a connection
@@ -124,6 +125,14 @@ id. Rules written as `tool:mcp:…` or `tool:openapi:…` were renamed to
 A delegate's tool name comes from an agent name, which any member chooses and
 which is not unique either, so a delegate is allowed as
 `tool:agent:<agent id>`, or a remote one as `tool:a2a:<agent address>`.
+
+A saved task is `tool:task:<saved task id>`. One rule covers it however an agent
+runs it: as [a tool of its own](/guides/triggers/save-a-task#let-an-agent-run-it),
+through `task_definitions_run`, or as a step of a task. `deny` and `approval` on
+`tool:agent:<agent id>` also cover the saved tasks and the steps that agent does;
+`allow` on the agent does not allow its saved tasks, so name each. An allowlist
+does not stop steps, which the task starts and its agent does not call.
+An `approval` on `*` holds every step too.
 
 ### Params by effect
 

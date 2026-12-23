@@ -64,6 +64,26 @@ func ResolveInteraction(params, metadata map[string]any, a2uiEnabled bool) Inter
 	}
 }
 
+// StepApprovalsAllowed: a step may wait for a person however its task was started, a schedule
+// included: the task waits in the Inbox, and nothing else could decide for it. Only a start that
+// refuses approvals itself leaves none to ask.
+func StepApprovalsAllowed(params map[string]any) bool {
+	raw, present := params[api.ParamInteraction]
+	if !present || raw == nil {
+		return true
+	}
+	interaction, ok := raw.(map[string]any)
+	if !ok {
+		return false
+	}
+	v, has := interaction["allow_approvals"]
+	if !has {
+		return true
+	}
+	allowed, _ := v.(bool)
+	return allowed
+}
+
 // FollowUpWindow is how long a completed turn waits for the next message;
 // ok is false when the run ends instead.
 func FollowUpWindow(params map[string]any, caps InteractionCapabilities) (time.Duration, bool) {

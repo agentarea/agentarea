@@ -231,6 +231,10 @@ func (s *Service) missingFrom(ctx context.Context, c authn.Caller, spec domain.V
 			if err := note(s.validateDelegates(ctx, ws, one, nil), m); err != nil {
 				return nil, err
 			}
+		case domain.ToolTask:
+			if err := note(s.validateTaskTools(ctx, ws, one), Missing{Kind: "task", ID: taskToolID(t), Name: t.Name}); err != nil {
+				return nil, err
+			}
 		default:
 			err := s.validateCodeNames(one)
 			if err == nil {
@@ -322,6 +326,8 @@ func (s *Service) restorePatch(ctx context.Context, ws scope.Workspace, a domain
 			if t.Settings != nil {
 				id = str(t.Settings.AgentID)
 			}
+		case domain.ToolTask:
+			kind, id = "task", taskToolID(t)
 		}
 		if !missing(kind, id, name) {
 			tools = append(tools, t)

@@ -216,7 +216,7 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 			"agentarea.yaml:10: defaults take only model, reasoning_effort, reasoning_max_tokens and limits, not 'client'"},
 		{"unknown agent field", with(teamFiles(), "agents/lead.md", "---\nname: lead\ntools: [x]\n---\nYou lead.\n"),
 			"agents/lead.md:3: unknown agent field 'tools'; agent takes name, display_name, description, model, reasoning_effort, " +
-				"reasoning_max_tokens, client, toolsets, skills, connections, delegates, limits, builtin_tools, renamed_from"},
+				"reasoning_max_tokens, client, toolsets, skills, connections, delegates, tasks, limits, builtin_tools, renamed_from"},
 		{"agent without name", with(teamFiles(), "agents/lead.md", "---\ndescription: x\n---\nYou lead.\n"),
 			"agents/lead.md: front matter must set name, the agent's key"},
 		{"duplicate agent", with(teamFiles(), "agents/lead2.md", "---\nname: lead\n---\nAgain.\n"),

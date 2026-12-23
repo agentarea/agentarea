@@ -440,10 +440,10 @@ func (s *Surface) openEscalations(ctx context.Context, tasks []Task) map[string]
 			continue
 		}
 		wg.Add(1)
-		go func(id string) {
+		go func(id, execution string) {
 			defer wg.Done()
 			slots <- struct{}{}
-			pending, err := s.pendingEscalations(ctx, "task-"+id)
+			pending, err := s.pendingEscalations(ctx, execution)
 			<-slots
 			switch {
 			case errors.Is(err, errWorkflowNotFound):
@@ -458,7 +458,7 @@ func (s *Surface) openEscalations(ctx context.Context, tasks []Task) map[string]
 			mu.Lock()
 			out[id] = pending[len(pending)-1]
 			mu.Unlock()
-		}(t.ID)
+		}(t.ID, t.executionID())
 	}
 	wg.Wait()
 	return out

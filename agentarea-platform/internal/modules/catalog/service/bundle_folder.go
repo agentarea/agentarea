@@ -36,7 +36,7 @@ var (
 
 func agentFileFields() []string {
 	return []string{"name", "display_name", "description", "model", "reasoning_effort", "reasoning_max_tokens", "client", "toolsets",
-		"skills", "connections", "delegates", "limits", "builtin_tools", "renamed_from"}
+		"skills", "connections", "delegates", "tasks", "limits", "builtin_tools", "renamed_from"}
 }
 
 func mcpFileFields() []string {
@@ -370,7 +370,7 @@ func (l *folderLoad) readDefaults(data wirejson.Object) error {
 				return l.entry.fail(loc, "defaults.limits must be a mapping")
 			}
 			l.defaults.limits = limits
-		case "skills", "connections", "delegates", "toolsets":
+		case "skills", "connections", "delegates", "tasks", "toolsets":
 			return l.entry.fail(loc, "defaults may not carry '%s'; list %s on each agent, where a reviewer sees the access", m.Key, m.Key)
 		default:
 			return l.entry.fail(loc, "defaults take only model, reasoning_effort, reasoning_max_tokens and limits, not '%s'", m.Key)
@@ -705,7 +705,7 @@ func (l *folderLoad) readAgent(meta wirejson.Object, body string, src source) er
 	}
 	data := wirejson.Object{{Key: "key", Value: key}, {Key: "name", Value: displayName}, {Key: "instruction", Value: pyStrip(body)}}
 	for _, k := range []struct{ from, to string }{{"description", "description"}, {"client", "client"}, {"toolsets", "toolsets"},
-		{"skills", "skills"}, {"connections", "connections"}, {"delegates", "delegates"}, {"renamed_from", "renamed_from"}} {
+		{"skills", "skills"}, {"connections", "connections"}, {"delegates", "delegates"}, {"tasks", "tasks"}, {"renamed_from", "renamed_from"}} {
 		if v, ok := get(k.from); ok && v != nil {
 			data.Set(k.to, v)
 		}
@@ -1121,8 +1121,11 @@ func (l *folderLoad) finishAgents() error {
 		if problem := delegateProblem(a, keys); problem != "" {
 			return l.sources[string(KindAgent)][a.Key].fail(nil, "%s", problem)
 		}
+		if problem := agentTasksProblem(a, l.b.Tasks); problem != "" {
+			return l.sources[string(KindAgent)][a.Key].fail(nil, "%s", problem)
+		}
 	}
-	if _, cycle := agentOrder(l.b.Agents); cycle != nil {
+	if cycle := taskCycle(&l.b); cycle != nil {
 		return l.sources[string(KindAgent)][cycle[0]].fail(nil, "%s", cycleText(cycle))
 	}
 	for _, p := range l.policies {

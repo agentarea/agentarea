@@ -16,6 +16,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/handlers"
@@ -70,8 +71,10 @@ type Deps struct {
 	// Audit governance's audit writer for the client endpoint's tool calls;
 	// Toolsets the providers of the platform toolsets /mcp serves.
 	ClientBundles service.ClientBundles
-	Audit         service.AuditWriter
-	Toolsets      mcpserver.Providers
+	// SavedTasks is agents\' read of the saved task a client\'s call runs.
+	SavedTasks agentsapi.Standing
+	Audit      service.AuditWriter
+	Toolsets   mcpserver.Providers
 	// APIURL and AppURL are the public bases of the API and the webapp.
 	APIURL string
 	AppURL string
@@ -196,7 +199,7 @@ func (m *Module) build() {
 		Instances: store.Instances{}, Secrets: d.Secrets, Catalog: d.Catalog, Graph: d.Graph,
 		Specs: d.Specs, Runtime: d.Runtime, Agents: d.Agents, Policies: d.Policies, Approvals: d.Approvals, RuleRefs: d.RuleRefs, Out: d.Out, KV: d.KV,
 		Config: d.Config, Stamps: m.stamps, Verdicts: m.verdicts, Admin: d.Admin, APIURL: d.APIURL, AppURL: d.AppURL, Log: d.Log, Now: d.Now,
-		ClientBundles: d.ClientBundles, Audit: d.Audit, Counter: d.Counter,
+		ClientBundles: d.ClientBundles, SavedTasks: d.SavedTasks, Audit: d.Audit, Counter: d.Counter,
 		Wallets:      m.wallets,
 		HeldCalls:    m.heldCalls,
 		ClientCalls:  m.clientCalls,

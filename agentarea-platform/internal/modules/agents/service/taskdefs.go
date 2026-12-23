@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 
@@ -42,6 +43,16 @@ func (e *TaskDefInvalidError) Error() string { return e.Msg }
 type TaskDefInUseError struct {
 	Triggers int64
 	What     string
+}
+
+// TaskDefToolOfError refuses a change to a saved task that agents have as a tool (a 409).
+type TaskDefToolOfError struct {
+	Agents []string
+	What   string
+}
+
+func (e *TaskDefToolOfError) Error() string {
+	return fmt.Sprintf("this saved task is a tool of %s; take it away from there before you %s", strings.Join(e.Agents, ", "), e.What)
 }
 
 func (e *TaskDefInUseError) Error() string {
@@ -135,6 +146,20 @@ func (x *TaskDefs) acceptanceJSON(ctx context.Context, c authn.Caller, sess db.S
 		return nil, err
 	}
 	return json.Marshal(api.TaskAcceptance{AgentID: agent.String(), Repairs: a.Repairs})
+}
+
+// requireNoTool refuses what while agents have the saved task as a tool, in the session that then
+// changes it. An archived agent counts for a new agent of the task: restored, it would hold a grant
+// on the old one.
+func (x *TaskDefs) requireNoTool(ctx context.Context, sess db.Session, id uuid.UUID, archived bool, what string) error {
+	users, err := taskDefStore().ToolOf(ctx, sess, id, archived)
+	if err != nil {
+		return err
+	}
+	if len(users) > 0 {
+		return &TaskDefToolOfError{Agents: users, What: what}
+	}
+	return nil
 }
 
 // requireUnused is _require_unused.
@@ -232,6 +257,14 @@ func (x *TaskDefs) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p T
 	return x.audited(ctx, c, "task_definition.update", id, func() (store.TaskDefRow, error) {
 		var found bool
 		if err := x.s.write(ctx, c.Workspace, func(sess db.Session) error {
+			if p.AgentID != nil {
+				if err := taskDefStore().LockForSteps(ctx, sess, id, nil); err != nil {
+					return err
+				}
+				if err := x.requireNoTool(ctx, sess, id, true, "change its agent"); err != nil {
+					return err
+				}
+			}
 			var steps []byte
 			if p.SetSteps {
 				var err error
@@ -298,7 +331,7 @@ func (x *TaskDefs) record(ctx context.Context, c authn.Caller, action string, id
 	}
 }
 
-// Delete is delete: refused while triggers run the definition or others have it as a step; false when there was none.
+// Delete is delete: refused while triggers run the definition, agents have it as a tool or others have it as a step; false when there was none.
 func (x *TaskDefs) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bool, error) {
 	if err := x.requireUnused(ctx, c.Workspace, id, "delete it"); err != nil {
 		return false, err
@@ -309,6 +342,9 @@ func (x *TaskDefs) Delete(ctx context.Context, c authn.Caller, id uuid.UUID) (bo
 			return err
 		}
 		if err := x.requireNoStep(ctx, sess, id, "delete it"); err != nil {
+			return err
+		}
+		if err := x.requireNoTool(ctx, sess, id, false, "delete it"); err != nil {
 			return err
 		}
 		var err error

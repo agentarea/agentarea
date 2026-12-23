@@ -541,7 +541,8 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
-                  "connection": "#/components/schemas/ConnectionToolConfig"
+                  "connection": "#/components/schemas/ConnectionToolConfig",
+                  "task": "#/components/schemas/TaskToolConfig"
                 },
                 "propertyName": "type"
               },
@@ -554,6 +555,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/ConnectionToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/TaskToolConfig"
                 }
               ]
             },
@@ -688,7 +692,8 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
-                  "connection": "#/components/schemas/ConnectionToolConfig"
+                  "connection": "#/components/schemas/ConnectionToolConfig",
+                  "task": "#/components/schemas/TaskToolConfig"
                 },
                 "propertyName": "type"
               },
@@ -701,6 +706,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/ConnectionToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/TaskToolConfig"
                 }
               ]
             },
@@ -927,7 +935,8 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
-                      "connection": "#/components/schemas/ConnectionToolConfig"
+                      "connection": "#/components/schemas/ConnectionToolConfig",
+                      "task": "#/components/schemas/TaskToolConfig"
                     },
                     "propertyName": "type"
                   },
@@ -940,6 +949,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ConnectionToolConfig"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TaskToolConfig"
                     }
                   ]
                 },
@@ -1260,7 +1272,8 @@
                     "mapping": {
                       "agent": "#/components/schemas/AgentToolConfig",
                       "code": "#/components/schemas/CodeToolConfig",
-                      "connection": "#/components/schemas/ConnectionToolConfig"
+                      "connection": "#/components/schemas/ConnectionToolConfig",
+                      "task": "#/components/schemas/TaskToolConfig"
                     },
                     "propertyName": "type"
                   },
@@ -1273,6 +1286,9 @@
                     },
                     {
                       "$ref": "#/components/schemas/ConnectionToolConfig"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TaskToolConfig"
                     }
                   ]
                 },
@@ -1412,7 +1428,8 @@
               "connection",
               "agent",
               "tool",
-              "skill"
+              "skill",
+              "task"
             ],
             "title": "Kind",
             "type": "string"
@@ -1589,7 +1606,8 @@
                 "mapping": {
                   "agent": "#/components/schemas/AgentToolConfig",
                   "code": "#/components/schemas/CodeToolConfig",
-                  "connection": "#/components/schemas/ConnectionToolConfig"
+                  "connection": "#/components/schemas/ConnectionToolConfig",
+                  "task": "#/components/schemas/TaskToolConfig"
                 },
                 "propertyName": "type"
               },
@@ -1602,6 +1620,9 @@
                 },
                 {
                   "$ref": "#/components/schemas/ConnectionToolConfig"
+                },
+                {
+                  "$ref": "#/components/schemas/TaskToolConfig"
                 }
               ]
             },
@@ -3118,6 +3139,14 @@
               ]
             },
             "title": "Toolsets",
+            "type": "array"
+          },
+          "tasks": {
+            "description": "BundleTask keys this agent may run; each becomes a tool of its own.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Tasks",
             "type": "array"
           }
         },
@@ -25199,6 +25228,80 @@
           "dataplane_id"
         ],
         "title": "ClientDataplane",
+        "type": "object"
+      },
+      "TaskToolSettings": {
+        "description": "Settings of a saved task an agent runs as a tool.",
+        "properties": {
+          "agent_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent the saved task runs; filled in when the tool is saved.",
+            "title": "Agent Id"
+          },
+          "description_override": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When to run the task, told to the model in place of the task's own text.",
+            "title": "Description Override"
+          },
+          "requires_user_confirmation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Requires User Confirmation"
+          },
+          "task_definition_id": {
+            "description": "The saved task.",
+            "title": "Task Definition Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_definition_id"
+        ],
+        "title": "TaskToolSettings",
+        "type": "object"
+      },
+      "TaskToolConfig": {
+        "description": "A saved task as a tool: the agent runs it with a message of its own and waits for its result.",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/TaskToolSettings"
+          },
+          "type": {
+            "const": "task",
+            "default": "task",
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "settings"
+        ],
+        "title": "TaskToolConfig",
         "type": "object"
       }
     },

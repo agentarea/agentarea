@@ -193,7 +193,15 @@ export const zAgentVersionSkill = z.object({
  * Something a version used that the workspace no longer has.
  */
 export const zAgentVersionMissing = z.object({
-  kind: z.enum(["model", "client", "connection", "agent", "tool", "skill"]),
+  kind: z.enum([
+    "model",
+    "client",
+    "connection",
+    "agent",
+    "tool",
+    "skill",
+    "task",
+  ]),
   id: z.string(),
   name: z.string(),
 });
@@ -683,6 +691,7 @@ export const zBundleAgent = z.object({
   renamed_from: z.string().nullish(),
   skills: z.array(z.string()).optional(),
   toolsets: z.array(z.union([z.string(), zBundleToolset])).optional(),
+  tasks: z.array(z.string()).optional(),
 });
 
 /**
@@ -1898,102 +1907,6 @@ export const zConnectionToolConfig = z.object({
   name: z.string(),
   settings: zConnectionToolSettings.nullish(),
   type: z.literal("connection").optional().default("connection"),
-});
-
-/**
- * AgentResponse
- */
-export const zAgentResponse = z.object({
-  a2a_url: z.string().nullish(),
-  a2ui_enabled: z.boolean().nullish(),
-  agent_type: z.string().optional().default("stateless"),
-  answer_check: zAnswerCheckPolicy.nullish(),
-  can_invoke: z.boolean().optional().default(false),
-  client: zAgentClientSummary.nullish(),
-  client_id: z.uuid().nullish(),
-  description: z.string().nullish(),
-  id: z.uuid(),
-  instruction: z.string().nullish(),
-  is_catalog: z.boolean().optional().default(false),
-  is_platform: z.boolean().optional().default(false),
-  model_id: z.string().nullish(),
-  name: z.string(),
-  planning: z.boolean().nullish(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  registry_item_id: z.string().nullish(),
-  skills: z.array(z.record(z.string(), z.unknown())).nullish(),
-  slug: z.string(),
-  status: z.string(),
-  tools: z
-    .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
-    .nullish(),
-  update_available: z.boolean().optional().default(false),
-  bundle: z.string().nullish().default(null),
-});
-
-/**
- * AgentUpdate
- *
- * Patch payload for an agent. All fields optional — unset = unchanged.
- */
-export const zAgentUpdate = z.object({
-  a2ui_enabled: z.boolean().nullish(),
-  agent_type: z.enum(["stateless", "stateful"]).optional(),
-  answer_check: zAnswerCheckPolicy.nullish(),
-  capabilities: z.array(z.string()).nullish(),
-  client_id: z.uuid().nullish(),
-  description: z.string().max(1000).nullish(),
-  instruction: z.string().max(20000).nullish(),
-  model_id: z.string().nullish(),
-  name: z.string().min(1).max(255).optional(),
-  planning: z.boolean().nullish(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  skill_ids: z.array(z.uuid()).nullish(),
-  tools: z
-    .array(z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig]))
-    .nullish(),
-});
-
-/**
- * AgentVersionDetail
- *
- * A version with everything a run on it acted on.
- */
-export const zAgentVersionDetail = z.object({
-  number: z.int(),
-  current: z.boolean(),
-  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
-  changes: z.array(
-    z.enum([
-      "instruction",
-      "model",
-      "reasoning",
-      "tools",
-      "approvals",
-      "skills",
-      "behaviour",
-    ])
-  ),
-  restored_from: z.int().nullish(),
-  created_by: z.string(),
-  acting_agent_id: z.string().nullish(),
-  created_at: z.iso.datetime(),
-  instruction: z.string().nullish(),
-  model_id: z.string().nullish(),
-  client_id: z.string().nullish(),
-  agent_type: z.string(),
-  planning: z.boolean(),
-  a2ui_enabled: z.boolean(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  answer_check: zAnswerCheckPolicy.nullish(),
-  tools: z.array(
-    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
-  ),
-  skills: z.array(zAgentVersionSkill),
-  missing: z.array(zAgentVersionMissing),
 });
 
 /**
@@ -4834,49 +4747,6 @@ export const zTriggerSpec = z.object({
 });
 
 /**
- * AgentCreateRequest
- *
- * ``AgentCreate`` plus the triggers created with the agent.
- */
-export const zAgentCreateRequest = z.object({
-  a2ui_enabled: z.boolean().nullish(),
-  agent_type: z.enum(["stateless", "stateful"]).optional().default("stateless"),
-  answer_check: zAnswerCheckPolicy.nullish(),
-  client_id: z.uuid().nullish(),
-  description: z.string().max(1000).optional().default(""),
-  instruction: z.string().max(20000).optional().default(""),
-  model_id: z.string().nullish(),
-  name: z.string().min(1).max(255),
-  planning: z.boolean().nullish(),
-  reasoning_effort: z.string().nullish(),
-  reasoning_max_tokens: z.int().nullish(),
-  skill_ids: z.array(z.uuid()).nullish(),
-  tools: z.array(
-    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
-  ),
-  triggers: z.array(zTriggerSpec).optional(),
-});
-
-/**
- * AgentPresetResponse
- *
- * A starting point for a new agent: applying it fills the create form.
- */
-export const zAgentPresetResponse = z.object({
-  description: z.string().nullish(),
-  id: z.string(),
-  instruction: z.string().optional().default(""),
-  name: z.string(),
-  preferred_models: z.array(z.string()).optional(),
-  skills: z.array(zPresetSkillResponse),
-  tools: z.array(
-    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfig])
-  ),
-  triggers: z.array(zTriggerSpec),
-  unavailable_skills: z.array(z.string()).optional(),
-});
-
-/**
  * TriggerStatusResponse
  *
  * Response model for trigger status information.
@@ -5972,6 +5842,197 @@ export const zClientDataplane = z.object({
 });
 
 /**
+ * TaskToolSettings
+ *
+ * Settings of a saved task an agent runs as a tool.
+ */
+export const zTaskToolSettings = z.object({
+  agent_id: z.string().nullish(),
+  description_override: z.string().nullish(),
+  requires_user_confirmation: z.boolean().nullish(),
+  task_definition_id: z.string(),
+});
+
+/**
+ * TaskToolConfig
+ *
+ * A saved task as a tool: the agent runs it with a message of its own and waits for its result.
+ */
+export const zTaskToolConfig = z.object({
+  name: z.string(),
+  settings: zTaskToolSettings,
+  type: z.literal("task").optional().default("task"),
+});
+
+/**
+ * AgentCreateRequest
+ *
+ * ``AgentCreate`` plus the triggers created with the agent.
+ */
+export const zAgentCreateRequest = z.object({
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.enum(["stateless", "stateful"]).optional().default("stateless"),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().max(1000).optional().default(""),
+  instruction: z.string().max(20000).optional().default(""),
+  model_id: z.string().nullish(),
+  name: z.string().min(1).max(255),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  skill_ids: z.array(z.uuid()).nullish(),
+  tools: z.array(
+    z.union([
+      zCodeToolConfig,
+      zAgentToolConfig,
+      zConnectionToolConfig,
+      zTaskToolConfig,
+    ])
+  ),
+  triggers: z.array(zTriggerSpec).optional(),
+});
+
+/**
+ * AgentPresetResponse
+ *
+ * A starting point for a new agent: applying it fills the create form.
+ */
+export const zAgentPresetResponse = z.object({
+  description: z.string().nullish(),
+  id: z.string(),
+  instruction: z.string().optional().default(""),
+  name: z.string(),
+  preferred_models: z.array(z.string()).optional(),
+  skills: z.array(zPresetSkillResponse),
+  tools: z.array(
+    z.union([
+      zCodeToolConfig,
+      zAgentToolConfig,
+      zConnectionToolConfig,
+      zTaskToolConfig,
+    ])
+  ),
+  triggers: z.array(zTriggerSpec),
+  unavailable_skills: z.array(z.string()).optional(),
+});
+
+/**
+ * AgentResponse
+ */
+export const zAgentResponse = z.object({
+  a2a_url: z.string().nullish(),
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.string().optional().default("stateless"),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  can_invoke: z.boolean().optional().default(false),
+  client: zAgentClientSummary.nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().nullish(),
+  id: z.uuid(),
+  instruction: z.string().nullish(),
+  is_catalog: z.boolean().optional().default(false),
+  is_platform: z.boolean().optional().default(false),
+  model_id: z.string().nullish(),
+  name: z.string(),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  registry_item_id: z.string().nullish(),
+  skills: z.array(z.record(z.string(), z.unknown())).nullish(),
+  slug: z.string(),
+  status: z.string(),
+  tools: z
+    .array(
+      z.union([
+        zCodeToolConfig,
+        zAgentToolConfig,
+        zConnectionToolConfig,
+        zTaskToolConfig,
+      ])
+    )
+    .nullish(),
+  update_available: z.boolean().optional().default(false),
+  bundle: z.string().nullish().default(null),
+});
+
+/**
+ * AgentUpdate
+ *
+ * Patch payload for an agent. All fields optional — unset = unchanged.
+ */
+export const zAgentUpdate = z.object({
+  a2ui_enabled: z.boolean().nullish(),
+  agent_type: z.enum(["stateless", "stateful"]).optional(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  capabilities: z.array(z.string()).nullish(),
+  client_id: z.uuid().nullish(),
+  description: z.string().max(1000).nullish(),
+  instruction: z.string().max(20000).nullish(),
+  model_id: z.string().nullish(),
+  name: z.string().min(1).max(255).optional(),
+  planning: z.boolean().nullish(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  skill_ids: z.array(z.uuid()).nullish(),
+  tools: z
+    .array(
+      z.union([
+        zCodeToolConfig,
+        zAgentToolConfig,
+        zConnectionToolConfig,
+        zTaskToolConfig,
+      ])
+    )
+    .nullish(),
+});
+
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export const zAgentVersionDetail = z.object({
+  number: z.int(),
+  current: z.boolean(),
+  origin: z.enum(["create", "edit", "skill", "restore", "migration"]),
+  changes: z.array(
+    z.enum([
+      "instruction",
+      "model",
+      "reasoning",
+      "tools",
+      "approvals",
+      "skills",
+      "behaviour",
+    ])
+  ),
+  restored_from: z.int().nullish(),
+  created_by: z.string(),
+  acting_agent_id: z.string().nullish(),
+  created_at: z.iso.datetime(),
+  instruction: z.string().nullish(),
+  model_id: z.string().nullish(),
+  client_id: z.string().nullish(),
+  agent_type: z.string(),
+  planning: z.boolean(),
+  a2ui_enabled: z.boolean(),
+  reasoning_effort: z.string().nullish(),
+  reasoning_max_tokens: z.int().nullish(),
+  answer_check: zAnswerCheckPolicy.nullish(),
+  tools: z.array(
+    z.union([
+      zCodeToolConfig,
+      zAgentToolConfig,
+      zConnectionToolConfig,
+      zTaskToolConfig,
+    ])
+  ),
+  skills: z.array(zAgentVersionSkill),
+  missing: z.array(zAgentVersionMissing),
+});
+
+/**
  * ConnectionToolConfig
  *
  * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
@@ -6001,7 +6062,12 @@ export const zAgentCreateRequestWritable = z.object({
   reasoning_max_tokens: z.int().nullish(),
   skill_ids: z.array(z.uuid()).nullish(),
   tools: z.array(
-    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
+    z.union([
+      zCodeToolConfig,
+      zAgentToolConfig,
+      zConnectionToolConfigWritable,
+      zTaskToolConfig,
+    ])
   ),
   triggers: z.array(zTriggerSpec).optional(),
 });
@@ -6019,7 +6085,12 @@ export const zAgentPresetResponseWritable = z.object({
   preferred_models: z.array(z.string()).optional(),
   skills: z.array(zPresetSkillResponse),
   tools: z.array(
-    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
+    z.union([
+      zCodeToolConfig,
+      zAgentToolConfig,
+      zConnectionToolConfigWritable,
+      zTaskToolConfig,
+    ])
   ),
   triggers: z.array(zTriggerSpec),
   unavailable_skills: z.array(z.string()).optional(),
@@ -6056,6 +6127,7 @@ export const zAgentResponseWritable = z.object({
         zCodeToolConfig,
         zAgentToolConfig,
         zConnectionToolConfigWritable,
+        zTaskToolConfig,
       ])
     )
     .nullish(),
@@ -6088,6 +6160,7 @@ export const zAgentUpdateWritable = z.object({
         zCodeToolConfig,
         zAgentToolConfig,
         zConnectionToolConfigWritable,
+        zTaskToolConfig,
       ])
     )
     .nullish(),
@@ -6127,7 +6200,12 @@ export const zAgentVersionDetailWritable = z.object({
   reasoning_max_tokens: z.int().nullish(),
   answer_check: zAnswerCheckPolicy.nullish(),
   tools: z.array(
-    z.union([zCodeToolConfig, zAgentToolConfig, zConnectionToolConfigWritable])
+    z.union([
+      zCodeToolConfig,
+      zAgentToolConfig,
+      zConnectionToolConfigWritable,
+      zTaskToolConfig,
+    ])
   ),
   skills: z.array(zAgentVersionSkill),
   missing: z.array(zAgentVersionMissing),
