@@ -400,7 +400,7 @@ type PolicySubjectType string
 // “model“ counts only the lines of the model of that name. “category“ counts only model (“llm“) or tool (“tools“) lines. “period“
 // “run“ sums the run's own lines; absent, the calendar month's. “own_agent“
 // narrows it further to the calling agent's lines: the rule was bound to that
-// agent. “currency“ is the cap's currency, the billing currency when absent; it
+// agent; “own_user“ to those of the person the run runs as. “currency“ is the cap's currency, the billing currency when absent; it
 // sums only lines in it. Absent fields are left out of the snapshot, so a cap
 // that sets none serializes as it did before they existed.
 type ScopedSpendCapInput struct {
@@ -411,6 +411,7 @@ type ScopedSpendCapInput struct {
 	Currency     *string                       `json:"currency"`
 	Model        *string                       `json:"model"`
 	OwnAgent     *bool                         `json:"own_agent,omitempty"`
+	OwnUser      *bool                         `json:"own_user,omitempty"`
 	Period       *ScopedSpendCapInputPeriod    `json:"period"`
 	Tool         *string                       `json:"tool"`
 }
@@ -437,7 +438,7 @@ type ScopedSpendCapInputPeriod string
 // “model“ counts only the lines of the model of that name. “category“ counts only model (“llm“) or tool (“tools“) lines. “period“
 // “run“ sums the run's own lines; absent, the calendar month's. “own_agent“
 // narrows it further to the calling agent's lines: the rule was bound to that
-// agent. “currency“ is the cap's currency, the billing currency when absent; it
+// agent; “own_user“ to those of the person the run runs as. “currency“ is the cap's currency, the billing currency when absent; it
 // sums only lines in it. Absent fields are left out of the snapshot, so a cap
 // that sets none serializes as it did before they existed.
 type ScopedSpendCapOutput struct {
@@ -448,6 +449,7 @@ type ScopedSpendCapOutput struct {
 	Currency     *string                       `json:"currency"`
 	Model        *string                       `json:"model"`
 	OwnAgent     *bool                         `json:"own_agent,omitempty"`
+	OwnUser      *bool                         `json:"own_user,omitempty"`
 	Period       *ScopedSpendCapOutputPeriod   `json:"period"`
 	Tool         *string                       `json:"tool"`
 }

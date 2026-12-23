@@ -97,6 +97,8 @@ type Model struct {
 	AccountID string
 	// ResponsesLite sends the tools as one additional_tools item (codex-rs use_responses_lite).
 	ResponsesLite bool
+	// sessionID is the conversation a ChatGPT sign-in's call belongs to; streamResponses sets it.
+	sessionID string
 }
 
 // Request is LLMRequest.
@@ -111,6 +113,7 @@ type Request struct {
 	ReasoningEffort    string
 	ReasoningMaxTokens *int
 	ResponseSchema     map[string]any
+	CacheKey           string
 }
 
 // Delta is one LLMResponse of the stream: only what is new, tool calls as a
@@ -226,6 +229,11 @@ func (m Model) send(ctx context.Context, url string, payload any) (*idleBody, in
 	if m.Profile.Auth == domain.AuthChatGPT {
 		for k, v := range chatGPTHeaders(m.AccountID) {
 			req.Header.Set(k, v)
+		}
+		if m.sessionID != "" {
+			// codex-rs build_session_headers
+			req.Header.Set("session-id", m.sessionID)
+			req.Header.Set("thread-id", m.sessionID)
 		}
 	}
 	if m.ResponsesLite {

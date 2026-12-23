@@ -197,6 +197,8 @@ func TestCostLinesOncePerEventAndSummedByScope(t *testing.T) {
 		{SpendScope{ConnectionID: conn}, "0.75"},
 		{SpendScope{ConnectionID: conn, Tool: "other"}, "0"},
 		{SpendScope{AgentID: uuid.NewString()}, "0"},
+		{SpendScope{UserID: "user-1"}, "2"},
+		{SpendScope{UserID: "user-2"}, "0"},
 	} {
 		raw, err := r.SumSpendSince(ctx, s, since, "USD", c.scope)
 		if err != nil {

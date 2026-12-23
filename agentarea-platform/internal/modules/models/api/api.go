@@ -135,6 +135,9 @@ type Call struct {
 	ReasoningMaxTokens *int
 	// ResponseSchema is the JSON Schema the provider answers by; nil is free text.
 	ResponseSchema map[string]any
+	// CacheKey names the conversation the call continues, so a provider that routes by it finds
+	// the prompt it cached for the call before.
+	CacheKey string
 	// Funded: billing holds the call, so a platform credential may be used.
 	Funded  bool
 	OnChunk func(Chunk)

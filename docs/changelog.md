@@ -68,6 +68,9 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **`agentarea convert`, bundle v1 and the `agent.yaml` layout.** `agentarea convert` is removed. A bundle v1 folder or file (`schema_version: 1` or `0.1.0`, with `mcp:`/`openapi:` sections or `mcps`/`openapi` lists) and a folder with `agent.yaml` and no `agentarea.yaml` are no longer read: the platform and `agentarea deploy` refuse them with the same errors as any other invalid bundle.
 
 ### Fixed
+- A monthly spend cap on a person counts what that person's runs spent. It was compared with the whole workspace's spend.
+- A run waits when its model provider is down, over its rate, or out of the platform's credits, and goes on by itself, for up to `AGENTAREA_TASK_OUTAGE_WAIT_DEADLINE`. It used to fail after a few quick retries.
+- Calls of one task on a ChatGPT sign-in name their conversation (`prompt_cache_key`), so the provider reuses the prompt it cached.
 - A catalog agent whose tools a preset cannot read, such as a tool of an unknown type, is skipped when its registry syncs and listed among the sync's skipped items, instead of being stored and failing the whole presets list.
 - Gemini models work with the AgentArea MCP server again: `inbox_list` no longer offers `""` as a `status` value, which made Gemini reject every request. Omit `status` to list every inbox status; an explicit `status: ""` is now refused.
 

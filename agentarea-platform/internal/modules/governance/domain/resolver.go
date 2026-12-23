@@ -110,6 +110,19 @@ func first(vs ...*loosening) *loosening {
 	return nil
 }
 
+// personOverWorkspace is a person's monthly cap above the workspace's own, which would never be reached.
+func personOverWorkspace(h, l *api.Budget) *loosening {
+	if h == nil || l == nil || h.MonthlySpendCapUSD == nil {
+		return nil
+	}
+	for _, c := range l.SpendCaps {
+		if c.OwnUser && c.WholeSpend() && c.Currency == nil && c.AmountUSD.Cmp(*h.MonthlySpendCapUSD) > 0 {
+			return exceeded("monthly_spend_cap_usd", c.AmountUSD.String(), h.MonthlySpendCapUSD.String())
+		}
+	}
+	return nil
+}
+
 func loosens(h, l api.Policy) *loosening {
 	if h.Budget != nil && l.Budget != nil {
 		if v := first(
@@ -127,6 +140,9 @@ func loosens(h, l api.Policy) *loosening {
 				return fmt.Sprintf("%s policy: agent_monthly_spend_cap_usd %s exceeds the %s monthly_spend_cap_usd %s", lower, value, origin, ceiling)
 			}}
 		}
+	}
+	if v := personOverWorkspace(h.Budget, l.Budget); v != nil {
+		return v
 	}
 	if h.Tokens != nil && l.Tokens != nil {
 		if v := first(

@@ -39,8 +39,10 @@ type Budget struct {
 
 // SpendCap is ScopedSpendCap: a cap on part of the spend.
 type SpendCap struct {
-	AmountUSD    money.Decimal
+	AmountUSD money.Decimal
+	// OwnAgent and OwnUser narrow the cap to what the run's agent, or the person it runs as, spent.
 	OwnAgent     bool
+	OwnUser      bool
 	ClientID     *string
 	ConnectionID *string
 	Tool         *string
@@ -49,6 +51,11 @@ type SpendCap struct {
 	// Category is llm or tools; Period is run (nil: the calendar month).
 	Category *string
 	Period   *string
+}
+
+// WholeSpend is whether the cap counts a month's spend of every kind, narrowed by whose it is alone.
+func (c SpendCap) WholeSpend() bool {
+	return c.ClientID == nil && c.ConnectionID == nil && c.Tool == nil && c.Model == nil && c.Category == nil && c.Period == nil
 }
 
 // Tokens is TokenPolicy.
@@ -244,6 +251,9 @@ func (e emit) budget(b *Budget) wirejson.Object {
 
 func (e emit) spendCap(c SpendCap) wirejson.Object {
 	o := wirejson.Object{{Key: "amount_usd", Value: c.AmountUSD.String()}, {Key: "own_agent", Value: c.OwnAgent}}
+	if c.OwnUser {
+		o = append(o, wirejson.Member{Key: "own_user", Value: true})
+	}
 	e.str(&o, "client_id", c.ClientID)
 	e.str(&o, "connection_id", c.ConnectionID)
 	e.str(&o, "tool", c.Tool)

@@ -412,7 +412,7 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 		return err
 	}
 	delete(sp.Parameters, api.ParamMaxIterations)
-	if err := s.enforceBudget(ctx, ws, effective.Budget, sp.AgentID); err != nil {
+	if err := s.enforceBudget(ctx, ws, effective.Budget, sp.AgentID, sourceUserID(sp.Provenance)); err != nil {
 		return err
 	}
 	def, err := s.definition(ctx, ws, sp.AgentID)
@@ -534,7 +534,7 @@ func monthStartUTC(t time.Time) time.Time {
 }
 
 // enforceBudget is _enforce_budget_cap with the run's effective budget.
-func (s *Surface) enforceBudget(ctx context.Context, ws scope.Workspace, b *governanceapi.Budget, agentID string) (err error) {
+func (s *Surface) enforceBudget(ctx context.Context, ws scope.Workspace, b *governanceapi.Budget, agentID, userID string) (err error) {
 	defer func() {
 		if r := (*Refusal)(nil); errors.As(err, &r) {
 			analytics.Count(s.d.Counter, "run_refused", map[string]string{"reason": "budget_cap"})
@@ -576,10 +576,11 @@ func (s *Surface) enforceBudget(ctx context.Context, ws scope.Workspace, b *gove
 		}
 	}
 	for _, c := range b.SpendCaps {
-		if c.Category == nil || *c.Category != "llm" || (c.Period != nil && *c.Period == "run") {
+		person := c.OwnUser && c.WholeSpend()
+		if !person && (c.Category == nil || *c.Category != "llm" || (c.Period != nil && *c.Period == "run")) {
 			continue
 		}
-		if c.OwnAgent && agentID == "" {
+		if (c.OwnAgent && agentID == "") || (c.OwnUser && userID == "") {
 			continue
 		}
 		cur := currency
@@ -587,16 +588,26 @@ func (s *Surface) enforceBudget(ctx context.Context, ws scope.Workspace, b *gove
 			cur = *c.Currency
 		}
 		sc := store.SpendScope{Category: domain.CostModel}
+		if person {
+			sc.Category = ""
+		}
 		owner := ""
 		if c.OwnAgent {
 			sc.AgentID, owner = agentID, agentID
+		}
+		if c.OwnUser {
+			sc.UserID = userID
 		}
 		spent, err := sum(cur, sc)
 		if err != nil {
 			return err
 		}
 		if spent.Cmp(c.AmountUSD) >= 0 {
-			return capRefusal(ws, spent, c.AmountUSD, cur, owner, true)
+			r := capRefusal(ws, spent, c.AmountUSD, cur, owner, !person)
+			if c.OwnUser {
+				r.Extra = append(r.Extra, wirejson.Member{Key: "user_id", Value: userID})
+			}
+			return r
 		}
 	}
 	return nil

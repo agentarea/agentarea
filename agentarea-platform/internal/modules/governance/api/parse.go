@@ -493,6 +493,9 @@ func (c *Checker) spendCap(v any, loc []any) (SpendCap, bool) {
 	if x, pr := get(m, "own_agent"); pr {
 		sc.OwnAgent, _ = c.Bool(x, at(loc, "own_agent"))
 	}
+	if x, pr := get(m, "own_user"); pr {
+		sc.OwnUser, _ = c.Bool(x, at(loc, "own_user"))
+	}
 	for _, f := range []struct {
 		key string
 		dst **string
@@ -510,7 +513,7 @@ func (c *Checker) spendCap(v any, loc []any) (SpendCap, bool) {
 			sc.Period = &s
 		}
 	}
-	c.Extra(m, []string{"amount_usd", "own_agent", "client_id", "connection_id", "tool", "model", "currency", "category", "period"}, loc)
+	c.Extra(m, []string{"amount_usd", "own_agent", "own_user", "client_id", "connection_id", "tool", "model", "currency", "category", "period"}, loc)
 	return sc, len(c.Errs) == before
 }
 

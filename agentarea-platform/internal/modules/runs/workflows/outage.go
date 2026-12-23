@@ -100,12 +100,23 @@ func isOutage(err error) bool {
 
 // outageService is the service the activity named as unreachable.
 func outageService(err error) string {
+	if llmFailure(err) != nil {
+		return usageLimitService
+	}
 	for _, d := range errorDetails(err) {
 		if s, ok := d["service"].(string); ok {
 			return s
 		}
 	}
 	return "A service"
+}
+
+// outageCause is why the service failed, a provider's own words left to the log.
+func outageCause(err error) string {
+	if m, _ := llmFailure(err)["message"].(string); m != "" {
+		return m
+	}
+	return causeText(err)
 }
 
 func span(d time.Duration) string {
@@ -196,7 +207,7 @@ func (r *agentRun) retryThroughOutage(ctx workflow.Context, what string, outage 
 		if isCancellation(err) || ctx.Err() != nil || !outage(err) {
 			return err
 		}
-		reason := causeText(err)
+		reason := outageCause(err)
 		now := workflow.Now(ctx)
 		if deadlineAt == nil {
 			deadlineAt = ptr(now.Add(wait.Deadline))
@@ -269,9 +280,12 @@ func (r *agentRun) enterOutageWait(ctx workflow.Context, service, what string, c
 	r.waitingForOutage = true
 	r.outageServiceName = service
 	r.outageSince = workflow.Now(ctx)
-	reason, state := causeText(cause), "is unreachable"
-	if noCapacity(cause) {
+	reason, state := outageCause(cause), "is unreachable"
+	switch {
+	case noCapacity(cause):
 		state = "has no room to start"
+	case llmFailure(cause) != nil:
+		state = "takes no calls"
 	}
 	r.outageReason = fmt.Sprintf("%s %s while %s; the run retries on its own: %s", service, state, what, reason)
 	r.status = StatusWaitingForInfra

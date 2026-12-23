@@ -179,6 +179,9 @@ func Classify(err error) (Failure, bool) {
 	switch {
 	case rejected && says(text, contextWindowPhrases()):
 		return Failure{"context_window_exceeded", "The conversation no longer fits the model's context window. Start a new run or choose a model with a larger context window.", "ContextWindowExceeded", false}, true
+	case status == 402 && strings.Contains(text, "in-flight requests"):
+		// The account has credits, held for calls now running: the provider asks to try again.
+		return Failure{"rate_limited", "The model provider is busy with this account's other requests. Please try again in a moment.", "RateLimitError", true}, true
 	case status == 402 || jsonCode402.MatchString(text) || says(text, outOfCreditsPhrases()):
 		return Failure{"provider_out_of_credits", outOfCredits, "ProviderQuotaExceeded", false}, true
 	case status == 401 || status == 403 || strings.Contains(text, "invalid api key") || strings.Contains(text, "incorrect api key") || strings.Contains(text, "unauthorized"):

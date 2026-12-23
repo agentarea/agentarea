@@ -150,6 +150,7 @@ type BudgetPolicy struct {
 type SpendCap struct {
 	Amount       money.Decimal `json:"amount_usd"`
 	OwnAgent     bool          `json:"own_agent"`
+	OwnUser      bool          `json:"own_user,omitempty"`
 	ClientID     string        `json:"client_id"`
 	ConnectionID string        `json:"connection_id"`
 	Tool         string        `json:"tool"`
@@ -158,6 +159,11 @@ type SpendCap struct {
 	// Category is llm, tools or empty; Period is run or empty (calendar month).
 	Category string `json:"category"`
 	Period   string `json:"period"`
+}
+
+// WholeSpend is whether the cap counts a month's spend of every kind, narrowed by whose it is alone.
+func (c SpendCap) WholeSpend() bool {
+	return c.ClientID == "" && c.ConnectionID == "" && c.Tool == "" && c.Model == "" && c.Category == "" && c.Period == ""
 }
 
 type TokenPolicy struct {

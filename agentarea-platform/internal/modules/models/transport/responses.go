@@ -120,6 +120,10 @@ func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta)
 		payload["parallel_tool_calls"] = !m.ResponsesLite
 	}
 	payload["input"] = input
+	if r.CacheKey != "" {
+		// Without it each call lands on any server and mostly misses the cache of the one before.
+		payload["prompt_cache_key"] = r.CacheKey
+	}
 	if r.ResponseSchema != nil {
 		payload["text"] = map[string]any{"format": map[string]any{"type": "json_schema", "name": responseSchemaName, "schema": r.ResponseSchema}}
 	}
@@ -143,6 +147,9 @@ func (m Model) streamResponses(ctx context.Context, r Request, yield func(Delta)
 		if r.MaxTokens != 0 {
 			payload["max_output_tokens"] = r.MaxTokens
 		}
+	}
+	if m.Profile.Auth == domain.AuthChatGPT {
+		m.sessionID = r.CacheKey
 	}
 	body, _, err := m.send(ctx, url, payload)
 	if err != nil {

@@ -97,12 +97,13 @@ WHERE c.workspace_id = $1 AND c.occurred_at >= $2
   AND NOT EXISTS (SELECT 1 FROM cost_entries n WHERE n.supersedes_id = c.id)
   AND (c.currency = $3 OR c.currency IS NULL)
   AND ($4::uuid IS NULL OR c.agent_id = $4::uuid)
-  AND ($5::uuid IS NULL OR c.task_id = $5::uuid)
-  AND ($6::text IS NULL OR c.category = $6::text)
-  AND ($7::text IS NULL OR (c.subject_type = 'tool' AND c.subject_id = $7::text))
-  AND ($8::text IS NULL OR c.subject_name = $8::text)
-  AND ($9::text IS NULL OR (c.subject_type = 'model_instance' AND COALESCE(c.evidence->>'model', c.subject_name) = $9::text))
-  AND ($10::uuid IS NULL OR c.client_id = $10::uuid)
+  AND ($5::text IS NULL OR c.created_by = $5::text)
+  AND ($6::uuid IS NULL OR c.task_id = $6::uuid)
+  AND ($7::text IS NULL OR c.category = $7::text)
+  AND ($8::text IS NULL OR (c.subject_type = 'tool' AND c.subject_id = $8::text))
+  AND ($9::text IS NULL OR c.subject_name = $9::text)
+  AND ($10::text IS NULL OR (c.subject_type = 'model_instance' AND COALESCE(c.evidence->>'model', c.subject_name) = $10::text))
+  AND ($11::uuid IS NULL OR c.client_id = $11::uuid)
 `
 
 type SumSpendSinceParams struct {
@@ -110,6 +111,7 @@ type SumSpendSinceParams struct {
 	Since        pgtype.Timestamptz
 	Currency     pgtype.Text
 	AgentID      uuid.NullUUID
+	UserID       pgtype.Text
 	TaskID       uuid.NullUUID
 	Category     pgtype.Text
 	ConnectionID pgtype.Text
@@ -124,6 +126,7 @@ func (q *Queries) SumSpendSince(ctx context.Context, arg SumSpendSinceParams) (s
 		arg.Since,
 		arg.Currency,
 		arg.AgentID,
+		arg.UserID,
 		arg.TaskID,
 		arg.Category,
 		arg.ConnectionID,

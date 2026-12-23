@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -32,15 +33,16 @@ type llmCapReached struct {
 	spent, cap money.Decimal
 	currency   string
 	agent      bool
+	person     bool
 }
 
 // monthlyLLMCapReached is the first monthly cap on LLM spend this month's model lines reached.
-func (s *Service) monthlyLLMCapReached(ctx context.Context, tx db.Session, caps []api.SpendCap, agentID, billing string, now time.Time) (*llmCapReached, error) {
+func (s *Service) monthlyLLMCapReached(ctx context.Context, tx db.Session, caps []api.SpendCap, p Principal, billing string, now time.Time) (*llmCapReached, error) {
 	for _, c := range caps {
 		if c.Category != "llm" || c.Period == "run" {
 			continue
 		}
-		if c.OwnAgent && agentID == "" {
+		if (c.OwnAgent && p.AgentID == "") || (c.OwnUser && p.UserID == "") {
 			continue
 		}
 		currency := c.Currency
@@ -49,14 +51,17 @@ func (s *Service) monthlyLLMCapReached(ctx context.Context, tx db.Session, caps 
 		}
 		scope := store.SpendScope{Category: domain.CostModel}
 		if c.OwnAgent {
-			scope.AgentID = agentID
+			scope.AgentID = p.AgentID
+		}
+		if c.OwnUser {
+			scope.UserID = p.UserID
 		}
 		spent, err := s.sum(ctx, tx, monthStart(now), currency, scope)
 		if err != nil {
 			return nil, err
 		}
 		if spent.Cmp(c.Amount) >= 0 {
-			return &llmCapReached{spent: spent, cap: c.Amount, currency: currency, agent: c.OwnAgent}, nil
+			return &llmCapReached{spent: spent, cap: c.Amount, currency: currency, agent: c.OwnAgent, person: c.OwnUser}, nil
 		}
 	}
 	return nil, nil
@@ -66,6 +71,9 @@ func (r *llmCapReached) message() string {
 	scope := "Workspace"
 	if r.agent {
 		scope = "Agent"
+	}
+	if r.person {
+		scope = "Person's"
 	}
 	return fmt.Sprintf("%s monthly LLM spend cap reached (%s %s/%s %s)", scope, r.spent, r.currency, r.cap, r.currency)
 }
@@ -133,7 +141,7 @@ func (s *Service) CheckMonthlySpendCap(ctx context.Context, p Principal, in Spen
 			out.AgentMonthToDate = &agentSpent
 			out.AgentExceeded = agentSpent.Cmp(*capAgent) >= 0
 		}
-		reached, err := s.monthlyLLMCapReached(ctx, tx, llm, p.AgentID, currency, now)
+		reached, err := s.monthlyLLMCapReached(ctx, tx, llm, p, currency, now)
 		if err != nil {
 			return err
 		}
@@ -163,8 +171,8 @@ func (s *Service) DelegatedSpend(ctx context.Context, p Principal, taskID string
 // the agentarea/llm tool that makes it.
 type modelCall struct{ TaskID, Model, Tool string }
 
-// modelCallCaps are the caps on one model, or on an agentarea/llm tool, a model call falls under.
-func modelCallCaps(budget *api.BudgetPolicy, call modelCall, agentID, billing string) []spendCap {
+// modelCallCaps are the caps on one model, on an agentarea/llm tool, or on a person's whole spend, a model call falls under.
+func modelCallCaps(budget *api.BudgetPolicy, call modelCall, p Principal, billing string) []spendCap {
 	if budget == nil {
 		return nil
 	}
@@ -177,11 +185,12 @@ func modelCallCaps(budget *api.BudgetPolicy, call modelCall, agentID, billing st
 			on, scope = "model "+c.Model, store.SpendScope{Model: c.Model}
 		case c.Tool != "" && c.ConnectionID == "" && c.Tool == call.Tool:
 			on, scope = "tool "+c.Tool, store.SpendScope{Tool: c.Tool, Category: domain.CostModel}
+		case c.OwnUser && c.WholeSpend():
 		default:
 			continue
 		}
 		perRun := c.Period == "run"
-		if (perRun && call.TaskID == "") || (c.OwnAgent && agentID == "") {
+		if (perRun && call.TaskID == "") || (c.OwnAgent && p.AgentID == "") || (c.OwnUser && p.UserID == "") {
 			continue
 		}
 		period := "monthly"
@@ -189,13 +198,16 @@ func modelCallCaps(budget *api.BudgetPolicy, call modelCall, agentID, billing st
 			period, scope.TaskID = "run", call.TaskID
 		}
 		if c.OwnAgent {
-			period, scope.AgentID = "agent "+period, agentID
+			period, scope.AgentID = "agent "+period, p.AgentID
+		}
+		if c.OwnUser {
+			period, scope.UserID = "person's "+period, p.UserID
 		}
 		currency := c.Currency
 		if currency == "" {
 			currency = billing
 		}
-		caps = append(caps, spendCap{Label: period + " spend cap on " + on, Amount: c.Amount, Currency: currency, Scope: scope, PerRun: perRun})
+		caps = append(caps, spendCap{Label: strings.TrimSuffix(period+" spend cap on "+on, " on "), Amount: c.Amount, Currency: currency, Scope: scope, PerRun: perRun})
 	}
 	return caps
 }
@@ -216,7 +228,7 @@ func (s *Service) refuseAtSpendCap(ctx context.Context, p Principal, frozen *api
 		return nil
 	}
 	currency := string(s.d.Pricing.Currency())
-	scoped := modelCallCaps(budget, call, p.AgentID, currency)
+	scoped := modelCallCaps(budget, call, p, currency)
 	if !capsApply(budget, scoped) {
 		return nil
 	}
@@ -244,7 +256,7 @@ func (s *Service) refuseAtSpendCap(ctx context.Context, p Principal, frozen *api
 				return spendCapReached(fmt.Sprintf("Agent monthly spend cap reached (%s %s/%s %s)", spent, currency, c, currency))
 			}
 		}
-		reached, err := s.monthlyLLMCapReached(ctx, tx, budget.SpendCaps, p.AgentID, currency, now)
+		reached, err := s.monthlyLLMCapReached(ctx, tx, budget.SpendCaps, p, currency, now)
 		if err != nil {
 			return err
 		}
@@ -284,7 +296,7 @@ func (s *Service) refuseUnpricedUnderCap(ctx context.Context, p Principal, froze
 		return err
 	}
 	budget := mergeBudget(live, frozen)
-	if budget == nil || !capsApply(budget, modelCallCaps(budget, call, p.AgentID, string(s.d.Pricing.Currency()))) {
+	if budget == nil || !capsApply(budget, modelCallCaps(budget, call, p, string(s.d.Pricing.Currency()))) {
 		return nil
 	}
 	return s.refuseCall("model_unpriced", fmt.Sprintf("model %s declares no price for this call, so a spend cap that applies to it could not count it", model.ModelID))

@@ -7,6 +7,7 @@ import (
 
 	"go.temporal.io/sdk/workflow"
 
+	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 )
 
@@ -41,12 +42,45 @@ func usageLimitReset(err error) (time.Time, bool) {
 	return time.Unix(at, 0).UTC(), true
 }
 
+// versionModelOutageWait: a run waits out a provider that is down, or that is
+// out of the platform's credits; before it the run failed once the retries ran out.
+const versionModelOutageWait = "model-outage-wait"
+
+// modelOutage is a failed model call that succeeds later with nothing changed
+// in the run: the provider is down or over its rate, or the platform's own
+// account ran out of credits, which its operators top up. A workspace's own
+// account does not: only its owner can.
+func (r *agentRun) modelOutage(ctx workflow.Context) func(error) bool {
+	return func(err error) bool {
+		switch failureCause(err) {
+		case "provider_unavailable", "rate_limited":
+			if !isOutage(err) {
+				return false
+			}
+		case "provider_out_of_credits":
+			if r.cfg.Model.ManagedBy != modelsapi.ManagedByPlatform {
+				return false
+			}
+		default:
+			return false
+		}
+		return workflow.GetVersion(ctx, versionModelOutageWait, workflow.DefaultVersion, 1) != workflow.DefaultVersion
+	}
+}
+
+// modelThroughOutage runs a model activity and waits out an outage of its provider.
+func (r *agentRun) modelThroughOutage(ctx workflow.Context, name string, req, out any) error {
+	return r.throughOutage(ctx, "calling the model", r.modelOutage(ctx), func(time.Duration, bool) error {
+		return r.modelActivity(ctx, name, req, out)
+	})
+}
+
 // modelThroughUsageLimit runs a model activity; a usage limit that refuses it
 // is waited out until it resets and the call made again.
 func (r *agentRun) modelThroughUsageLimit(ctx workflow.Context, name string, req, out any) error {
 	var since *time.Time
 	for {
-		err := r.modelActivity(ctx, name, req, out)
+		err := r.modelThroughOutage(ctx, name, req, out)
 		if err == nil {
 			return nil
 		}

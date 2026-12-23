@@ -49,7 +49,8 @@ the real limit, and the other is decoration.
 They are written as `cap` rules. `target: spend` with `params.period` of `month`
 or `run` sets the spend caps: a monthly rule bound to the workspace caps the
 workspace, the same rule bound to an agent caps that agent's own spend, and an
-agent cap above the workspace cap is refused; `target: service` sets the service cap;
+agent cap above the workspace cap is refused; bound to a user it caps what the
+runs of that person spent, whichever agent they ran; `target: service` sets the service cap;
 `target: tokens` sets both token values. A `cap` rule missing its amount is
 skipped and logged rather than treated as zero.
 

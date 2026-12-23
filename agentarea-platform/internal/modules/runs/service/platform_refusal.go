@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
@@ -23,7 +24,8 @@ func reportPlatformRefusal(ctx context.Context, log *slog.Logger, p Principal, m
 		return
 	}
 	cause, status := modelFailure(err)
-	if !platformRefusal(cause) {
+	// A 402 the provider lifts by itself still says the account is nearly empty.
+	if !platformRefusal(cause) && status != http.StatusPaymentRequired {
 		return
 	}
 	log.ErrorContext(ctx, "platform model provider refused", "fault", "platform", "cause", cause, "status", status,

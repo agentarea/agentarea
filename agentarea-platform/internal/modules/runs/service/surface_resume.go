@@ -173,7 +173,7 @@ func (s *Surface) refreshGovernance(ctx context.Context, ws scope.Workspace, t T
 	if err != nil {
 		return err
 	}
-	if err := s.enforceBudget(ctx, ws, effective.Budget, t.AgentID); err != nil {
+	if err := s.enforceBudget(ctx, ws, effective.Budget, t.AgentID, provenanceUser(t.Provenance)); err != nil {
 		var r *Refusal
 		if errors.As(err, &r) {
 			return r.HTTP()
@@ -475,7 +475,7 @@ func (s *Surface) ContinueExecution(ctx context.Context, taskID string, g Contin
 	if err != nil {
 		return nil, s.internal(ctx, "Failed to continue the task", err)
 	}
-	if err := s.enforceBudget(ctx, c.Workspace, effective.Budget, t.AgentID); err != nil {
+	if err := s.enforceBudget(ctx, c.Workspace, effective.Budget, t.AgentID, provenanceUser(t.Provenance)); err != nil {
 		var r *Refusal
 		if errors.As(err, &r) {
 			return nil, r.HTTP()
