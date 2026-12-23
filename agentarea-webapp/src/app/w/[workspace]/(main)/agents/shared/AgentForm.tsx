@@ -54,6 +54,7 @@ import {
   DelegationConfig,
   PresetPicker,
   SkillsConfig,
+  TaskToolsConfig,
   ToolConfig,
   TriggersConfig,
 } from "../create/components";
@@ -70,7 +71,12 @@ import {
 import A2AAccessConfig from "./A2AAccessConfig";
 import { toAnswerCheckForm } from "./agentContract";
 import { useChat } from "./ChatContext";
-import { delegatesOf, withDelegates } from "./delegationTools";
+import {
+  delegatesOf,
+  taskToolsOf,
+  withDelegates,
+  withTaskTools,
+} from "./delegationTools";
 import type { DelegationData } from "./useAgentData";
 import type { WorkspaceToolVerdicts } from "./workspaceToolPolicy";
 import { WorkspaceToolVerdictsProvider } from "./WorkspaceToolVerdicts";
@@ -508,7 +514,10 @@ export default function AgentForm({
           >
             {formError && <FormError className="mb-4">{formError}</FormError>}
             {saved && (
-              <p className="mb-4 text-caption text-muted-foreground" role="status">
+              <p
+                className="mb-4 text-caption text-muted-foreground"
+                role="status"
+              >
                 {tCommon("saved")}
               </p>
             )}
@@ -597,6 +606,20 @@ export default function AgentForm({
                     setValue(
                       "tools_config.carried_tools",
                       withDelegates(carriedTools, delegates)
+                    )
+                  }
+                />
+              ),
+              shows("team") && (
+                <TaskToolsConfig
+                  key="tasks"
+                  definitions={delegation.tasks}
+                  agents={delegation.agents ?? []}
+                  tasks={taskToolsOf(carriedTools)}
+                  onTasksChange={(tasks) =>
+                    setValue(
+                      "tools_config.carried_tools",
+                      withTaskTools(carriedTools, tasks)
                     )
                   }
                 />

@@ -182,11 +182,15 @@ func (s *Service) bindMCP(ctx context.Context, c authn.Caller, tools []domain.To
 
 // entryTarget is the approval target of a tool entry's own tick: a
 // connection's tick holds every tool it offers, tool:conn:<connection>:*
-// (ADR-0071), which the run matches against each tool's conn: names; any
+// (ADR-0071), which the run matches against each tool's conn: names; a saved
+// task is tool:task:<id>, which holds it as a step as well; any
 // other tool is tool:<short name>.
 func entryTarget(t domain.Tool) string {
 	if t.Type == domain.ToolConnection {
 		return "tool:conn:" + t.Name + ":*"
+	}
+	if t.Type == domain.ToolTask {
+		return "tool:task:" + taskToolID(t)
 	}
 	return "tool:" + t.Name[strings.LastIndex(t.Name, "/")+1:]
 }

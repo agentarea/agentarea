@@ -27,6 +27,13 @@ type TaskStep struct {
 	Acceptance *Acceptance `json:"acceptance,omitempty"`
 }
 
+// SavedTask is a saved task an agent has as a tool: what its agent is asked, and its steps when it
+// is made of some.
+type SavedTask struct {
+	Work  TaskStep   `json:"work"`
+	Steps []TaskStep `json:"steps,omitempty"`
+}
+
 // StepsMetadata is the steps as task metadata carries them.
 func StepsMetadata(steps []TaskStep) (any, error) {
 	raw, err := json.Marshal(steps)

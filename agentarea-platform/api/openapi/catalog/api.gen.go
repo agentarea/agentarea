@@ -952,6 +952,9 @@ type BundleAgent struct {
 	// Skills BundleSkill keys to attach.
 	Skills *[]string `json:"skills,omitempty"`
 
+	// Tasks BundleTask keys this agent may run; each becomes a tool of its own.
+	Tasks *[]string `json:"tasks,omitempty"`
+
 	// Toolsets Built-in toolsets to attach: a name, e.g. "agentarea/files", or a BundleToolset with the toolset's settings.
 	Toolsets *[]BundleAgent_Toolsets_Item `json:"toolsets,omitempty"`
 }

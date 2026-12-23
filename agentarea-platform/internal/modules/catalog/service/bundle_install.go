@@ -39,6 +39,8 @@ type bundleInstaller struct {
 	result         InstallResult
 	created        []created
 	updatedInPlace bool
+	// taskAgents are the ids of the agents this install gave tasks.
+	taskAgents []string
 
 	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs, projectIDs map[string]string
 }
@@ -69,8 +71,8 @@ func (in *bundleInstaller) install(ctx context.Context, b *Bundle, supplied wire
 		}
 	}
 	in.result = InstallResult{BundleName: b.Name, SetupValues: rememberedSetup(b, supplied, prior)}
-	in.created, in.updatedInPlace = nil, false
-	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installProjects, in.installStreams, in.installChannels,
+	in.created, in.updatedInPlace, in.taskAgents = nil, false, nil
+	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installProjects, in.installStreams, in.installChannels,
 		in.installAutomations, in.installPolicies, in.recordOrphans}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
@@ -136,6 +138,9 @@ func (in *bundleInstaller) track(what string, del func(context.Context) error) {
 // undoCreated deletes what this install created, newest first, past failures;
 // unfinishedOnly removes just the parts of the entity the failure interrupted.
 func (in *bundleInstaller) undoCreated(ctx context.Context, unfinishedOnly bool) {
+	if !unfinishedOnly {
+		in.undoAgentTasks(ctx)
+	}
 	recorded := len(in.result.Entities)
 	for len(in.created) > 0 {
 		c := in.created[len(in.created)-1]
@@ -988,7 +993,7 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 				in.updatedInPlace = true
 				e.Action, e.ModelID = ActionUpdated, in.namedModel(a, modelID)
 			}
-			if e.Fingerprint, err = in.fingerprint(a); err != nil {
+			if e.Fingerprint, err = in.agentFingerprint(a); err != nil {
 				return err
 			}
 			in.add(e)
@@ -1026,7 +1031,7 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 		}
 		in.track(fmt.Sprintf("agent '%s'", a.Name), func(ctx context.Context) error { return w.b.d.Agents.DeleteAgent(ctx, w.c, created) })
 		in.agentIDs[a.Key] = created
-		fp, err := in.fingerprint(a)
+		fp, err := in.agentFingerprint(a)
 		if err != nil {
 			return err
 		}
@@ -1034,6 +1039,14 @@ func (in *bundleInstaller) installAgents(ctx context.Context) error {
 			ModelID: in.namedModel(a, modelID)})
 	}
 	return nil
+}
+
+// agentFingerprint is tasksPending until installAgentTasks gives the agent its tasks.
+func (in *bundleInstaller) agentFingerprint(a BundleAgent) (*string, error) {
+	if in.listsTasks(a) {
+		return strp(tasksPending), nil
+	}
+	return in.fingerprint(a)
 }
 
 func (in *bundleInstaller) updateAgent(ctx context.Context, id string, a BundleAgent, modelID string, tools []catalogapi.BundleTool, skillIDs []string) error {
@@ -1373,16 +1386,22 @@ func (in *bundleInstaller) installPolicies(ctx context.Context) error {
 			return err
 		}
 		rule := policyAsRule(withApprovers(p, approvers), subjectID)
+		if key, ok := policyTask(p); ok {
+			if in.taskIDs[key] == "" {
+				if err := in.addSkipped(KindPolicy, p.Key, p.Key, fmt.Sprintf("task '%s' was not created", key)); err != nil {
+					return err
+				}
+				continue
+			}
+			rule.Target = taskTargetPrefix + in.taskIDs[key]
+		}
 		if problem := r.RuleProblem(rule); problem != "" {
 			if err := in.addSkipped(KindPolicy, p.Key, p.Key, "would never enforce: "+problem); err != nil {
 				return err
 			}
 			continue
 		}
-		detail, deps := policyDetail(p, approvers.names), []entityRef{{KindAgent, p.Subject}}
-		if workspaceWide {
-			deps = nil
-		}
+		detail, deps := policyDetail(p, approvers.names), policyDeps(p)
 		fp, err := in.fingerprint(p)
 		if err != nil {
 			return err

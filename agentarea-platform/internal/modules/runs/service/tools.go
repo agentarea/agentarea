@@ -2,10 +2,12 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
 	gomime "mime"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +18,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
@@ -110,6 +113,23 @@ func (s *Service) callConnection(ctx context.Context, ws scope.Workspace, in Too
 	return conn, "", nil
 }
 
+// savedTaskNames are the policy names of the saved task a call of the platform tool that runs any
+// of them names; nil for every other tool.
+func (s *Service) savedTaskNames(ctx context.Context, ws scope.Workspace, in ToolCall) ([]string, error) {
+	b := in.Binding
+	if b.Source != "code" || b.Code == nil || b.Code.Namespace != agentsapi.TaskDefsToolset || b.Code.Method != agentsapi.TaskDefsRun {
+		return nil, nil
+	}
+	if s.d.SavedTasks == nil {
+		return nil, errors.New("running a saved task needs the saved tasks port")
+	}
+	args, err := json.Marshal(in.Args)
+	if err != nil {
+		return nil, err
+	}
+	return agentsapi.SavedTaskNames(ctx, s.d.SavedTasks, ws, args)
+}
+
 func toolNamesOf(b api.ToolBinding) domain.ToolNames {
 	if b.Source == "code" || b.Source == "" {
 		return domain.ToolNames{NameAllows: true, Restricting: b.RestrictingNames}
@@ -169,13 +189,25 @@ func (s *Service) executeTool(ctx context.Context, p Principal, in ToolCall, cal
 		return ToolResult{}, err
 	}
 	action, reason := domain.ToolAllow, ""
+	var savedTask []string
 	if !domain.IsReadFile(in.ToolName, in.Binding) {
-		action, reason = domain.DecideToolPolicy(in.Policy, in.ToolName, toolNamesOf(in.Binding))
+		names := toolNamesOf(in.Binding)
+		if savedTask, err = s.savedTaskNames(ctx, ws, in); err != nil {
+			return ToolResult{}, err
+		}
+		names.Restricting = slices.Concat(names.Restricting, savedTask)
+		action, reason = domain.DecideToolPolicy(in.Policy, in.ToolName, names)
 	}
 	switch {
 	case action == domain.ToolDeny:
 		call.set(toolOutcomeDenied)
 		return s.auditedDenial(ctx, p, in, reason)
+	case action == domain.ToolRequireApproval && !in.PolicyApprovalGranted && len(savedTask) > 0:
+		// Which saved task the call runs is known only here, so the run asks the person now.
+		call.set(toolOutcomeHeld)
+		return ToolResult{}, nonRetryable("EscalationRequiredError", "policy: "+reason, nil, map[string]any{
+			"interceptor_name": "policy", "reason": reason, "phase": "pre_tool_call", "names": savedTask,
+		})
 	case action == domain.ToolRequireApproval && !in.PolicyApprovalGranted:
 		call.set(toolOutcomeHeld)
 		return s.auditedDenial(ctx, p, in, reason+"; approval must be resolved before activity execution")

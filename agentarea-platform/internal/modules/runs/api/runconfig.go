@@ -114,6 +114,7 @@ type ToolConfigSettings struct {
 	LoadMode            string   `json:"load_mode"`
 	DescriptionOverride string   `json:"description_override"`
 	DelegateAgentID     string   `json:"agent_id"`
+	TaskDefinitionID    string   `json:"task_definition_id,omitempty"`
 	A2AURL              string   `json:"a2a_url"`
 	AuthSecretName      string   `json:"auth_secret_name"`
 }
@@ -333,11 +334,13 @@ type ToolCost struct {
 	Declaration map[string]any `json:"declaration,omitempty"`
 }
 
-// Delegate is a local agent a delegation tool hands its task to.
+// Delegate is a local agent a delegation tool hands its task to, or the saved task the tool runs.
 type Delegate struct {
 	AgentID     string `json:"agent_id"`
 	AgentName   string `json:"agent_name"`
 	Description string `json:"description"`
+	// Saved is the saved task the tool runs, as it was when the run started; nil for an agent.
+	Saved *SavedTask `json:"saved,omitempty"`
 }
 
 // Skill is what the prompt lists of a skill; its body is read at activation.

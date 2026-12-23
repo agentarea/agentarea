@@ -497,6 +497,20 @@ func (b *clientBackend) names(name string) governanceapi.ToolNames {
 	}
 }
 
+// callNames are names of one call: the platform tool that runs saved tasks is also the task it names.
+func (b *clientBackend) callNames(ctx context.Context, name string, args json.RawMessage) (governanceapi.ToolNames, error) {
+	n := b.names(name)
+	if !b.platformNames[name] || name != agentsapi.TaskDefsRunCarry {
+		return n, nil
+	}
+	if b.s.d.SavedTasks == nil {
+		return n, &domain.Unavailable{Msg: "saved tasks are not served"}
+	}
+	saved, err := agentsapi.SavedTaskNames(ctx, b.s.d.SavedTasks, b.c.Workspace, args)
+	n.Restricting = append(slices.Clone(n.Restricting), saved...)
+	return n, err
+}
+
 func (b *clientBackend) decide(name string) governanceapi.ToolDecision {
 	return b.pdp.Decide(name, b.names(name))
 }
@@ -651,7 +665,11 @@ func shellQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", `'\''
 // governed is _layered_call: the PDP judges the call, then judged passes it
 // through its approval or runs' layer before it runs.
 func (b *clientBackend) governed(ctx context.Context, name string, args json.RawMessage, meta map[string]any, run func() (any, error)) (any, error) {
-	d := b.decide(name)
+	names, err := b.callNames(ctx, name, args)
+	if err != nil {
+		return nil, err
+	}
+	d := b.pdp.Decide(name, names)
 	instanceID, connector, raw := "", "AgentArea", name
 	var binding runsapi.ToolBinding
 	if op, ok := b.operation(name); ok {
@@ -662,10 +680,10 @@ func (b *clientBackend) governed(ctx context.Context, name string, args json.Raw
 		binding = mcpBinding(m.inst.ID, r)
 	}
 	held := func() runsapi.HeldCall {
-		return heldCall(b.c, &b.policy, name, b.names(name), instanceID, connector, raw, b.clientName, args, d.Reason)
+		return heldCall(b.c, &b.policy, name, names, instanceID, connector, raw, b.clientName, args, d.Reason)
 	}
 	a := toolAudit{resourceType: "client", resourceID: b.clientID, actorType: b.actorType, name: name, args: args, extra: meta}
-	out, refused, err := b.s.judged(ctx, b.c, b.clientID, a, d, held, named(binding, b.names(name)), run)
+	out, refused, err := b.s.judged(ctx, b.c, b.clientID, a, d, held, named(binding, names), run)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -54,6 +55,8 @@ type Deps struct {
 	// Audit governance's audit trail of the client endpoint's tool calls
 	// (nil: calls run unaudited, logged).
 	ClientBundles ClientBundles
+	// SavedTasks reads the saved task a client's call runs, for its policy; nil refuses such calls.
+	SavedTasks agentsapi.Standing
 	Audit         AuditWriter
 	// Wallets pays the 402s of runs' calls from the agent's wallet; nil pays none.
 	Wallets walletapi.Wallets

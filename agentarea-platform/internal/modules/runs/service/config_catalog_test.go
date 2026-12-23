@@ -60,6 +60,9 @@ func (catalogRunDefinitions) Skills(context.Context, Principal, api.AgentSpec, [
 	return nil, nil, nil
 }
 
+func (catalogRunDefinitions) SavedTask(context.Context, Principal, string) (api.SavedTask, error) {
+	return api.SavedTask{}, ErrNotFound
+}
 func (catalogRunDefinitions) ProjectInstructions(context.Context, Principal, string) ([]string, error) {
 	return nil, nil
 }

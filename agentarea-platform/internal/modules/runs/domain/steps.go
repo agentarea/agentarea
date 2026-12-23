@@ -179,3 +179,37 @@ func StepsStoppedMessage(steps []api.TaskStep, done map[string]StepOutcome, reas
 	}
 	return msg
 }
+
+// SavedTaskMessage is what a saved task's agent is asked when another agent runs it as a tool.
+func SavedTaskMessage(ask, message string) string {
+	if message = strings.TrimSpace(message); message == "" {
+		return ask
+	}
+	return ask + "\n\nThe agent that runs this task now says what this run is about:\n\n" + message
+}
+
+// approvalTextMaxRunes bounds each text a person is shown about a step they decide on.
+const approvalTextMaxRunes = 8_000
+
+func cutForApproval(s string) string {
+	if utf8.RuneCountInString(s) <= approvalTextMaxRunes {
+		return s
+	}
+	return string([]rune(s)[:approvalTextMaxRunes]) + "\n\n[Cut here: the text is longer than is shown.]"
+}
+
+// StepApprovalArgs is what a person decides on before a step starts: which step, who does it, what
+// it is asked, and what the steps before it gave.
+func StepApprovalArgs(step api.TaskStep, steps []api.TaskStep, done map[string]StepOutcome) map[string]any {
+	args := map[string]any{"step": step.Name, "agent": step.AgentName, "task": cutForApproval(step.Ask)}
+	results := map[string]any{}
+	for _, s := range steps {
+		if o, ok := done[s.Key]; ok && slices.Contains(step.After, s.Key) {
+			results[s.Key] = cutForApproval(o.Result)
+		}
+	}
+	if len(results) > 0 {
+		args["results"] = results
+	}
+	return args
+}

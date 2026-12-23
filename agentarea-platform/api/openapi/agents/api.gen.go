@@ -137,6 +137,7 @@ const (
 	AgentVersionMissingKindConnection AgentVersionMissingKind = "connection"
 	AgentVersionMissingKindModel      AgentVersionMissingKind = "model"
 	AgentVersionMissingKindSkill      AgentVersionMissingKind = "skill"
+	AgentVersionMissingKindTask       AgentVersionMissingKind = "task"
 	AgentVersionMissingKindTool       AgentVersionMissingKind = "tool"
 )
 
@@ -152,6 +153,8 @@ func (e AgentVersionMissingKind) Valid() bool {
 	case AgentVersionMissingKindModel:
 		return true
 	case AgentVersionMissingKindSkill:
+		return true
+	case AgentVersionMissingKindTask:
 		return true
 	case AgentVersionMissingKindTool:
 		return true
@@ -433,6 +436,21 @@ func (e TaskProvenanceOriginType) Valid() bool {
 	case TaskProvenanceOriginTypeTrigger:
 		return true
 	case TaskProvenanceOriginTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TaskToolConfigType.
+const (
+	TaskToolConfigTypeTask TaskToolConfigType = "task"
+)
+
+// Valid indicates whether the value is a known member of the TaskToolConfigType enum.
+func (e TaskToolConfigType) Valid() bool {
+	switch e {
+	case TaskToolConfigTypeTask:
 		return true
 	default:
 		return false
@@ -1402,6 +1420,31 @@ type TaskStep struct {
 	TaskDefinitionId *openapi_types.UUID `json:"task_definition_id"`
 }
 
+// TaskToolConfig A saved task as a tool: the agent runs it with a message of its own and waits for its result.
+type TaskToolConfig struct {
+	Name string `json:"name"`
+
+	// Settings Settings of a saved task an agent runs as a tool.
+	Settings TaskToolSettings    `json:"settings"`
+	Type     *TaskToolConfigType `json:"type,omitempty"`
+}
+
+// TaskToolConfigType defines model for TaskToolConfig.Type.
+type TaskToolConfigType string
+
+// TaskToolSettings Settings of a saved task an agent runs as a tool.
+type TaskToolSettings struct {
+	// AgentId The agent the saved task runs; filled in when the tool is saved.
+	AgentId *string `json:"agent_id"`
+
+	// DescriptionOverride When to run the task, told to the model in place of the task's own text.
+	DescriptionOverride      *string `json:"description_override"`
+	RequiresUserConfirmation *bool   `json:"requires_user_confirmation"`
+
+	// TaskDefinitionId The saved task.
+	TaskDefinitionId string `json:"task_definition_id"`
+}
+
 // ToolMethodResponse One callable method of a code toolset.
 type ToolMethodResponse struct {
 	Description              string                    `json:"description"`
@@ -1774,6 +1817,40 @@ func (t *AgentCreateRequest_Tools_Item) MergeConnectionToolConfig(v ConnectionTo
 	return err
 }
 
+// AsTaskToolConfig returns the union data inside the AgentCreateRequest_Tools_Item as a TaskToolConfig
+func (t AgentCreateRequest_Tools_Item) AsTaskToolConfig() (TaskToolConfig, error) {
+	var body TaskToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTaskToolConfig overwrites any union data inside the AgentCreateRequest_Tools_Item as the provided TaskToolConfig
+func (t *AgentCreateRequest_Tools_Item) FromTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	t.union = b
+	return err
+}
+
+// MergeTaskToolConfig performs a merge with any union data inside the AgentCreateRequest_Tools_Item, using the provided TaskToolConfig
+func (t *AgentCreateRequest_Tools_Item) MergeTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AgentCreateRequest_Tools_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -1794,6 +1871,8 @@ func (t AgentCreateRequest_Tools_Item) ValueByDiscriminator() (interface{}, erro
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
+	case "task":
+		return t.AsTaskToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -1911,6 +1990,40 @@ func (t *AgentPresetResponse_Tools_Item) MergeConnectionToolConfig(v ConnectionT
 	return err
 }
 
+// AsTaskToolConfig returns the union data inside the AgentPresetResponse_Tools_Item as a TaskToolConfig
+func (t AgentPresetResponse_Tools_Item) AsTaskToolConfig() (TaskToolConfig, error) {
+	var body TaskToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTaskToolConfig overwrites any union data inside the AgentPresetResponse_Tools_Item as the provided TaskToolConfig
+func (t *AgentPresetResponse_Tools_Item) FromTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	t.union = b
+	return err
+}
+
+// MergeTaskToolConfig performs a merge with any union data inside the AgentPresetResponse_Tools_Item, using the provided TaskToolConfig
+func (t *AgentPresetResponse_Tools_Item) MergeTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AgentPresetResponse_Tools_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -1931,6 +2044,8 @@ func (t AgentPresetResponse_Tools_Item) ValueByDiscriminator() (interface{}, err
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
+	case "task":
+		return t.AsTaskToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -2048,6 +2163,40 @@ func (t *AgentResponse_Tools_Item) MergeConnectionToolConfig(v ConnectionToolCon
 	return err
 }
 
+// AsTaskToolConfig returns the union data inside the AgentResponse_Tools_Item as a TaskToolConfig
+func (t AgentResponse_Tools_Item) AsTaskToolConfig() (TaskToolConfig, error) {
+	var body TaskToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTaskToolConfig overwrites any union data inside the AgentResponse_Tools_Item as the provided TaskToolConfig
+func (t *AgentResponse_Tools_Item) FromTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	t.union = b
+	return err
+}
+
+// MergeTaskToolConfig performs a merge with any union data inside the AgentResponse_Tools_Item, using the provided TaskToolConfig
+func (t *AgentResponse_Tools_Item) MergeTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AgentResponse_Tools_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -2068,6 +2217,8 @@ func (t AgentResponse_Tools_Item) ValueByDiscriminator() (interface{}, error) {
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
+	case "task":
+		return t.AsTaskToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -2185,6 +2336,40 @@ func (t *AgentUpdate_Tools_Item) MergeConnectionToolConfig(v ConnectionToolConfi
 	return err
 }
 
+// AsTaskToolConfig returns the union data inside the AgentUpdate_Tools_Item as a TaskToolConfig
+func (t AgentUpdate_Tools_Item) AsTaskToolConfig() (TaskToolConfig, error) {
+	var body TaskToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTaskToolConfig overwrites any union data inside the AgentUpdate_Tools_Item as the provided TaskToolConfig
+func (t *AgentUpdate_Tools_Item) FromTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	t.union = b
+	return err
+}
+
+// MergeTaskToolConfig performs a merge with any union data inside the AgentUpdate_Tools_Item, using the provided TaskToolConfig
+func (t *AgentUpdate_Tools_Item) MergeTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AgentUpdate_Tools_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -2205,6 +2390,8 @@ func (t AgentUpdate_Tools_Item) ValueByDiscriminator() (interface{}, error) {
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
+	case "task":
+		return t.AsTaskToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}
@@ -2322,6 +2509,40 @@ func (t *AgentVersionDetail_Tools_Item) MergeConnectionToolConfig(v ConnectionTo
 	return err
 }
 
+// AsTaskToolConfig returns the union data inside the AgentVersionDetail_Tools_Item as a TaskToolConfig
+func (t AgentVersionDetail_Tools_Item) AsTaskToolConfig() (TaskToolConfig, error) {
+	var body TaskToolConfig
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromTaskToolConfig overwrites any union data inside the AgentVersionDetail_Tools_Item as the provided TaskToolConfig
+func (t *AgentVersionDetail_Tools_Item) FromTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	t.union = b
+	return err
+}
+
+// MergeTaskToolConfig performs a merge with any union data inside the AgentVersionDetail_Tools_Item, using the provided TaskToolConfig
+func (t *AgentVersionDetail_Tools_Item) MergeTaskToolConfig(v TaskToolConfig) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	b, err = runtime.JSONMerge(b, []byte(`{"type":"task"}`))
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
 func (t AgentVersionDetail_Tools_Item) Discriminator() (string, error) {
 	var discriminator struct {
 		Discriminator string `json:"type"`
@@ -2342,6 +2563,8 @@ func (t AgentVersionDetail_Tools_Item) ValueByDiscriminator() (interface{}, erro
 		return t.AsCodeToolConfig()
 	case "connection":
 		return t.AsConnectionToolConfig()
+	case "task":
+		return t.AsTaskToolConfig()
 	default:
 		return nil, errors.New("unknown discriminator value: " + discriminator)
 	}

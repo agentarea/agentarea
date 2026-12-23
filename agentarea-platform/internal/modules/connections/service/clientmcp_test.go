@@ -90,6 +90,7 @@ func (f *fakeCarrier) Carried(context.Context, authn.Caller, []agentsapi.ClientT
 	return []mcpserver.Tool{
 		{Tool: mcpserve.Tool{Name: "agents_list", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 		{Tool: mcpserve.Tool{Name: "secrets_delete", InputSchema: json.RawMessage(`{"type":"object"}`)}},
+		{Tool: mcpserve.Tool{Name: "task_definitions_run", InputSchema: json.RawMessage(`{"type":"object"}`)}},
 	}, nil
 }
 
@@ -169,7 +170,7 @@ func TestClientEndpointListsBundleAndHidesDenied(t *testing.T) {
 	for _, tool := range tools {
 		names = append(names, tool.Name)
 	}
-	want := []string{"billing_api__list_invoices", "agents_list", ActivateSkillTool}
+	want := []string{"billing_api__list_invoices", "agents_list", "task_definitions_run", ActivateSkillTool}
 	if len(names) != len(want) {
 		t.Fatalf("tools = %v", names)
 	}
@@ -181,6 +182,31 @@ func TestClientEndpointListsBundleAndHidesDenied(t *testing.T) {
 		if !found {
 			t.Fatalf("tools = %v, missing %s", names, w)
 		}
+	}
+}
+
+type savedTasks struct{ agentsapi.Standing }
+
+func (savedTasks) TaskDefinition(_ context.Context, _ scope.Workspace, id string) (agentsapi.TaskDef, bool, error) {
+	return agentsapi.TaskDef{ID: id, AgentID: "writer"}, true, nil
+}
+
+func TestAClientRunsNoSavedTaskARuleDenies(t *testing.T) {
+	const denied, other = "5f0e3c52-1f7c-4d55-9c39-0d6d1c0c7a11", "11111111-1f7c-4d55-9c39-0d6d1c0c7a11"
+	f := newClientFixture(t, []string{"task:" + denied})
+	f.svc.d.SavedTasks = savedTasks{}
+	b := f.backend(t, workspaceMember())
+	for args, refused := range map[string]bool{`{"definition_id":"` + denied + `"}`: true, `{"Definition_Id":"{` + denied + `}"}`: true, `{"definition_id":"` + other + `"}`: false} {
+		out, err := b.CallTool(context.Background(), "task_definitions_run", json.RawMessage(args))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res := out.(mcpserve.Result); res.IsError != refused {
+			t.Errorf("%s: %+v", args, res)
+		}
+	}
+	if len(f.carrier.called) != 1 {
+		t.Fatalf("called = %v", f.carrier.called)
 	}
 }
 

@@ -347,7 +347,9 @@ export type AgentCreateRequest = {
    *
    * Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
    */
-  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+  tools: Array<
+    CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig
+  >;
   /**
    * Triggers
    *
@@ -427,7 +429,9 @@ export type AgentPresetResponse = {
   /**
    * Tools
    */
-  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+  tools: Array<
+    CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig
+  >;
   /**
    * Triggers
    */
@@ -529,7 +533,9 @@ export type AgentResponse = {
   /**
    * Tools
    */
-  tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
+  tools?: Array<
+    CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig
+  > | null;
   /**
    * Update Available
    */
@@ -673,7 +679,9 @@ export type AgentUpdate = {
   /**
    * Tools
    */
-  tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
+  tools?: Array<
+    CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig
+  > | null;
 };
 
 /**
@@ -759,7 +767,7 @@ export type AgentVersionMissing = {
   /**
    * Kind
    */
-  kind: "model" | "client" | "connection" | "agent" | "tool" | "skill";
+  kind: "model" | "client" | "connection" | "agent" | "tool" | "skill" | "task";
   /**
    * Id
    */
@@ -858,7 +866,9 @@ export type AgentVersionDetail = {
   /**
    * Tools
    */
-  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+  tools: Array<
+    CodeToolConfig | AgentToolConfig | ConnectionToolConfig | TaskToolConfig
+  >;
   /**
    * Skills
    */
@@ -1683,6 +1693,12 @@ export type BundleAgent = {
    * Built-in toolsets to attach: a name, e.g. "agentarea/files", or a BundleToolset with the toolset's settings.
    */
   toolsets?: Array<string | BundleToolset>;
+  /**
+   * Tasks
+   *
+   * BundleTask keys this agent may run; each becomes a tool of its own.
+   */
+  tasks?: Array<string>;
 };
 
 /**
@@ -14382,6 +14398,53 @@ export type ClientDataplane = {
 };
 
 /**
+ * TaskToolSettings
+ *
+ * Settings of a saved task an agent runs as a tool.
+ */
+export type TaskToolSettings = {
+  /**
+   * Agent Id
+   *
+   * The agent the saved task runs; filled in when the tool is saved.
+   */
+  agent_id?: string | null;
+  /**
+   * Description Override
+   *
+   * When to run the task, told to the model in place of the task's own text.
+   */
+  description_override?: string | null;
+  /**
+   * Requires User Confirmation
+   */
+  requires_user_confirmation?: boolean | null;
+  /**
+   * Task Definition Id
+   *
+   * The saved task.
+   */
+  task_definition_id: string;
+};
+
+/**
+ * TaskToolConfig
+ *
+ * A saved task as a tool: the agent runs it with a message of its own and waits for its result.
+ */
+export type TaskToolConfig = {
+  /**
+   * Name
+   */
+  name: string;
+  settings: TaskToolSettings;
+  /**
+   * Type
+   */
+  type?: "task";
+};
+
+/**
  * AgentCreateRequest
  *
  * ``AgentCreate`` plus the triggers created with the agent.
@@ -14464,7 +14527,12 @@ export type AgentCreateRequestWritable = {
    *
    * Tools attached to the agent (code/connection/agent). Required: pass [] for an agent with no tools. Built-in toolsets and their groups are listed by GET /v1/agents/tools.
    */
-  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+  tools: Array<
+    | CodeToolConfig
+    | AgentToolConfig
+    | ConnectionToolConfigWritable
+    | TaskToolConfig
+  >;
   /**
    * Triggers
    *
@@ -14506,7 +14574,12 @@ export type AgentPresetResponseWritable = {
   /**
    * Tools
    */
-  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+  tools: Array<
+    | CodeToolConfig
+    | AgentToolConfig
+    | ConnectionToolConfigWritable
+    | TaskToolConfig
+  >;
   /**
    * Triggers
    */
@@ -14609,7 +14682,10 @@ export type AgentResponseWritable = {
    * Tools
    */
   tools?: Array<
-    CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable
+    | CodeToolConfig
+    | AgentToolConfig
+    | ConnectionToolConfigWritable
+    | TaskToolConfig
   > | null;
   /**
    * Update Available
@@ -14688,7 +14764,10 @@ export type AgentUpdateWritable = {
    * Tools
    */
   tools?: Array<
-    CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable
+    | CodeToolConfig
+    | AgentToolConfig
+    | ConnectionToolConfigWritable
+    | TaskToolConfig
   > | null;
 };
 
@@ -14780,7 +14859,12 @@ export type AgentVersionDetailWritable = {
   /**
    * Tools
    */
-  tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+  tools: Array<
+    | CodeToolConfig
+    | AgentToolConfig
+    | ConnectionToolConfigWritable
+    | TaskToolConfig
+  >;
   /**
    * Skills
    */

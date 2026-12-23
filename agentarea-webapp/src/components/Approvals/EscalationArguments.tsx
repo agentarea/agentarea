@@ -39,7 +39,42 @@ export function EscalationArguments({
     );
   }
 
+  if (pending.escalation.tool_name === TASK_STEP) {
+    return <StepArguments args={pending.escalation.tool_args} />;
+  }
   return <ToolArguments args={pending.escalation.tool_args} />;
+}
+
+/** The name the runtime gives the start of a task's step, which is no tool. */
+export const TASK_STEP = "task_step";
+
+const TEXT_CLASS =
+  "max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-md border border-border bg-background/70 px-2.5 py-1.5 text-control";
+
+/** What a step will be asked, and what the steps before it gave, as text to read. */
+function StepArguments({ args }: { args: Record<string, unknown> }) {
+  const t = useTranslations("Approvals");
+  const results = Object.entries(
+    (args.results as Record<string, unknown> | undefined) ?? {}
+  );
+  return (
+    <div className="space-y-3">
+      {results.map(([step, result]) => (
+        <div key={step} className="space-y-1">
+          <p className="text-caption font-medium text-muted-foreground">
+            {t("stepResult", { step })}
+          </p>
+          <div className={TEXT_CLASS}>{String(result)}</div>
+        </div>
+      ))}
+      <div className="space-y-1">
+        <p className="text-caption font-medium text-muted-foreground">
+          {t("stepTask", { agent: String(args.agent ?? "") })}
+        </p>
+        <div className={TEXT_CLASS}>{String(args.task ?? "")}</div>
+      </div>
+    </div>
+  );
 }
 
 /** A call's arguments: a shell command verbatim, every other argument as JSON. */

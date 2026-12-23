@@ -109,6 +109,10 @@ func settingsObject(t domain.Tool, omitNil bool) wirejson.Object {
 		add("agent_id", strOrNil(s.AgentID), s.AgentID == nil)
 		add("a2a_url", strOrNil(s.A2AURL), s.A2AURL == nil)
 		add("auth_secret_name", strOrNil(s.AuthSecretName), s.AuthSecretName == nil)
+	case domain.ToolTask:
+		add("task_definition_id", strOrNil(s.TaskDefinitionID), s.TaskDefinitionID == nil)
+		add("description_override", strOrNil(s.DescriptionOverride), s.DescriptionOverride == nil)
+		add("agent_id", strOrNil(s.AgentID), s.AgentID == nil)
 	}
 	if o == nil {
 		o = wirejson.Object{}
@@ -239,7 +243,7 @@ func ParseTool(v any, loc []any, errs *fieldErrs) (domain.Tool, bool) {
 	}
 	if !valid {
 		*errs = append(*errs, httpx.FieldError{Type: "union_tag_invalid", Loc: loc,
-			Msg: "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent'"})
+			Msg: "Input tag '" + tagStr + "' found using 'type' does not match any of the expected tags: 'code', 'connection', 'agent', 'task'"})
 		return domain.Tool{}, false
 	}
 	loc = append(append([]any{}, loc...), tagStr)
@@ -297,6 +301,10 @@ func parseSettings(tag string, o wirejson.Object, loc []any, errs *fieldErrs) *d
 		s.AgentID, _ = optString(o, "agent_id", loc, errs)
 		s.A2AURL, _ = optString(o, "a2a_url", loc, errs)
 		s.AuthSecretName, _ = optString(o, "auth_secret_name", loc, errs)
+	case domain.ToolTask:
+		s.TaskDefinitionID, _ = optString(o, "task_definition_id", loc, errs)
+		s.DescriptionOverride, _ = optString(o, "description_override", loc, errs)
+		s.AgentID, _ = optString(o, "agent_id", loc, errs)
 	}
 	return s
 }

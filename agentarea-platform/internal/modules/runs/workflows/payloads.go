@@ -421,6 +421,9 @@ type CreateDelegationTaskRequest struct {
 	Acceptance bool `json:"acceptance,omitempty"`
 	// Step: the child is this step of the run's saved task, run on its starter's grant.
 	Step *api.TaskStep `json:"step,omitempty"`
+	// SavedTask: Step is a saved task the agent called as a tool, on the agent's own grant.
+	SavedTask bool           `json:"saved_task,omitempty"`
+	Steps     []api.TaskStep `json:"steps,omitempty"`
 }
 
 // HandOverFilesRequest asks to give ChildTaskID what ParentTaskID works with.
@@ -476,6 +479,8 @@ type ContinueDelegationTaskRequest struct {
 	RunBudget       *money.Decimal `json:"run_budget"`
 	// ExecutionID is the child workflow the continued task runs in.
 	ExecutionID string `json:"execution_id,omitempty"`
+	// DefinitionID is the saved task whose tool continues it.
+	DefinitionID string `json:"definition_id,omitempty"`
 }
 
 // ContinueDelegationTaskResult is Created as for a new child, and where its conversation resumes.

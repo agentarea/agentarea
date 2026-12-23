@@ -161,6 +161,7 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 	for i, a := range b.Agents {
 		b.Agents[i].Key = key(KindAgent, a.Key)
 		b.Agents[i].Connections, b.Agents[i].Skills, b.Agents[i].Delegates = connKeys(a.Connections), keys(KindSkill, a.Skills), keys(KindAgent, a.Delegates)
+		b.Agents[i].Tasks = keys(KindTask, a.Tasks)
 	}
 	b.Tasks = append([]BundleTask{}, p.bundle.Tasks...)
 	for i, t := range b.Tasks {
@@ -216,6 +217,9 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 	b.Policies = append([]BundlePolicy{}, p.bundle.Policies...)
 	for i, pol := range b.Policies {
 		b.Policies[i].Key, b.Policies[i].Subject = key(KindPolicy, pol.Key), key(KindAgent, pol.Subject)
+		if task, ok := policyTask(pol); ok {
+			b.Policies[i].Target = taskTargetPrefix + key(KindTask, task)
+		}
 	}
 	return out
 }

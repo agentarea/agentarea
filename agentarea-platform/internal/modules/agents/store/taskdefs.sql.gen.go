@@ -12,6 +12,39 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const agentsWithTaskTool = `-- name: AgentsWithTaskTool :many
+SELECT name FROM agents
+WHERE workspace_id = $1 AND ($2::boolean OR status <> 'archived')
+  AND tools::jsonb @> jsonb_build_array(jsonb_build_object('type', 'task', 'settings', jsonb_build_object('task_definition_id', $3::text)))
+ORDER BY name
+`
+
+type AgentsWithTaskToolParams struct {
+	WorkspaceID  string
+	Archived     bool
+	DefinitionID string
+}
+
+func (q *Queries) AgentsWithTaskTool(ctx context.Context, arg AgentsWithTaskToolParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, agentsWithTaskTool, arg.WorkspaceID, arg.Archived, arg.DefinitionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const deleteTaskDef = `-- name: DeleteTaskDef :execrows
 DELETE FROM task_definitions WHERE workspace_id = $1 AND id = $2
 `

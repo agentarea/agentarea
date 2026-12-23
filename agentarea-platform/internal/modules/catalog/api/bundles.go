@@ -29,6 +29,15 @@ type BundleTool struct {
 	Models                     []BundleToolModel
 }
 
+// BundleAgentTask is a saved task an agent runs as a tool.
+type BundleAgentTask struct{ ID, Name string }
+
+// BundleAgentTasks are the tasks a deploy gives an agent, and the ids of those an earlier one gave it.
+type BundleAgentTasks struct {
+	Tasks      []BundleAgentTask
+	ManagedIDs []string
+}
+
 // BundleToolModel is a model instance a code toolset calls and its default
 // reasoning and output budget.
 type BundleToolModel struct {
@@ -92,6 +101,9 @@ type BundleAgents interface {
 	AgentProblem(ctx context.Context, c authn.Caller, cfg BundleAgentConfig) (string, error)
 	CreateAgent(ctx context.Context, c authn.Caller, in BundleAgentNew) (string, error)
 	UpdateAgent(ctx context.Context, c authn.Caller, id string, in BundleAgentUpdate) error
+	// SetAgentTasks replaces the saved tasks a deploy gave the agent as tools; those added in
+	// the workspace stay.
+	SetAgentTasks(ctx context.Context, c authn.Caller, id string, in BundleAgentTasks) error
 	// DeleteAgent removes an agent the deploy created, and what its create wrote beside it.
 	DeleteAgent(ctx context.Context, c authn.Caller, id string) error
 	SkillLive(ctx context.Context, c authn.Caller, id string) (bool, error)

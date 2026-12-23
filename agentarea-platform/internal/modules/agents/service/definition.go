@@ -86,7 +86,7 @@ func apiTool(t domain.Tool) api.Tool {
 	}
 	out.Settings.DescriptionOverride, out.Settings.AgentID = str(s.DescriptionOverride), str(s.AgentID)
 	out.Settings.A2AURL, out.Settings.AuthSecretName = str(s.A2AURL), str(s.AuthSecretName)
-	out.Settings.LoadMode = str(s.LoadMode)
+	out.Settings.LoadMode, out.Settings.TaskDefinitionID = str(s.LoadMode), str(s.TaskDefinitionID)
 	if s.Allowed != nil {
 		out.Settings.AllowedTools = []string{}
 		for _, p := range *s.Allowed {

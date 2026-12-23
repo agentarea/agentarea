@@ -1,4 +1,8 @@
-import type { ApiKeyResponse, SecretResponse } from "@/api/client/types.gen";
+import type {
+  ApiKeyResponse,
+  SecretResponse,
+  TaskDefinitionResponse,
+} from "@/api/client/types.gen";
 import {
   getAgent,
   listAgents,
@@ -9,6 +13,7 @@ import {
   listMCPServers,
   listModelInstances,
   listSecrets,
+  listTaskDefinitions,
 } from "@/lib/api";
 import type {
   Agent,
@@ -122,17 +127,27 @@ export async function loadAgentEditData(
 export interface DelegationData {
   agents: Agent[] | null;
   secrets: SecretResponse[] | null;
+  tasks: TaskDefinitionResponse[] | null;
 }
 
 export async function loadDelegationData(): Promise<DelegationData> {
-  const [agents, secrets] = await Promise.all([listAgents(), listSecrets()]);
+  const [agents, secrets, tasks] = await Promise.all([
+    listAgents(),
+    listSecrets(),
+    // The API's ceiling.
+    listTaskDefinitions({ limit: 1000 }),
+  ]);
   if (agents.error) {
     console.error("Failed to load agents for delegation:", agents.error);
   }
   if (secrets.error) {
     console.error("Failed to load secrets for delegation:", secrets.error);
   }
+  if (tasks.error) {
+    console.error("Failed to load saved tasks for the agent:", tasks.error);
+  }
   return {
+    tasks: tasks.error ? null : (tasks.data ?? []),
     agents: agents.error ? null : (agents.data ?? []),
     secrets: secrets.error ? null : (secrets.data ?? []),
   };

@@ -165,3 +165,18 @@ type everyInvoke struct{}
 func (everyInvoke) Check(context.Context, string, string, string, string) (bool, error) {
 	return true, nil
 }
+
+func TestASavedTaskCalledAsAToolRunsOnTheAgentsGrant(t *testing.T) {
+	g := &invokeGraph{grants: map[string]bool{}}
+	s, p, child := delegationWorld(g)
+	in := DelegationInput{ParentTaskID: uuid.NewString(), TargetAgentID: child, TargetAgentName: "helper", RunBudget: dec("1"),
+		Step: &api.TaskStep{DefinitionID: uuid.NewString()}, SavedTask: true}
+	g.grants[authz.UserSubject(p.UserID)+" "+child] = true
+	if out, err := s.CreateDelegationTask(context.Background(), p, in); err != nil || out.Status != "failed" || !strings.Contains(out.Error, authz.ErrDenied.Error()) {
+		t.Fatalf("a saved task the agent was not given: %+v %v", out, err)
+	}
+	g.grants[authz.AgentSubject(p.AgentID)+" "+child] = true
+	if _, err := s.CreateDelegationTask(context.Background(), p, in); !errors.Is(err, errReachedDB) {
+		t.Fatalf("a saved task the agent has: %v", err)
+	}
+}
