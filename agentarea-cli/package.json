@@ -50,7 +50,7 @@
 		"ink": "^4.1.0",
 		"meow": "^11.0.0",
 		"react": "^18.2.0",
-		"axios": "^1.20.0",
+		"axios": "^1.21.0",
 		"@zowe/secrets-for-zowe-sdk": "^8.8.3",
 		"async-exit-hook": "^2.0.1",
 		"conf": "^12.0.0",
@@ -96,7 +96,7 @@
 	"overrides": {
 		"@eslint/plugin-kit@<0.3.4": "0.7.1",
 		"@babel/core@<=7.29.0": "7.29.6",
-		"axios@>=1.0.0 <1.20.0": "1.20.0",
+		"axios@>=1.0.0 <1.21.0": "1.21.0",
 		"brace-expansion@<1.1.21": "1.1.21",
 		"brace-expansion@>=2.0.0 <2.1.7": "2.1.7",
 		"brace-expansion@>=3.0.0 <5.0.12": "5.0.12",
@@ -121,7 +121,7 @@
 		"overrides": {
 			"@eslint/plugin-kit@<0.3.4": "0.7.1",
 			"@babel/core@<=7.29.0": "7.29.6",
-			"axios@>=1.0.0 <1.20.0": "1.20.0",
+			"axios@>=1.0.0 <1.21.0": "1.21.0",
 			"brace-expansion@<1.1.21": "1.1.21",
 			"brace-expansion@>=2.0.0 <2.1.7": "2.1.7",
 			"brace-expansion@>=3.0.0 <5.0.12": "5.0.12",
