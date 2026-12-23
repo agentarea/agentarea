@@ -22,8 +22,8 @@ import (
 // TelegramAPI is where the Telegram Bot API answers.
 const TelegramAPI = "https://api.telegram.org"
 
-// NoLinkPreview is the link_preview_options every bot message carries: a reply ends with a link to
-// the task's page, and Telegram would render a preview card of the webapp under every answer.
+// NoLinkPreview is the link_preview_options every bot message carries: a message may link the task's
+// page, and Telegram would render a preview card of the webapp under it.
 func NoLinkPreview() map[string]any { return map[string]any{"is_disabled": true} }
 
 const (
@@ -33,7 +33,8 @@ const (
 )
 
 // TelegramLive streams a task's progress into one live Telegram message (LiveMessage under
-// tg:live:<task>); the end of a turn links the task's page and sends the files it published.
+// tg:live:<task>); the end of a turn sends the files it published. A failure
+// and a question that waits for a person link the task's page.
 type TelegramLive struct {
 	Credentials Credentials
 	Redis       *redis.Client
@@ -43,8 +44,8 @@ type TelegramLive struct {
 	// Files reads the files a task published; at the end of a turn the chat gets each new one.
 	// Nil sends text only.
 	Files sandboxapi.TaskFiles
-	// AppURL is the webapp (AGENTAREA_APP_URL) and Slugs the workspaces' URL slugs: the end of a
-	// turn links the task's page. Either empty leaves the link out.
+	// AppURL is the webapp (AGENTAREA_APP_URL) and Slugs the workspaces' URL slugs, for the
+	// link to the task's page. Either empty leaves the link out.
 	AppURL string
 	Slugs  identityapi.WorkspaceSlugs
 	// LockTTL is how long the per-task lock lives between renewals; zero is 30s.

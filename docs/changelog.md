@@ -30,6 +30,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **A Telegram bot answers in groups.** It takes a message that mentions it or replies to it, marks it with 👀 and answers with a reply; the agent is told what was said there since it last answered. Other messages start nothing. Before, a bot ignored groups. See [Triggers](/concepts/integration/triggers).
 
 ### Changed
+- **A Telegram answer no longer ends with "Open in AgentArea".** The link stands where the reader has to go to the task: under a failure and under a question that waits for a person, which had none before.
 - **A chat shows what the agent is doing in its own words.** In Telegram, Slack and Discord one line of progress says what the agent is looking up, in the language of the chat, and the next one replaces it. When the agent says nothing the line is the tool's title. Before, every call added `Using <tool name>...`.
 - **A chat task is the message as written.** The text of a chat trigger is told to the agent beside the message instead of being put before it, so the task's title and transcript show what the person asked. A trigger that runs a saved task keeps the task's text first.
 - **The files an MCP server keeps between runs stay where they were made.** A server starts with them only on the same machine and with the same image, command, state directory and environment variables; anywhere else it starts without them. Files not used for 30 days, and those of a deleted connection, are deleted. Files kept before this release belong to the first start after it.
