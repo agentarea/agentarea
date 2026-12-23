@@ -689,6 +689,10 @@ func (s *server) workspaceWritebackHandler(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		putRequest.ContentLength = upload.Size
+		if upload.Size == 0 {
+			// See warmpool.PutFileStream: a zero length needs an explicit empty body.
+			putRequest.Body = http.NoBody
+		}
 		applyTransferHeaders(putRequest, upload.Headers)
 		putResponse, uploadErr := client.Do(putRequest)
 		_ = file.Close()

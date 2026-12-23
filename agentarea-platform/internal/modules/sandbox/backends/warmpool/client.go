@@ -533,6 +533,11 @@ func (e Executor) PutFileStream(ctx context.Context, baseURL string, req FileTra
 	query.Set("mode", strconv.FormatUint(uint64(req.Mode), 8))
 	httpReq.URL.RawQuery = query.Encode()
 	httpReq.ContentLength = req.Size
+	if req.Size == 0 {
+		// ContentLength 0 with a non-nil Body means "unknown" to net/http: the
+		// request goes out chunked and the executor rejects the declared size.
+		httpReq.Body = http.NoBody
+	}
 	httpReq.Header.Set("Content-Type", "application/octet-stream")
 	if err := e.signFilesRequest(httpReq, req.WorkspaceID, req.TaskID, activationauth.BoundTransferSHA256(http.MethodPut, req.Path, req.Size, req.Mode, req.SHA256, req.ExecutorIncarnation)); err != nil {
 		return nil, err
