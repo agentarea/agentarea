@@ -1355,7 +1355,7 @@ registryReconcile:
       recommendation_priority: 10
     # Event source types (ADR-0040): webhook and poll providers, read by streams.
     - name: system-source-types
-      source_url: https://agentarea-mcp-registry.s3.amazonaws.com/registry/system/source-types.json
+      source_url: https://agentarea-mcp-registry.s3.amazonaws.com/registry/system/v2/source-types.json
       recommendation_priority: 10
 
 # Operator (`agentarea operator`): reconciles the LLMProviderConfig,
