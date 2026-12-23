@@ -119,7 +119,7 @@ func TestWhatTheScriptDidWrongIsSaid(t *testing.T) {
 		{"long error", `throw new Error("x".repeat(1e6));`, "[cut]"},
 		{"not JSON", "const a: any = {}; a.a = a; return a;", "the returned value is not JSON"},
 		{"recursion", "const f = () => f(); return f();", "Maximum call stack size exceeded"},
-		{"memory", "const a = []; while (true) a.push(new Array(100000).fill(1));", "out of memory"},
+		{"memory", "const a = []; while (true) a.push(new ArrayBuffer(8 << 20));", "out of memory"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			if out, _, _ := play(t, c.source); !strings.Contains(out.Error, c.want) {
