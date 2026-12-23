@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -50,8 +51,17 @@ type Result struct {
 
 func failed(msg string) Result { return Result{Error: msg} }
 
-// strValue is Python's str() of an argument.
-func strValue(v any) string { return text(v) }
+// strValue is an argument as a path, a query or a header carries it: a number as JSON
+// writes it, so page 3 is 3 and not 3.0.
+func strValue(v any) string {
+	switch t := v.(type) {
+	case float64:
+		return strconv.FormatFloat(t, 'f', -1, 64)
+	case bool:
+		return strconv.FormatBool(t)
+	}
+	return text(v)
+}
 
 // QuoteAll is urllib.parse.quote(s, safe=""): only unreserved bytes stay.
 func QuoteAll(s string) string {
