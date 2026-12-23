@@ -161,7 +161,7 @@ func (s *Service) Overheard(ctx context.Context, ws scope.Workspace, e domain.Ev
 			return ChatContext{}, err
 		}
 		tc.Values = bot
-		taken = taken || r.Reacted > 0 && entry.Conversation.Turn(tc) == domain.TurnOpens
+		taken = taken || r.Reacted > r.Skipped+r.Errors && entry.Conversation.Turn(tc) == domain.TurnOpens
 		text, ok := domain.RenderFirst(o.Text, tc)
 		if !ok && len(r.Attachments) > 0 {
 			text, ok = "(a file)", true
