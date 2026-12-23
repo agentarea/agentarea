@@ -284,8 +284,8 @@ func TestATelegramDoorRefusesWhoItCannotAnswerFor(t *testing.T) {
 	d := newDoor(t, domain.SendersOwner)
 	d.links.holders["7"] = "stranger"
 	d.links.holders["42"] = "owner"
-	if _, refused := d.admit(t, 42, "group", "hi"); refused != "only private chats reach the agent" {
-		t.Fatalf("group: %q", refused)
+	if a, refused := d.admit(t, 42, "group", "hi"); refused != "" || a.UserID != "" || a.Sender != "telegram:42" {
+		t.Fatalf("a group run is the agent's: %+v %q", a, refused)
 	}
 	if _, refused := d.admit(t, 7, "private", "hi"); !strings.HasPrefix(refused, "only the source's owner may write") {
 		t.Fatalf("stranger: %q", refused)

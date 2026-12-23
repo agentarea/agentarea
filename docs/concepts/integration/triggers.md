@@ -150,8 +150,20 @@ private chat a linked sender who may run the agent runs it as themselves, and
 listed accounts run as the source's owner. Anywhere else, such as a Slack
 channel, the run is the agent's, as whoever configured the trigger set it up,
 even when a linked member wrote: a chat many people read never shows what only
-its sender may see. Telegram's admission keeps to private chats and ignores
-groups; Slack's answers in channels too.
+its sender may see.
+
+**In a group the agent answers whoever addresses it.** A Telegram bot in a group
+takes a message that mentions it by `@handle` or replies to one of its messages.
+Everything else people say there starts nothing, also after a conversation has
+opened, and is recorded as a `skipped` reaction. The bot marks a message it took
+with 👀 and answers it with a reply. The task is told who wrote the message, the
+message it answers and the latest 30 messages of the chat, so nobody has to
+repeat what was just said. A group is one session: a later question joins the
+running task until the idle timeout. A sender who has not linked their account
+is told so in a message only they see, which Telegram delivers when the bot is
+an administrator of the group. The bot receives messages that do not address it
+only as an administrator or with its privacy mode off in @BotFather; without
+that it still answers, and knows less of the chat.
 
 On a `members` bot an unlinked sender gets a link, good for 30 minutes and
 once, that names their messenger account; in Slack only they see it. Opened by

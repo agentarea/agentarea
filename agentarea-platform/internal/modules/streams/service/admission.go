@@ -345,24 +345,53 @@ func (b botOf) proves(ctx context.Context, p domain.Proof) (bool, error) {
 
 // username is the bot's handle as its type's admission reads it; "" when the type names no way.
 func (b botOf) username(ctx context.Context) string {
-	if b.door.Admission.Bot == nil || b.door.Admission.Bot.Request == nil {
-		return ""
-	}
-	creds := b.credentials(ctx)
-	if creds == nil {
-		return ""
-	}
-	answer, err := b.call(ctx, b.door.Admission.Bot.Request, map[string]any{"credentials": creds})
+	name, err := b.handle(ctx)
 	if err != nil {
 		b.s.log.WarnContext(ctx, "The bot's handle cannot be read", "source_type", b.door.Slug, "error", err.Error())
-		return ""
 	}
-	name, _ := domain.RenderFirst(b.door.Admission.Bot.Name, domain.TemplateContext{Values: map[string]any{"answer": answer}})
 	return name
 }
 
+// handle asks the messenger for the bot's handle.
+func (b botOf) handle(ctx context.Context) (string, error) {
+	if b.door.Admission.Bot == nil || b.door.Admission.Bot.Request == nil {
+		return "", nil
+	}
+	creds := b.credentials(ctx)
+	if creds == nil {
+		return "", errors.New("the source's credentials cannot be read")
+	}
+	answer, err := b.call(ctx, b.door.Admission.Bot.Request, map[string]any{"credentials": creds})
+	if err != nil {
+		return "", err
+	}
+	name, _ := domain.RenderFirst(b.door.Admission.Bot.Name, domain.TemplateContext{Values: map[string]any{"answer": answer}})
+	return name, nil
+}
+
+// Seen marks the message of an admitted event as taken by the agent, where many people read the
+// chat and the type names a way. The answer does not depend on it: a mark that fails is logged.
+func (s *Service) Seen(ctx context.Context, ws scope.Workspace, e domain.Event, door Door) {
+	from, ok := senderOf(door.Admission, e.Data)
+	if !ok || from.private || door.Admission.SharedSeen == nil {
+		return
+	}
+	bot := botOf{s: s, ws: ws, door: door, body: e.Data}
+	creds := bot.credentials(ctx)
+	if creds == nil {
+		return
+	}
+	if _, err := bot.call(ctx, door.Admission.SharedSeen, map[string]any{"credentials": creds, "chat": from.chatID}); err != nil {
+		s.log.WarnContext(ctx, "Could not mark a message as seen", "source_type", door.Slug, "event_id", e.ID, "error", err.Error())
+	}
+}
+
 func (b botOf) reply(ctx context.Context, to sender, text string) {
-	if b.door.Admission.Notice == nil {
+	notice := b.door.Admission.Notice
+	if !to.private && b.door.Admission.SharedNotice != nil {
+		notice = b.door.Admission.SharedNotice
+	}
+	if notice == nil {
 		b.s.log.ErrorContext(ctx, "The source type names no way to answer a sender", "source_type", b.door.Slug)
 		return
 	}
@@ -371,7 +400,7 @@ func (b botOf) reply(ctx context.Context, to sender, text string) {
 		return
 	}
 	values := map[string]any{"credentials": creds, "chat": to.chatID, "message": text}
-	if _, err := b.call(ctx, b.door.Admission.Notice, values); err != nil {
+	if _, err := b.call(ctx, notice, values); err != nil {
 		b.s.log.WarnContext(ctx, "Could not answer a sender", "source_type", b.door.Slug, "error", err.Error())
 	}
 }

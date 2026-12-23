@@ -8,13 +8,15 @@ import (
 )
 
 // Condition is one test of an event: its Value template rendered, then compared one way: Equals
-// another rendered template, In a list, Contains a rendered template, or Present at all.
+// another rendered template, In a list, Contains a rendered template, Mentions a rendered handle
+// as @handle, or Present at all.
 type Condition struct {
 	Value      string   `json:"value"`
 	Equals     *string  `json:"equals,omitempty"`
 	In         []string `json:"in,omitempty"`
 	Contains   *string  `json:"contains,omitempty"`
 	StartsWith *string  `json:"starts_with,omitempty"`
+	Mentions   *string  `json:"mentions,omitempty"`
 	Present    *bool    `json:"present,omitempty"`
 }
 
@@ -29,13 +31,13 @@ func (c *Condition) UnmarshalJSON(b []byte) error {
 		return &ValidationError{Msg: "condition.value: Field required"}
 	}
 	tests := 0
-	for _, set := range []bool{p.Equals != nil, p.In != nil, p.Contains != nil, p.StartsWith != nil, p.Present != nil} {
+	for _, set := range []bool{p.Equals != nil, p.In != nil, p.Contains != nil, p.StartsWith != nil, p.Mentions != nil, p.Present != nil} {
 		if set {
 			tests++
 		}
 	}
 	if tests != 1 {
-		return &ValidationError{Msg: "condition: name exactly one of equals, in, contains, starts_with, present"}
+		return &ValidationError{Msg: "condition: name exactly one of equals, in, contains, starts_with, mentions, present"}
 	}
 	*c = Condition(p)
 	return nil
@@ -60,6 +62,9 @@ func (c Condition) Holds(tc TemplateContext) bool {
 	case c.StartsWith != nil:
 		head, ok := Render(*c.StartsWith, tc)
 		return ok && head != "" && strings.HasPrefix(v, head)
+	case c.Mentions != nil:
+		handle, ok := Render(*c.Mentions, tc)
+		return ok && mentions(v, handle)
 	}
 	for _, x := range c.In {
 		if v == x {
@@ -67,6 +72,29 @@ func (c Condition) Holds(tc TemplateContext) bool {
 		}
 	}
 	return false
+}
+
+// mentions is whether text names @handle as a whole word, in any letter case.
+func mentions(text, handle string) bool {
+	if handle == "" {
+		return false
+	}
+	text, at := strings.ToLower(text), "@"+strings.ToLower(handle)
+	for from := 0; ; {
+		i := strings.Index(text[from:], at)
+		if i < 0 {
+			return false
+		}
+		start, end := from+i, from+i+len(at)
+		if (start == 0 || !handleByte(text[start-1])) && (end == len(text) || !handleByte(text[end])) {
+			return true
+		}
+		from = end
+	}
+}
+
+func handleByte(b byte) bool {
+	return b == '_' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z'
 }
 
 // AnyOf is a list of conditions that holds when one of them does.
@@ -102,13 +130,28 @@ func (t Turn) String() string {
 // Conversation is how a chat source's events take turns with the agent: which are the agent's own
 // replies coming back, which are no turn, which address the agent, which are a bot's, and how
 // many bot turns in a row the agent answers before it waits for a person. An entry with no
-// openers lets every turn open a conversation.
+// openers lets every turn open a conversation. AddressedOnly keeps every turn that does not open
+// one from the agent, also inside an open conversation: a session that is a whole group chat holds
+// what people say to each other. Overheard is how such a chat's messages read to the agent.
+// Openers may name the source's own bot as {bot:username}.
 type Conversation struct {
 	Echo     AnyOf `json:"echo"`
 	Ignore   AnyOf `json:"ignore"`
 	Opens    AnyOf `json:"opens"`
 	Bot      AnyOf `json:"bot"`
 	BotTurns int   `json:"bot_turns"`
+
+	AddressedOnly bool       `json:"addressed_only"`
+	Overheard     *Overheard `json:"overheard"`
+}
+
+// Overheard is how a message of a chat many people read is told to the agent: who wrote it, what
+// it says, and the message it answers.
+type Overheard struct {
+	Author       Template `json:"author"`
+	Text         Template `json:"text"`
+	QuotedAuthor Template `json:"quoted_author"`
+	Quoted       Template `json:"quoted"`
 }
 
 // UnmarshalJSON refuses extra keys and a negative bot_turns.
@@ -136,6 +179,18 @@ func (c Conversation) Turn(tc TemplateContext) Turn {
 		return TurnOpens
 	}
 	return TurnFollows
+}
+
+// NamesBot is whether an opener needs the handle of the source's own bot.
+func (c Conversation) NamesBot() bool {
+	for _, o := range c.Opens {
+		for _, tpl := range []*string{&o.Value, o.Equals, o.Contains, o.StartsWith, o.Mentions} {
+			if tpl != nil && strings.Contains(*tpl, "{bot:") {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ByBot is whether a bot wrote the event.
@@ -199,7 +254,8 @@ func (g *turnGate) earlier(i int) (TemplateContext, bool, error) {
 // Refusal is why the event takes no turn with the agent, "" when it does. The agent's own reply
 // coming back is refused for every trigger; the other rules hold only for a trigger that holds a
 // conversation (conversing): no turn at all, a turn that addresses no one in a session with no
-// conversation open, and a bot past the bot turns in a row the agent answers.
+// conversation open, and a bot past the bot turns in a row the agent answers. A chat of
+// AddressedOnly refuses a turn that addresses no one for every trigger.
 func (c Conversation) Refusal(event TemplateContext, conversing bool, history History) (string, error) {
 	g := &turnGate{c: c, event: event, turn: c.Turn(event), conversing: conversing, read: history}
 	defer func() {
@@ -231,6 +287,9 @@ func refuseNonTurn(g *turnGate) (string, error) {
 }
 
 func refuseUnaddressed(g *turnGate) (string, error) {
+	if g.c.AddressedOnly && g.turn == TurnFollows {
+		return "it does not address the agent", nil
+	}
 	if !g.conversing || g.turn != TurnFollows {
 		return "", nil
 	}

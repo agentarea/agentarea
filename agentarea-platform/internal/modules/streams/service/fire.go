@@ -57,6 +57,8 @@ type FireRequest struct {
 	Event          *TriggerEvent
 	// StreamEvent is the stream event fired on: its files go into the task as inputs/attachments.
 	StreamEvent *domain.Event
+	// Notes are told to the task after its message.
+	Notes []string
 	// Caller is the admitted sender a messenger event came from; the task is theirs.
 	Caller   string
 	Delivery *TaskDelivery
@@ -320,6 +322,7 @@ func (f firer) submit(ctx context.Context, def *TaskDefinitionText, answers map[
 		ex, err := f.record(ctx, ExecFailed, NoTaskText, "", time.Since(began))
 		return Firing{Outcome: OutcomeError, Reason: NoTaskText, Execution: ex}, err
 	}
+	in = in.noted(r.Notes)
 	var files []runsapi.TaskAttachment
 	if r.StreamEvent != nil {
 		var notes []string

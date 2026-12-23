@@ -347,8 +347,13 @@ type Admission struct {
 	LastName     Template `json:"last_name,omitempty"`
 	Chats        string   `json:"chats"`
 	Notice       *Request `json:"notice"`
-	Bot          *BotName `json:"bot"`
-	Proof        *Proof   `json:"proof"`
+	// SharedNotice is Notice for a chat many people read: only the sender may see it. Without
+	// one, Notice answers there too.
+	SharedNotice *Request `json:"shared_notice"`
+	// SharedSeen marks a message of a chat many people read as taken by the agent.
+	SharedSeen *Request `json:"shared_seen"`
+	Bot        *BotName `json:"bot"`
+	Proof      *Proof   `json:"proof"`
 }
 
 // Where an admission lets senders reach the agent.
