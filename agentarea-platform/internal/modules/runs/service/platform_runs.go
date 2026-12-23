@@ -413,7 +413,7 @@ func (p PlatformRuns) escalationAuthority(ctx context.Context, c authn.Caller, r
 
 func (p PlatformRuns) ResolveEscalation(ctx context.Context, c authn.Caller, runID, escalationID string, approved bool, comment string) (bool, error) {
 	ctx = authn.WithCaller(ctx, c)
-	if c.ActsAsAgent() {
+	if inTurn(c) {
 		return false, toolRefusal(humanOnly)
 	}
 	t, mayAct, err := p.escalationAuthority(ctx, c, runID)
@@ -450,6 +450,15 @@ func (p PlatformRuns) ResolveEscalation(ctx context.Context, c authn.Caller, run
 	}
 	if !callerCanApprove(c, e.Approvers) {
 		return false, toolRefusal(notAnApprover)
+	}
+	if approved {
+		ok, err := p.s.mayApproveOnMachine(ctx, c, t)
+		if err != nil {
+			return false, err
+		}
+		if !ok {
+			return false, toolRefusal(machineApproval)
+		}
 	}
 	sig := api.ResolveEscalationSignal{EscalationID: escalationID, Approved: approved, Comment: comment, ResolvedBy: c.UserID}
 	return p.s.signal(ctx, execID, api.SignalResolveEscalation, sig), nil

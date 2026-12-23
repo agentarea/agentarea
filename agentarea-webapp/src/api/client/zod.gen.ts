@@ -948,6 +948,7 @@ export const zClientResponse = z.object({
   sandbox: z.boolean().optional().default(true),
   skills: z.array(zClientRef).optional().default([]),
   workspace_id: z.string(),
+  dataplane_id: z.uuid().nullish().default(null),
 });
 
 /**
@@ -1562,19 +1563,6 @@ export const zInvitationPreviewResponse = z.object({
  * IssueSeverity
  */
 export const zIssueSeverity = z.enum(["block", "warn"]);
-
-/**
- * IssuedRunnerKey
- */
-export const zIssuedRunnerKey = z.object({
-  created_at: z.iso.datetime(),
-  created_by: z.string(),
-  id: z.uuid(),
-  key: z.string(),
-  last_used_at: z.iso.datetime().nullable(),
-  name: z.string(),
-  prefix: z.string(),
-});
 
 /**
  * MCPAuthConfigCreateRequest
@@ -3256,29 +3244,6 @@ export const zRestoredFileResponse = z.object({
  */
 export const zRunExecutionConfig = z.object({
   max_model_turns: z.int().gt(0),
-});
-
-/**
- * RunnerIdentity
- */
-export const zRunnerIdentity = z.object({
-  client_id: z.uuid(),
-  kind: z.string(),
-  workspace: z.string(),
-});
-
-/**
- * RunnerKeyResponse
- *
- * A runner key of a client; the key itself is shown only when issued.
- */
-export const zRunnerKeyResponse = z.object({
-  created_at: z.iso.datetime(),
-  created_by: z.string(),
-  id: z.uuid(),
-  last_used_at: z.iso.datetime().nullable(),
-  name: z.string(),
-  prefix: z.string(),
 });
 
 /**
@@ -5878,6 +5843,8 @@ export const zDataplaneResponse = z.object({
   name: z.string(),
   revoked_at: z.iso.datetime().nullable(),
   version: z.string(),
+  roles: z.array(z.string()),
+  harnesses: z.array(z.string()),
 });
 
 /**
@@ -5995,6 +5962,13 @@ export const zTaskDefinitionUpdate = z.object({
   name: z.string().min(1).max(255).nullish(),
   parameters: z.record(z.string(), z.unknown()).nullish(),
   steps: z.array(zTaskStep).max(20).nullish(),
+});
+
+/**
+ * ClientDataplane
+ */
+export const zClientDataplane = z.object({
+  dataplane_id: z.uuid().nullable(),
 });
 
 /**
@@ -6344,11 +6318,6 @@ export const zUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutPath = z.object({
  */
 export const zUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse =
   z.void();
-
-/**
- * Successful Response
- */
-export const zRunnerWhoamiV1RunnerWhoamiGetResponse = zRunnerIdentity;
 
 /**
  * Response List Workspaces V1 Workspaces Get
@@ -7060,40 +7029,6 @@ export const zRemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsTo
  * Successful Response
  */
 export const zRemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponse =
-  z.void();
-
-export const zListRunnerKeysV1ClientsClientIdRunnerKeysGetPath = z.object({
-  client_id: z.uuid(),
-});
-
-/**
- * Response List Runner Keys V1 Clients  Client Id  Runner Keys Get
- *
- * Successful Response
- */
-export const zListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse =
-  z.array(zRunnerKeyResponse);
-
-export const zIssueRunnerKeyV1ClientsClientIdRunnerKeysPostPath = z.object({
-  client_id: z.uuid(),
-});
-
-/**
- * Successful Response
- */
-export const zIssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse =
-  zIssuedRunnerKey;
-
-export const zRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeletePath =
-  z.object({
-    client_id: z.uuid(),
-    key_id: z.uuid(),
-  });
-
-/**
- * Successful Response
- */
-export const zRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse =
   z.void();
 
 export const zAddSkillToClientV1ClientsClientIdSkillsPostBody =
@@ -9941,3 +9876,16 @@ export const zDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCr
  */
 export const zDeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse =
   z.void();
+
+export const zPutClientDataplaneV1ClientsClientIdDataplanePutBody =
+  zClientDataplane;
+
+export const zPutClientDataplaneV1ClientsClientIdDataplanePutPath = z.object({
+  client_id: z.uuid(),
+});
+
+/**
+ * Successful Response
+ */
+export const zPutClientDataplaneV1ClientsClientIdDataplanePutResponse =
+  zClientResponse;

@@ -11,7 +11,7 @@ import (
 )
 
 // ListAPIKeys is list_api_keys: an admin sees the workspace's keys, anyone
-// else the keys they created; a runner's key is never listed here.
+// else the keys they created.
 func (s *Service) ListAPIKeys(ctx context.Context, c authn.Caller, admin bool, agentID *uuid.UUID) ([]domain.APIKey, error) {
 	var createdBy *string
 	if !admin {
@@ -22,21 +22,11 @@ func (s *Service) ListAPIKeys(ctx context.Context, c authn.Caller, admin bool, a
 		return nil, err
 	}
 	defer release()
-	keys, err := s.d.Store.ListAPIKeys(ctx, sess, createdBy, agentID)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]domain.APIKey, 0, len(keys))
-	for _, k := range keys {
-		if k.ClientID == nil {
-			out = append(out, k)
-		}
-	}
-	return out, nil
+	return s.d.Store.ListAPIKeys(ctx, sess, createdBy, agentID)
 }
 
 // GetAPIKey is get_api_key: someone else's key is as missing as an absent
-// one to a member, and a runner's key to everyone.
+// one to a member.
 func (s *Service) GetAPIKey(ctx context.Context, c authn.Caller, isAdmin func() (bool, error), id uuid.UUID) (domain.APIKey, error) {
 	sess, release, err := s.d.DB.Read(ctx, c.Workspace)
 	if err != nil {
@@ -47,7 +37,7 @@ func (s *Service) GetAPIKey(ctx context.Context, c authn.Caller, isAdmin func() 
 	if err != nil {
 		return domain.APIKey{}, err
 	}
-	if !ok || k.ClientID != nil {
+	if !ok {
 		return domain.APIKey{}, domain.ErrAPIKeyNotFound
 	}
 	if k.CreatedBy != c.UserID {
@@ -74,7 +64,7 @@ func (s *Service) RevokeAPIKey(ctx context.Context, c authn.Caller, requireAdmin
 	if err != nil {
 		return err
 	}
-	if !ok || k.ClientID != nil {
+	if !ok {
 		return domain.ErrAPIKeyNotFound
 	}
 	if k.CreatedBy != c.UserID {

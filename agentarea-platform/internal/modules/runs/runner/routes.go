@@ -3,7 +3,6 @@ package runner
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -13,30 +12,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/coder/websocket"
 	"github.com/go-chi/chi/v5"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
-
-// Gate is the edge's authentication as the runner routes use it.
-type Gate interface {
-	Authenticate(ctx context.Context, r *http.Request) (authn.Principal, error)
-	Caller(ctx context.Context, p authn.Principal, route authn.Route) (authn.Caller, error)
-	RunnerKey(ctx context.Context, token string) (*authn.Principal, error)
-	EnterAsRunner(p authn.Principal, ws scope.Workspace) (authn.Caller, error)
-}
 
 // Workers opens the Temporal worker a socket polls its client's turns with.
 type Workers interface {
@@ -62,9 +54,12 @@ type Presence interface {
 
 // Deps are what the runner routes need; app passes them in.
 type Deps struct {
-	Tasks    Tasks
-	Gate     Gate
+	Tasks Tasks
+	// Machines authenticates the machine that uploads a turn's files (dataplanes).
+	Machines dataplanesapi.Identities
 	Clients  agentsapi.RunnerClients
+	// Graph decides, at every use, whether who bound a client to a machine still manages it.
+	Graph    authz.Checker
 	Slugs    identityapi.WorkspaceSlugs
 	Broker   events.Broker
 	Presence Presence
@@ -121,10 +116,7 @@ type handlers struct {
 	errs *httpx.Errors
 }
 
-// Mount registers GET /v1/runner/whoami, PUT /v1/runner/tasks/{task_id}/files/*
-// and the socket /v1/runner/connect. A file under outputs/ is also published
-// as the task's artifact, as a run in a sandbox publishes its outputs/.
-func Mount(r chi.Router, errs *httpx.Errors, d Deps) {
+func (d *Deps) defaults() {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
@@ -134,88 +126,45 @@ func Mount(r chi.Router, errs *httpx.Errors, d Deps) {
 	if d.register == nil {
 		d.register = workflows.RegisterRunnerTurns
 	}
+}
+
+// Mount registers PUT /v1/runner/tasks/{task_id}/files/*: a file a machine's
+// harness turn made, from the machine its task's client is bound to. A file
+// under outputs/ is also published as the task's artifact, as a run in a
+// sandbox publishes its outputs/.
+func Mount(r chi.Router, errs *httpx.Errors, d Deps) {
+	d.defaults()
 	h := &handlers{d: &d, errs: errs}
-	r.Get("/v1/runner/whoami", h.whoami)
 	r.Put("/v1/runner/tasks/{task_id}/files/*", h.upload)
-	r.Get("/v1/runner/connect", h.connect)
 }
 
 const (
-	detailOnlyRunnerKey = "Only a runner key is accepted"
-	detailNoClient      = "Client not found"
-	detailNoTask        = "Task not found"
-	detailRelative      = "File path must be relative"
-	detailTooLarge      = "File too large"
+	detailOnlyMachineKey = "Only the key of the machine the task's client runs on is accepted"
+	detailNoTask         = "Task not found"
+	detailRelative       = "File path must be relative"
+	detailTooLarge       = "File too large"
 	// outputsDir holds what a task delivers; its files are the task's artifacts.
 	outputsDir = "outputs/"
 )
 
-// runnerClient is _runner_client: the client the key is bound to, if it is
-// still in the key's workspace.
-func (h *handlers) runnerClient(ctx context.Context, p authn.Principal) (agentsapi.RunnerClient, bool, error) {
-	if p.BoundClientID == "" || p.BoundWorkspaceID == "" {
-		return agentsapi.RunnerClient{}, false, nil
+// machine is the live machine whose key the request bears.
+func (h *handlers) machine(w http.ResponseWriter, r *http.Request) (dataplanesapi.Machine, bool) {
+	token, ok := authn.BearerToken(r)
+	if !ok {
+		h.errs.Write(w, r, httpx.HTTPError(http.StatusUnauthorized, detailOnlyMachineKey))
+		return dataplanesapi.Machine{}, false
 	}
-	ws, err := scope.NewWorkspace(p.BoundWorkspaceID, "")
+	m, err := h.d.Machines.AuthenticateMachine(r.Context(), token)
+	if errors.Is(err, dataplanesapi.ErrKeyRefused) {
+		h.d.Log.Warn("Refused a task file upload without a live machine's key", "error", err.Error())
+		h.errs.Write(w, r, httpx.HTTPError(http.StatusUnauthorized, detailOnlyMachineKey))
+		return dataplanesapi.Machine{}, false
+	}
 	if err != nil {
-		return agentsapi.RunnerClient{}, false, nil
-	}
-	return h.d.Clients.Client(ctx, ws, p.BoundClientID)
-}
-
-// admit is bind_runner_client and get_user_context: only a client's runner
-// key, acting in that client's workspace.
-func (h *handlers) admit(w http.ResponseWriter, r *http.Request) (authn.Principal, authn.Caller, agentsapi.RunnerClient, bool) {
-	ctx := r.Context()
-	fail := func(err error) (authn.Principal, authn.Caller, agentsapi.RunnerClient, bool) {
 		h.errs.Write(w, r, err)
-		return authn.Principal{}, authn.Caller{}, agentsapi.RunnerClient{}, false
+		return dataplanesapi.Machine{}, false
 	}
-	p, err := h.d.Gate.Authenticate(ctx, r)
-	if err != nil {
-		return fail(err)
-	}
-	if p.BoundClientID == "" {
-		return fail(httpx.Forbidden(detailOnlyRunnerKey))
-	}
-	client, ok, err := h.runnerClient(ctx, p)
-	if err != nil {
-		return fail(err)
-	}
-	if !ok {
-		return fail(httpx.NotFound(detailNoClient))
-	}
-	slug, err := h.d.Slugs.Slug(ctx, client.WorkspaceID)
-	if err != nil {
-		return fail(err)
-	}
-	c, err := h.d.Gate.Caller(ctx, p, authn.Route{Binding: &authn.Binding{
-		WorkspaceID: client.WorkspaceID, WorkspaceSlug: slug, ClientID: p.BoundClientID,
-	}})
-	if err != nil {
-		return fail(err)
-	}
-	return p, c, client, true
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	b, err := json.Marshal(v)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_, _ = w.Write(b)
-}
-
-// whoami is runner_whoami: the client this runner key serves.
-func (h *handlers) whoami(w http.ResponseWriter, r *http.Request) {
-	_, c, client, ok := h.admit(w, r)
-	if !ok {
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"client_id": client.ID, "workspace": c.Workspace.Slug(), "kind": client.Kind})
+	return m, true
 }
 
 // relativePath is the path PurePosixPath gives: empty and "." segments
@@ -251,40 +200,63 @@ func contentTypeOf(p string) string {
 	return t
 }
 
-// ownFile is the runner's own task the URL names, and the file path after its files/.
-func (h *handlers) ownFile(w http.ResponseWriter, r *http.Request) (authn.Caller, store.RunnerTask, string, bool) {
-	p, c, _, ok := h.admit(w, r)
-	if !ok {
-		return authn.Caller{}, store.RunnerTask{}, "", false
+// ownFile is the task the URL names, of a client bound to the machine whose key the request
+// bears, and the file path after its files/.
+func (h *handlers) ownFile(w http.ResponseWriter, r *http.Request) (scope.Workspace, store.RunnerTask, string, bool) {
+	fail := func(err error) (scope.Workspace, store.RunnerTask, string, bool) {
+		h.errs.Write(w, r, err)
+		return scope.Workspace{}, store.RunnerTask{}, "", false
 	}
+	m, ok := h.machine(w, r)
+	if !ok {
+		return scope.Workspace{}, store.RunnerTask{}, "", false
+	}
+	ctx := r.Context()
 	rawTask := chi.URLParam(r, "task_id")
 	taskID, fe := httpx.ValidateUUID(rawTask, "path", "task_id")
 	if fe != nil {
-		h.errs.Write(w, r, httpx.Validation(*fe))
-		return authn.Caller{}, store.RunnerTask{}, "", false
+		return fail(httpx.Validation(*fe))
 	}
-	task, err := h.d.Tasks.Task(r.Context(), c.Workspace, taskID)
+	ws, err := scope.NewWorkspace(m.WorkspaceID, "")
+	if err != nil {
+		return fail(err)
+	}
+	task, err := h.d.Tasks.Task(ctx, ws, taskID)
 	if err != nil && !errors.Is(err, store.ErrTaskNotFound) {
-		h.errs.Write(w, r, err)
-		return authn.Caller{}, store.RunnerTask{}, "", false
+		return fail(err)
 	}
-	if owner, _ := task.Metadata[runnerClientKey].(string); err != nil || owner != p.BoundClientID {
-		h.errs.Write(w, r, httpx.NotFound(detailNoTask))
-		return authn.Caller{}, store.RunnerTask{}, "", false
+	owner, _ := task.Metadata[runnerClientKey].(string)
+	if err != nil || owner == "" {
+		return fail(httpx.NotFound(detailNoTask))
+	}
+	client, found, err := h.d.Clients.Client(ctx, ws, owner)
+	if err != nil {
+		return fail(err)
+	}
+	if !found || client.DataplaneID != m.ID {
+		h.d.Log.Warn("Refused a task file from a machine its task's client is not bound to", "dataplane_id", m.ID, "task_id", taskID)
+		return fail(httpx.NotFound(detailNoTask))
+	}
+	live, err := h.d.Live.Alive(ctx, taskLease(m.ID, taskID))
+	if err != nil {
+		return fail(err)
+	}
+	if !live {
+		h.d.Log.Warn("Refused a task file from a machine no turn of the task runs on", "dataplane_id", m.ID, "task_id", taskID)
+		return fail(httpx.NotFound(detailNoTask))
 	}
 	prefix := "/v1/runner/tasks/" + rawTask + "/files/"
 	filePath, ok := relativePath(strings.TrimPrefix(r.URL.Path, prefix))
 	if !strings.HasPrefix(r.URL.Path, prefix) || !ok {
-		h.errs.Write(w, r, httpx.HTTPError(http.StatusUnprocessableEntity, detailRelative))
-		return authn.Caller{}, store.RunnerTask{}, "", false
+		return fail(httpx.HTTPError(http.StatusUnprocessableEntity, detailRelative))
 	}
-	return c, task, filePath, true
+	return ws, task, filePath, true
 }
 
 // upload is upload_task_file: a file the CLI made, into its task's folder; a subtask's outputs/,
 // into the task it works on.
 func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
-	c, task, filePath, ok := h.ownFile(w, r)
+	ws, task, filePath, ok := h.ownFile(w, r)
 	if !ok {
 		return
 	}
@@ -301,25 +273,25 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 	}
 	contentType := contentTypeOf(filePath)
 	if shared, _ := task.Metadata[workspaceTaskKey].(string); shared != "" && strings.HasPrefix(filePath, outputsDir) {
-		if err := h.deliverShared(ctx, c, taskID, shared, filePath, contentType, body); err != nil {
-			h.outputLost(w, r, c, taskID, filePath, err)
+		if err := h.deliverShared(ctx, ws, taskID, shared, filePath, contentType, body); err != nil {
+			h.outputLost(w, r, ws, taskID, filePath, err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
-	key := "harness-files/" + c.Workspace.ID() + "/" + taskID + "/" + filePath
+	key := "harness-files/" + ws.ID() + "/" + taskID + "/" + filePath
 	if err := h.d.Files.Put(ctx, key, bytes.NewReader(body), int64(len(body)), blob.PutOptions{ContentType: contentType}); err != nil {
 		if strings.HasPrefix(filePath, outputsDir) {
-			h.outputLost(w, r, c, taskID, filePath, err)
+			h.outputLost(w, r, ws, taskID, filePath, err)
 			return
 		}
 		h.errs.Write(w, r, err)
 		return
 	}
 	if strings.HasPrefix(filePath, outputsDir) {
-		if _, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), taskID, filePath, body); err != nil {
-			h.outputLost(w, r, c, taskID, filePath, err)
+		if _, err := h.d.Artifacts.PublishArtifact(ctx, ws.ID(), taskID, filePath, body); err != nil {
+			h.outputLost(w, r, ws, taskID, filePath, err)
 			return
 		}
 	}
@@ -328,77 +300,23 @@ func (h *handlers) upload(w http.ResponseWriter, r *http.Request) {
 
 // deliverShared commits a subtask's output into the durable workspace of the task it works on
 // and publishes it as that task's artifact: neither needs the task's sandbox to be up.
-func (h *handlers) deliverShared(ctx context.Context, c authn.Caller, taskID, shared, filePath, contentType string, body []byte) error {
+func (h *handlers) deliverShared(ctx context.Context, ws scope.Workspace, taskID, shared, filePath, contentType string, body []byte) error {
 	files := []sandboxapi.WorkspaceFile{{Path: filePath, Data: body, ContentType: contentType}}
-	if err := h.d.Store.PutFiles(ctx, c.Workspace.ID(), shared, files, sandboxapi.WriteOptions{}); err != nil {
+	if err := h.d.Store.PutFiles(ctx, ws.ID(), shared, files, sandboxapi.WriteOptions{}); err != nil {
 		return err
 	}
-	_, err := h.d.Artifacts.PublishArtifact(ctx, c.Workspace.ID(), shared, filePath, body)
+	_, err := h.d.Artifacts.PublishArtifact(ctx, ws.ID(), shared, filePath, body)
 	return err
 }
 
 // outputLost: an output that did not reach the task is noted on it, so the turn that made it
 // ends failed naming the file, and the runner is told to try again later.
-func (h *handlers) outputLost(w http.ResponseWriter, r *http.Request, c authn.Caller, taskID, filePath string, cause error) {
+func (h *handlers) outputLost(w http.ResponseWriter, r *http.Request, ws scope.Workspace, taskID, filePath string, cause error) {
 	ctx := r.Context()
 	h.d.Log.ErrorContext(ctx, "A runner's output did not reach the task", "task_id", taskID, "path", filePath, "error", cause.Error())
-	if err := h.d.Tasks.NoteLostOutput(ctx, c.Workspace, taskID, filePath+" ("+cause.Error()+")"); err != nil {
+	if err := h.d.Tasks.NoteLostOutput(ctx, ws, taskID, filePath+" ("+cause.Error()+")"); err != nil {
 		h.d.Log.ErrorContext(ctx, "Could not note the runner's lost output on its task", "task_id", taskID, "path", filePath, "error", err.Error())
 	}
 	w.Header().Set("Retry-After", "5")
 	h.errs.Write(w, r, httpx.HTTPError(http.StatusServiceUnavailable, "The file did not reach the task: "+cause.Error()))
-}
-
-// connect is connect_runner: only a client's runner key, as Authorization:
-// Bearer, opens the socket, for that client. A refused socket is never
-// upgraded: the runner sees 403.
-func (h *handlers) connect(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	refuse := func() { http.Error(w, "", http.StatusForbidden) }
-	token, ok := authn.BearerToken(r)
-	if !ok {
-		refuse()
-		return
-	}
-	p, err := h.d.Gate.RunnerKey(ctx, token)
-	if err != nil {
-		h.errs.Write(w, r, err)
-		return
-	}
-	if p == nil {
-		refuse()
-		return
-	}
-	client, found, err := h.runnerClient(ctx, *p)
-	if err != nil {
-		h.errs.Write(w, r, err)
-		return
-	}
-	if !found || !client.Runner {
-		h.d.Log.Warn("Refused the runner socket of a client gone or not a runner's kind", "client_id", p.BoundClientID)
-		refuse()
-		return
-	}
-	slug, err := h.d.Slugs.Slug(ctx, client.WorkspaceID)
-	if err != nil {
-		h.errs.Write(w, r, err)
-		return
-	}
-	ws, err := scope.NewWorkspace(client.WorkspaceID, slug)
-	if err != nil {
-		h.errs.Write(w, r, err)
-		return
-	}
-	caller, err := h.d.Gate.EnterAsRunner(*p, ws)
-	if err != nil {
-		h.errs.Write(w, r, err)
-		return
-	}
-	// The runner is no browser: it authenticates with its key, never a cookie.
-	sock, err := websocket.Accept(w, r, &websocket.AcceptOptions{InsecureSkipVerify: true})
-	if err != nil {
-		h.d.Log.Warn("Runner socket upgrade failed", "client_id", client.ID, "error", err.Error())
-		return
-	}
-	newConn(h.d, sock, client, caller).serve(ctx)
 }

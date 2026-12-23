@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
 
@@ -16,6 +17,11 @@ type RunnerClient struct {
 	DefaultModel string
 	AllowDomains []string
 	Sandbox      bool
+	// DataplaneID is the machine the client's turns run on; empty when none.
+	DataplaneID string
+	// DataplaneBoundBy is the graph subject that bound it there, whom every use asks the graph
+	// about again: it must still manage the machine.
+	DataplaneBoundBy string
 }
 
 // RunnerModel is one model a runner's CLI reported on hello.
@@ -41,4 +47,12 @@ type RunnerClients interface {
 	RecordHello(ctx context.Context, ws scope.Workspace, clientID string, models []RunnerModel, defaultModel string) error
 	// Agent returns ErrNotFound when the workspace has no such agent.
 	Agent(ctx context.Context, ws scope.Workspace, agentID string) (RunnerAgent, error)
+	// OnMachine are the workspace's clients bound to machineID, oldest first.
+	OnMachine(ctx context.Context, ws scope.Workspace, machineID string) ([]RunnerClient, error)
+}
+
+// MachineClients unbinds the clients bound to a machine its workspace revokes, in the revoke's transaction.
+type MachineClients interface {
+	// UnbindMachine returns the ids of the clients it unbound.
+	UnbindMachine(ctx context.Context, s db.Session, machineID string) ([]string, error)
 }

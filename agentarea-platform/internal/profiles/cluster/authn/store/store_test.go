@@ -81,45 +81,49 @@ func TestAPIKeysAgainstTheBaselineSchema(t *testing.T) {
 		}
 	}
 	exec(`INSERT INTO workspaces (id, name, owner_user_id, slug) VALUES ($1, 'w', $2, $3)`, ws, owner, wsSlug)
-	exec(`INSERT INTO clients (id, created_at, updated_at, workspace_id, created_by, name) VALUES ($1, now(), now(), $2, $3, 'c')`,
-		"9a9a9a9a-0000-4000-8000-"+suffix[:6]+"000001", ws, owner)
 	pyToken, pyPrefix, pyHash := pythonKey(t)
 	exec(`DELETE FROM api_keys WHERE token_hash = $1`, pyHash)
-	insert := func(id, hash, prefix string, active bool, expires *time.Time, agent, client *string) {
+	insert := func(id, hash, prefix string, active bool, expires *time.Time, agent *string) {
 		t.Helper()
-		exec(`INSERT INTO api_keys (id, workspace_id, created_by, name, token_hash, token_prefix, is_active, expires_at, agent_id, client_id)
-			VALUES ($1, $2, $3, 'k', $4, $5, $6, $7, $8, $9)`, id, ws, owner, hash, prefix, active, expires, agent, client)
+		exec(`INSERT INTO api_keys (id, workspace_id, created_by, name, token_hash, token_prefix, is_active, expires_at, agent_id)
+			VALUES ($1, $2, $3, 'k', $4, $5, $6, $7, $8)`, id, ws, owner, hash, prefix, active, expires, agent)
 	}
 	pastNaive := time.Now().UTC().Add(-time.Minute)
 	futureNaive := time.Now().UTC().Add(time.Hour)
 	agent := "1b1b1b1b-0000-4000-8000-" + suffix[:6] + "000002"
-	client := "9a9a9a9a-0000-4000-8000-" + suffix[:6] + "000001"
 	keyID := "2c2c2c2c-0000-4000-8000-" + suffix[:6] + "000001"
-	insert(keyID, pyHash, pyPrefix, true, &futureNaive, nil, nil)
+	insert(keyID, pyHash, pyPrefix, true, &futureNaive, nil)
 
-	mint := func(active bool, expires *time.Time, agentID, clientID *string) string {
+	mint := func(active bool, expires *time.Time, agentID *string) string {
 		t.Helper()
 		token, prefix, hash, err := port.NewAPIKey()
 		if err != nil {
 			t.Fatal(err)
 		}
 		id := "3d3d3d3d-0000-4000-8000-" + hash[:12]
-		insert(id, hash, prefix, active, expires, agentID, clientID)
+		insert(id, hash, prefix, active, expires, agentID)
 		return token
 	}
-	revoked := mint(false, nil, nil, nil)
-	expired := mint(true, &pastNaive, nil, nil)
-	agentKey := mint(true, nil, &agent, nil)
-	runnerKey := mint(true, nil, nil, &client)
+	revoked := mint(false, nil, nil)
+	expired := mint(true, &pastNaive, nil)
+	agentKey := mint(true, nil, &agent)
 
 	s := New(pool)
 	k, ok, err := s.APIKeyByHash(ctx, pyHash)
 	if err != nil || !ok {
 		t.Fatalf("lookup: %v %v", ok, err)
 	}
-	if k.ID != keyID || k.WorkspaceID != ws || k.CreatedBy != owner || !k.IsActive || k.AgentID != "" || k.ClientID != "" ||
+	if k.ID != keyID || k.WorkspaceID != ws || k.CreatedBy != owner || !k.IsActive || k.AgentID != "" ||
 		k.ExpiresAt == nil || k.ExpiresAt.Location() != time.UTC || k.ExpiresAt.Sub(futureNaive).Abs() > time.Millisecond {
 		t.Fatalf("%+v", k)
+	}
+	// A runner key a pod of the previous release issued after the migration deleted them is no key.
+	client := "4e4e4e4e-0000-4000-8000-" + suffix[:6] + "000003"
+	exec(`INSERT INTO clients (id, created_at, updated_at, workspace_id, created_by, name) VALUES ($1, now(), now(), $2, $3, 'codex')`, client, ws, owner)
+	runnerKey := mint(true, nil, nil)
+	exec(`UPDATE api_keys SET client_id = $1 WHERE token_hash = $2`, client, port.HashAPIKey(runnerKey))
+	if _, ok, err := s.APIKeyByHash(ctx, port.HashAPIKey(runnerKey)); ok || err != nil {
+		t.Fatalf("a leftover runner key authenticates: %v %v", ok, err)
 	}
 	if _, ok, err := s.APIKeyByHash(ctx, "0000"); ok || err != nil {
 		t.Fatalf("unknown hash: %v %v", ok, err)
@@ -156,9 +160,6 @@ func TestAPIKeysAgainstTheBaselineSchema(t *testing.T) {
 	}
 	if p, err := gate.Verify(ctx, agentKey); err != nil || p.BoundAgentID != agent {
 		t.Fatalf("agent key: %+v %v", p, err)
-	}
-	if p, err := gate.RunnerKey(ctx, runnerKey); err != nil || p == nil || p.BoundClientID != client {
-		t.Fatalf("runner key: %+v %v", p, err)
 	}
 
 	owned, err := s.OwnedOrNamed(ctx, owner, "", "")

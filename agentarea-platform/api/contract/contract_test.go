@@ -11,8 +11,8 @@ func TestRoutesInventory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(r.Routes) != 356 {
-		t.Fatalf("routes: %d, want 356", len(r.Routes))
+	if len(r.Routes) != 351 {
+		t.Fatalf("routes: %d, want 351", len(r.Routes))
 	}
 	kinds := map[string]int{}
 	inOpenAPI := 0
@@ -22,7 +22,7 @@ func TestRoutesInventory(t *testing.T) {
 			inOpenAPI++
 		}
 	}
-	want := map[string]int{StreamingNone: 342, StreamingMounted: 8, StreamingSSE: 3, StreamingBody: 2, StreamingWS: 1}
+	want := map[string]int{StreamingNone: 338, StreamingMounted: 8, StreamingSSE: 3, StreamingBody: 2}
 	for k, n := range want {
 		if kinds[k] != n {
 			t.Errorf("streaming %s: %d, want %d", k, kinds[k], n)
@@ -31,8 +31,8 @@ func TestRoutesInventory(t *testing.T) {
 	if len(kinds) != len(want) {
 		t.Errorf("streaming kinds %v", kinds)
 	}
-	if inOpenAPI != 343 {
-		t.Errorf("in OpenAPI: %d, want 343", inOpenAPI)
+	if inOpenAPI != 339 {
+		t.Errorf("in OpenAPI: %d, want 339", inOpenAPI)
 	}
 }
 
@@ -50,7 +50,6 @@ func TestRoutesTheProxyMustCarry(t *testing.T) {
 		have[key] = x
 	}
 	for _, p := range []string{
-		"WS /v1/runner/connect",
 		"* /mcp", "* /mcp/w", "* /mcp/clients", "* /client-mcp", "* /static",
 		"GET /v1/mcp/{instance_id}/mcp", "POST /v1/mcp/{instance_id}/mcp", "DELETE /v1/mcp/{instance_id}/mcp",
 		"GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/{task_id}/events/stream",

@@ -32,7 +32,7 @@ func (q *Queries) CountLiveDataplanes(ctx context.Context, arg CountLiveDataplan
 }
 
 const dataplaneByID = `-- name: DataplaneByID :one
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
   memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND id = $2
 `
@@ -52,6 +52,8 @@ type DataplaneByIDRow struct {
 	CreatedAt            pgtype.Timestamptz
 	LastSeenAt           pgtype.Timestamptz
 	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
 	MemoryTotalBytes     pgtype.Int8
 	MemoryAvailableBytes pgtype.Int8
 	DefaultMemoryBytes   pgtype.Int8
@@ -72,6 +74,8 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.Roles,
+		&i.Harnesses,
 		&i.MemoryTotalBytes,
 		&i.MemoryAvailableBytes,
 		&i.DefaultMemoryBytes,
@@ -82,7 +86,7 @@ func (q *Queries) DataplaneByID(ctx context.Context, arg DataplaneByIDParams) (D
 }
 
 const dataplaneByKeyHash = `-- name: DataplaneByKeyHash :one
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
   memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE key_hash = $1
 `
@@ -97,6 +101,8 @@ type DataplaneByKeyHashRow struct {
 	CreatedAt            pgtype.Timestamptz
 	LastSeenAt           pgtype.Timestamptz
 	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
 	MemoryTotalBytes     pgtype.Int8
 	MemoryAvailableBytes pgtype.Int8
 	DefaultMemoryBytes   pgtype.Int8
@@ -117,6 +123,8 @@ func (q *Queries) DataplaneByKeyHash(ctx context.Context, keyHash string) (Datap
 		&i.CreatedAt,
 		&i.LastSeenAt,
 		&i.RevokedAt,
+		&i.Roles,
+		&i.Harnesses,
 		&i.MemoryTotalBytes,
 		&i.MemoryAvailableBytes,
 		&i.DefaultMemoryBytes,
@@ -302,7 +310,7 @@ func (q *Queries) JoinTokenByHash(ctx context.Context, tokenHash string) (JoinTo
 }
 
 const listDataplanes = `-- name: ListDataplanes :many
-SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at,
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
   memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
 FROM dataplanes WHERE workspace_id = $1 AND revoked_at IS NULL ORDER BY created_at, id
 `
@@ -317,6 +325,8 @@ type ListDataplanesRow struct {
 	CreatedAt            pgtype.Timestamptz
 	LastSeenAt           pgtype.Timestamptz
 	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
 	MemoryTotalBytes     pgtype.Int8
 	MemoryAvailableBytes pgtype.Int8
 	DefaultMemoryBytes   pgtype.Int8
@@ -343,6 +353,8 @@ func (q *Queries) ListDataplanes(ctx context.Context, workspaceID string) ([]Lis
 			&i.CreatedAt,
 			&i.LastSeenAt,
 			&i.RevokedAt,
+			&i.Roles,
+			&i.Harnesses,
 			&i.MemoryTotalBytes,
 			&i.MemoryAvailableBytes,
 			&i.DefaultMemoryBytes,
@@ -451,6 +463,61 @@ func (q *Queries) LockJoins(ctx context.Context, workspaceID string) error {
 	return err
 }
 
+const lockedDataplaneByID = `-- name: LockedDataplaneByID :one
+SELECT id, workspace_id, join_token_id, name, version, backend, created_at, last_seen_at, revoked_at, roles, harnesses,
+  memory_total_bytes, memory_available_bytes, default_memory_bytes, cpus, capacity_at
+FROM dataplanes WHERE workspace_id = $1 AND id = $2
+FOR SHARE
+`
+
+type LockedDataplaneByIDParams struct {
+	WorkspaceID string
+	ID          uuid.UUID
+}
+
+type LockedDataplaneByIDRow struct {
+	ID                   uuid.UUID
+	WorkspaceID          string
+	JoinTokenID          uuid.NullUUID
+	Name                 string
+	Version              string
+	Backend              string
+	CreatedAt            pgtype.Timestamptz
+	LastSeenAt           pgtype.Timestamptz
+	RevokedAt            pgtype.Timestamptz
+	Roles                []byte
+	Harnesses            []byte
+	MemoryTotalBytes     pgtype.Int8
+	MemoryAvailableBytes pgtype.Int8
+	DefaultMemoryBytes   pgtype.Int8
+	Cpus                 pgtype.Int4
+	CapacityAt           pgtype.Timestamptz
+}
+
+func (q *Queries) LockedDataplaneByID(ctx context.Context, arg LockedDataplaneByIDParams) (LockedDataplaneByIDRow, error) {
+	row := q.db.QueryRow(ctx, lockedDataplaneByID, arg.WorkspaceID, arg.ID)
+	var i LockedDataplaneByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.WorkspaceID,
+		&i.JoinTokenID,
+		&i.Name,
+		&i.Version,
+		&i.Backend,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.RevokedAt,
+		&i.Roles,
+		&i.Harnesses,
+		&i.MemoryTotalBytes,
+		&i.MemoryAvailableBytes,
+		&i.DefaultMemoryBytes,
+		&i.Cpus,
+		&i.CapacityAt,
+	)
+	return i, err
+}
+
 const registryCredentialFor = `-- name: RegistryCredentialFor :one
 SELECT id, workspace_id, registry, username, secret_id, created_by, created_at
 FROM dataplane_registry_credentials WHERE workspace_id = $1 AND registry = $2
@@ -515,17 +582,19 @@ func (q *Queries) RevokeJoinToken(ctx context.Context, arg RevokeJoinTokenParams
 }
 
 const seenDataplane = `-- name: SeenDataplane :execrows
-UPDATE dataplanes SET name = $1, version = $2, backend = $3, last_seen_at = $4::timestamptz,
-  memory_total_bytes = $5, memory_available_bytes = $6,
-  default_memory_bytes = $7, cpus = $8,
-  capacity_at = CASE WHEN $5::bigint IS NULL THEN NULL ELSE $4::timestamptz END
-WHERE workspace_id = $9 AND id = $10 AND revoked_at IS NULL
+UPDATE dataplanes SET name = $1, version = $2, backend = $3, roles = $4, harnesses = $5, last_seen_at = $6::timestamptz,
+  memory_total_bytes = $7, memory_available_bytes = $8,
+  default_memory_bytes = $9, cpus = $10,
+  capacity_at = CASE WHEN $7::bigint IS NULL THEN NULL ELSE $6::timestamptz END
+WHERE workspace_id = $11 AND id = $12 AND revoked_at IS NULL
 `
 
 type SeenDataplaneParams struct {
 	Name                 string
 	Version              string
 	Backend              string
+	Roles                []byte
+	Harnesses            []byte
 	Now                  pgtype.Timestamptz
 	MemoryTotalBytes     pgtype.Int8
 	MemoryAvailableBytes pgtype.Int8
@@ -540,6 +609,8 @@ func (q *Queries) SeenDataplane(ctx context.Context, arg SeenDataplaneParams) (i
 		arg.Name,
 		arg.Version,
 		arg.Backend,
+		arg.Roles,
+		arg.Harnesses,
 		arg.Now,
 		arg.MemoryTotalBytes,
 		arg.MemoryAvailableBytes,

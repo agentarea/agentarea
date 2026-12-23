@@ -465,13 +465,6 @@ type RunExecutionConfig struct {
 	MaxModelTurns int `json:"max_model_turns"`
 }
 
-// RunnerIdentity defines model for RunnerIdentity.
-type RunnerIdentity struct {
-	ClientId  openapi_types.UUID `json:"client_id"`
-	Kind      string             `json:"kind"`
-	Workspace string             `json:"workspace"`
-}
-
 // SandboxFileItem defines model for SandboxFileItem.
 type SandboxFileItem struct {
 	Path string `json:"path"`
@@ -1496,9 +1489,6 @@ type ServerInterface interface {
 	// UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut Upload Task File
 	// (PUT /v1/runner/tasks/{task_id}/files/{file_path})
 	UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(w http.ResponseWriter, r *http.Request, taskId openapi_types.UUID, filePath string)
-	// RunnerWhoamiV1RunnerWhoamiGet Runner Whoami
-	// (GET /v1/runner/whoami)
-	RunnerWhoamiV1RunnerWhoamiGet(w http.ResponseWriter, r *http.Request)
 	// ListAgentTasksV1AgentsAgentIdTasksGet List Agent Tasks
 	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/)
 	ListAgentTasksV1AgentsAgentIdTasksGet(w http.ResponseWriter, r *http.Request, workspace string, agentId openapi_types.UUID, params ListAgentTasksV1AgentsAgentIdTasksGetParams)
@@ -1616,12 +1606,6 @@ func (_ Unimplemented) ListMyTasksV1MeTasksGet(w http.ResponseWriter, r *http.Re
 // UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut Upload Task File
 // (PUT /v1/runner/tasks/{task_id}/files/{file_path})
 func (_ Unimplemented) UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(w http.ResponseWriter, r *http.Request, taskId openapi_types.UUID, filePath string) {
-	w.WriteHeader(http.StatusNotImplemented)
-}
-
-// RunnerWhoamiV1RunnerWhoamiGet Runner Whoami
-// (GET /v1/runner/whoami)
-func (_ Unimplemented) RunnerWhoamiV1RunnerWhoamiGet(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1957,20 +1941,6 @@ func (siw *ServerInterfaceWrapper) UploadTaskFileV1RunnerTasksTaskIdFilesFilePat
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(w, r, taskId, filePath)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// RunnerWhoamiV1RunnerWhoamiGet operation middleware
-func (siw *ServerInterfaceWrapper) RunnerWhoamiV1RunnerWhoamiGet(w http.ResponseWriter, r *http.Request) {
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.RunnerWhoamiV1RunnerWhoamiGet(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3753,9 +3723,6 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Put(options.BaseURL+"/v1/runner/tasks/{task_id}/files/{file_path}", wrapper.UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut)
 	})
 	r.Group(func(r chi.Router) {
-		r.Get(options.BaseURL+"/v1/runner/whoami", wrapper.RunnerWhoamiV1RunnerWhoamiGet)
-	})
-	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/agents/{agent_id}/tasks/", wrapper.ListAgentTasksV1AgentsAgentIdTasksGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -3954,27 +3921,6 @@ func (response UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut422JSONResponse)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(422)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type RunnerWhoamiV1RunnerWhoamiGetRequestObject struct {
-}
-
-type RunnerWhoamiV1RunnerWhoamiGetResponseObject interface {
-	VisitRunnerWhoamiV1RunnerWhoamiGetResponse(w http.ResponseWriter) error
-}
-
-type RunnerWhoamiV1RunnerWhoamiGet200JSONResponse RunnerIdentity
-
-func (response RunnerWhoamiV1RunnerWhoamiGet200JSONResponse) VisitRunnerWhoamiV1RunnerWhoamiGetResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5211,9 +5157,6 @@ type StrictServerInterface interface {
 	// UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut Upload Task File
 	// (PUT /v1/runner/tasks/{task_id}/files/{file_path})
 	UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(ctx context.Context, request UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutRequestObject) (UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponseObject, error)
-	// RunnerWhoamiV1RunnerWhoamiGet Runner Whoami
-	// (GET /v1/runner/whoami)
-	RunnerWhoamiV1RunnerWhoamiGet(ctx context.Context, request RunnerWhoamiV1RunnerWhoamiGetRequestObject) (RunnerWhoamiV1RunnerWhoamiGetResponseObject, error)
 	// ListAgentTasksV1AgentsAgentIdTasksGet List Agent Tasks
 	// (GET /v1/workspaces/{workspace}/agents/{agent_id}/tasks/)
 	ListAgentTasksV1AgentsAgentIdTasksGet(ctx context.Context, request ListAgentTasksV1AgentsAgentIdTasksGetRequestObject) (ListAgentTasksV1AgentsAgentIdTasksGetResponseObject, error)
@@ -5423,30 +5366,6 @@ func (sh *strictHandler) UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut(w htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponseObject); ok {
 		if err := validResponse.VisitUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// RunnerWhoamiV1RunnerWhoamiGet operation middleware
-func (sh *strictHandler) RunnerWhoamiV1RunnerWhoamiGet(w http.ResponseWriter, r *http.Request) {
-	var request RunnerWhoamiV1RunnerWhoamiGetRequestObject
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.RunnerWhoamiV1RunnerWhoamiGet(ctx, request.(RunnerWhoamiV1RunnerWhoamiGetRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "RunnerWhoamiV1RunnerWhoamiGet")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(RunnerWhoamiV1RunnerWhoamiGetResponseObject); ok {
-		if err := validResponse.VisitRunnerWhoamiV1RunnerWhoamiGetResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

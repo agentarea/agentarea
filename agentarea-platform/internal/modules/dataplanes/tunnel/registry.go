@@ -51,9 +51,10 @@ type RegistryConfig struct {
 	LostGrace time.Duration
 	// Alive runs at every renewal; an error drops the socket (a revoked machine).
 	Alive func(ctx context.Context, s Socket) error
-	// Connected runs once a socket holds its lease; Lost once a socket ends
-	// and no process holds the machine.
-	Connected func(ctx context.Context, s Socket)
+	// Connected runs once a socket holds its lease, with a channel closed
+	// when this process stops holding it and the transport through it alone;
+	// Lost once a socket ends and no process holds the machine.
+	Connected func(ctx context.Context, s Socket, done <-chan struct{}, through http.RoundTripper)
 	Lost      func(ctx context.Context, machineID string)
 	Log       *slog.Logger
 }
@@ -133,7 +134,7 @@ func (r *Registry) Serve(ctx context.Context, s Socket) error {
 	}
 	r.c.Log.InfoContext(ctx, "data plane connected", "dataplane_id", s.MachineID, "conn_id", sess.connID)
 	if r.c.Connected != nil {
-		go r.c.Connected(context.WithoutCancel(ctx), s)
+		go r.c.Connected(context.WithoutCancel(ctx), s, mux.CloseChan(), roundTripper(sess.roundTrip))
 	}
 	err = r.hold(ctx, sess, lease)
 	r.end(sess, lease, err)

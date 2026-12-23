@@ -62,7 +62,8 @@ type host struct {
 
 // NewHost serves backend to a remote control plane. /healthz is open; every
 // other route sits under /dataplane/v1 behind the bearer token, and so do the
-// routes extra registers (patterns relative to /dataplane/v1).
+// routes extra registers (patterns relative to /dataplane/v1). A nil backend
+// serves no workload: a machine that only runs harness turns (ADR-0076).
 func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra func(r httpx.Router) error) (http.Handler, error) {
 	if cfg.ID == "" {
 		return nil, errors.New("data-plane host needs an id: it marks the workloads it owns")
@@ -70,8 +71,8 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 	if len(cfg.Token) < minTokenLength {
 		return nil, fmt.Errorf("data-plane token must be at least %d characters", minTokenLength)
 	}
-	if backend == nil || log == nil {
-		return nil, errors.New("data-plane host needs a backend and a logger")
+	if log == nil {
+		return nil, errors.New("data-plane host needs a logger")
 	}
 	h := &host{cfg: cfg, backend: backend, log: log}
 	mux := http.NewServeMux()
@@ -79,18 +80,20 @@ func NewHost(cfg HostConfig, backend workload.Backend, log *slog.Logger, extra f
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok", "agent_id": cfg.ID})
 	})
 	r := authed{mux: mux, auth: h.authenticate}
-	r.Handle("POST /instances", http.HandlerFunc(h.create))
-	r.Handle("GET /instances", http.HandlerFunc(h.list))
-	r.Handle("GET /reservation", http.HandlerFunc(h.reservation))
-	if cfg.Capacity != nil {
-		r.Handle("GET /capacity", http.HandlerFunc(h.capacity))
+	if backend != nil {
+		r.Handle("POST /instances", http.HandlerFunc(h.create))
+		r.Handle("GET /instances", http.HandlerFunc(h.list))
+		r.Handle("GET /reservation", http.HandlerFunc(h.reservation))
+		if cfg.Capacity != nil {
+			r.Handle("GET /capacity", http.HandlerFunc(h.capacity))
+		}
+		r.Handle("GET /instances/{id}", http.HandlerFunc(h.get))
+		r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
+		r.Handle("PUT /instances/{id}/state", http.HandlerFunc(h.restore))
+		r.Handle("POST /instances/{id}/state/save", http.HandlerFunc(h.save))
+		r.Handle("GET /instances/{id}/state", http.HandlerFunc(h.peek))
+		r.Handle("/instances/{id}/proxy/{path...}", http.HandlerFunc(h.proxy))
 	}
-	r.Handle("GET /instances/{id}", http.HandlerFunc(h.get))
-	r.Handle("DELETE /instances/{id}", http.HandlerFunc(h.delete))
-	r.Handle("PUT /instances/{id}/state", http.HandlerFunc(h.restore))
-	r.Handle("POST /instances/{id}/state/save", http.HandlerFunc(h.save))
-	r.Handle("GET /instances/{id}/state", http.HandlerFunc(h.peek))
-	r.Handle("/instances/{id}/proxy/{path...}", http.HandlerFunc(h.proxy))
 	if extra != nil {
 		if err := extra(r); err != nil {
 			return nil, fmt.Errorf("data-plane host routes: %w", err)

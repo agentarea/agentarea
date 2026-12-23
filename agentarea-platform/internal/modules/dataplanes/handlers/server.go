@@ -76,7 +76,14 @@ func tokenOut(t domain.JoinToken) gen.DataplaneJoinTokenResponse {
 func machineOut(m service.Machine) gen.DataplaneResponse {
 	return gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name,
 		Version: m.Version, Backend: m.Backend, Connected: m.Connected, CreatedAt: m.CreatedAt, LastSeenAt: m.LastSeenAt,
-		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID)}
+		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID), Roles: nonNilNames(m.Roles), Harnesses: nonNilNames(m.Harnesses)}
+}
+
+func nonNilNames(v []string) []string {
+	if v == nil {
+		return []string{}
+	}
+	return v
 }
 
 var errNoBody = &domain.InvalidError{Msg: "the request needs a JSON body"}

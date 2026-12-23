@@ -7,6 +7,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 )
@@ -26,6 +27,10 @@ type ClientRow struct {
 	DefaultModel *string
 	AllowDomains []byte
 	Sandbox      bool
+	// DataplaneID is the machine the client's turns run on; nil when none.
+	DataplaneID *uuid.UUID
+	// DataplaneBoundBy is the graph subject that bound it there; "" when unbound.
+	DataplaneBoundBy string
 }
 
 // ClientLink is one attached MCP instance or OpenAPI connection; AllowedTools is the JSON as stored.
@@ -54,7 +59,15 @@ func clientRow(r GetClientRow) ClientRow {
 	return ClientRow{
 		ID: r.ID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Name: r.Name, Description: fromText(r.Description),
 		Kind: r.Kind, Models: r.Models, DefaultModel: fromText(r.DefaultModel), AllowDomains: r.AllowDomains, Sandbox: r.Sandbox,
+		DataplaneID: nullUUIDPtr(r.DataplaneID), DataplaneBoundBy: r.DataplaneBoundBy.String,
 	}
+}
+
+func nullUUIDPtr(u uuid.NullUUID) *uuid.UUID {
+	if !u.Valid {
+		return nil
+	}
+	return &u.UUID
 }
 
 // Insert writes a new client with the column defaults for the rest.
@@ -75,6 +88,19 @@ func (Clients) Get(ctx context.Context, s db.Session, id uuid.UUID) (ClientRow, 
 		return ClientRow{}, false, err
 	}
 	return clientRow(r), true, nil
+}
+
+// Locked is Get held against another change until the session's transaction ends: what a client
+// may do and the machine it is bound to are decided against each other.
+func (Clients) Locked(ctx context.Context, s db.Session, id uuid.UUID) (ClientRow, bool, error) {
+	r, err := New(s.Q()).LockedClient(ctx, LockedClientParams{WorkspaceID: s.Workspace().ID(), ID: id})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ClientRow{}, false, nil
+	}
+	if err != nil {
+		return ClientRow{}, false, err
+	}
+	return clientRow(GetClientRow(r)), true, nil
 }
 
 // IDs are the ids of every client of the workspace.
@@ -101,6 +127,35 @@ func (Clients) Update(ctx context.Context, s db.Session, r ClientRow, now time.T
 		Name: r.Name, Description: text(r.Description), Kind: r.Kind, DefaultModel: text(r.DefaultModel),
 		AllowDomains: r.AllowDomains, Sandbox: r.Sandbox, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: r.ID,
 	})
+}
+
+// SetDataplane binds the client to a machine for the graph subject boundBy, or unbinds it with nil;
+// false when the workspace has no such client.
+func (Clients) SetDataplane(ctx context.Context, s db.Session, id uuid.UUID, dataplaneID *uuid.UUID, boundBy string, now time.Time) (bool, error) {
+	machine, by := uuid.NullUUID{}, pgtype.Text{}
+	if dataplaneID != nil {
+		machine, by = uuid.NullUUID{UUID: *dataplaneID, Valid: true}, pgtype.Text{String: boundBy, Valid: true}
+	}
+	n, err := New(s.Q()).SetClientDataplane(ctx, SetClientDataplaneParams{DataplaneID: machine, BoundBy: by, Now: naive(now), WorkspaceID: s.Workspace().ID(), ID: id})
+	return n > 0, err
+}
+
+// OnDataplane is the workspace's clients bound to a machine, oldest first.
+func (Clients) OnDataplane(ctx context.Context, s db.Session, dataplaneID uuid.UUID) ([]ClientRow, error) {
+	rows, err := New(s.Q()).ListClientsOnDataplane(ctx, ListClientsOnDataplaneParams{WorkspaceID: s.Workspace().ID(), DataplaneID: uuid.NullUUID{UUID: dataplaneID, Valid: true}})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ClientRow, len(rows))
+	for i, r := range rows {
+		out[i] = clientRow(GetClientRow(r))
+	}
+	return out, nil
+}
+
+// UnbindDataplane unbinds every client of the workspace bound to a machine; the ids are the clients unbound.
+func (Clients) UnbindDataplane(ctx context.Context, s db.Session, dataplaneID uuid.UUID, now time.Time) ([]uuid.UUID, error) {
+	return New(s.Q()).UnbindDataplane(ctx, UnbindDataplaneParams{Now: naive(now), WorkspaceID: s.Workspace().ID(), DataplaneID: uuid.NullUUID{UUID: dataplaneID, Valid: true}})
 }
 
 // Delete removes the client; the link tables cascade.

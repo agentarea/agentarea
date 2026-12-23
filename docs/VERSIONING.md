@@ -75,6 +75,15 @@ Five Docker images are released:
 
 All images go to Docker Hub: `agentarea/agentarea-<component>`.
 
+### Binaries
+
+The `agentarea` binary is also attached to each GitHub Release, for a workspace
+machine that runs outside a container (`agentarea dataplane`): one
+`agentarea-<version>-<os>-<arch>.tar.gz` and its `.sha256` for each of
+`linux`/`darwin` and `amd64`/`arm64`. `release-publish.yaml` builds them from
+the tag (`CGO_ENABLED=0`, `-trimpath`) before it creates the release; nothing
+else is rebuilt.
+
 ## Release Process
 
 ### 1. Prepare Release (bump VERSION)

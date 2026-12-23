@@ -11,3 +11,11 @@ UPDATE tasks SET
     updated_at = sqlc.arg(now)::timestamp
 WHERE id = @id AND workspace_id = @workspace_id
   AND (task_metadata::jsonb ->> 'runner_session_id') IS DISTINCT FROM sqlc.arg(session_id)::text;
+
+-- name: UnfinishedRunnerTasks :many
+SELECT execution_id::text AS execution_id
+FROM tasks
+WHERE workspace_id = @workspace_id
+  AND task_metadata::jsonb ->> 'runner_client_id' = sqlc.arg(client_id)::text
+  AND execution_id IS NOT NULL
+  AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled');

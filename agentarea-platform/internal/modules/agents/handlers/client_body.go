@@ -1,6 +1,8 @@
 package handlers
 
 import (
+	"github.com/google/uuid"
+
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
@@ -23,6 +25,7 @@ type clientInput struct {
 	ref           string
 	prefix        *string
 	list          *[]string
+	dataplane     *uuid.UUID
 }
 
 func clientLast(q map[string][]string, key string) (string, bool) {
@@ -185,5 +188,32 @@ func clientToolsetBody(v any, in *input, errs *[]httpx.FieldError) {
 		ci.ref = *name
 	}
 	ci.list, _ = clientStrList(o, "disabled_methods", errs)
+	in.area = ci
+}
+
+// clientDataplaneBody is ClientDataplane: dataplane_id, a UUID or null.
+func clientDataplaneBody(v any, in *input, errs *[]httpx.FieldError) {
+	o, ok := model(v, errs)
+	if !ok {
+		return
+	}
+	var ci clientInput
+	raw, present := o.Get("dataplane_id")
+	switch s, isStr := raw.(string); {
+	case !present:
+		*errs = append(*errs, httpx.Missing("body", "dataplane_id"))
+	case raw == nil:
+	case !isStr:
+		*errs = append(*errs, httpx.StringType("body", "dataplane_id"))
+	default:
+		id, fe := httpx.ValidateUUID(s, "body", "dataplane_id")
+		if fe != nil {
+			*errs = append(*errs, *fe)
+			break
+		}
+		parsed := uuid.MustParse(id)
+		ci.dataplane = &parsed
+	}
+	extraForbidden(o, []string{"dataplane_id"}, errs)
 	in.area = ci
 }

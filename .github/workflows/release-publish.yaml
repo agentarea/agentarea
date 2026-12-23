@@ -3,7 +3,9 @@ name: Publish Release
 # Triggered by push of a semver tag `vX.Y.Z`.
 # Does NOT rebuild images. Retags existing `<version>-<sha>` artifacts (pushed by
 # ci.yml on merge to main) with immutable semver tags `<version>`, `<maj.min>`,
-# `<maj>`, and the mutable `latest`. Then creates a GitHub Release.
+# `<maj>`, and the mutable `latest`. Builds the `agentarea` binary for
+# linux/darwin amd64/arm64 from the tag (a workspace machine runs it outside a
+# container), then creates a GitHub Release with the binaries attached.
 #
 # Preconditions (enforced by scripts/release.sh and re-checked here):
 #   - Tag name is `vX.Y.Z` (semver)
@@ -123,15 +125,62 @@ jobs:
 
           echo "Retagged ${IMAGE}:${SRC_TAG} -> ${VERSION}, ${MAJOR_MINOR}, ${MAJOR}, latest"
 
+  binaries:
+    runs-on: ubuntu-latest
+    needs: verify
+    strategy:
+      fail-fast: true
+      matrix:
+        goos: [linux, darwin]
+        goarch: [amd64, arm64]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Go
+        uses: actions/setup-go@v7
+        with:
+          go-version-file: agentarea-platform/go.mod
+          cache: false
+
+      - name: Build
+        working-directory: agentarea-platform
+        env:
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          set -euo pipefail
+          NAME="agentarea-${VERSION}-${GOOS}-${GOARCH}"
+          mkdir -p "dist/${NAME}"
+          go build -trimpath -ldflags="-s -w" -o "dist/${NAME}/agentarea" ./cmd/agentarea
+          cp ../LICENSE.md "dist/${NAME}/"
+          tar -C dist -czf "dist/${NAME}.tar.gz" "${NAME}"
+          (cd dist && sha256sum "${NAME}.tar.gz" > "${NAME}.tar.gz.sha256")
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: agentarea-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            agentarea-platform/dist/*.tar.gz
+            agentarea-platform/dist/*.tar.gz.sha256
+          if-no-files-found: error
+
   release:
     runs-on: ubuntu-latest
-    needs: [verify, retag]
+    needs: [verify, retag, binaries]
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: agentarea-*
+          path: dist
+          merge-multiple: true
 
       - name: Create GitHub Release
         env:
@@ -167,4 +216,5 @@ jobs:
 
           gh release create "$TAG" \
             --title "Release $TAG" \
-            --notes-file "$NOTES_FILE"
+            --notes-file "$NOTES_FILE" \
+            dist/*.tar.gz dist/*.tar.gz.sha256

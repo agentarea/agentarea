@@ -9,7 +9,11 @@ import {
   toMachineOptions,
 } from "./machine";
 
-const machine = (id: string, revoked: string | null): DataplaneResponse => ({
+const machine = (
+  id: string,
+  revoked: string | null,
+  roles = ["mcp"]
+): DataplaneResponse => ({
   id,
   name: `box-${id}`,
   backend: "docker",
@@ -19,6 +23,8 @@ const machine = (id: string, revoked: string | null): DataplaneResponse => ({
   last_seen_at: null,
   revoked_at: revoked,
   version: "1",
+  roles,
+  harnesses: [],
 });
 
 describe("machine", () => {
@@ -29,6 +35,15 @@ describe("machine", () => {
         machine("b", "2026-12-21T01:00:00Z"),
       ])
     ).toEqual([{ id: "a", name: "box-a" }]);
+  });
+
+  it("leaves out a machine that runs no MCP servers", () => {
+    expect(
+      toMachineOptions([
+        machine("a", null, ["harness"]),
+        machine("b", null, ["mcp", "harness"]),
+      ])
+    ).toEqual([{ id: "b", name: "box-b" }]);
   });
 
   it("shows where a connection runs once it runs on a machine or there is one to choose", () => {

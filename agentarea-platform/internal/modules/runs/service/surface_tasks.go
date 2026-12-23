@@ -1087,8 +1087,8 @@ func (s *Surface) ResolveEscalation(ctx context.Context, agentID, taskID string,
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseAgentHTTP(c); err != nil {
-		return nil, err
+	if inTurn(c) {
+		return nil, httpx.HTTPError(http.StatusForbidden, humanOnly)
 	}
 	if err := s.requireAgent(ctx, c.Workspace, agentID); err != nil {
 		return nil, err
@@ -1133,6 +1133,15 @@ func (s *Surface) ResolveEscalation(ctx context.Context, agentID, taskID string,
 	}
 	if !callerCanApprove(c, e.Approvers) {
 		return nil, httpx.HTTPError(http.StatusForbidden, "You are not an approver of this escalation")
+	}
+	if r.Approved {
+		ok, err := s.mayApproveOnMachine(ctx, c, t)
+		if err != nil {
+			return nil, err
+		}
+		if !ok {
+			return nil, httpx.HTTPError(http.StatusForbidden, machineApproval)
+		}
 	}
 	sig := api.ResolveEscalationSignal{EscalationID: r.EscalationID, Approved: r.Approved, Comment: r.Comment, ResolvedBy: c.UserID}
 	if !s.signal(ctx, execID, api.SignalResolveEscalation, sig) {

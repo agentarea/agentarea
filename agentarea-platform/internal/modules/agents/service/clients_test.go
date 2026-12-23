@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/schema"
 )
 
@@ -92,6 +93,21 @@ func (g *clientFakeGraph) Write(_ context.Context, writes, _ []authz.Tuple) erro
 			g.objects[id] = true
 		}
 	}
+	return nil
+}
+
+type clientFakeMachines map[string]ClientMachine
+
+func (f clientFakeMachines) Machine(_ context.Context, _ db.Session, id string) (ClientMachine, bool, error) {
+	m, ok := f[id]
+	return m, ok, nil
+}
+
+// clientFakeTurns records the clients whose turns in progress were stopped, and why.
+type clientFakeTurns struct{ stopped []string }
+
+func (f *clientFakeTurns) StopClientTurns(_ context.Context, _ scope.Workspace, clientID, reason string) error {
+	f.stopped = append(f.stopped, clientID+": "+reason)
 	return nil
 }
 
@@ -267,12 +283,104 @@ func TestClientsLifecycle(t *testing.T) {
 	if err := x.Delete(ctx, c, id); !errors.As(err, &inUse) || inUse.Error() != "1 agent(s) run on this client; move them to a model or another client before deleting it" {
 		t.Errorf("in use: %v", err)
 	}
-	if _, _, err := x.IssueRunnerKey(ctx, c, other.ID); !errors.Is(err, ErrClientNoRunner) {
-		t.Errorf("no runner: %v", err)
-	}
+	machine, revoked, mcpOnly, foreign, claudeOnly := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	var unwired *UnwiredError
-	if _, _, err := x.IssueRunnerKey(ctx, c, id); !errors.As(err, &unwired) {
-		t.Errorf("keys unwired: %v", err)
+	if _, err := x.SetDataplane(ctx, c, id, &machine); !errors.As(err, &unwired) {
+		t.Errorf("machines unwired: %v", err)
+	}
+	for _, m := range []uuid.UUID{machine, revoked, mcpOnly, foreign, claudeOnly} {
+		clientExec(t, d, c.Workspace, `INSERT INTO dataplanes (id, workspace_id, name, key_hash, key_prefix, created_at) VALUES ($1, $2, 'm', $3, 'p', now())`, m, c.Workspace.ID(), m.String())
+	}
+	codex := []string{"codex"}
+	machines := clientFakeMachines{machine.String(): {Harness: true, Harnesses: codex}, revoked.String(): {Harness: true, Revoked: true, Harnesses: codex},
+		mcpOnly.String(): {}, foreign.String(): {Harness: true, Harnesses: codex}, claudeOnly.String(): {Harness: true, Harnesses: []string{"claude"}}}
+	g.mu.Lock()
+	for _, m := range []uuid.UUID{machine, revoked, mcpOnly, claudeOnly} {
+		g.objects[m.String()] = true
+	}
+	g.mu.Unlock()
+	if _, err := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{},
+		Machines: machines}).SetDataplane(ctx, c, id, &machine); !errors.As(err, &unwired) {
+		t.Errorf("turns unwired: %v", err)
+	}
+	turns := &clientFakeTurns{}
+	xm := NewClients(s, ClientPorts{APIURL: "https://api.test/", MCPNames: clientFakeConnections{}, Connections: clientFakeConnections{},
+		Machines: machines, Turns: turns})
+	unknown := uuid.New()
+	for _, m := range []uuid.UUID{unknown, revoked, mcpOnly, foreign} {
+		if _, err := xm.SetDataplane(ctx, c, id, &m); !errors.Is(err, ErrClientMachineUnusable) {
+			t.Errorf("machine %s: %v", m, err)
+		}
+	}
+	if _, err := xm.SetDataplane(ctx, c, id, &claudeOnly); !errors.Is(err, ErrClientMachineKind) {
+		t.Errorf("a machine that does not run codex: %v", err)
+	}
+	if _, err := xm.SetDataplane(ctx, c, other.ID, &machine); !errors.Is(err, ErrClientNoRunner) {
+		t.Errorf("not a harness client: %v", err)
+	}
+	if _, err := xm.SetDataplane(ctx, c, uuid.New(), &machine); !errors.Is(err, ErrClientNotFound) {
+		t.Errorf("no client: %v", err)
+	}
+	if v, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || v.DataplaneID == nil || *v.DataplaneID != machine {
+		t.Fatalf("bound %+v %v", v.DataplaneID, err)
+	}
+	if _, err := xm.Update(ctx, c, id, ClientPatch{Sandbox: ptr(true)}); err != nil {
+		t.Fatal(err)
+	}
+	off, kind := false, "claude"
+	g.mu.Lock()
+	g.deny[machine.String()] = true
+	g.mu.Unlock()
+	for name, p := range map[string]ClientPatch{"sandbox": {Sandbox: &off}, "kind": {Kind: &kind}, "domain": {AllowDomains: &[]string{"evil.test"}}} {
+		if _, err := xm.Update(ctx, c, id, p); !errors.Is(err, ErrClientMachineManage) {
+			t.Errorf("%s loosened on a machine the caller may not manage: %v", name, err)
+		}
+	}
+	renamed := "Renamed"
+	if _, err := xm.Update(ctx, c, id, ClientPatch{Name: &renamed}); err != nil {
+		t.Errorf("rename: %v", err)
+	}
+	g.mu.Lock()
+	delete(g.deny, machine.String())
+	g.mu.Unlock()
+	turn := c
+	turn.Credential = &authn.Credential{Kind: authn.KindTurn, KeyID: "turn-1", Surface: authn.SurfaceAPI}
+	if _, err := xm.Update(ctx, turn, id, ClientPatch{Sandbox: &off}); !errors.Is(err, ErrClientMachineManage) {
+		t.Errorf("the model loosened the client in a manager's own turn: %v", err)
+	}
+	if _, err := xm.Update(ctx, c, id, ClientPatch{AllowDomains: &[]string{"ok.test"}}); err != nil {
+		t.Errorf("a manager adds a domain: %v", err)
+	}
+	var bound []store.ClientRow
+	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		bound, err = clientStore().OnDataplane(ctx, sess, machine)
+		return err
+	}); err != nil || len(bound) != 1 || bound[0].ID != id || bound[0].DataplaneBoundBy != c.GraphSubject() {
+		t.Fatalf("on the machine %+v %v", bound, err)
+	}
+	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || len(turns.stopped) != 0 {
+		t.Fatalf("binding to the machine it is on stopped turns: %v %v", turns.stopped, err)
+	}
+	if v, err := xm.SetDataplane(ctx, c, id, nil); err != nil || v.DataplaneID != nil {
+		t.Fatalf("unbound %+v %v", v.DataplaneID, err)
+	}
+	if want := id.String() + ": The client was unbound from the machine its turns ran on."; len(turns.stopped) != 1 || turns.stopped[0] != want {
+		t.Fatalf("unbinding stopped %v, want %q", turns.stopped, want)
+	}
+	if _, err := xm.SetDataplane(ctx, c, id, &machine); err != nil || len(turns.stopped) != 1 {
+		t.Fatalf("binding an unbound client stopped turns: %v %v", turns.stopped, err)
+	}
+	var unbound []uuid.UUID
+	if err := s.write(ctx, c.Workspace, func(sess db.Session) error {
+		var err error
+		unbound, err = clientStore().UnbindDataplane(ctx, sess, machine, time.Now())
+		return err
+	}); err != nil || len(unbound) != 1 || unbound[0] != id {
+		t.Fatalf("unbinding the machine named %v %v", unbound, err)
+	}
+	if v, err := x.Get(ctx, c, id); err != nil || v.DataplaneID != nil {
+		t.Fatalf("unbound with its machine %+v %v", v.DataplaneID, err)
 	}
 	clientExec(t, d, c.Workspace, `DELETE FROM agents WHERE harness_client_id = $1`, id)
 	if err := x.Delete(ctx, c, id); err != nil {

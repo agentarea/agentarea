@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 
+	"github.com/google/uuid"
+
 	gen "github.com/agentarea/agentarea/agentarea-platform/api/openapi/agents"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -72,6 +74,7 @@ func clientJSON(v service.ClientView) (wirejson.Object, error) {
 		{Key: "platform_toolsets", Value: toolsets}, {Key: "mcp_endpoint_url", Value: v.EndpointURL},
 		{Key: "models", Value: models}, {Key: "default_model", Value: orNil(v.DefaultModel)}, {Key: "allow_domains", Value: domains},
 		{Key: "sandbox", Value: v.Sandbox}, {Key: "online", Value: v.Online}, {Key: "has_runner", Value: v.HasRunner},
+		{Key: "dataplane_id", Value: dataplaneOf(v.DataplaneID)},
 	}, nil
 }
 
@@ -93,15 +96,6 @@ func clientToolsetsJSON() []any {
 			{Key: "description", Value: t.Description}, {Key: "methods", Value: methods}}
 	}
 	return out
-}
-
-func clientKeyJSON(k service.ClientRunnerKey) wirejson.Object {
-	var last any
-	if k.LastUsedAt != nil {
-		last = domain.TaskDefISOZ(*k.LastUsedAt)
-	}
-	return wirejson.Object{{Key: "id", Value: k.ID}, {Key: "name", Value: k.Name}, {Key: "prefix", Value: k.Prefix},
-		{Key: "created_by", Value: k.CreatedBy}, {Key: "created_at", Value: domain.TaskDefISOZ(k.CreatedAt)}, {Key: "last_used_at", Value: last}}
 }
 
 func (s *Server) clientOne(ctx context.Context, status int, get func() (service.ClientView, error)) (response, error) {
@@ -248,36 +242,20 @@ func (s *Server) HarnessAgentV1ClientsClientIdAgentPost(ctx context.Context, rq 
 	return ok(body), nil
 }
 
-func (s *Server) IssueRunnerKeyV1ClientsClientIdRunnerKeysPost(ctx context.Context, rq gen.IssueRunnerKeyV1ClientsClientIdRunnerKeysPostRequestObject) (gen.IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponseObject, error) {
+func (s *Server) PutClientDataplaneV1ClientsClientIdDataplanePut(ctx context.Context, rq gen.PutClientDataplaneV1ClientsClientIdDataplanePutRequestObject) (gen.PutClientDataplaneV1ClientsClientIdDataplanePutResponseObject, error) {
 	c, err := caller(ctx)
 	if err != nil {
 		return nil, err
 	}
-	k, secret, err := s.ext.Clients.IssueRunnerKey(ctx, c, rq.ClientId)
-	if err != nil {
-		return nil, err
-	}
-	body := clientKeyJSON(k)
-	body.Set("key", secret)
-	return response{status: http.StatusCreated, body: body}, nil
+	in := areaInput[clientInput](ctx)
+	return s.clientOne(ctx, http.StatusOK, func() (service.ClientView, error) {
+		return s.ext.Clients.SetDataplane(ctx, c, rq.ClientId, in.dataplane)
+	})
 }
 
-func (s *Server) ListRunnerKeysV1ClientsClientIdRunnerKeysGet(ctx context.Context, rq gen.ListRunnerKeysV1ClientsClientIdRunnerKeysGetRequestObject) (gen.ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponseObject, error) {
-	c, err := caller(ctx)
-	if err != nil {
-		return nil, err
+func dataplaneOf(id *uuid.UUID) any {
+	if id == nil {
+		return nil
 	}
-	keys, err := s.ext.Clients.ListRunnerKeys(ctx, c, rq.ClientId)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]any, len(keys))
-	for i, k := range keys {
-		out[i] = clientKeyJSON(k)
-	}
-	return ok(out), nil
-}
-
-func (s *Server) RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete(ctx context.Context, rq gen.RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteRequestObject) (gen.RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponseObject, error) {
-	return s.clientDo(ctx, func(c authn.Caller) error { return s.ext.Clients.RevokeRunnerKey(ctx, c, rq.ClientId, rq.KeyId) })
+	return id.String()
 }

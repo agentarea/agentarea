@@ -185,7 +185,7 @@ func TestLoadConfig(t *testing.T) {
 // stopping it ends an open event stream and a hijacked connection.
 func TestServerStopEndsStreamsAndUpgrades(t *testing.T) {
 	m := Module{Name: "runs", Mount: func(rt Routes) error {
-		rt.Mux.Handle("GET /v1/runner/connect", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rt.Mux.Handle("GET /upgrade", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			conn, rw, err := http.NewResponseController(w).Hijack()
 			if err != nil {
 				return
@@ -226,7 +226,7 @@ func TestServerStopEndsStreamsAndUpgrades(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
-	_, _ = io.WriteString(conn, "GET /v1/runner/connect HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
+	_, _ = io.WriteString(conn, "GET /upgrade HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n")
 	br := bufio.NewReader(conn)
 	if resp, err := http.ReadResponse(br, nil); err != nil || resp.StatusCode != 101 {
 		t.Fatalf("upgrade: %v", err)

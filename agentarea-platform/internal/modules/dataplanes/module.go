@@ -19,11 +19,13 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/tunnel"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
@@ -32,6 +34,8 @@ type Deps struct {
 	DB    db.Database
 	Graph service.Graph
 	Redis redis.Cmdable
+	// Clients unbinds the harness clients of a machine its workspace revokes (agents).
+	Clients agentsapi.MachineClients
 	// Limiter counts machines' joins.
 	Limiter httpx.RateLimiter
 	Config  Config
@@ -59,6 +63,7 @@ type Module struct {
 
 	mu        sync.Mutex
 	lifecycle api.Lifecycle
+	holder    api.Holder
 }
 
 // New constructs the module. Without a tunnel secret the deployment has no
@@ -76,7 +81,7 @@ func New(d Deps) (*Module, error) {
 	}
 	d.Log = d.Log.With("module", "dataplanes")
 	m := &Module{d: d}
-	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, MaxMachines: d.Config.MaxMachines, Only: d.Config.Workspaces, Reconnect: LeaseTTL/3 + LeaseTTL, CapacityFresh: LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
+	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Clients: d.Clients, MaxMachines: d.Config.MaxMachines, Only: d.Config.Workspaces, Reconnect: LeaseTTL/3 + LeaseTTL, CapacityFresh: LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
 		Now: d.Now, Log: d.Log}
 	if !d.Config.Enabled() {
 		d.Log.Info("data planes are off on this deployment: AGENTAREA_MCP_TUNNEL_SECRET is unset")
@@ -144,6 +149,29 @@ func (m *Module) attached() api.Lifecycle {
 	return m.lifecycle
 }
 
+// Hold is told each time this process starts holding a machine's socket;
+// the machine harness host, built after the module, sets it before the process serves.
+func (m *Module) Hold(h api.Holder) {
+	m.mu.Lock()
+	m.holder = h
+	m.mu.Unlock()
+}
+
+// UseClients sets the harness clients a revoked machine unbinds (agents, built after the module).
+func (m *Module) UseClients(c agentsapi.MachineClients) { m.svc.UseClients(c) }
+
+// UseTurns sets what fails the turns of the clients a revoked machine unbinds (runs, built after the module).
+func (m *Module) UseTurns(t runsapi.ClientTurns) { m.svc.UseTurns(t) }
+
+// Hosts reports whether this process holds machines' sockets.
+func (m *Module) Hosts() bool { return m.registry != nil && m.registry.Hosts() }
+
+// Identities are the workspaces' machines by id and by key.
+func (m *Module) Identities() api.Identities { return m.svc }
+
+// BoundMachines reads the machine a client is bound to, in the binding's transaction.
+func (m *Module) BoundMachines() api.BoundMachines { return m.svc }
+
 // capacityWait bounds asking a machine its capacity at a lease renewal.
 const capacityWait = 5 * time.Second
 
@@ -187,7 +215,21 @@ func (m *Module) capacity(ctx context.Context, id string) *api.Capacity {
 
 const maxCapacityBytes = 4 << 10
 
-func (m *Module) connected(ctx context.Context, s tunnel.Socket) {
+func (m *Module) connected(ctx context.Context, s tunnel.Socket, done <-chan struct{}, through http.RoundTripper) {
+	m.mu.Lock()
+	h := m.holder
+	m.mu.Unlock()
+	if h != nil {
+		h.Held(ctx, api.Held{WorkspaceID: s.WorkspaceID, MachineID: s.MachineID, Done: done, Transport: through})
+	}
+	d, found, err := m.svc.Machine(ctx, s.WorkspaceID, s.MachineID)
+	if err != nil {
+		m.d.Log.ErrorContext(ctx, "could not read the roles of a connected data plane", "dataplane_id", s.MachineID, "error", err)
+		return
+	}
+	if found && !d.Has(api.RoleMCP) {
+		return
+	}
 	if l := m.attached(); l != nil {
 		if err := l.Connected(ctx, s.WorkspaceID, s.MachineID); err != nil {
 			m.d.Log.ErrorContext(ctx, "could not reconcile a connected data plane", "dataplane_id", s.MachineID, "error", err)

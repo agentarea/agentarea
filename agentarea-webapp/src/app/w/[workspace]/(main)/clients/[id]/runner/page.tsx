@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { listRunnerKeys } from "@/lib/api";
+import { listDataplanes } from "@/lib/api";
 import { optionalApiData } from "@/lib/server-resource";
 import { getClientCached } from "../clientData";
 import { ClientRunner } from "./ClientRunner";
@@ -12,7 +12,7 @@ export default async function ClientRunnerPage({
   const { id } = await params;
   const client = await getClientCached(id);
   if (!client.has_runner) notFound();
-  // Only those who may edit the client see and manage its runner's keys.
-  const keys = optionalApiData(await listRunnerKeys(id), "runner keys");
-  return <ClientRunner client={client} keys={keys} />;
+  // Only workspace admins see the machines a client can be bound to.
+  const machines = optionalApiData(await listDataplanes(), "machines");
+  return <ClientRunner client={client} machines={machines} />;
 }

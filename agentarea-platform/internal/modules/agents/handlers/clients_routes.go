@@ -9,7 +9,6 @@ import (
 	"github.com/google/uuid"
 
 	gen "github.com/agentarea/agentarea/agentarea-platform/api/openapi/agents"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
@@ -32,23 +31,6 @@ func clientRequires(s *Server, errs *httpx.Errors, permission, param string) cli
 			c, err := caller(r.Context())
 			if err == nil {
 				err = s.svc.Require(r.Context(), c, permission, id)
-			}
-			if err != nil {
-				errs.Write(w, r, err)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	}
-}
-
-// clientScope is route_authz.requires_scope.
-func clientScope(errs *httpx.Errors, sc authn.Scope, action string) clientMiddleware {
-	return func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			c, err := caller(r.Context())
-			if err == nil {
-				err = authn.EnsureScope(c.Principal, sc, action)
 			}
 			if err != nil {
 				errs.Write(w, r, err)
@@ -104,11 +86,7 @@ func mountClients(r chi.Router, _ func(rq request) chi.Router, w *gen.ServerInte
 
 	clientChain(r, e, errs, request{pathUUIDs: id}, clientRequires(s, errs, "use", "client_id")).
 		Post(p+"/{client_id}/agent", w.HarnessAgentV1ClientsClientIdAgentPost)
-	clientChain(r, e, errs, request{pathUUIDs: id}, clientScope(errs, authn.ScopeCredentials, "issue runner keys"),
-		clientRequires(s, errs, "edit", "client_id")).Post(p+"/{client_id}/runner-keys", w.IssueRunnerKeyV1ClientsClientIdRunnerKeysPost)
-	edit(request{pathUUIDs: id}).Get(p+"/{client_id}/runner-keys", w.ListRunnerKeysV1ClientsClientIdRunnerKeysGet)
-	clientChain(r, e, errs, request{pathUUIDs: []string{"client_id", "key_id"}}, clientScope(errs, authn.ScopeCredentials, "revoke runner keys"),
-		clientRequires(s, errs, "edit", "client_id")).Delete(p+"/{client_id}/runner-keys/{key_id}", w.RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete)
+	edit(request{pathUUIDs: id, body: clientDataplaneBody}).Put(p+"/{client_id}/dataplane", w.PutClientDataplaneV1ClientsClientIdDataplanePut)
 }
 
 // clientRemoveToolset serves DELETE .../platform-toolsets/{toolset:path}: the
@@ -142,9 +120,9 @@ func mapClientError(err error) (*httpx.Error, bool) {
 	switch {
 	case errors.Is(err, service.ErrClientNotFound):
 		return httpx.HTTPError(http.StatusNotFound, "Client not found"), true
-	case errors.Is(err, service.ErrClientRunnerKeyNotFound):
-		return httpx.HTTPError(http.StatusNotFound, "Runner key not found"), true
-	case errors.Is(err, service.ErrClientNoRunner):
+	case errors.Is(err, service.ErrClientMachineManage):
+		return httpx.HTTPError(http.StatusForbidden, err.Error()), true
+	case errors.Is(err, service.ErrClientNoRunner), errors.Is(err, service.ErrClientMachineUnusable), errors.Is(err, service.ErrClientMachineKind):
 		return httpx.HTTPError(http.StatusUnprocessableEntity, err.Error()), true
 	case errors.As(err, &inUse):
 		return httpx.Conflict(inUse.Error()), true

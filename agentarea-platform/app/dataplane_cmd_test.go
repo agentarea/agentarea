@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
@@ -98,5 +99,39 @@ func TestTheJoinTokenComesFromTheEnvironmentOrAFile(t *testing.T) {
 	}
 	if _, err := dataplaneJoinToken(env(""), filepath.Join(dir, "missing")); err == nil {
 		t.Fatal("a missing file was accepted")
+	}
+}
+
+func TestUnsandboxedTurnsAreAllowedByTheFlagOrTheEnvironment(t *testing.T) {
+	env := func(v string) *config.Loader {
+		return config.New(func(k string) (string, bool) {
+			if k == "AGENTAREA_DATAPLANE_ALLOW_UNSANDBOXED" && v != "" {
+				return v, true
+			}
+			return "", false
+		})
+	}
+	for _, c := range []struct {
+		flag  bool
+		env   string
+		allow bool
+	}{{false, "", false}, {true, "", true}, {false, "true", true}, {false, "false", false}} {
+		if got, err := allowUnsandboxed(env(c.env), c.flag); err != nil || got != c.allow {
+			t.Errorf("flag %v env %q: %v %v", c.flag, c.env, got, err)
+		}
+	}
+	if _, err := allowUnsandboxed(env("maybe"), false); err == nil {
+		t.Fatal("an unreadable value was taken for false")
+	}
+}
+
+func TestAHarnessWithoutACommandJailNeedsTheMachinesConsent(t *testing.T) {
+	if err := errors.Join(needsNoJail([]string{"codex"}, false), needsNoJail([]string{"codex", "claude", "opencode"}, true)); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []string{"claude", "acp", "opencode"} {
+		if err := needsNoJail([]string{"codex", kind}, false); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "--allow-unsandboxed") {
+			t.Errorf("%s: %v", kind, err)
+		}
 	}
 }

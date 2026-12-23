@@ -1,4 +1,4 @@
-import { listAgents, listRunnerKeys } from "@/lib/api";
+import { listAgents, listDataplanes } from "@/lib/api";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
 import { getClientCached } from "./clientData";
 import ClientOverview from "./ClientOverview";
@@ -13,16 +13,18 @@ export default async function ClientPage({
   if (!client.has_runner) {
     return <ClientOverview client={client} runner={null} />;
   }
-  // Only those who may edit the client see its runner's keys.
-  const [keys, agents] = await Promise.all([
-    listRunnerKeys(id).then((result) => optionalApiData(result, "runner keys")),
+  // Only workspace admins see the machines; others see whether it is bound.
+  const [machines, agents] = await Promise.all([
+    listDataplanes().then((result) => optionalApiData(result, "machines")),
     listAgents().then((result) => requireApiData(result, "agents")),
   ]);
   return (
     <ClientOverview
       client={client}
       runner={{
-        keyCount: keys?.length ?? null,
+        machine: client.dataplane_id
+          ? (machines?.find((m) => m.id === client.dataplane_id)?.name ?? null)
+          : undefined,
         agents: agents.filter((agent) => agent.client_id === id),
       }}
     />

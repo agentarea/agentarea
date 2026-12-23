@@ -568,9 +568,6 @@ import type {
   InstallSkillV1SkillsSkillIdInstallPostData,
   InstallSkillV1SkillsSkillIdInstallPostErrors,
   InstallSkillV1SkillsSkillIdInstallPostResponses,
-  IssueRunnerKeyV1ClientsClientIdRunnerKeysPostData,
-  IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors,
-  IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses,
   JoinFolderLinkV1FolderLinksTokenJoinPostData,
   JoinFolderLinkV1FolderLinksTokenJoinPostErrors,
   JoinFolderLinkV1FolderLinksTokenJoinPostResponses,
@@ -708,9 +705,6 @@ import type {
   ListRelationshipsV1AccessControlRelationshipsGetData,
   ListRelationshipsV1AccessControlRelationshipsGetErrors,
   ListRelationshipsV1AccessControlRelationshipsGetResponses,
-  ListRunnerKeysV1ClientsClientIdRunnerKeysGetData,
-  ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors,
-  ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses,
   ListSandboxesV1SandboxesGetData,
   ListSandboxesV1SandboxesGetErrors,
   ListSandboxesV1SandboxesGetResponses,
@@ -852,6 +846,9 @@ import type {
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutData,
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutErrors,
   PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses,
+  PutClientDataplaneV1ClientsClientIdDataplanePutData,
+  PutClientDataplaneV1ClientsClientIdDataplanePutErrors,
+  PutClientDataplaneV1ClientsClientIdDataplanePutResponses,
   ReadAgentCardV1A2aAgentCardsPostData,
   ReadAgentCardV1A2aAgentCardsPostErrors,
   ReadAgentCardV1A2aAgentCardsPostResponses,
@@ -933,17 +930,12 @@ import type {
   RevokeOauthLinkV1McpOauthLinksLinkIdDeleteData,
   RevokeOauthLinkV1McpOauthLinksLinkIdDeleteErrors,
   RevokeOauthLinkV1McpOauthLinksLinkIdDeleteResponses,
-  RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteData,
-  RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors,
-  RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses,
   RollbackSkillV1SkillsSkillIdVersionsVersionIdRollbackPostData,
   RollbackSkillV1SkillsSkillIdVersionsVersionIdRollbackPostErrors,
   RollbackSkillV1SkillsSkillIdVersionsVersionIdRollbackPostResponses,
   RotateSecretV1SecretsSecretIdValuePutData,
   RotateSecretV1SecretsSecretIdValuePutErrors,
   RotateSecretV1SecretsSecretIdValuePutResponses,
-  RunnerWhoamiV1RunnerWhoamiGetData,
-  RunnerWhoamiV1RunnerWhoamiGetResponses,
   RunTaskDefinitionV1TaskDefinitionsDefinitionIdRunPostData,
   RunTaskDefinitionV1TaskDefinitionsDefinitionIdRunPostErrors,
   RunTaskDefinitionV1TaskDefinitionsDefinitionIdRunPostResponses,
@@ -2167,7 +2159,7 @@ export const getPricingCurrencyV1PricingCurrencyGet = <
 /**
  * Upload Task File
  *
- * Store a file the CLI made in its task folder, so the task's file links open it.
+ * Store a file a harness turn made in its task folder, so the task's file links open it. Only the machine key of the machine the task's client is bound to is accepted.
  */
 export const uploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut = <
   ThrowOnError extends boolean = false,
@@ -2194,36 +2186,6 @@ export const uploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut = <
       },
     ],
     url: "/v1/runner/tasks/{task_id}/files/{file_path}",
-    ...options,
-  });
-
-/**
- * Runner Whoami
- *
- * The client this runner key serves, so `agentarea runner register` can check the key.
- */
-export const runnerWhoamiV1RunnerWhoamiGet = <
-  ThrowOnError extends boolean = false,
->(
-  options?: Options<RunnerWhoamiV1RunnerWhoamiGetData, ThrowOnError>
-): RequestResult<
-  RunnerWhoamiV1RunnerWhoamiGetResponses,
-  unknown,
-  ThrowOnError
-> =>
-  (options?.client ?? client).get<
-    RunnerWhoamiV1RunnerWhoamiGetResponses,
-    unknown,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/runner/whoami",
     ...options,
   });
 
@@ -4672,105 +4634,6 @@ export const removePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToo
       url: "/v1/workspaces/{workspace}/clients/{client_id}/platform-toolsets/{toolset}",
       ...options,
     });
-
-/**
- * List Runner Keys
- *
- * The live keys of this client's runners.
- */
-export const listRunnerKeysV1ClientsClientIdRunnerKeysGet = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    ListRunnerKeysV1ClientsClientIdRunnerKeysGetData,
-    ThrowOnError
-  >
-): RequestResult<
-  ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses,
-  ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).get<
-    ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses,
-    ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys",
-    ...options,
-  });
-
-/**
- * Issue Runner Key
- *
- * A key for this client's runner; it reaches nothing but the client's runner routes.
- */
-export const issueRunnerKeyV1ClientsClientIdRunnerKeysPost = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    IssueRunnerKeyV1ClientsClientIdRunnerKeysPostData,
-    ThrowOnError
-  >
-): RequestResult<
-  IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses,
-  IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).post<
-    IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses,
-    IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys",
-    ...options,
-  });
-
-/**
- * Revoke Runner Key
- *
- * Cut a runner off: its key answers 401 from the next request on.
- */
-export const revokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDelete = <
-  ThrowOnError extends boolean = false,
->(
-  options: Options<
-    RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteData,
-    ThrowOnError
-  >
-): RequestResult<
-  RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses,
-  RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors,
-  ThrowOnError
-> =>
-  (options.client ?? client).delete<
-    RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses,
-    RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors,
-    ThrowOnError
-  >({
-    security: [
-      {
-        key: "HTTPBearer",
-        scheme: "bearer",
-        type: "http",
-      },
-    ],
-    url: "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id}",
-    ...options,
-  });
 
 /**
  * Add Skill To Client
@@ -13737,3 +13600,40 @@ export const deleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCre
       url: "/v1/workspaces/{workspace}/dataplanes/registry-credentials/{credential_id}",
       ...options,
     });
+
+/**
+ * Put Client Dataplane
+ *
+ * Bind the client's harness turns to one machine of the workspace that runs harnesses, or unbind them with null. The machine must not be revoked, must belong to the client's workspace and must report the harness role.
+ */
+export const putClientDataplaneV1ClientsClientIdDataplanePut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    PutClientDataplaneV1ClientsClientIdDataplanePutData,
+    ThrowOnError
+  >
+): RequestResult<
+  PutClientDataplaneV1ClientsClientIdDataplanePutResponses,
+  PutClientDataplaneV1ClientsClientIdDataplanePutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    PutClientDataplaneV1ClientsClientIdDataplanePutResponses,
+    PutClientDataplaneV1ClientsClientIdDataplanePutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/clients/{client_id}/dataplane",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });

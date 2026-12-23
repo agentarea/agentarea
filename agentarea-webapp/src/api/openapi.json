@@ -5321,7 +5321,8 @@
           "has_runner": {
             "default": false,
             "title": "Has Runner",
-            "type": "boolean"
+            "type": "boolean",
+            "description": "The client's kind is one a machine's harness role runs."
           },
           "id": {
             "format": "uuid",
@@ -5407,6 +5408,20 @@
           "workspace_id": {
             "title": "Workspace Id",
             "type": "string"
+          },
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "The machine the client's turns run on; null when it is bound to none.",
+            "title": "Dataplane Id"
           }
         },
         "required": [
@@ -8863,60 +8878,6 @@
         ],
         "title": "IssueSeverity",
         "type": "string"
-      },
-      "IssuedRunnerKey": {
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "created_by": {
-            "title": "Created By",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "key": {
-            "description": "The runner's key for `agentarea runner register`; shown once",
-            "title": "Key",
-            "type": "string"
-          },
-          "last_used_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Used At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "prefix": {
-            "title": "Prefix",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "prefix",
-          "created_by",
-          "created_at",
-          "last_used_at",
-          "key"
-        ],
-        "title": "IssuedRunnerKey",
-        "type": "object"
       },
       "MCPAuthConfigCreateRequest": {
         "properties": {
@@ -15712,79 +15673,6 @@
           "max_model_turns"
         ],
         "title": "RunExecutionConfig",
-        "type": "object"
-      },
-      "RunnerIdentity": {
-        "properties": {
-          "client_id": {
-            "format": "uuid",
-            "title": "Client Id",
-            "type": "string"
-          },
-          "kind": {
-            "title": "Kind",
-            "type": "string"
-          },
-          "workspace": {
-            "title": "Workspace",
-            "type": "string"
-          }
-        },
-        "required": [
-          "client_id",
-          "workspace",
-          "kind"
-        ],
-        "title": "RunnerIdentity",
-        "type": "object"
-      },
-      "RunnerKeyResponse": {
-        "description": "A runner key of a client; the key itself is shown only when issued.",
-        "properties": {
-          "created_at": {
-            "format": "date-time",
-            "title": "Created At",
-            "type": "string"
-          },
-          "created_by": {
-            "title": "Created By",
-            "type": "string"
-          },
-          "id": {
-            "format": "uuid",
-            "title": "Id",
-            "type": "string"
-          },
-          "last_used_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Last Used At"
-          },
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "prefix": {
-            "title": "Prefix",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "prefix",
-          "created_by",
-          "created_at",
-          "last_used_at"
-        ],
-        "title": "RunnerKeyResponse",
         "type": "object"
       },
       "RuntimeUsage": {
@@ -25096,6 +24984,22 @@
           "version": {
             "title": "Version",
             "type": "string"
+          },
+          "roles": {
+            "description": "What the machine does, as it reported: mcp (it hosts MCP workloads), harness (it runs harness turns).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
+          "harnesses": {
+            "description": "The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Harnesses",
+            "type": "array"
           }
         },
         "required": [
@@ -25107,7 +25011,9 @@
           "created_at",
           "last_seen_at",
           "revoked_at",
-          "join_token_id"
+          "join_token_id",
+          "roles",
+          "harnesses"
         ],
         "title": "DataplaneResponse",
         "type": "object"
@@ -25271,6 +25177,28 @@
           "key"
         ],
         "title": "TaskStep",
+        "type": "object"
+      },
+      "ClientDataplane": {
+        "properties": {
+          "dataplane_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The machine the client's turns run on; null unbinds the client.",
+            "title": "Dataplane Id"
+          }
+        },
+        "required": [
+          "dataplane_id"
+        ],
+        "title": "ClientDataplane",
         "type": "object"
       }
     },
@@ -26654,7 +26582,7 @@
     },
     "/v1/runner/tasks/{task_id}/files/{file_path}": {
       "put": {
-        "description": "Store a file the CLI made in its task folder, so the task's file links open it.",
+        "description": "Store a file a harness turn made in its task folder, so the task's file links open it. Only the machine key of the machine the task's client is bound to is accepted.",
         "operationId": "upload_task_file_v1_runner_tasks__task_id__files__file_path__put",
         "parameters": [
           {
@@ -26701,36 +26629,7 @@
         "tags": [
           "v1",
           "protected",
-          "harness runner"
-        ]
-      }
-    },
-    "/v1/runner/whoami": {
-      "get": {
-        "description": "The client this runner key serves, so `agentarea runner register` can check the key.",
-        "operationId": "runner_whoami_v1_runner_whoami_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunnerIdentity"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Runner Whoami",
-        "tags": [
-          "v1",
-          "protected",
-          "harness runner"
+          "machine harness"
         ]
       }
     },
@@ -31954,203 +31853,6 @@
           }
         ],
         "summary": "Remove Platform Toolset From Client",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys": {
-      "get": {
-        "description": "The live keys of this client's runners.",
-        "operationId": "list_runner_keys_v1_clients__client_id__runner_keys_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/RunnerKeyResponse"
-                  },
-                  "title": "Response List Runner Keys V1 Clients  Client Id  Runner Keys Get",
-                  "type": "array"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "List Runner Keys",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      },
-      "post": {
-        "description": "A key for this client's runner; it reaches nothing but the client's runner routes.",
-        "operationId": "issue_runner_key_v1_clients__client_id__runner_keys_post",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/IssuedRunnerKey"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Issue Runner Key",
-        "tags": [
-          "v1",
-          "protected",
-          "clients"
-        ]
-      }
-    },
-    "/v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id}": {
-      "delete": {
-        "description": "Cut a runner off: its key answers 401 from the next request on.",
-        "operationId": "revoke_runner_key_v1_clients__client_id__runner_keys__key_id__delete",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "client_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Client Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "path",
-            "name": "key_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "Key Id",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Slug of the workspace the request acts in",
-            "in": "path",
-            "name": "workspace",
-            "required": true,
-            "schema": {
-              "description": "Slug of the workspace the request acts in",
-              "maxLength": 120,
-              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
-              "title": "Workspace",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Revoke Runner Key",
         "tags": [
           "v1",
           "protected",
@@ -51275,6 +50977,80 @@
           "v1",
           "protected",
           "dataplanes"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/clients/{client_id}/dataplane": {
+      "put": {
+        "description": "Bind the client's harness turns to one machine of the workspace that runs harnesses, or unbind them with null. The machine must not be revoked, must belong to the client's workspace and must report the harness role.",
+        "operationId": "put_client_dataplane_v1_clients__client_id__dataplane_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "client_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Client Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClientDataplane"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClientResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Put Client Dataplane",
+        "tags": [
+          "v1",
+          "protected",
+          "clients"
         ]
       }
     }

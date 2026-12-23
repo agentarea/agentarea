@@ -35,13 +35,7 @@ func (x response) VisitAddPlatformToolsetToClientV1ClientsClientIdPlatformToolse
 func (x response) VisitRemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
-func (x response) VisitListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitIssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse(w http.ResponseWriter) error {
-	return x.visit(w)
-}
-func (x response) VisitRevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse(w http.ResponseWriter) error {
+func (x response) VisitPutClientDataplaneV1ClientsClientIdDataplanePutResponse(w http.ResponseWriter) error {
 	return x.visit(w)
 }
 func (x response) VisitAddSkillToClientV1ClientsClientIdSkillsPostResponse(w http.ResponseWriter) error {

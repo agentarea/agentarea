@@ -43,7 +43,7 @@ func (q *Queries) DeactivateUserAPIKeys(ctx context.Context, arg DeactivateUserA
 }
 
 const getAPIKey = `-- name: GetAPIKey :one
-SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by, client_id
+SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by
 FROM api_keys WHERE workspace_id = $1 AND id = $2
 `
 
@@ -63,7 +63,6 @@ type GetAPIKeyRow struct {
 	CreatedAt      pgtype.Timestamp
 	AgentID        uuid.NullUUID
 	CreatedBy      string
-	ClientID       uuid.NullUUID
 }
 
 func (q *Queries) GetAPIKey(ctx context.Context, arg GetAPIKeyParams) (GetAPIKeyRow, error) {
@@ -80,15 +79,14 @@ func (q *Queries) GetAPIKey(ctx context.Context, arg GetAPIKeyParams) (GetAPIKey
 		&i.CreatedAt,
 		&i.AgentID,
 		&i.CreatedBy,
-		&i.ClientID,
 	)
 	return i, err
 }
 
 const insertAPIKey = `-- name: InsertAPIKey :one
-INSERT INTO api_keys (id, workspace_id, created_by, name, token_hash, token_prefix, expires_at, agent_id, client_id, created_at, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $10)
-RETURNING id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, client_id
+INSERT INTO api_keys (id, workspace_id, created_by, name, token_hash, token_prefix, expires_at, agent_id, created_at, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $9)
+RETURNING id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id
 `
 
 type InsertAPIKeyParams struct {
@@ -100,7 +98,6 @@ type InsertAPIKeyParams struct {
 	TokenPrefix string
 	ExpiresAt   pgtype.Timestamp
 	AgentID     uuid.NullUUID
-	ClientID    uuid.NullUUID
 	Now         pgtype.Timestamp
 }
 
@@ -114,7 +111,6 @@ type InsertAPIKeyRow struct {
 	LastAccessedAt pgtype.Timestamp
 	CreatedAt      pgtype.Timestamp
 	AgentID        uuid.NullUUID
-	ClientID       uuid.NullUUID
 }
 
 func (q *Queries) InsertAPIKey(ctx context.Context, arg InsertAPIKeyParams) (InsertAPIKeyRow, error) {
@@ -127,7 +123,6 @@ func (q *Queries) InsertAPIKey(ctx context.Context, arg InsertAPIKeyParams) (Ins
 		arg.TokenPrefix,
 		arg.ExpiresAt,
 		arg.AgentID,
-		arg.ClientID,
 		arg.Now,
 	)
 	var i InsertAPIKeyRow
@@ -141,13 +136,12 @@ func (q *Queries) InsertAPIKey(ctx context.Context, arg InsertAPIKeyParams) (Ins
 		&i.LastAccessedAt,
 		&i.CreatedAt,
 		&i.AgentID,
-		&i.ClientID,
 	)
 	return i, err
 }
 
 const listAPIKeys = `-- name: ListAPIKeys :many
-SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by, client_id
+SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by
 FROM api_keys
 WHERE workspace_id = $1
   AND ($2::text IS NULL OR created_by = $2::text)
@@ -172,7 +166,6 @@ type ListAPIKeysRow struct {
 	CreatedAt      pgtype.Timestamp
 	AgentID        uuid.NullUUID
 	CreatedBy      string
-	ClientID       uuid.NullUUID
 }
 
 func (q *Queries) ListAPIKeys(ctx context.Context, arg ListAPIKeysParams) ([]ListAPIKeysRow, error) {
@@ -195,65 +188,6 @@ func (q *Queries) ListAPIKeys(ctx context.Context, arg ListAPIKeysParams) ([]Lis
 			&i.CreatedAt,
 			&i.AgentID,
 			&i.CreatedBy,
-			&i.ClientID,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listClientAPIKeys = `-- name: ListClientAPIKeys :many
-SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by, client_id
-FROM api_keys
-WHERE workspace_id = $1 AND client_id = $2
-ORDER BY created_at DESC
-`
-
-type ListClientAPIKeysParams struct {
-	WorkspaceID string
-	ClientID    uuid.NullUUID
-}
-
-type ListClientAPIKeysRow struct {
-	ID             uuid.UUID
-	Name           string
-	TokenPrefix    string
-	IsActive       bool
-	ExpiresAt      pgtype.Timestamp
-	AccessCount    int32
-	LastAccessedAt pgtype.Timestamp
-	CreatedAt      pgtype.Timestamp
-	AgentID        uuid.NullUUID
-	CreatedBy      string
-	ClientID       uuid.NullUUID
-}
-
-func (q *Queries) ListClientAPIKeys(ctx context.Context, arg ListClientAPIKeysParams) ([]ListClientAPIKeysRow, error) {
-	rows, err := q.db.Query(ctx, listClientAPIKeys, arg.WorkspaceID, arg.ClientID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListClientAPIKeysRow
-	for rows.Next() {
-		var i ListClientAPIKeysRow
-		if err := rows.Scan(
-			&i.ID,
-			&i.Name,
-			&i.TokenPrefix,
-			&i.IsActive,
-			&i.ExpiresAt,
-			&i.AccessCount,
-			&i.LastAccessedAt,
-			&i.CreatedAt,
-			&i.AgentID,
-			&i.CreatedBy,
-			&i.ClientID,
 		); err != nil {
 			return nil, err
 		}

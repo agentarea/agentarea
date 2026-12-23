@@ -655,6 +655,179 @@ export type AgentUpdate = {
     tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig> | null;
 };
 /**
+ * AgentVersionSummary
+ *
+ * One saved version of an agent, without its state.
+ */
+export type AgentVersionSummary = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Current
+     */
+    current: boolean;
+    /**
+     * Origin
+     *
+     * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+     */
+    origin: 'create' | 'edit' | 'skill' | 'restore' | 'migration';
+    /**
+     * Changes
+     *
+     * What differs from the version before.
+     */
+    changes: Array<'instruction' | 'model' | 'reasoning' | 'tools' | 'approvals' | 'skills' | 'behaviour'>;
+    /**
+     * Restored From
+     */
+    restored_from?: number | null;
+    /**
+     * Created By
+     */
+    created_by: string;
+    /**
+     * Acting Agent Id
+     *
+     * The agent that made the change on the user's behalf.
+     */
+    acting_agent_id?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+};
+/**
+ * AgentVersionSkill
+ *
+ * A skill an agent version had, and which version of the skill.
+ */
+export type AgentVersionSkill = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Version Id
+     */
+    version_id?: string | null;
+};
+/**
+ * AgentVersionMissing
+ *
+ * Something a version used that the workspace no longer has.
+ */
+export type AgentVersionMissing = {
+    /**
+     * Kind
+     */
+    kind: 'model' | 'client' | 'connection' | 'agent' | 'tool' | 'skill';
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+};
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export type AgentVersionDetail = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Current
+     */
+    current: boolean;
+    /**
+     * Origin
+     *
+     * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+     */
+    origin: 'create' | 'edit' | 'skill' | 'restore' | 'migration';
+    /**
+     * Changes
+     *
+     * What differs from the version before.
+     */
+    changes: Array<'instruction' | 'model' | 'reasoning' | 'tools' | 'approvals' | 'skills' | 'behaviour'>;
+    /**
+     * Restored From
+     */
+    restored_from?: number | null;
+    /**
+     * Created By
+     */
+    created_by: string;
+    /**
+     * Acting Agent Id
+     *
+     * The agent that made the change on the user's behalf.
+     */
+    acting_agent_id?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Instruction
+     */
+    instruction?: string | null;
+    /**
+     * Model Id
+     */
+    model_id?: string | null;
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+    /**
+     * Agent Type
+     */
+    agent_type: string;
+    /**
+     * Planning
+     */
+    planning: boolean;
+    /**
+     * A2Ui Enabled
+     */
+    a2ui_enabled: boolean;
+    /**
+     * Reasoning Effort
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     */
+    reasoning_max_tokens?: number | null;
+    answer_check?: AnswerCheckPolicy | null;
+    /**
+     * Tools
+     */
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfig>;
+    /**
+     * Skills
+     */
+    skills: Array<AgentVersionSkill>;
+    /**
+     * Missing
+     */
+    missing: Array<AgentVersionMissing>;
+};
+/**
  * AnalyticsResponse
  */
 export type AnalyticsResponse = {
@@ -2777,6 +2950,8 @@ export type ClientResponse = {
     description: string | null;
     /**
      * Has Runner
+     *
+     * The client's kind is one a machine's harness role runs.
      */
     has_runner?: boolean;
     /**
@@ -2829,6 +3004,12 @@ export type ClientResponse = {
      * Workspace Id
      */
     workspace_id: string;
+    /**
+     * Dataplane Id
+     *
+     * The machine the client's turns run on; null when it is bound to none.
+     */
+    dataplane_id?: string | null;
 };
 /**
  * ClientUpdate
@@ -4701,41 +4882,6 @@ export type InvitationResponse = {
  * IssueSeverity
  */
 export type IssueSeverity = 'block' | 'warn';
-/**
- * IssuedRunnerKey
- */
-export type IssuedRunnerKey = {
-    /**
-     * Created At
-     */
-    created_at: string;
-    /**
-     * Created By
-     */
-    created_by: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Key
-     *
-     * The runner's key for `agentarea runner register`; shown once
-     */
-    key: string;
-    /**
-     * Last Used At
-     */
-    last_used_at: string | null;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Prefix
-     */
-    prefix: string;
-};
 /**
  * MCPAuthConfigCreateRequest
  */
@@ -8409,54 +8555,6 @@ export type RunExecutionConfig = {
     max_model_turns: number;
 };
 /**
- * RunnerIdentity
- */
-export type RunnerIdentity = {
-    /**
-     * Client Id
-     */
-    client_id: string;
-    /**
-     * Kind
-     */
-    kind: string;
-    /**
-     * Workspace
-     */
-    workspace: string;
-};
-/**
- * RunnerKeyResponse
- *
- * A runner key of a client; the key itself is shown only when issued.
- */
-export type RunnerKeyResponse = {
-    /**
-     * Created At
-     */
-    created_at: string;
-    /**
-     * Created By
-     */
-    created_by: string;
-    /**
-     * Id
-     */
-    id: string;
-    /**
-     * Last Used At
-     */
-    last_used_at: string | null;
-    /**
-     * Name
-     */
-    name: string;
-    /**
-     * Prefix
-     */
-    prefix: string;
-};
-/**
  * RuntimeUsage
  *
  * What the workspace's runtime used this month; quantities, never a price.
@@ -8621,6 +8719,12 @@ export type ScheduleTaskCreate = {
      * Scheduled At
      */
     scheduled_at: string;
+    /**
+     * Steps
+     *
+     * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+     */
+    steps?: Array<TaskStep> | null;
     task_policy?: PolicyDocument | null;
     /**
      * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
@@ -10426,6 +10530,12 @@ export type TaskCreate = {
      * Requires Human Approval
      */
     requires_human_approval?: boolean | null;
+    /**
+     * Steps
+     *
+     * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+     */
+    steps?: Array<TaskStep> | null;
     task_policy?: PolicyDocument | null;
     /**
      * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
@@ -10489,6 +10599,12 @@ export type TaskDefinitionCreate = {
     parameters?: {
         [key: string]: unknown;
     };
+    /**
+     * Steps
+     *
+     * The steps this task is made of, done by the agents they name; what the last ones give is the task's result. The task's agent then does none of the work: it revises a result the task's check sent back and answers messages into the task.
+     */
+    steps?: Array<TaskStep> | null;
 };
 /**
  * TaskDefinitionResponse
@@ -10528,6 +10644,10 @@ export type TaskDefinitionResponse = {
     parameters: {
         [key: string]: unknown;
     };
+    /**
+     * Steps
+     */
+    steps?: Array<TaskStep> | null;
     /**
      * Updated At
      */
@@ -10578,6 +10698,12 @@ export type TaskDefinitionUpdate = {
     parameters?: {
         [key: string]: unknown;
     } | null;
+    /**
+     * Steps
+     *
+     * Null or an empty list removes the steps.
+     */
+    steps?: Array<TaskStep> | null;
 };
 /**
  * TaskEvent
@@ -10798,6 +10924,12 @@ export type TaskResponse = {
      * Total Tokens
      */
     total_tokens?: number | null;
+    /**
+     * Agent Version
+     *
+     * Version of the agent the task last started on; null when it was not recorded.
+     */
+    agent_version?: number | null;
 };
 /**
  * TaskSummary
@@ -10968,6 +11100,12 @@ export type TaskWithAgent = {
      * Total Tokens
      */
     total_tokens?: number | null;
+    /**
+     * Agent Version
+     *
+     * Version of the agent the task last started on; null when it was not recorded.
+     */
+    agent_version?: number | null;
 };
 /**
  * TelegramLinkRequest
@@ -13522,6 +13660,18 @@ export type DataplaneResponse = {
      * Version
      */
     version: string;
+    /**
+     * Roles
+     *
+     * What the machine does, as it reported: mcp (it hosts MCP workloads), harness (it runs harness turns).
+     */
+    roles: Array<string>;
+    /**
+     * Harnesses
+     *
+     * The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.
+     */
+    harnesses: Array<string>;
 };
 /**
  * DataplaneRegistryCredentialCreate
@@ -13572,6 +13722,68 @@ export type DataplaneRegistryCredentialResponse = {
      * Username
      */
     username: string;
+};
+/**
+ * TaskStep
+ *
+ * One step of a task, run once the steps it comes after are done: either a saved task (task_definition_id), or an agent (agent_id) and what it is asked (description).
+ */
+export type TaskStep = {
+    /**
+     * Key
+     *
+     * The step's name within this task.
+     */
+    key: string;
+    /**
+     * Task Definition Id
+     *
+     * UUID of the saved task the step runs; one without steps of its own. It brings its own agent, description, parameters and acceptance.
+     */
+    task_definition_id?: string | null;
+    /**
+     * Agent Id
+     *
+     * UUID of the agent that does the step.
+     */
+    agent_id?: string | null;
+    /**
+     * Description
+     *
+     * What that agent is asked.
+     */
+    description?: string | null;
+    /**
+     * Parameters
+     *
+     * The step's task parameters, as on a run.
+     */
+    parameters?: {
+        [key: string]: unknown;
+    } | null;
+    /**
+     * Acceptance
+     *
+     * Optional check of the step's result; the steps after it wait until it passes.
+     */
+    acceptance?: TaskAcceptance | null;
+    /**
+     * After
+     *
+     * Keys of the steps that must finish first. Steps waiting for nothing unfinished run at the same time.
+     */
+    after?: Array<string>;
+};
+/**
+ * ClientDataplane
+ */
+export type ClientDataplane = {
+    /**
+     * Dataplane Id
+     *
+     * The machine the client's turns run on; null unbinds the client.
+     */
+    dataplane_id: string | null;
 };
 /**
  * AgentCreateRequest
@@ -13875,6 +14087,96 @@ export type AgentUpdateWritable = {
      * Tools
      */
     tools?: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable> | null;
+};
+/**
+ * AgentVersionDetail
+ *
+ * A version with everything a run on it acted on.
+ */
+export type AgentVersionDetailWritable = {
+    /**
+     * Number
+     */
+    number: number;
+    /**
+     * Current
+     */
+    current: boolean;
+    /**
+     * Origin
+     *
+     * What made the version: a save, a new version of an attached skill, a restore, or the start of version history (migration).
+     */
+    origin: 'create' | 'edit' | 'skill' | 'restore' | 'migration';
+    /**
+     * Changes
+     *
+     * What differs from the version before.
+     */
+    changes: Array<'instruction' | 'model' | 'reasoning' | 'tools' | 'approvals' | 'skills' | 'behaviour'>;
+    /**
+     * Restored From
+     */
+    restored_from?: number | null;
+    /**
+     * Created By
+     */
+    created_by: string;
+    /**
+     * Acting Agent Id
+     *
+     * The agent that made the change on the user's behalf.
+     */
+    acting_agent_id?: string | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Instruction
+     */
+    instruction?: string | null;
+    /**
+     * Model Id
+     */
+    model_id?: string | null;
+    /**
+     * Client Id
+     */
+    client_id?: string | null;
+    /**
+     * Agent Type
+     */
+    agent_type: string;
+    /**
+     * Planning
+     */
+    planning: boolean;
+    /**
+     * A2Ui Enabled
+     */
+    a2ui_enabled: boolean;
+    /**
+     * Reasoning Effort
+     */
+    reasoning_effort?: string | null;
+    /**
+     * Reasoning Max Tokens
+     */
+    reasoning_max_tokens?: number | null;
+    answer_check?: AnswerCheckPolicy | null;
+    /**
+     * Tools
+     */
+    tools: Array<CodeToolConfig | AgentToolConfig | ConnectionToolConfigWritable>;
+    /**
+     * Skills
+     */
+    skills: Array<AgentVersionSkill>;
+    /**
+     * Missing
+     */
+    missing: Array<AgentVersionMissing>;
 };
 /**
  * ConnectionToolConfig
@@ -14575,19 +14877,6 @@ export type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponses = {
     204: void;
 };
 export type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse = UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponses[keyof UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponses];
-export type RunnerWhoamiV1RunnerWhoamiGetData = {
-    body?: never;
-    path?: never;
-    query?: never;
-    url: '/v1/runner/whoami';
-};
-export type RunnerWhoamiV1RunnerWhoamiGetResponses = {
-    /**
-     * Successful Response
-     */
-    200: RunnerIdentity;
-};
-export type RunnerWhoamiV1RunnerWhoamiGetResponse = RunnerWhoamiV1RunnerWhoamiGetResponses[keyof RunnerWhoamiV1RunnerWhoamiGetResponses];
 export type ListWorkspacesV1WorkspacesGetData = {
     body?: never;
     path?: never;
@@ -15062,6 +15351,96 @@ export type RestoreAgentV1AgentsAgentIdRestorePostResponses = {
     200: AgentResponse;
 };
 export type RestoreAgentV1AgentsAgentIdRestorePostResponse = RestoreAgentV1AgentsAgentIdRestorePostResponses[keyof RestoreAgentV1AgentsAgentIdRestorePostResponses];
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/agents/{agent_id}/versions';
+};
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetError = ListAgentVersionsV1AgentsAgentIdVersionsGetErrors[keyof ListAgentVersionsV1AgentsAgentIdVersionsGetErrors];
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetResponses = {
+    /**
+     * Response List Agent Versions V1 Agents  Agent Id  Versions Get
+     *
+     * Successful Response
+     */
+    200: Array<AgentVersionSummary>;
+};
+export type ListAgentVersionsV1AgentsAgentIdVersionsGetResponse = ListAgentVersionsV1AgentsAgentIdVersionsGetResponses[keyof ListAgentVersionsV1AgentsAgentIdVersionsGetResponses];
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Number
+         */
+        number: number;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}';
+};
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetError = GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors[keyof GetAgentVersionV1AgentsAgentIdVersionsNumberGetErrors];
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentVersionDetail;
+};
+export type GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponse = GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses[keyof GetAgentVersionV1AgentsAgentIdVersionsNumberGetResponses];
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostData = {
+    body?: never;
+    path: {
+        /**
+         * Agent Id
+         */
+        agent_id: string;
+        /**
+         * Number
+         */
+        number: number;
+    };
+    query?: {
+        /**
+         * Skip Missing
+         */
+        skip_missing?: boolean;
+    };
+    url: '/v1/workspaces/{workspace}/agents/{agent_id}/versions/{number}/restore';
+};
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostError = RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors[keyof RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostErrors];
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses = {
+    /**
+     * Successful Response
+     */
+    200: AgentResponse;
+};
+export type RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponse = RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses[keyof RestoreAgentVersionV1AgentsAgentIdVersionsNumberRestorePostResponses];
 export type ListAgentTasksV1AgentsAgentIdTasksGetData = {
     body?: never;
     path: {
@@ -16469,87 +16848,6 @@ export type RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsTool
     204: void;
 };
 export type RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponse = RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponses[keyof RemovePlatformToolsetFromClientV1ClientsClientIdPlatformToolsetsToolsetDeleteResponses];
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/clients/{client_id}/runner-keys';
-};
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetError = ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors[keyof ListRunnerKeysV1ClientsClientIdRunnerKeysGetErrors];
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses = {
-    /**
-     * Response List Runner Keys V1 Clients  Client Id  Runner Keys Get
-     *
-     * Successful Response
-     */
-    200: Array<RunnerKeyResponse>;
-};
-export type ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponse = ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses[keyof ListRunnerKeysV1ClientsClientIdRunnerKeysGetResponses];
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/clients/{client_id}/runner-keys';
-};
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostError = IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors[keyof IssueRunnerKeyV1ClientsClientIdRunnerKeysPostErrors];
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses = {
-    /**
-     * Successful Response
-     */
-    201: IssuedRunnerKey;
-};
-export type IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponse = IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses[keyof IssueRunnerKeyV1ClientsClientIdRunnerKeysPostResponses];
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteData = {
-    body?: never;
-    path: {
-        /**
-         * Client Id
-         */
-        client_id: string;
-        /**
-         * Key Id
-         */
-        key_id: string;
-    };
-    query?: never;
-    url: '/v1/workspaces/{workspace}/clients/{client_id}/runner-keys/{key_id}';
-};
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors = {
-    /**
-     * Validation Error
-     */
-    422: HttpValidationError;
-};
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteError = RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors[keyof RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteErrors];
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses = {
-    /**
-     * Successful Response
-     */
-    204: void;
-};
-export type RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponse = RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses[keyof RevokeRunnerKeyV1ClientsClientIdRunnerKeysKeyIdDeleteResponses];
 export type AddSkillToClientV1ClientsClientIdSkillsPostData = {
     body: AssociationBody;
     path: {
@@ -22976,7 +23274,7 @@ export type VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses = {
      */
     200: unknown;
 };
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetData = {
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData = {
     body?: never;
     path: {
         /**
@@ -22987,24 +23285,45 @@ export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetData = {
     query?: never;
     url: '/v1/workspaces/{workspace}/connections/{connection_id}/files';
 };
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors = {
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors = {
     /**
      * Validation Error
      */
     422: HttpValidationError;
 };
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetError = PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors[keyof PullConnectionFilesV1ConnectionsConnectionIdFilesGetErrors];
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses = {
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteError = DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors[keyof DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors];
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses = {
     /**
      * Successful Response
      */
-    200: Blob | File;
+    204: void;
+};
+export type DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponse = DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses[keyof DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses];
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostData = {
+    body: Blob | File;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/files';
+};
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors = {
     /**
-     * No files are kept yet
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostError = AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors[keyof AddConnectionFilesV1ConnectionsConnectionIdFilesPostErrors];
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses = {
+    /**
+     * Successful Response
      */
     204: void;
 };
-export type PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponse = PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses[keyof PullConnectionFilesV1ConnectionsConnectionIdFilesGetResponses];
+export type AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponse = AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses[keyof AddConnectionFilesV1ConnectionsConnectionIdFilesPostResponses];
 export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutData = {
     body: Blob | File;
     path: {
@@ -23030,6 +23349,35 @@ export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses = {
     204: void;
 };
 export type PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponse = PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses[keyof PushConnectionFilesV1ConnectionsConnectionIdFilesPutResponses];
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/files/from-task/{task_id}';
+};
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostError = KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors[keyof KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors];
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponse = KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses[keyof KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses];
 export type ProbeConnectionV1ConnectionsConnectionIdProbePostData = {
     body?: never;
     path: {
@@ -23720,3 +24068,28 @@ export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCred
     204: void;
 };
 export type DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponse = DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses[keyof DeleteDataplaneRegistryCredentialV1DataplanesRegistryCredentialsCredentialIdDeleteResponses];
+export type PutClientDataplaneV1ClientsClientIdDataplanePutData = {
+    body: ClientDataplane;
+    path: {
+        /**
+         * Client Id
+         */
+        client_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/clients/{client_id}/dataplane';
+};
+export type PutClientDataplaneV1ClientsClientIdDataplanePutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type PutClientDataplaneV1ClientsClientIdDataplanePutError = PutClientDataplaneV1ClientsClientIdDataplanePutErrors[keyof PutClientDataplaneV1ClientsClientIdDataplanePutErrors];
+export type PutClientDataplaneV1ClientsClientIdDataplanePutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ClientResponse;
+};
+export type PutClientDataplaneV1ClientsClientIdDataplanePutResponse = PutClientDataplaneV1ClientsClientIdDataplanePutResponses[keyof PutClientDataplaneV1ClientsClientIdDataplanePutResponses];

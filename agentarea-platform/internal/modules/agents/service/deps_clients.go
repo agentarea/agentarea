@@ -2,10 +2,10 @@ package service
 
 import (
 	"context"
-	"time"
 
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // ClientMCPNames names the MCP server instances a workspace sees: its own and
@@ -27,27 +27,19 @@ type ClientConnections interface {
 	Kinds(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
 }
 
-// ClientRunnerKey is an API key of a client's runner (api_keys row).
-type ClientRunnerKey struct {
-	ID         string
-	Name       string
-	Prefix     string
-	CreatedBy  string
-	CreatedAt  time.Time
-	LastUsedAt *time.Time
-	ClientID   *string
-	Active     bool
+// ClientMachine is a machine of the workspace as binding a client to it reads it (dataplanes).
+type ClientMachine struct {
+	Revoked bool
+	// Harness: the machine reported the harness role; Harnesses are the kinds it runs.
+	Harness   bool
+	Harnesses []string
 }
 
-// ClientRunnerKeys issues and revokes runner keys (identity module, APIKeyService).
-type ClientRunnerKeys interface {
-	// Issue creates a key named name bound to clientID; key is the secret, shown once.
-	Issue(ctx context.Context, c authn.Caller, clientID, name string) (ClientRunnerKey, string, error)
-	// List is every key bound to clientID, revoked ones included.
-	List(ctx context.Context, c authn.Caller, clientID string) ([]ClientRunnerKey, error)
-	// Get is the workspace's key, false when it has none.
-	Get(ctx context.Context, c authn.Caller, keyID string) (ClientRunnerKey, bool, error)
-	Revoke(ctx context.Context, c authn.Caller, keyID string) error
+// ClientMachines reads the machines a client may be bound to (dataplanes module).
+type ClientMachines interface {
+	// Machine is the session workspace's machine, held against a concurrent revoke until the
+	// session's transaction ends; false when it has none.
+	Machine(ctx context.Context, s db.Session, id string) (ClientMachine, bool, error)
 }
 
 // ClientPorts are the client routes' own ports; a nil port answers 501 where it is needed.
@@ -56,5 +48,8 @@ type ClientPorts struct {
 	APIURL      string
 	MCPNames    ClientMCPNames
 	Connections ClientConnections
-	RunnerKeys  ClientRunnerKeys
+	// Machines checks the machine a client is bound to; nil answers 501 for binding one.
+	Machines ClientMachines
+	// Turns fails the turns in progress of a client moved off its machine (runs); nil answers 501 for binding one.
+	Turns runsapi.ClientTurns
 }

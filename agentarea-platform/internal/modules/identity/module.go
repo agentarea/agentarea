@@ -159,9 +159,6 @@ func (m *Module) UserMail() api.UserMail {
 	return service.UserMail{S: m.svc}
 }
 
-// RunnerKeys issues and revokes the keys of clients' runners (agents' client routes).
-func (m *Module) RunnerKeys() api.RunnerKeys { return service.RunnerKeys{S: m.svc} }
-
 // MembershipRemovalHandler finishes a removal in the graph from the outbox
 // (workspace.membership.ended).
 func (m *Module) MembershipRemovalHandler() (string, events.OutboxHandler) {

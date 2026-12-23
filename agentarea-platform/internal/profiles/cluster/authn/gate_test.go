@@ -402,11 +402,10 @@ func TestAgentKeyReachesOnlyItsAgentOverA2A(t *testing.T) {
 	wantRefusal(t, err, 403, port.DetailAgentKeyRefused)
 
 	for name, route := range map[string]port.Route{
-		"workspace path":     {WorkspaceRef: "own", HasWorkspaceRef: true, Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-1"}},
-		"no binding":         {},
-		"another agent":      {Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-2"}},
-		"another workspace":  {Binding: &port.Binding{WorkspaceID: "ws-joined", WorkspaceSlug: "joined", AgentID: "agent-1"}},
-		"bound for a client": {Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", ClientID: "c-1"}},
+		"workspace path":    {WorkspaceRef: "own", HasWorkspaceRef: true, Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-1"}},
+		"no binding":        {},
+		"another agent":     {Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", AgentID: "agent-2"}},
+		"another workspace": {Binding: &port.Binding{WorkspaceID: "ws-joined", WorkspaceSlug: "joined", AgentID: "agent-1"}},
 	} {
 		_, err := w.gate.Caller(ctx, p, route)
 		if r, ok := asRefusal(err); !ok || r.Status != 403 || r.Detail != port.DetailAgentKeyRefused {
@@ -423,46 +422,6 @@ func TestAgentKeyReachesOnlyItsAgentOverA2A(t *testing.T) {
 	opt, err := w.gate.Optional(ctx, w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true, AgentID: "agent-1"}), port.SurfaceAPI, false)
 	if err != nil || opt == nil || len(opt.AccessibleWorkspaces) != 0 || opt.AccessibleWorkspaces == nil {
 		t.Fatalf("A2A edge: %+v %v", opt, err)
-	}
-}
-
-func TestRunnerKeyReachesOnlyItsClientsRunnerRoutes(t *testing.T) {
-	w := newWorld(t)
-	ctx := context.Background()
-	token := w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true, ClientID: "c-1"})
-	p, err := w.gate.Verify(ctx, token)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = w.gate.Principal(ctx, p)
-	wantRefusal(t, err, 403, port.DetailRunnerKeyRefused)
-	if opt, err := w.gate.Optional(ctx, token, port.SurfaceAPI, true); opt != nil || err != nil {
-		t.Fatal("an optional edge admitted a runner key")
-	}
-	_, err = w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "own", HasWorkspaceRef: true})
-	wantRefusal(t, err, 403, port.DetailRunnerKeyRefused)
-	c, err := w.gate.Caller(ctx, p, port.Route{Binding: &port.Binding{WorkspaceID: "ws-own", WorkspaceSlug: "own", ClientID: "c-1"}})
-	if err != nil || c.Workspace.ID() != "ws-own" {
-		t.Fatalf("%v %v", c, err)
-	}
-
-	runner, err := w.gate.RunnerKey(ctx, token)
-	if err != nil || runner == nil || runner.BoundClientID != "c-1" {
-		t.Fatalf("%v %v", runner, err)
-	}
-	ws, _ := scope.NewWorkspace("ws-own", "own")
-	if c, err := w.gate.EnterAsRunner(*runner, ws); err != nil || c.Workspace.ID() != "ws-own" || len(c.AdminWorkspaces) != 0 {
-		t.Fatalf("%v %v", c, err)
-	}
-	other, _ := scope.NewWorkspace("ws-joined", "joined")
-	_, err = w.gate.EnterAsRunner(*runner, other)
-	wantRefusal(t, err, 403, port.DetailRunnerKeyRefused)
-
-	plain := w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true})
-	for _, tok := range []string{plain, w.session(t, "u1"), "aat_unknown", ""} {
-		if p, err := w.gate.RunnerKey(ctx, tok); p != nil || err != nil {
-			t.Fatalf("runner socket admitted %q: %v %v", tok, p, err)
-		}
 	}
 }
 

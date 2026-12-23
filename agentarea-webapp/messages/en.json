@@ -4545,35 +4545,29 @@
     "deleteDescription": "Delete \"{name}\"? The scoped MCP endpoint stops working for any harness connected to it. This cannot be undone.",
     "runner": {
       "title": "Runner",
-      "description": "This client's CLI can run agents' turns on its own subscription. Start a runner on the machine where the CLI is signed in; agents set to run on this client execute there, with this client's tools.",
+      "description": "This client's CLI runs agents' turns on its own subscription, on a machine of the workspace where the CLI is signed in. Agents set to run on this client execute there, with this client's tools.",
       "online": "Online",
       "offline": "Offline",
       "model": "Default model",
       "modelHint": "Agents on this client run with this model unless a task names another. Each agent sets its own reasoning level in its settings.",
-      "modelsPending": "The runner has not reported its models yet.",
+      "modelsPending": "The machine has not reported the CLI's models yet.",
       "domains": "Allowed domains",
-      "domainsHint": "Hosts the CLI's sandbox may reach during a turn, one per line, besides those the runner itself allows.",
+      "domainsHint": "Hosts the CLI's sandbox may reach during a turn, one per line, besides those the machine itself allows.",
       "save": "Save",
-      "connect": {
-        "title": "Connect a runner",
-        "description": "Issue a key and run the command on the machine where the CLI is signed in. The key reaches only this client's runner.",
-        "issue": "Issue a key",
-        "register": "Run this on the machine where the CLI is signed in",
-        "shownOnce": "Copy it now: the key is not shown again.",
-        "then": "Then start it:",
-        "done": "Done"
-      },
-      "keys": {
-        "title": "Runner keys",
-        "empty": "No runner key yet.",
-        "revoke": "Revoke",
-        "issued": "Issued {when}",
-        "used": "last used {when}",
-        "neverUsed": "never used"
-      },
       "sandbox": "Sandbox",
-      "sandboxOn": "The CLI's commands see only the task's folder and reach only the allowed hosts; anything else waits for a person. Codex needs `agentarea runner setup` once on the runner's machine.",
-      "sandboxOff": "The CLI's commands run unconfined on the runner's machine: every file and every host it can reach."
+      "sandboxOn": "The CLI's commands see only the task's folder and reach only the allowed hosts; anything else waits for whoever manages the machine. Codex needs `agentarea dataplane --setup-codex` once on the machine.",
+      "sandboxAsks": "This CLI has no command sandbox. What it asks to run waits for whoever manages the machine, then runs with that machine user's full access.",
+      "sandboxOff": "The CLI's commands run unconfined on the machine: every file and every host it can reach.",
+      "machine": {
+        "title": "Machine",
+        "description": "The workspace machine this client's turns run on. A machine offers the CLIs it was started with: `agentarea dataplane --role harness --harness {flags}`.",
+        "none": "No machine",
+        "hidden": "Only workspace admins see the workspace's machines.",
+        "bound": "Bound to a machine",
+        "unbound": "Not bound to a machine yet.",
+        "noneOffered": "No machine of the workspace runs this CLI yet.",
+        "offline": "offline"
+      }
     },
     "agents": {
       "title": "Agents on this harness",
@@ -4613,7 +4607,8 @@
         "manage": "Manage",
         "status": "Status",
         "noModel": "Not set",
-        "keyCount": "{count, plural, =0 {No keys} one {# key} other {# keys}}"
+        "machine": "Machine",
+        "noMachine": "None"
       },
       "agentSub": "Runs on this harness",
       "details": {

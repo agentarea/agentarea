@@ -7,7 +7,8 @@ prerequisites:
 related:
   - /guides/mcp/add-a-hosted-server
   - /guides/mcp/connect-a-private-server
-last_updated: 2026-12-22
+  - /guides/agents/run-a-harness-on-your-machine
+last_updated: 2026-12-23
 ---
 
 Do this when an MCP server should run on hardware you control: next to data
@@ -16,6 +17,11 @@ or under your own resource limits. Each machine runs one `agentarea dataplane`
 process. It dials **out** to the AgentArea API over a WebSocket and holds it
 open; AgentArea starts, calls and stops MCP servers through that socket. No
 port is opened on the machine.
+
+A machine has roles: it hosts MCP servers (`--role mcp`, the default), runs the
+turns of harness clients bound to it (`--role harness`, see [Run a harness on
+your machine](/guides/agents/run-a-harness-on-your-machine)), or both, with one
+key and one socket. Only machines with the `mcp` role take MCP servers.
 
 Where a server runs is a setting of its connection (`run_on`), one of three:
 
@@ -59,7 +65,9 @@ machines is not metered or billed.
     ```
 
     Or with the CLI: `agentarea dataplane-tokens create --data '{"name": "office"}'`.
-    Keep the `token` from the answer (`aadpj_...`). A workspace holds at most 50
+    Keep the `token` from the answer (`aadpj_...`). On a machine where you can
+    sign in through a browser, skip this step: `agentarea dataplane --login`
+    creates a token for that one machine and joins with it. A workspace holds at most 50
     machines that are not revoked (`AGENTAREA_DATAPLANE_MAX_MACHINES` on a
     self-hosted AgentArea); a join past that is refused with `409`. See
     [Limits](#limits) for when a machine stops counting.
@@ -142,8 +150,9 @@ machines is not metered or billed.
       -H "Authorization: Bearer $AGENTAREA_TOKEN"
     ```
 
-    The machine is listed with `"connected": true`, its `id`, its `name` and
-    its version. Keep the `id`: a connection names the machine by it.
+    The machine is listed with `"connected": true`, its `id`, its `name`, its
+    version, and its `roles` and `harnesses`. Keep the `id`: a connection names
+    the machine by it.
   </Step>
 
   <Step title="Run a connection on your machines">
@@ -349,7 +358,8 @@ pull as the platform does and are never given them.
 ## Revoke
 
 Revoke a machine and the control plane closes its socket as revoked; its key is
-refused as revoked from then on. The machine then removes every MCP server it
+refused as revoked from then on, and the harness clients bound to it are
+unbound. The machine then removes every MCP server it
 started (the containers labelled `agentarea.io/dataplane-id=<its id>`), logs
 each one it removed and exits with an error instead of reconnecting. A machine
 that was offline when it was revoked does the same the next time it connects.

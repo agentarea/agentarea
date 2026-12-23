@@ -3,11 +3,16 @@ INSERT INTO clients (id, created_at, updated_at, workspace_id, created_by, name,
 VALUES (@id, @now, @now, @workspace_id, @created_by, @name, @description, @kind, '[]'::jsonb, true);
 
 -- name: GetClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients WHERE workspace_id = @workspace_id AND id = @id;
 
+-- name: LockedClient :one
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+FROM clients WHERE workspace_id = @workspace_id AND id = @id
+FOR UPDATE;
+
 -- name: ListClients :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
 FROM clients
 WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[])
 ORDER BY created_at DESC, id
@@ -20,6 +25,21 @@ SELECT id FROM clients WHERE workspace_id = @workspace_id;
 UPDATE clients SET name = @name, description = @description, kind = @kind, default_model = @default_model,
     allow_domains = @allow_domains, sandbox = @sandbox, updated_at = @now
 WHERE workspace_id = @workspace_id AND id = @id;
+
+-- name: SetClientDataplane :execrows
+UPDATE clients SET dataplane_id = sqlc.narg(dataplane_id)::uuid, dataplane_bound_by = sqlc.narg(bound_by)::text, updated_at = @now
+WHERE workspace_id = @workspace_id AND id = @id;
+
+-- name: ListClientsOnDataplane :many
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+FROM clients
+WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id
+ORDER BY created_at, id;
+
+-- name: UnbindDataplane :many
+UPDATE clients SET dataplane_id = NULL, dataplane_bound_by = NULL, updated_at = @now
+WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id
+RETURNING id;
 
 -- name: DeleteClient :execrows
 DELETE FROM clients WHERE workspace_id = @workspace_id AND id = @id;

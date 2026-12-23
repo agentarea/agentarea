@@ -41,7 +41,7 @@ func commands() []command {
 			run: (*Build).runSkills},
 		{name: "task-files", summary: "task file maintenance: task-files move-manifests-to-files [--dry-run]",
 			run: (*Build).runTaskFiles},
-		{name: "dataplane", summary: "run a workspace's own machine for its MCP workloads, until stopped: dataplane --api url [--join token] [--name name] [--state-dir dir]",
+		{name: "dataplane", summary: "run a workspace's own machine for its MCP workloads and harness turns, until stopped: dataplane --api url [--join-file path | --login [--workspace slug]] [--role mcp|harness]... [--harness kind]... [--name name] [--state-dir dir]",
 			run: (*Build).runDataplane},
 		{name: "kratos-jwks", summary: "create the Secret with the key Kratos signs session JWTs with, once: kratos-jwks --secret name --kid id --namespace ns",
 			run: (*Build).runKratosJWKS},

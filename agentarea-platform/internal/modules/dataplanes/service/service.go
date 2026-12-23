@@ -19,8 +19,10 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // Store is the dataplanes repository (store.Store).
@@ -35,6 +37,7 @@ type Store interface {
 	InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error
 	ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error)
 	Dataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
+	LockedDataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
 	Named(ctx context.Context, s db.Session, name string) ([]string, error)
 	DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) (domain.Dataplane, bool, error)
 	RevokeDataplane(ctx context.Context, s db.Session, id string, now time.Time) (bool, error)
@@ -67,25 +70,16 @@ type Graph interface {
 	authz.Writer
 }
 
-// Roles are the roles a machine takes, as its hello says.
-type Roles interface {
-	Has(d domain.Dataplane, role string) bool
-}
-
-// everyMachineRunsMCP are the roles of machines whose hello names none: they
-// run MCP servers only.
-type everyMachineRunsMCP struct{}
-
-func (everyMachineRunsMCP) Has(_ domain.Dataplane, role string) bool { return role == api.RoleMCP }
-
 // Deps are the service's ports.
 type Deps struct {
 	DB    db.Database
 	Store Store
 	Graph Graph
 	Links Links
-	// Roles are the machines' roles; nil: every machine runs MCP servers.
-	Roles Roles
+	// Clients unbinds the harness clients of a machine its workspace revokes (agents).
+	Clients agentsapi.MachineClients
+	// Turns fails the turns those clients have in progress (runs).
+	Turns runsapi.ClientTurns
 	// MaxMachines caps a workspace's live machines.
 	MaxMachines int
 	// Off: the deployment has no data planes; no join token is created and
@@ -113,8 +107,9 @@ type Deps struct {
 type Service struct{ d Deps }
 
 var (
-	_ api.Machines = (*Service)(nil)
-	_ api.Choices  = (*Service)(nil)
+	_ api.Machines   = (*Service)(nil)
+	_ api.Choices    = (*Service)(nil)
+	_ api.Identities = (*Service)(nil)
 )
 
 // New builds the service.
@@ -124,9 +119,6 @@ func New(d Deps) *Service {
 	}
 	if d.Log == nil {
 		d.Log = slog.Default()
-	}
-	if d.Roles == nil {
-		d.Roles = everyMachineRunsMCP{}
 	}
 	return &Service{d: d}
 }
@@ -149,7 +141,9 @@ type Machine struct {
 }
 
 // workspaceSubject is the graph's name of a workspace as the user of a tuple.
-func workspaceSubject(workspaceID string) string { return authz.ObjectRef(authz.TypeWorkspace, workspaceID) }
+func workspaceSubject(workspaceID string) string {
+	return authz.ObjectRef(authz.TypeWorkspace, workspaceID)
+}
 
 // boundTuple binds a machine to its one workspace.
 func boundTuple(workspaceID, machineID string) authz.Tuple {
@@ -282,11 +276,19 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	if !ok {
 		return domain.ErrDataplaneNotFound
 	}
+	if s.d.Clients == nil || s.d.Turns == nil {
+		return errors.New("revoking a data plane needs the clients it unbinds (agents) and their turns (runs)")
+	}
+	var unbound []string
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
 		found, err := s.d.Store.RevokeDataplane(ctx, ss, id, s.d.Now().UTC())
 		if err == nil && !found {
 			return domain.ErrDataplaneNotFound
 		}
+		if err != nil {
+			return err
+		}
+		unbound, err = s.d.Clients.UnbindMachine(ctx, ss, id)
 		return err
 	}); err != nil {
 		return err
@@ -294,8 +296,18 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	if _, err := authz.DeleteIdempotent(ctx, s.d.Graph, boundTuple(c.Workspace.ID(), id)); err != nil {
 		return fmt.Errorf("unbind data plane %s from its workspace: %w", id, err)
 	}
+	// The machine is unbound for good now, so a retry finds no clients: do all of it, whatever fails.
+	var failed error
 	if err := s.d.Links.Disconnect(ctx, id); err != nil {
-		return fmt.Errorf("drop the socket of data plane %s: %w", id, err)
+		failed = fmt.Errorf("drop the socket of data plane %s: %w", id, err)
+	}
+	for _, client := range unbound {
+		if err := s.d.Turns.StopClientTurns(ctx, c.Workspace, client, "The machine this client's turns ran on was revoked."); err != nil {
+			failed = errors.Join(failed, fmt.Errorf("stop the turns of client %s on revoked data plane %s: %w", client, id, err))
+		}
+	}
+	if failed != nil {
+		return failed
 	}
 	s.d.Log.InfoContext(ctx, "data plane revoked", "dataplane_id", id, "workspace_id", c.Workspace.ID(), "by", c.UserID)
 	return nil
@@ -482,7 +494,7 @@ func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) 
 	if !found || d.RevokedAt != nil {
 		return fmt.Errorf("%w: %s is revoked or gone", api.ErrNotChoosable, machineID)
 	}
-	if !s.d.Roles.Has(d, api.RoleMCP) {
+	if !d.Has(api.RoleMCP) {
 		return fmt.Errorf("%w: %s runs no MCP servers", api.ErrNotChoosable, machineID)
 	}
 	return nil
@@ -581,7 +593,7 @@ func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) err
 	if !found || d.RevokedAt != nil {
 		return fmt.Errorf("%w: data plane %s is revoked or gone", api.ErrUnavailable, machineID)
 	}
-	if !s.d.Roles.Has(d, api.RoleMCP) {
+	if !d.Has(api.RoleMCP) {
 		return fmt.Errorf("%w: data plane %s runs no MCP servers", api.ErrUnavailable, machineID)
 	}
 	connected, err := s.d.Links.Connected(ctx, []string{machineID})
@@ -602,6 +614,70 @@ func (s *Service) Usable(ctx context.Context, workspaceID, machineID string) err
 		return fmt.Errorf("%w: the graph does not bind data plane %s to workspace %s", api.ErrUnavailable, machineID, workspaceID)
 	}
 	return nil
+}
+
+// UseClients sets the clients a revoked machine unbinds; call it before serving.
+func (s *Service) UseClients(c agentsapi.MachineClients) { s.d.Clients = c }
+
+// UseTurns sets what fails the turns of the clients a revoked machine unbinds; call it before serving.
+func (s *Service) UseTurns(t runsapi.ClientTurns) { s.d.Turns = t }
+
+func machineOf(d domain.Dataplane) api.Machine {
+	return api.Machine{ID: d.ID, WorkspaceID: d.WorkspaceID, Revoked: d.RevokedAt != nil, Roles: d.Roles, Harnesses: d.Harnesses}
+}
+
+// Machine is the workspace's machine by id.
+func (s *Service) Machine(ctx context.Context, workspaceID, machineID string) (api.Machine, bool, error) {
+	if s.off(workspaceID) != nil {
+		return api.Machine{}, false, nil
+	}
+	ws, err := scope.NewWorkspace(workspaceID, "")
+	if err != nil {
+		return api.Machine{}, false, err
+	}
+	ss, done, err := s.d.DB.Read(ctx, ws)
+	if err != nil {
+		return api.Machine{}, false, err
+	}
+	defer done()
+	d, found, err := s.d.Store.Dataplane(ctx, ss, machineID)
+	if err != nil || !found {
+		return api.Machine{}, false, err
+	}
+	return machineOf(d), true, nil
+}
+
+// LockedMachine is the session workspace's machine, held against a concurrent revoke
+// until the session's transaction ends; false when it has none.
+func (s *Service) LockedMachine(ctx context.Context, ss db.Session, machineID string) (api.Machine, bool, error) {
+	if s.off(ss.Workspace().ID()) != nil {
+		return api.Machine{}, false, nil
+	}
+	d, found, err := s.d.Store.LockedDataplane(ctx, ss, machineID)
+	if err != nil || !found {
+		return api.Machine{}, false, err
+	}
+	return machineOf(d), true, nil
+}
+
+// AuthenticateMachine is the live machine key belongs to, which the graph
+// still binds to its workspace.
+func (s *Service) AuthenticateMachine(ctx context.Context, key string) (api.Machine, error) {
+	d, err := s.Authenticate(ctx, key)
+	if err != nil {
+		return api.Machine{}, err
+	}
+	if err := s.off(d.WorkspaceID); err != nil {
+		return api.Machine{}, fmt.Errorf("%w: %w", domain.ErrKeyRefused, err)
+	}
+	ok, err := s.d.Graph.Check(ctx, workspaceSubject(d.WorkspaceID), authz.RelWorkspace, authz.TypeDataplane, d.ID)
+	if err != nil {
+		return api.Machine{}, err
+	}
+	if !ok {
+		return api.Machine{}, fmt.Errorf("%w: the graph does not bind data plane %s to its workspace", domain.ErrKeyRefused, d.ID)
+	}
+	return machineOf(d), nil
 }
 
 // IsRefused reports errors a machine is told as 401.

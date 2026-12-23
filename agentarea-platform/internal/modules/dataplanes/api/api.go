@@ -8,8 +8,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
+	"slices"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
 
@@ -20,6 +23,17 @@ const InternalSuffix = "dataplanes.agentarea.internal"
 
 // BaseURL is machineID's host API as the control plane addresses it.
 func BaseURL(machineID string) string { return "http://" + machineID + "." + InternalSuffix }
+
+// Roles a machine reports in its hello (ADR-0076).
+const (
+	// RoleMCP: the machine hosts MCP workloads.
+	RoleMCP = "mcp"
+	// RoleHarness: the machine runs the turns of the harness clients bound to it.
+	RoleHarness = "harness"
+)
+
+// ErrKeyRefused is any key that is not a live machine's.
+var ErrKeyRefused = errors.New("data plane key refused")
 
 // ErrUnavailable is a machine the workspace cannot use now: not connected,
 // revoked, gone, or not the workspace's.
@@ -49,9 +63,6 @@ type noRoom struct{}
 
 func (noRoom) Error() string        { return ErrNoMachine.Error() }
 func (noRoom) Is(target error) bool { return target == ErrNoMachine }
-
-// RoleMCP is the role of a machine that runs MCP servers.
-const RoleMCP = "mcp"
 
 // CapacityPath is where a machine's host API reports its Capacity.
 const CapacityPath = "/dataplane/v1/capacity"
@@ -98,6 +109,50 @@ type Machines interface {
 type Lifecycle interface {
 	Connected(ctx context.Context, workspaceID, machineID string) error
 	Lost(ctx context.Context, machineID string) error
+}
+
+// Machine is one machine of a workspace as other modules read it.
+type Machine struct {
+	ID          string
+	WorkspaceID string
+	Revoked     bool
+	// Roles and Harnesses are what the machine reported in its last hello.
+	Roles     []string
+	Harnesses []string
+}
+
+// Has reports whether the machine reported role.
+func (m Machine) Has(role string) bool { return slices.Contains(m.Roles, role) }
+
+// Identities are machines by id and by key, for the modules that serve a machine's harness role.
+type Identities interface {
+	// Machine is the workspace's machine, false when it has none.
+	Machine(ctx context.Context, workspaceID, machineID string) (Machine, bool, error)
+	// AuthenticateMachine is the live machine a key belongs to, bound to its
+	// workspace by the graph; ErrKeyRefused (wrapped) for any other key.
+	AuthenticateMachine(ctx context.Context, key string) (Machine, error)
+}
+
+// BoundMachines reads the machine a client is being bound to, in the binding's transaction.
+type BoundMachines interface {
+	// LockedMachine is the session workspace's machine, held against a concurrent revoke
+	// until the session's transaction ends; false when it has none.
+	LockedMachine(ctx context.Context, s db.Session, machineID string) (Machine, bool, error)
+}
+
+// Held is a machine's socket this process holds: Done is closed when it no
+// longer holds it, and Transport reaches the machine's host API through this
+// socket only, never through another process.
+type Held struct {
+	WorkspaceID string
+	MachineID   string
+	Done        <-chan struct{}
+	Transport   http.RoundTripper
+}
+
+// Holder is told each time this process starts holding a machine's socket.
+type Holder interface {
+	Held(ctx context.Context, h Held)
 }
 
 // Choices is how an MCP connection names the machine it runs on (ADR-0077).

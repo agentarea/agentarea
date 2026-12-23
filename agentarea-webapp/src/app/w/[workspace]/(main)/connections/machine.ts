@@ -52,11 +52,12 @@ export function runsOnAMachine(transport: McpTransport): boolean {
   return transport === "docker" || transport === "command";
 }
 
+/** The machines that host MCP servers; others only run harness turns. */
 export function toMachineOptions(
   machines: DataplaneResponse[]
 ): MachineOption[] {
   return machines
-    .filter((machine) => !machine.revoked_at)
+    .filter((machine) => !machine.revoked_at && machine.roles.includes("mcp"))
     .map((machine) => ({ id: machine.id, name: machine.name }));
 }
 

@@ -87,14 +87,20 @@ type DataplaneResponse struct {
 	Backend string `json:"backend"`
 
 	// Connected The machine holds a socket to the control plane now.
-	Connected   bool                `json:"connected"`
-	CreatedAt   time.Time           `json:"created_at"`
+	Connected bool      `json:"connected"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// Harnesses The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.
+	Harnesses   []string            `json:"harnesses"`
 	Id          openapi_types.UUID  `json:"id"`
 	JoinTokenId *openapi_types.UUID `json:"join_token_id"`
 	LastSeenAt  *time.Time          `json:"last_seen_at"`
 	Name        string              `json:"name"`
 	RevokedAt   *time.Time          `json:"revoked_at"`
-	Version     string              `json:"version"`
+
+	// Roles What the machine does, as it reported: mcp (it hosts MCP workloads), harness (it runs harness turns).
+	Roles   []string `json:"roles"`
+	Version string   `json:"version"`
 }
 
 // HTTPValidationError defines model for HTTPValidationError.

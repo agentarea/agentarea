@@ -110,6 +110,8 @@ groups:
       HOST: '0.0.0.0'
       PORT: '8000'
       AGENTAREA_MCP_STORAGE_URL: '{{ include "agentarea.mcpManager.workloadUrl" . }}'
+      # The hosts of a harness turn's task files, as its machine reaches them.
+      AGENTAREA_S3_PUBLIC_ENDPOINT: '{{ .Values.global.storage.publicEndpoint }}'
       AGENTAREA_SANDBOX_STORAGE: 's3'
       AGENTAREA_SANDBOX_MAX_FILES: '{{ .Values.sandboxRuntime.workspace.maxFiles }}'
       AGENTAREA_SANDBOX_MAX_FILE_SIZE: '{{ .Values.sandboxRuntime.workspace.maxFileBytes }}'

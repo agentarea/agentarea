@@ -12,3 +12,11 @@ func (m *Module) RunnerClients() api.RunnerClients {
 	}
 	return service.RunnerClients{K: m.skills()}
 }
+
+// MachineClients unbinds the clients of a revoked machine; nil without a full graph.
+func (m *Module) MachineClients() api.MachineClients {
+	if m.svc == nil {
+		return nil
+	}
+	return service.RunnerClients{K: m.skills()}
+}

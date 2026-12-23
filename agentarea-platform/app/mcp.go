@@ -40,6 +40,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/plane"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster"
 	clusterauthz "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authz"
+	clusterblob "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/durable"
 	clusterevents "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/events"
 	clusterhttpx "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/httpx"
@@ -224,8 +225,9 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	}
 	defer func() { err = errors.Join(err, exts.Close()) }()
 	dpDeps := dataplanes.Deps{DB: stores.DB, Config: dpCfg, SecretValue: registryCredentials(stores.DB, stores.Secrets), Log: log}
+	var graph *clusterauthz.Client
 	if dpCfg.Enabled() {
-		graph, _, err := clusterauthz.Open(ctx, authzCfg, clusterauthz.Options{Log: log, Meter: otel.Meter(kobs.MeterScope)})
+		graph, _, err = clusterauthz.Open(ctx, authzCfg, clusterauthz.Options{Log: log, Meter: otel.Meter(kobs.MeterScope)})
 		if err != nil {
 			return fmt.Errorf("authorization graph: %w", err)
 		}
@@ -319,6 +321,10 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 	bus, err := kevents.NewBus(broker, log, kevents.BusOptions{Retention: kevents.BusRetention})
 	if err != nil {
 		return fmt.Errorf("sandbox task events: %w", err)
+	}
+	if err := holdMachineHarnesses(dp, machineHarnessDeps{DB: stores.DB, Graph: graph, Blob: clusterblob.New(mc.Blob), Redis: stores.Redis,
+		Broker: broker, Durable: dur, GatewaySecret: mc.Runtime.GatewaySecret, Log: log.With("component", "machine-harness")}); err != nil {
+		return err
 	}
 	g.Add(sandboxTaskFacts(bus, sb.TaskEvent, log))
 	g.Add(durable.Worker("sandbox worker", dur, sandboxW))

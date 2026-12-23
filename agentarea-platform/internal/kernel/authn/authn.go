@@ -3,7 +3,7 @@
 // Authentication settles both once, at the edge (auth/dependencies.py):
 // Kratos session JWTs, Hydra OAuth JWTs (the MCP authorization flow and the
 // CLI; client-credentials tokens are refused), workspace API keys, agent keys
-// (A2A), runner keys and turn tokens (ADR-0051). A principal is never inferred: either a real user
+// (A2A) and turn tokens (ADR-0051). A principal is never inferred: either a real user
 // authenticated, or platform infrastructure declared itself.
 //
 // Values here mirror auth/context.py and auth/credential.py; the verifiers are
@@ -140,8 +140,6 @@ type Principal struct {
 	GrantedWorkspaceIDs []string
 	// BoundAgentID: an agent's key reaches that one agent over A2A and no workspace.
 	BoundAgentID string
-	// BoundClientID: a runner's key reaches only its client's runner routes.
-	BoundClientID string
 	// BoundTaskID: a turn's token reaches its client's MCP bundle and its own task's files.
 	BoundTaskID string
 	// TurnClientID: the client whose runner holds the turn.
@@ -269,7 +267,6 @@ const (
 	DetailInvalidToken       = "Invalid authentication token"
 	DetailAuthInternal       = "Internal server error during authentication"
 	DetailAgentKeyRefused    = "This key reaches only its agent, over A2A"
-	DetailRunnerKeyRefused   = "This key reaches only its client's runner routes"
 	DetailTurnTokenRefused   = "This token reaches only its client's tools and task files"
 	DetailNotAMember         = "User is not a member of the requested workspace"
 	DetailMalformedWorkspace = "Malformed workspace reference in the path"
@@ -421,13 +418,12 @@ type Authenticator interface {
 }
 
 // Binding is the workspace an id-addressed route selected from the entity it
-// addresses (bind_request_workspace); AgentID and ClientID name the agent or
-// client it was bound for, where only that agent's or client's key may act.
+// addresses (bind_request_workspace); AgentID names the agent it was bound
+// for, where only that agent's key may act.
 type Binding struct {
 	WorkspaceID   string
 	WorkspaceSlug string
 	AgentID       string
-	ClientID      string
 }
 
 // Route is what a workspace route tells admission about the request.
@@ -463,11 +459,6 @@ type Gate interface {
 	// MCP mounts), nil when there is none or it is refused
 	// (resolve_principal_from_token); only admitTurn lets a turn's token in.
 	Optional(ctx context.Context, token string, on Surface, admitTurn bool) (*Principal, error)
-	// RunnerKey is the principal of a client's runner key, nil for any other
-	// token (authenticate_runner_key).
-	RunnerKey(ctx context.Context, token string) (*Principal, error)
-	// EnterAsRunner is a runner key's caller in its client's workspace.
-	EnterAsRunner(p Principal, ws scope.Workspace) (Caller, error)
 	// EnterWorkspace is p acting in the workspace reference names by slug or
 	// id, for the MCP surfaces (enter_workspace).
 	EnterWorkspace(ctx context.Context, p Principal, reference string) (Caller, error)

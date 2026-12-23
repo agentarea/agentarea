@@ -96,7 +96,7 @@ func TestCandidatesSkipAMachineThatRunsNoMCPServers(t *testing.T) {
 	f := newFixture()
 	harness := f.machine(t, "harness", 8*gib)
 	mcp := f.machine(t, "mcp", gib)
-	f.svc.d.Roles = rolesOf{harness: {"harness"}}
+	f.roles(harness, api.RoleHarness)
 	got, err := f.svc.Candidates(context.Background(), ws1)
 	if err != nil || !slices.Equal(ids(got), []string{mcp}) {
 		t.Fatalf("candidates %v, %v; want %s", ids(got), err, mcp)
@@ -150,7 +150,7 @@ func TestCandidatesAreUndecidedWhenTheGraphIsDown(t *testing.T) {
 func TestAMachineThatRunsNoMCPServersIsNeitherChosenNorUsable(t *testing.T) {
 	f := newFixture()
 	id := f.machine(t, "harness", 8*gib)
-	f.svc.d.Roles = rolesOf{id: {"harness"}}
+	f.roles(id, api.RoleHarness)
 	if err := f.svc.Choose(context.Background(), caller(t, admin, ws1), id); !errors.Is(err, api.ErrNotChoosable) {
 		t.Fatalf("choose: %v", err)
 	}
@@ -229,18 +229,11 @@ func TestAMachineRecordsTheCapacityItReports(t *testing.T) {
 	}
 }
 
-// rolesOf gives listed machines their roles; any other runs MCP servers.
-type rolesOf map[string][]string
-
-func (r rolesOf) Has(d domain.Dataplane, role string) bool {
-	roles, ok := r[d.ID]
-	if !ok {
-		return role == api.RoleMCP
-	}
-	for _, have := range roles {
-		if have == role {
-			return true
+// roles is what the machine id reported it takes.
+func (f *fixture) roles(id string, roles ...string) {
+	for i := range f.store.planes {
+		if f.store.planes[i].d.ID == id {
+			f.store.planes[i].d.Roles = roles
 		}
 	}
-	return false
 }

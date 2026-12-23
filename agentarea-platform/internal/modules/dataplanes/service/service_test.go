@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -126,7 +127,8 @@ func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session, now time.Tim
 }
 
 func (f *fakeStore) InsertDataplane(_ context.Context, s db.Session, d domain.Dataplane, keyHash, _ string) error {
-	d.WorkspaceID = s.Workspace().ID()
+	// The column's default: a machine is an MCP host until its hello says otherwise.
+	d.WorkspaceID, d.Roles = s.Workspace().ID(), []string{api.RoleMCP}
 	f.planes = append(f.planes, row{d: d, hash: keyHash})
 	return nil
 }
@@ -148,6 +150,10 @@ func (f *fakeStore) Dataplane(_ context.Context, s db.Session, id string) (domai
 		}
 	}
 	return domain.Dataplane{}, false, nil
+}
+
+func (f *fakeStore) LockedDataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error) {
+	return f.Dataplane(ctx, s, id)
 }
 
 func (f *fakeStore) Named(_ context.Context, s db.Session, name string) ([]string, error) {
@@ -184,6 +190,7 @@ func (f *fakeStore) Seen(_ context.Context, s db.Session, id string, h domain.He
 		if f.planes[i].d.ID == id && f.planes[i].d.WorkspaceID == s.Workspace().ID() && f.planes[i].d.RevokedAt == nil {
 			f.planes[i].d.LastSeenAt = &now
 			f.planes[i].d.Capacity, f.planes[i].d.CapacityAt = h.Capacity, &now
+			f.planes[i].d.Roles, f.planes[i].d.Harnesses = h.RolesOrMCP(), h.Harnesses
 			return true, nil
 		}
 	}
@@ -290,18 +297,43 @@ func (l *fakeLinks) Disconnect(_ context.Context, id string) error {
 }
 
 type fixture struct {
-	reads int
-	svc   *Service
-	store *fakeStore
-	graph *fakeGraph
-	links *fakeLinks
-	now   time.Time
+	reads   int
+	svc     *Service
+	store   *fakeStore
+	graph   *fakeGraph
+	clients *fakeClients
+	turns   *fakeTurns
+	links   *fakeLinks
+	now     time.Time
+}
+
+// fakeClients records the machines whose harness clients a revoke unbound;
+// each machine has the clients on.
+type fakeClients struct {
+	unbound []string
+	on      map[string][]string
+}
+
+func (c *fakeClients) UnbindMachine(_ context.Context, _ db.Session, machineID string) ([]string, error) {
+	c.unbound = append(c.unbound, machineID)
+	return c.on[machineID], nil
+}
+
+// fakeTurns records the clients whose turns in progress were stopped, and why.
+type fakeTurns struct {
+	stopped []string
+	err     error
+}
+
+func (t *fakeTurns) StopClientTurns(_ context.Context, ws scope.Workspace, clientID, reason string) error {
+	t.stopped = append(t.stopped, ws.ID()+"/"+clientID+": "+reason)
+	return t.err
 }
 
 func newFixture() *fixture {
-	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}},
+	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}}, clients: &fakeClients{}, turns: &fakeTurns{},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, MaxMachines: maxMachines, Reconnect: reconnect, CapacityFresh: capacityFresh,
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, Turns: f.turns, MaxMachines: maxMachines, Reconnect: reconnect, CapacityFresh: capacityFresh,
 		Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
@@ -414,6 +446,7 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 		t.Fatalf("a join-token-shaped key authenticated, or was called revoked: %v", err)
 	}
 	f.links.up[j.ID] = true
+	f.clients.on = map[string][]string{j.ID: {"client-1", "client-2"}}
 	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), j.ID); err != nil {
 		t.Fatal(err)
 	}
@@ -425,6 +458,56 @@ func TestAKeyAuthenticatesItsMachineUntilRevoked(t *testing.T) {
 	}
 	if err := f.svc.Alive(ctx, ws1, j.ID, nil); !errors.Is(err, domain.ErrRevoked) {
 		t.Fatalf("a revoked machine stays alive: %v", err)
+	}
+	if len(f.clients.unbound) != 1 || f.clients.unbound[0] != j.ID {
+		t.Fatalf("revoking left its harness clients bound: %v", f.clients.unbound)
+	}
+	reason := ": The machine this client's turns ran on was revoked."
+	if want := []string{ws1 + "/client-1" + reason, ws1 + "/client-2" + reason}; !slices.Equal(f.turns.stopped, want) {
+		t.Fatalf("revoking stopped %v, want %v", f.turns.stopped, want)
+	}
+}
+
+// A revoked machine loses its socket, and every client's turns are asked to stop, even when
+// stopping them fails.
+func TestRevokingDropsTheSocketThoughTheTurnsCannotBeStopped(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	j := f.join(t, "box-1")
+	f.clients.on = map[string][]string{j.ID: {"client-1", "client-2"}}
+	f.turns.err = errors.New("temporal is down")
+	if err := f.svc.RevokeDataplane(ctx, caller(t, admin, ws1), j.ID); !errors.Is(err, f.turns.err) {
+		t.Fatalf("revoke: %v", err)
+	}
+	if !slices.Equal(f.links.dropped, []string{j.ID}) || len(f.turns.stopped) != 2 {
+		t.Fatalf("dropped %v, stopped %v", f.links.dropped, f.turns.stopped)
+	}
+}
+
+// TestOnlyAMachineThatHostsMCPTakesWorkloads pins ADR-0076's roles: a machine that said it runs
+// only harness turns is not usable for an MCP workload, and reads as what it said.
+func TestOnlyAMachineThatHostsMCPTakesWorkloads(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	both := f.join(t, "both")
+	turns := f.join(t, "turns")
+	for id, h := range map[string]domain.Hello{
+		both.ID:  {Roles: []string{api.RoleMCP, api.RoleHarness}, Harnesses: []string{"codex"}},
+		turns.ID: {Roles: []string{api.RoleHarness}, Harnesses: []string{"claude"}},
+	} {
+		f.links.up[id] = true
+		for i := range f.store.planes {
+			if f.store.planes[i].d.ID == id {
+				f.store.planes[i].d.Roles, f.store.planes[i].d.Harnesses = h.RolesOrMCP(), h.Harnesses
+			}
+		}
+	}
+	if err := f.svc.Usable(ctx, ws1, turns.ID); !errors.Is(err, api.ErrUnavailable) {
+		t.Fatalf("a harness-only machine was usable for a workload: %v", err)
+	}
+	m, found, err := f.svc.Machine(ctx, ws1, turns.ID)
+	if err != nil || !found || m.Has(api.RoleMCP) || !m.Has(api.RoleHarness) || len(m.Harnesses) != 1 || m.Harnesses[0] != "claude" {
+		t.Fatalf("machine %+v %v %v", m, found, err)
 	}
 }
 
@@ -572,6 +655,11 @@ func TestAWorkspaceNotOnTheListHasNoMachines(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	joined, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "turns"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	key := joined.Key
 	id := f.machine(t, "box", 8*gib)
 	f.svc.d.Only = []string{ws1}
 	if err := errors.Join(f.svc.Choose(ctx, c, id), f.svc.ChooseAny(ctx, c), f.svc.Usable(ctx, ws1, id)); err != nil {
@@ -598,6 +686,15 @@ func TestAWorkspaceNotOnTheListHasNoMachines(t *testing.T) {
 	}
 	if err := f.svc.Leave(ctx, c, id); err != nil {
 		t.Errorf("a connection cannot be moved back to the platform: %v", err)
+	}
+	if _, found, err := f.svc.Machine(ctx, ws1, id); found || err != nil {
+		t.Errorf("harness turns are served: %v %v", found, err)
+	}
+	if _, found, err := f.svc.LockedMachine(ctx, db.NewTxSession(c.Workspace, nil), id); found || err != nil {
+		t.Errorf("a client can be bound: %v %v", found, err)
+	}
+	if _, err := f.svc.AuthenticateMachine(ctx, key); !errors.Is(err, api.ErrKeyRefused) {
+		t.Errorf("a machine uploads: %v", err)
 	}
 }
 

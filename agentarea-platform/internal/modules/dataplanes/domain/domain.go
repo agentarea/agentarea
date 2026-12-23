@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -45,7 +46,7 @@ var (
 	// reason is not told to the caller.
 	ErrJoinRefused = errors.New("join token refused")
 	// ErrKeyRefused is any key that does not open a socket.
-	ErrKeyRefused = errors.New("data plane key refused")
+	ErrKeyRefused = api.ErrKeyRefused
 	// ErrRevoked is the key of a machine its workspace revoked: only this
 	// refusal makes a machine remove its workloads and stop.
 	ErrRevoked = fmt.Errorf("%w: data plane revoked", ErrKeyRefused)
@@ -106,13 +107,21 @@ type Dataplane struct {
 	Name        string
 	Version     string
 	Backend     string
-	CreatedAt   time.Time
-	LastSeenAt  *time.Time
-	RevokedAt   *time.Time
+	// Roles and Harnesses are what the machine reported in its last hello.
+	Roles      []string
+	Harnesses  []string
+	CreatedAt  time.Time
+	LastSeenAt *time.Time
+	RevokedAt  *time.Time
 	// Capacity is what the machine last reported, at CapacityAt; nil when it
 	// reported none.
 	Capacity   *api.Capacity
 	CapacityAt *time.Time
+}
+
+// Has reports whether the machine reported role.
+func (d Dataplane) Has(role string) bool {
+	return slices.Contains(d.Roles, role)
 }
 
 // Hello is what a machine says when its socket opens: who it is as its own
@@ -124,6 +133,51 @@ type Hello struct {
 	HostToken string `json:"host_token"`
 	// Capacity is the machine's memory and CPUs; an older machine sends none.
 	Capacity *api.Capacity `json:"capacity,omitempty"`
+	// Roles are what the machine does; none is RoleMCP, what every machine
+	// did before it could say.
+	Roles []string `json:"roles,omitempty"`
+	// Harnesses are the kinds of harness client the machine runs turns of.
+	Harnesses []string `json:"harnesses,omitempty"`
+}
+
+// RolesOrMCP are a machine's roles: the reported ones, or RoleMCP when it named none.
+func (h Hello) RolesOrMCP() []string {
+	if len(h.Roles) == 0 {
+		return []string{api.RoleMCP}
+	}
+	return h.Roles
+}
+
+const maxHarnesses = 16
+
+func harnessRE() *regexp.Regexp { return regexp.MustCompile(`^[a-z][a-z0-9-]{0,31}$`) }
+
+// ValidateRoles refuses a role no machine has, a repeated one, and
+// harnesses on a machine that runs none or not named as a harness kind.
+func (h Hello) ValidateRoles() error {
+	seen := map[string]bool{}
+	for _, r := range h.Roles {
+		if (r != api.RoleMCP && r != api.RoleHarness) || seen[r] {
+			return &InvalidError{Msg: fmt.Sprintf("role %q is not mcp or harness, or is repeated", r)}
+		}
+		seen[r] = true
+	}
+	switch {
+	case seen[api.RoleHarness] && len(h.Harnesses) == 0:
+		return &InvalidError{Msg: "a machine with the harness role names the harnesses it runs"}
+	case !seen[api.RoleHarness] && len(h.Harnesses) > 0:
+		return &InvalidError{Msg: "only a machine with the harness role runs harnesses"}
+	case len(h.Harnesses) > maxHarnesses:
+		return &InvalidError{Msg: fmt.Sprintf("at most %d harnesses", maxHarnesses)}
+	}
+	names := map[string]bool{}
+	for _, k := range h.Harnesses {
+		if !harnessRE().MatchString(k) || names[k] {
+			return &InvalidError{Msg: fmt.Sprintf("harness %q is not a harness kind, or is repeated", k)}
+		}
+		names[k] = true
+	}
+	return nil
 }
 
 // JoinRequest is what a machine sends with a join token.
