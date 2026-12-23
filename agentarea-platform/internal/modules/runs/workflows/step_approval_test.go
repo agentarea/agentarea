@@ -183,7 +183,7 @@ func TestStoppingTheTaskEndsTheWaitForApproval(t *testing.T) {
 func savedTaskRun() (*fakeRun, AgentRunRequest, string) {
 	saved := &api.SavedTask{Work: step("draft"), Steps: []api.TaskStep{step("one")}}
 	saved.Work.Key, saved.Work.Acceptance = "", &api.Acceptance{AgentID: "agent-9", Repairs: 1}
-	saved.Work.Parameters = map[string]any{"lang": "ru"}
+	saved.Work.Parameters = map[string]any{api.ParamConnections: []any{map[string]any{"id": "conn-1", "allowed_tools": []any{"list"}}}}
 	name := "run_task_draft"
 	f := newFakeRun()
 	f.cfg.Delegates = map[string]api.Delegate{name: {AgentID: "agent-draft", AgentName: "Agent draft", Saved: saved}}
@@ -212,6 +212,11 @@ func TestAnAgentRunsASavedTaskAsATool(t *testing.T) {
 	}
 	if !slices.ContainsFunc(f.created, func(c CreateDelegationTaskRequest) bool { return c.Acceptance }) {
 		t.Fatal("the saved task's result was not checked")
+	}
+	if !slices.ContainsFunc(f.resolves, func(r ResolveRunConfigRequest) bool {
+		return r.TaskID == stepTask("") && slices.Equal(r.Selections.ConnectionTools["conn-1"], []string{"list"})
+	}) {
+		t.Fatalf("the saved task runs without its connection: %+v", f.resolves)
 	}
 	if tools := f.messages(parentTask, "tool"); len(tools) == 0 || !strings.Contains(tools[0].Content, "one done") {
 		t.Fatalf("the agent was told %+v", tools)

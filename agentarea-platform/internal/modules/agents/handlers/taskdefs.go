@@ -89,11 +89,7 @@ func parametersAt(o wirejson.Object, nullable bool, loc []any, errs *[]httpx.Fie
 		*errs = append(*errs, httpx.DictType(at(loc, "parameters")...))
 		return nil, true, false
 	}
-	keys := make([]string, len(p))
-	for i, m := range p {
-		keys[i] = m.Key
-	}
-	if msg := domain.TaskDefCheckParameters(keys, p.Get); msg != "" {
+	if msg := service.TaskParametersProblem(p); msg != "" {
 		*errs = append(*errs, httpx.ValueError(msg, at(loc, "parameters")...))
 		return nil, true, false
 	}

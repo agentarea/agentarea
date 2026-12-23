@@ -83,7 +83,12 @@ func selectionKey(params map[string]any) (string, bool) {
 			if err != nil {
 				return "", false
 			}
-			ids[u.String()] = true
+			name := u.String()
+			if tools, listed := api.AllowedToolsOf(item); listed && kind == api.ParamConnections {
+				slices.Sort(tools)
+				name += "[" + strings.Join(tools, " ") + "]"
+			}
+			ids[name] = true
 		}
 		keys := make([]string, 0, len(ids))
 		for k := range ids {

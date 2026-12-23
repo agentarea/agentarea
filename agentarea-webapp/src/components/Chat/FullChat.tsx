@@ -31,9 +31,10 @@ import {
 import { uploadAttachments } from "./utils/uploadAttachments";
 
 /** What the runtime needs to look a resource up; the rest is presentation. */
-const toRunRef = ({ id, name }: TaskResourceRef) => ({
+const toRunRef = ({ id, name, allowedTools }: TaskResourceRef) => ({
   id,
   ...(name ? { name } : {}),
+  ...(allowedTools ? { allowed_tools: allowedTools } : {}),
 });
 
 export interface Agent {
@@ -466,9 +467,7 @@ export default function FullChat({
             welcomeComponent
           ) : (
             <div className="relative flex flex-col items-center justify-center">
-              <h1 className="relative z-10 text-link">
-                {placeholder}
-              </h1>
+              <h1 className="relative z-10 text-link">{placeholder}</h1>
             </div>
           )}
         </div>

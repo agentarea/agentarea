@@ -108,6 +108,10 @@ func parametersOf(o wirejson.Object, loc []any, errs *[]httpx.FieldError) map[st
 		}
 	}
 	m, _ := plain(obj).(map[string]any)
+	if msg := runsapi.ConnectionToolsProblem(m); msg != "" {
+		*errs = append(*errs, httpx.ValueError(msg, l...))
+		return nil
+	}
 	return m
 }
 

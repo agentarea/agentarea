@@ -2,6 +2,7 @@ package service
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 )
 
@@ -142,6 +143,13 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 		}
 		return out
 	}
+	taskConns := func(l []BundleTaskConnection) []BundleTaskConnection {
+		out := slices.Clone(l)
+		for i := range out {
+			out[i].Key = connKeys([]string{out[i].Key})[0]
+		}
+		return out
+	}
 	out := &priorInstall{bundle: p.bundle, result: p.result}
 	out.result.Entities = make([]InstalledEntity, len(p.result.Entities))
 	for i, e := range p.result.Entities {
@@ -169,6 +177,7 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 		if t.Acceptance != nil {
 			b.Tasks[i].Acceptance = &BundleAcceptance{Agent: key(KindAgent, t.Acceptance.Agent), Repairs: t.Acceptance.Repairs}
 		}
+		b.Tasks[i].Connections = taskConns(t.Connections)
 		b.Tasks[i].Steps = nil
 		for _, s := range t.Steps {
 			if s.Task != "" {
@@ -179,6 +188,7 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 			if s.Acceptance != nil {
 				s.Acceptance = &BundleAcceptance{Agent: key(KindAgent, s.Acceptance.Agent), Repairs: s.Acceptance.Repairs}
 			}
+			s.Connections = taskConns(s.Connections)
 			b.Tasks[i].Steps = append(b.Tasks[i].Steps, s)
 		}
 	}

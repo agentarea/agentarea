@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -452,5 +453,52 @@ func TestMCPCallRechecksUseAtCallTime(t *testing.T) {
 	f.insts.rows[a] = inst
 	if res := call(); strings.Contains(res.Error, "may not call through") {
 		t.Fatalf("platform: %+v", res)
+	}
+}
+
+// A task narrows a connection of either kind, whether its agent has it or not; what the agent may
+// not call it cannot open, and a tool that is not there refuses the run.
+func TestATaskNarrowsAConnectionForItsRun(t *testing.T) {
+	f := newRTFixture()
+	mcp, conn := uuid.NewString(), uuid.New()
+	f.insts.rows[mcp] = succeeded(mcp, "crm", tool("find", nil), tool("edit", nil), tool("drop", nil))
+	f.conns.rows[conn] = domain.Connection{ID: conn.String(), Name: "billing", AvailableTools: []domain.Tool{{Name: "list"}, {Name: "void"}}}
+	for _, id := range []string{mcp, conn.String()} {
+		f.graph.allowed["User:u1#"+id] = true
+		f.graph.allowed["Agent:agent-1#"+id] = true
+	}
+	has := func(id string, allowed ...string) runsapi.ToolConfig {
+		return runsapi.ToolConfig{Type: "connection", Name: id, Settings: runsapi.ToolConfigSettings{AllowedTools: allowed}}
+	}
+	run := func(agent []runsapi.ToolConfig, tools map[string][]string) ([]string, error) {
+		got, err := f.svc.RunTools(context.Background(), api.RunToolsRequest{WorkspaceID: f.ws, UserID: "u1", AgentID: "agent-1",
+			Agent: runsapi.AgentSpec{ID: "agent-1", Tools: agent}, ConnectionIDs: []string{mcp, conn.String()}, ConnectionTools: tools})
+		names := slices.Sorted(maps.Keys(got.Bindings))
+		return names, err
+	}
+	narrowed := map[string][]string{mcp: {"find"}, conn.String(): {"list"}}
+	want := []string{"list", "mcp__crm__find"}
+	for name, agent := range map[string][]runsapi.ToolConfig{
+		"the agent has neither": nil, "the agent has both whole": {has(mcp), has(conn.String())}, "the agent has more": {has(mcp, "find", "edit")},
+	} {
+		if names, err := run(agent, narrowed); err != nil || !slices.Equal(names, want) {
+			t.Errorf("%s: %v %v", name, names, err)
+		}
+	}
+	if names, err := run(nil, nil); err != nil || len(names) != 5 {
+		t.Errorf("not narrowed: %v %v", names, err)
+	}
+	for name, c := range map[string]struct {
+		agent []runsapi.ToolConfig
+		tools map[string][]string
+		want  string
+	}{
+		"outside the agent's own": {[]runsapi.ToolConfig{has(mcp, "find")}, map[string][]string{mcp: {"find", "drop"}}, `"drop"`},
+		"not offered":             {nil, map[string][]string{conn.String(): {"lst"}}, `"lst"`},
+		"nothing at all":          {nil, map[string][]string{mcp: {}}, "no tool at all"},
+	} {
+		if _, err := run(c.agent, c.tools); !errors.Is(err, api.ErrToolsRefused) || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 }

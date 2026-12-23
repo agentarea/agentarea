@@ -107,6 +107,24 @@ A run you started reads `origin: "user"`; one a trigger fired reads
 `origin: "trigger"`, with the trigger in `provenance.origin_id`.
 </Check>
 
+## Give the task its own connections
+
+A saved task takes connections as any task does, whether it is run by hand, by a
+trigger, by another agent or as a step:
+
+```json
+{"parameters": {"connections": [
+  {"id": "<telegram-connection-id>", "allowed_tools": ["send_message"]},
+  "<billing-api-connection-id>"
+]}}
+```
+
+The agent has them in runs of this task only, beside its own. `allowed_tools`
+lists the tools of an MCP server or the operations of an API connection; without
+it the whole connection is given. Whoever the run is started by must be allowed
+to use each one. A step with an agent and text of its own takes the same
+`parameters`.
+
 ## Let an agent run it
 
 Open the agent's settings, **Team**, and add the task under **Saved tasks**, or

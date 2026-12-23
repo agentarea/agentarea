@@ -1,5 +1,7 @@
 package api
 
+import "fmt"
+
 // The task parameters a run reads for itself. A key read anywhere is named here, so TaskAsk can leave exactly these out of what the model is told.
 const (
 	// ParamConnections selects connections of either kind for one run (ADR-0071);
@@ -51,4 +53,81 @@ func RunReadParameters() []string {
 // order: the first one present is the selection.
 func ConnectionParams() []string {
 	return []string{ParamConnections, ParamMCPs, ParamMCP, ParamMCPServers}
+}
+
+// allowedToolsKey narrows a selected connection to the tools (MCP) or operations (API) it lists.
+const allowedToolsKey = "allowed_tools"
+
+// refID is the id a selected resource is named by: the item itself, or its id under one of the
+// names an object may give it.
+func refID(item any) any {
+	if m, ok := item.(map[string]any); ok {
+		for _, k := range []string{"id", "instance_id", "skill_id"} {
+			if v, ok := m[k]; ok && v != nil && v != "" {
+				return v
+			}
+		}
+	}
+	return item
+}
+
+func selectedConnections(params map[string]any) []any {
+	for _, k := range ConnectionParams() {
+		if v := params[k]; v != nil {
+			list, _ := v.([]any)
+			return list
+		}
+	}
+	return nil
+}
+
+// AllowedToolsOf is what an item of a task's connections narrows its connection to;
+// listed is false when it leaves the connection whole. A list that
+// cannot be read is listed and empty, which the run refuses.
+func AllowedToolsOf(item any) (tools []string, listed bool) {
+	m, ok := item.(map[string]any)
+	if !ok || m[allowedToolsKey] == nil {
+		return nil, false
+	}
+	list, _ := m[allowedToolsKey].([]any)
+	tools = make([]string, 0, len(list))
+	for _, v := range list {
+		name, ok := v.(string)
+		if !ok || name == "" {
+			return []string{}, true
+		}
+		tools = append(tools, name)
+	}
+	return tools, true
+}
+
+// ConnectionTools are the tools a task's parameters narrow its connections to, by connection id;
+// nil when they narrow none. Of a connection listed twice the first item counts, as for its id.
+func ConnectionTools(params map[string]any) map[string][]string {
+	var out map[string][]string
+	seen := map[string]bool{}
+	for _, item := range selectedConnections(params) {
+		id := fmt.Sprint(refID(item))
+		if seen[id] {
+			continue
+		}
+		seen[id] = true
+		if tools, listed := AllowedToolsOf(item); listed {
+			if out == nil {
+				out = map[string][]string{}
+			}
+			out[id] = tools
+		}
+	}
+	return out
+}
+
+// ConnectionToolsProblem is why a task's parameters cannot narrow its connections, "" when they can.
+func ConnectionToolsProblem(params map[string]any) string {
+	for _, item := range selectedConnections(params) {
+		if tools, listed := AllowedToolsOf(item); listed && len(tools) == 0 {
+			return fmt.Sprintf("connections: allowed_tools of %v must list at least one tool or operation by name; leave it out to allow all of them", refID(item))
+		}
+	}
+	return ""
 }
