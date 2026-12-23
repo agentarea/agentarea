@@ -75,3 +75,22 @@ func TestBuildEmailIsTextWithAnHTMLAlternative(t *testing.T) {
 		t.Fatal("a header injection passed")
 	}
 }
+
+// Postbox refuses a mail with a line over 998 bytes, and a failure's reason is one line.
+func TestBuildEmailKeepsLinesWithinTheMailLimit(t *testing.T) {
+	long := strings.Repeat("ошибка ", 300)
+	for name, e := range map[string]domain.Email{
+		"text":          {To: "b@y.test", Subject: "s", TextBody: long},
+		"text and HTML": {To: "b@y.test", Subject: "s", TextBody: long, HTMLBody: "<p>" + long + "</p>"},
+	} {
+		raw, err := BuildEmail("a@x.test", e, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(raw), "\r\n") {
+			if len(line) > 998 {
+				t.Errorf("%s: line %d has %d bytes", name, i+1, len(line))
+			}
+		}
+	}
+}

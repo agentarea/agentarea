@@ -877,3 +877,15 @@ func TestAChannelIsNotToldWhatAnAcceptanceCheckFound(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildReplyKeepsLinesWithinTheMailLimit(t *testing.T) {
+	raw, err := replies.BuildReply("a@x", "b@y", "s", "", nil, "<p>"+strings.Repeat("ответ ", 300)+"</p>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, line := range strings.Split(string(raw), "\r\n") {
+		if len(line) > 998 {
+			t.Errorf("line %d has %d bytes", i+1, len(line))
+		}
+	}
+}
