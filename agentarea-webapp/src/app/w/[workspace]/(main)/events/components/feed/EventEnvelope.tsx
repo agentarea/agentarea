@@ -5,9 +5,9 @@ import type { StreamEventResponse } from "@/api/client/types.gen";
 import CopyContentsButton from "@/components/CopyContentsButton";
 import { TextPreview } from "@/components/files/text-preview";
 
-const DETAILS = "group rounded-md border border-zinc-200 dark:border-zinc-700";
+const DETAILS = "group rounded-md border border-border";
 const SUMMARY =
-  "cursor-pointer select-none px-3 py-2 text-xs uppercase tracking-wide text-muted-foreground";
+  "cursor-pointer select-none px-3 py-2 text-caption uppercase tracking-wide text-muted-foreground";
 
 /**
  * What a source recorded wraps the request in `headers` and `body`; an event
@@ -47,33 +47,33 @@ export function EventBody({
     <div
       className={
         folded
-          ? "space-y-2 border-t border-zinc-200 p-3 dark:border-zinc-700"
+          ? "space-y-2 border-t border-border p-3"
           : "space-y-2"
       }
     >
       <div className="flex items-center justify-between gap-2">
         {!folded && (
-          <h3 className="text-xs uppercase tracking-wide text-muted-foreground">
+          <h3 className="text-caption uppercase tracking-wide text-muted-foreground">
             {t("data")}
           </h3>
         )}
         {!stored && text && <CopyContentsButton text={text} />}
       </div>
       {stored ? (
-        <p className="text-sm">
+        <p className="text-body">
           {event.body_url ? (
             <a
               href={event.body_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-primary hover:underline"
+              className="text-link hover:underline"
             >
               {t("bodyStored")}
             </a>
           ) : (
             <span className="text-muted-foreground">{t("bodyStored")}</span>
           )}
-          <span className="ml-2 break-all font-mono text-xs text-muted-foreground">
+          <span className="ml-2 break-all font-mono text-caption text-muted-foreground">
             {String(event.data.body_ref)}
           </span>
         </p>
@@ -111,9 +111,9 @@ export function EventHeaders({ event }: { event: StreamEventResponse }) {
       <summary className={SUMMARY}>
         {t("headers", { count: headers.length })}
       </summary>
-      <dl className="space-y-1 border-t border-zinc-200 px-3 py-2 dark:border-zinc-700">
+      <dl className="space-y-1 border-t border-border px-3 py-2">
         {headers.map(([name, value]) => (
-          <div key={name} className="break-all font-mono text-xs">
+          <div key={name} className="break-all font-mono text-caption">
             <dt className="inline text-muted-foreground">{name}:</dt>{" "}
             <dd className="inline">{String(value)}</dd>
           </div>

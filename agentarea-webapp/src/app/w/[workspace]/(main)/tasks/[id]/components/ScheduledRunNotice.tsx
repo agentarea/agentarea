@@ -16,7 +16,7 @@ export function ScheduledRunNotice({ at }: { at: string }) {
   });
 
   return (
-    <div className="mx-auto mt-4 flex w-full max-w-3xl items-center gap-2.5 rounded-lg border border-border px-4 py-3 text-sm">
+    <div className="mx-auto mt-4 flex w-full max-w-3xl items-center gap-2.5 rounded-lg border border-border px-4 py-3 text-body">
       <CalendarClock
         aria-hidden
         className="h-4 w-4 shrink-0 text-muted-foreground"

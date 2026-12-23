@@ -81,7 +81,7 @@ export default function APIKeysClient({
       accessor: "name",
       cellClassName: "max-w-[320px]",
       render: (value) => (
-        <span className="block truncate text-[13px] font-medium">
+        <span className="block truncate text-control font-medium">
           {value as string}
         </span>
       ),
@@ -91,7 +91,7 @@ export default function APIKeysClient({
       accessor: "token_prefix",
       headerClassName: "w-[140px]",
       cellClassName:
-        "whitespace-nowrap font-mono text-xs text-muted-foreground",
+        "whitespace-nowrap font-mono text-caption text-muted-foreground",
       render: (value) => `${value as string}…`,
     },
     {
@@ -112,14 +112,14 @@ export default function APIKeysClient({
       header: t("table.created"),
       accessor: "created_at",
       headerClassName: "w-[120px]",
-      cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+      cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
       render: (value) => formatDate(format, value as string),
     },
     {
       header: t("table.expires"),
       accessor: "expires_at",
       headerClassName: "w-[120px]",
-      cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+      cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
       render: (value) =>
         value ? formatDate(format, value as string) : t("never"),
     },
@@ -127,7 +127,7 @@ export default function APIKeysClient({
       header: t("table.lastUsed"),
       accessor: "last_accessed_at",
       headerClassName: "w-[150px]",
-      cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+      cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
       render: (value) =>
         value
           ? formatDistanceToNow(new Date(value as string), {
@@ -151,7 +151,7 @@ export default function APIKeysClient({
   return (
     <>
       {revokeError && (
-        <p role="alert" className="mb-3 text-sm text-destructive">
+        <p role="alert" className="mb-3 text-body text-status-danger">
           {revokeError}
         </p>
       )}

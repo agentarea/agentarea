@@ -24,7 +24,7 @@ export async function AgentChatList({ selectedId }: { selectedId?: string }) {
   ]);
   if (error) {
     return (
-      <p className="p-4 text-sm text-destructive">
+      <p className="p-4 text-body text-destructive">
         {apiErrorMessage({ error }, t("chatsLoadFailed"))}
       </p>
     );
@@ -33,7 +33,7 @@ export async function AgentChatList({ selectedId }: { selectedId?: string }) {
   const active = selectedId ?? agents[0]?.id;
   if (!agents.length) {
     return (
-      <p className="p-4 text-sm text-muted-foreground">{t("chatsEmpty")}</p>
+      <p className="p-4 text-body text-muted-foreground">{t("chatsEmpty")}</p>
     );
   }
   return (
@@ -46,16 +46,16 @@ export async function AgentChatList({ selectedId }: { selectedId?: string }) {
           aria-current={agent.id === active ? "page" : undefined}
           className={cn(
             "flex min-w-0 items-center gap-3 rounded-md px-2.5 py-2 text-left",
-            "hover:bg-muted data-[active=true]:bg-zinc-200/80 dark:data-[active=true]:bg-zinc-700/50"
+            "hover:bg-muted data-[active=true]:bg-sidebar-accent"
           )}
         >
           <AgentAvatar agent={agent} size="md" className="shrink-0" />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-medium">
+            <span className="block truncate text-body font-medium">
               {agent.name}
             </span>
             {agent.description && (
-              <span className="block truncate text-xs text-muted-foreground">
+              <span className="block truncate text-caption text-muted-foreground">
                 {agent.description}
               </span>
             )}

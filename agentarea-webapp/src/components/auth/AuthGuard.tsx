@@ -29,7 +29,7 @@ export default function AuthGuard({ children, fallback }: AuthGuardProps) {
       fallback || (
         <div className="flex min-h-screen items-center justify-center">
           <div className="text-center">
-            <p className="text-gray-600 dark:text-gray-400">
+            <p className="text-muted-foreground">
               Redirecting to sign in...
             </p>
           </div>

@@ -103,7 +103,7 @@ export function ConnectionSharingSection({
         title={t("title")}
         action={
           isOwner ? (
-            <label className="flex items-center gap-2 text-[12px] text-muted-foreground">
+            <label className="flex items-center gap-2 text-caption text-muted-foreground">
               {t("share")}
               <Switch
                 size="xs"
@@ -116,7 +116,7 @@ export function ConnectionSharingSection({
         }
       />
       <div className="space-y-2 px-[15px] py-3">
-        <p className="text-[12.5px]">
+        <p className="text-compact">
           {shared
             ? t("shared")
             : isOwner

@@ -7,7 +7,7 @@ const TONES = {
   /** Something waits on the reader: the same mark as a status needing action. */
   attention: {
     Icon: CircleAlert,
-    icon: "text-[color:var(--status-attention)]",
+    icon: "text-status-attention",
   },
 } as const;
 
@@ -29,7 +29,7 @@ export default function NoticeBanner({
   return (
     <div
       className={cn(
-        "flex items-start gap-2.5 rounded-md border border-border bg-muted/40 px-3 py-2.5 text-sm text-foreground",
+        "flex items-start gap-2.5 rounded-md border border-border bg-muted/40 px-3 py-2.5 text-body text-foreground",
         className
       )}
     >
@@ -41,7 +41,7 @@ export default function NoticeBanner({
       <div className="min-w-0 flex-1">
         <div className="font-medium">{title}</div>
         {children && (
-          <div className="mt-0.5 text-xs text-muted-foreground">{children}</div>
+          <div className="mt-0.5 text-caption text-muted-foreground">{children}</div>
         )}
       </div>
       {action && <div className="shrink-0 self-center">{action}</div>}

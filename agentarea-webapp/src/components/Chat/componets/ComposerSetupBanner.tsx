@@ -69,7 +69,7 @@ export function ComposerSetupBanner({
                 {/* A phone keeps only the current step's name. */}
                 <span
                   className={cn(
-                    "truncate text-[13px] leading-5",
+                    "truncate text-compact",
                     state === "current"
                       ? "font-medium text-foreground"
                       : "hidden text-muted-foreground sm:inline"
@@ -114,7 +114,7 @@ function StepMark({ state, number }: { state: StepState; number: number }) {
     // StatusIndicator's brand halo: a soft tint, not a solid fill — the same
     // blue as the current step and the line between them.
     return (
-      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-primary">
+      <span className="flex size-4 shrink-0 items-center justify-center rounded-full bg-primary/15 text-link">
         <Check className="size-2.5" strokeWidth={3} aria-hidden />
       </span>
     );
@@ -122,10 +122,10 @@ function StepMark({ state, number }: { state: StepState; number: number }) {
   return (
     <span
       className={cn(
-        "flex size-4 shrink-0 items-center justify-center rounded-full text-[10px] font-medium leading-none tabular-nums",
+        "flex size-4 shrink-0 items-center justify-center rounded-full text-meta font-medium leading-none tabular-nums",
         state === "current"
-          ? "border-[1.5px] border-primary text-primary"
-          : "border border-zinc-300 text-zinc-400 dark:border-zinc-600 dark:text-zinc-500"
+          ? "border-[1.5px] border-primary text-link"
+          : "border border-border text-muted-foreground"
       )}
     >
       {number}

@@ -63,7 +63,7 @@ export default function SendersField({
         />
       )}
       {invalid.length > 0 ? (
-        <p role="alert" className="text-xs text-destructive">
+        <p role="alert" className="text-caption text-status-danger">
           {t("invalidIds", { ids: invalid.join(", "), messenger })}
         </p>
       ) : (

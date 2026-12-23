@@ -67,17 +67,17 @@ export function InboxDecisionList({
                   <StatusIndicator kind={outcome.kind} size="sm">
                     {outcome.label}
                   </StatusIndicator>
-                  <span className="whitespace-nowrap text-[11.5px] text-muted-foreground">
+                  <span className="whitespace-nowrap text-caption text-muted-foreground">
                     {formatRelative(format, now, decision.decided_at)}
                   </span>
                 </>
               }
             >
               <div className="min-w-0 flex-1">
-                <p className="truncate text-[13px] font-medium text-foreground">
+                <p className="truncate text-control font-medium text-foreground">
                   {decision.task_description || t("row.untitled")}
                 </p>
-                <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+                <p className="mt-0.5 truncate text-caption text-muted-foreground">
                   {[
                     agentName,
                     decision.tool_name
@@ -89,7 +89,7 @@ export function InboxDecisionList({
                     .join(" · ")}
                 </p>
                 {decision.comment && (
-                  <p className="mt-0.5 truncate text-[12px] italic text-foreground/70">
+                  <p className="mt-0.5 truncate text-caption italic text-muted-foreground">
                     {t("decisions.comment", { comment: decision.comment })}
                   </p>
                 )}

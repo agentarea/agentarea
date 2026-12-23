@@ -25,8 +25,8 @@ function LongText({ text }: { text: string }) {
       <p
         className={
           open || !long
-            ? "whitespace-pre-line text-[13px] leading-relaxed"
-            : "line-clamp-6 whitespace-pre-line text-[13px] leading-relaxed"
+            ? "whitespace-pre-line text-compact leading-relaxed"
+            : "line-clamp-6 whitespace-pre-line text-compact leading-relaxed"
         }
       >
         {text}
@@ -35,7 +35,7 @@ function LongText({ text }: { text: string }) {
         <button
           type="button"
           onClick={() => setOpen((v) => !v)}
-          className="text-xs text-primary hover:underline"
+          className="text-caption text-link hover:underline"
         >
           {open ? t("showLess") : t("showMore")}
         </button>
@@ -45,7 +45,7 @@ function LongText({ text }: { text: string }) {
 }
 
 const LABEL =
-  "text-[11px] font-medium uppercase tracking-wide text-muted-foreground";
+  "text-meta font-medium uppercase tracking-wide text-muted-foreground";
 
 /** What the event says, read off its body: values, links, then its text. */
 export default function EventContent({ fields }: { fields: ReadableField[] }) {
@@ -54,7 +54,7 @@ export default function EventContent({ fields }: { fields: ReadableField[] }) {
   const links = fields.filter((f) => f.kind === "link");
   const texts = fields.filter((f) => f.kind === "text");
   return (
-    <InfoPanelSection title={t("content")} contentClassName="space-y-3 text-xs">
+    <InfoPanelSection title={t("content")} contentClassName="space-y-3 text-caption">
       {[...values, ...links].length > 0 && (
         <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5">
           {[...values, ...links].map((field) => (

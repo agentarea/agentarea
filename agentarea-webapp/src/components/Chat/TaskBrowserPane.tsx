@@ -217,7 +217,7 @@ export function TaskBrowserPane({
           </Button>
         ))}
         <Input
-          className="h-7 text-xs"
+          className="h-7 text-caption"
           aria-label={t("address")}
           placeholder={t("address")}
           disabled={!frame}
@@ -286,7 +286,7 @@ export function TaskBrowserPane({
           />
         </div>
       ) : (
-        <p className="m-auto max-w-xs px-4 text-center text-sm text-muted-foreground">
+        <p className="m-auto max-w-xs px-4 text-center text-body text-muted-foreground">
           {busy === "new" ? t("starting") : frame ? t("closed") : t("opening")}
         </p>
       )}

@@ -16,7 +16,7 @@ export function ModelKindBadge({
   return (
     <Badge
       variant="outline"
-      className={cn("shrink-0 px-1.5 py-0 text-[10px]", className)}
+      className={cn("shrink-0 px-1.5 py-0 text-meta", className)}
     >
       {t(kind)}
     </Badge>

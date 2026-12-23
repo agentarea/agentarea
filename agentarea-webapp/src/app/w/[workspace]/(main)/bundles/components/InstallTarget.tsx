@@ -34,7 +34,7 @@ export function InstallTarget({
 
   return (
     <div className="flex max-w-[1120px] flex-wrap items-center gap-3">
-      <span className="text-sm text-muted-foreground">{t("label")}</span>
+      <span className="text-body text-muted-foreground">{t("label")}</span>
       <Select
         value={current}
         onValueChange={(slug) =>
@@ -56,7 +56,7 @@ export function InstallTarget({
                 <WorkspaceIcon workspace={w} size={18} />
                 <span className="truncate">{w.name}</span>
                 {!w.can_administer && (
-                  <span className="text-xs text-muted-foreground">
+                  <span className="text-caption text-muted-foreground">
                     · {t("notAdmin")}
                   </span>
                 )}

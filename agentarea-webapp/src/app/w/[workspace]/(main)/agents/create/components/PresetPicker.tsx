@@ -76,7 +76,7 @@ const PresetPicker = ({ presets, selectedId, onSelect }: PresetPickerProps) => {
 
   if (presets === null) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <p role="alert" className="text-body text-status-danger">
         {t("loadFailed")}
       </p>
     );
@@ -122,7 +122,7 @@ const PresetPicker = ({ presets, selectedId, onSelect }: PresetPickerProps) => {
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{title}</span>
                   {isSelected && (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-link" />
                   )}
                 </span>
               }
@@ -175,7 +175,7 @@ const PresetPicker = ({ presets, selectedId, onSelect }: PresetPickerProps) => {
                   "hidden h-[54px] w-12 shrink-0 items-center justify-center self-start rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:flex",
                   !selected
                     ? "border-primary bg-primary/5"
-                    : "hover:bg-muted/50 dark:border-zinc-700"
+                    : "hover:bg-muted/50 dark:border-border"
                 )}
               >
                 <EntityAvatar
@@ -206,7 +206,7 @@ const PresetPicker = ({ presets, selectedId, onSelect }: PresetPickerProps) => {
                 <span className="flex items-center gap-1.5">
                   <span className="truncate">{t("reset")}</span>
                   {!selected && (
-                    <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
+                    <Check className="h-3.5 w-3.5 shrink-0 text-link" />
                   )}
                 </span>
               }
@@ -256,7 +256,7 @@ const PresetPicker = ({ presets, selectedId, onSelect }: PresetPickerProps) => {
         </Button>
       )}
       {!!selected?.unavailable_skills?.length && (
-        <p className="flex items-start gap-1.5 text-xs text-foreground">
+        <p className="flex items-start gap-1.5 text-caption text-foreground">
           <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           {t("unavailableSkills", {
             skills: selected.unavailable_skills.join(", "),

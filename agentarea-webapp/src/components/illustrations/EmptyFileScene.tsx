@@ -18,7 +18,7 @@ export default function EmptyFileScene() {
         x={170}
         y={58}
         size={11}
-        className="text-primary"
+        className="text-link"
       />
       <Bar x={182} y={55.5} w={64} h={5} tone="strong" />
       <line x1="150" y1="74" x2="430" y2="74" className="stroke-border" />

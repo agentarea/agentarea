@@ -11,13 +11,13 @@ function TriggerCardSkeleton() {
 function TriggersTableSkeleton({ rows = 8 }: { rows?: number }) {
   return (
     <div
-      className="-mx-4 -mt-5 border-t border-zinc-100 dark:border-zinc-800"
+      className="-mx-4 -mt-5 border-t border-border"
       aria-hidden="true"
     >
       {Array.from({ length: rows }).map((_, i) => (
         <div
           key={i}
-          className="flex items-center gap-3 border-b border-zinc-100 px-4 py-2.5 dark:border-zinc-800"
+          className="flex items-center gap-3 border-b border-border px-4 py-2.5"
         >
           <Skeleton className="h-7 w-7 shrink-0 rounded-md" />
           <Skeleton className="h-4 flex-[1.7]" />

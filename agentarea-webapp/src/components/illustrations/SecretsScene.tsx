@@ -18,9 +18,9 @@ const D = 6;
 const DOTS = 8;
 
 const USERS = [
-  { y: 50, icon: Sparkles, className: "text-violet-500", w: 70 },
-  { y: 110, icon: Server, className: "text-emerald-600", w: 84 },
-  { y: 170, icon: Globe, className: "text-sky-500", w: 62 },
+  { y: 50, icon: Sparkles, className: "text-link", w: 70 },
+  { y: 110, icon: Server, className: "text-status-success", w: 84 },
+  { y: 170, icon: Globe, className: "text-link", w: 62 },
 ] as const;
 
 /** One key, stored once and masked, reaches every provider and connection that uses it. */
@@ -35,7 +35,7 @@ export default function SecretsScene() {
         y={94}
         size={34}
         icon={KeyRound}
-        iconClassName="text-primary"
+        iconClassName="text-link"
       />
       <Bar x={114} y={88} w={86} h={6} tone="strong" />
       <Bar x={114} y={99} w={54} />

@@ -84,7 +84,7 @@ function verificationKey(status: string): VerificationKey {
 }
 
 const externalLinkClass =
-  "font-medium text-foreground/80 underline-offset-2 hover:underline";
+  "font-medium text-muted-foreground underline-offset-2 hover:underline";
 
 export default function MCPInstanceOverview({
   instance,
@@ -198,7 +198,7 @@ export default function MCPInstanceOverview({
       : t("consumers.toolCount", { count: consumer.enabled_tools.length });
 
   return (
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       <OverviewHero
         mark={
           <EntityMark
@@ -210,7 +210,7 @@ export default function MCPInstanceOverview({
         status={
           <StatusIndicator
             kind={connectionState.kind}
-            className="whitespace-nowrap text-[13px] font-medium"
+            className="whitespace-nowrap text-control font-medium"
           >
             {tState(connectionState.key)}
           </StatusIndicator>
@@ -288,7 +288,7 @@ export default function MCPInstanceOverview({
               <AlertDescription className="space-y-2">
                 <p>{verification.error.message}</p>
                 {verification.error.code && (
-                  <p className="font-mono text-xs opacity-70">
+                  <p className="font-mono text-caption opacity-70">
                     {t("verify.code", { code: verification.error.code })}
                   </p>
                 )}
@@ -397,7 +397,7 @@ export default function MCPInstanceOverview({
               )}
               {!isCommandType && !isUrlType && containerPort && (
                 <CardField label={t("container.port")}>
-                  <span className="font-mono text-[12.5px]">
+                  <span className="font-mono text-compact">
                     {containerPort}
                   </span>
                 </CardField>

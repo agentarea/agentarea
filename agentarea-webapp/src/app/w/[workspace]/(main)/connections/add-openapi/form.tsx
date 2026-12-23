@@ -335,7 +335,7 @@ export function AddOpenAPIForm() {
               placeholder='{ "openapi": "3.1.0", "paths": { … } }'
               value={specJson}
               onChange={(e) => parseJsonPreview(e.target.value)}
-              className="h-[200px] resize-none font-mono text-xs"
+              className="h-[200px] resize-none font-mono text-caption"
               aria-invalid={Boolean(previewError)}
             />
           )}

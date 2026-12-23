@@ -43,7 +43,7 @@ type Where = {
 function WhereLine({ where }: { where: Where }) {
   return (
     <span
-      className="flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-zinc-500 dark:text-zinc-400"
+      className="flex min-w-0 items-center gap-1.5 text-caption text-muted-foreground"
       title={where.label}
     >
       {where.icon}
@@ -185,7 +185,7 @@ export function AgentRunPicker({
   };
 
   const itemClass =
-    "min-h-8 rounded-sm px-2 py-1.5 text-[13px] font-normal text-zinc-800 focus:bg-zinc-100/90 dark:text-zinc-100 dark:focus:bg-zinc-900";
+    "min-h-8 rounded-sm px-2 py-1.5 text-compact font-normal text-popover-foreground focus:bg-muted focus:text-popover-foreground";
   const harnessKind = agent.harnessClientId ? agent.client?.kind : null;
 
   return (
@@ -196,14 +196,14 @@ export function AgentRunPicker({
         title={error ?? undefined}
         className={cn(
           "group flex h-7 w-fit min-w-0 max-w-full items-center gap-1.5 rounded-md border border-transparent bg-transparent pl-1.5 pr-1.5 text-left outline-none",
-          "transition-colors duration-150 ease-out hover:bg-zinc-100/70 data-[state=open]:bg-zinc-100/80 disabled:cursor-default disabled:hover:bg-transparent",
-          "dark:hover:bg-zinc-800/80 dark:data-[state=open]:bg-zinc-800/80"
+          "transition-colors duration-150 ease-out hover:bg-popover/70 data-[state=open]:bg-popover/80 disabled:cursor-default disabled:hover:bg-transparent",
+          "dark:hover:bg-popover/80 dark:data-[state=open]:bg-popover/80"
         )}
       >
         {agent.modelOverrideId && current ? (
           <>
             {current.icon}
-            <span className="min-w-0 max-w-[16rem] truncate pb-px text-[13px] leading-[1.2] text-zinc-700 dark:text-zinc-200">
+            <span className="min-w-0 max-w-[16rem] truncate pb-px text-compact text-foreground">
               {current.label}
             </span>
           </>
@@ -216,8 +216,8 @@ export function AgentRunPicker({
             )}
             <span
               className={cn(
-                "min-w-0 max-w-[12rem] truncate pb-px text-[13px] leading-[1.2] text-zinc-700 dark:text-zinc-200",
-                error && "text-destructive"
+                "min-w-0 max-w-[12rem] truncate pb-px text-compact text-foreground",
+                error && "text-status-danger"
               )}
             >
               {agent.name}
@@ -225,13 +225,13 @@ export function AgentRunPicker({
           </>
         )}
         {current && !agent.modelOverrideId ? (
-          <span className="flex min-w-0 max-w-[16rem] items-center gap-1.5 pb-px text-[13px] leading-[1.2] text-zinc-500 dark:text-zinc-400">
+          <span className="flex min-w-0 max-w-[16rem] items-center gap-1.5 pb-px text-compact text-muted-foreground">
             {current.icon}
             <span className="truncate">{current.label}</span>
           </span>
         ) : null}
         {canSwitch ? (
-          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-zinc-400 dark:text-zinc-500" />
+          <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
         ) : null}
       </DropdownMenuTrigger>
       <DropdownMenuContent
@@ -239,13 +239,13 @@ export function AgentRunPicker({
         onCloseAutoFocus={() => setTab(tabOf(agent))}
         sideOffset={8}
         className={cn(
-          "max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-zinc-200/90 bg-white p-1 text-zinc-900",
+          "max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-border/90 bg-popover p-1 text-popover-foreground",
           "shadow-[0_12px_32px_rgba(15,23,42,0.10),0_2px_6px_rgba(15,23,42,0.04)]",
-          "dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-100"
+          "dark:border-border dark:bg-popover/95"
         )}
       >
         {tabs.length > 1 ? (
-          <div className="sticky top-0 z-10 -mx-1 -mt-1 mb-1 bg-white px-1 pb-1 pt-1 dark:bg-zinc-950">
+          <div className="sticky top-0 z-10 -mx-1 -mt-1 mb-1 bg-popover px-1 pb-1 pt-1">
             <SegmentedControl<Tab>
               layoutId="agent-run-picker-tab"
               value={shownTab}
@@ -282,7 +282,7 @@ export function AgentRunPicker({
           // The model selector's own panel, so a model is picked here as it is
           // on an agent. Its search keeps its keys from the menu's typeahead.
           <div
-            className="-mx-1 -mb-1 border-t border-zinc-200/80 dark:border-zinc-800"
+            className="-mx-1 -mb-1 border-t border-border/80"
             onKeyDown={(event) => {
               if (event.key !== "Escape") event.stopPropagation();
             }}

@@ -43,10 +43,10 @@ function RecipientCell({ invitation }: { invitation: WorkspaceInvitation }) {
         }
       />
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="truncate text-[13px] font-medium">
+        <span className="truncate text-control font-medium">
           {invitation.email || t("anyoneWithLink")}
         </span>
-        <span className="truncate text-xs text-muted-foreground">
+        <span className="truncate text-caption text-muted-foreground">
           {byEmail ? t("emailInvitation") : t("linkInvitation")}
         </span>
       </span>
@@ -163,7 +163,7 @@ export function InvitationsTable({
       accessor: "scope",
       headerClassName: "w-[150px] max-md:hidden",
       cellClassName:
-        "max-md:hidden whitespace-nowrap text-xs text-muted-foreground",
+        "max-md:hidden whitespace-nowrap text-caption text-muted-foreground",
       render: (_, inv) =>
         inv?.whole_workspace === false
           ? t("scopeFolders", { count: inv.grants?.length ?? 0 })
@@ -180,14 +180,14 @@ export function InvitationsTable({
       header: t("sent"),
       accessor: "created_at",
       headerClassName: "w-[120px]",
-      cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+      cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
       render: (value) => formatDate(format, value as string),
     },
     {
       header: t("expires"),
       accessor: "expires_at",
       headerClassName: "w-[120px]",
-      cellClassName: "whitespace-nowrap text-xs text-muted-foreground",
+      cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
       render: (value) => formatDate(format, value as string),
     },
     {

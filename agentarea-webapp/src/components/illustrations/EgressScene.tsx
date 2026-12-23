@@ -43,7 +43,7 @@ export default function EgressScene() {
         y={110}
         size={52}
         icon={Boxes}
-        iconClassName="text-sky-500"
+        iconClassName="text-link"
       />
       <Bar x={84} y={146} w={44} tone="soft" />
 
@@ -55,7 +55,7 @@ export default function EgressScene() {
         y={98}
         size={30}
         icon={Waypoints}
-        iconClassName="text-primary"
+        iconClassName="text-link"
       />
       <rect
         x="262"
@@ -73,7 +73,7 @@ export default function EgressScene() {
         y={110}
         size={52}
         icon={Globe}
-        iconClassName="text-emerald-600"
+        iconClassName="text-status-success"
       />
     </Scene>
   );

@@ -108,10 +108,10 @@ export function ArtifactMedia({
           kind="video"
           url={url}
           name={label}
-          className="max-h-72 max-w-full rounded-md border bg-black"
+          className="max-h-72 max-w-full rounded-md border bg-[hsl(var(--palette-neutral-975))]"
         />
       )}
-      <Caption className={inline ? undefined : "text-[11px]"}>{chip}</Caption>
+      <Caption className={inline ? undefined : "text-meta"}>{chip}</Caption>
     </Frame>
   );
 }

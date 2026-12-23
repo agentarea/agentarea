@@ -78,7 +78,7 @@ const TOOL_GROUP_MESSAGES: Record<
 
 /** How many of a tool's methods the agent gets, quiet at the row's edge. */
 const countLabel = (picked: number, total: number) => (
-  <span className="text-xs tabular-nums text-muted-foreground">
+  <span className="text-caption tabular-nums text-muted-foreground">
     {picked}/{total}
   </span>
 );
@@ -1113,7 +1113,7 @@ const ToolConfig = ({
                     />
                     <label
                       htmlFor={`${key}-all-tools`}
-                      className="cursor-pointer text-xs text-foreground"
+                      className="cursor-pointer text-caption text-foreground"
                     >
                       {t("create.allToolsIncludingNew")}
                     </label>
@@ -1184,7 +1184,7 @@ const ToolConfig = ({
             {sheetError && <FormError>{sheetError}</FormError>}
             {validationResult &&
               (validationResult.valid ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-caption text-muted-foreground">
                   {tMcp("success.valid")}
                 </p>
               ) : (

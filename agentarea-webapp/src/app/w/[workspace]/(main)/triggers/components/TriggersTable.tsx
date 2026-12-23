@@ -64,7 +64,7 @@ export default function TriggersTable({
               <TriggerSourceMark trigger={trigger} size={28} />
             )}
             <span
-              className="truncate text-[13px] text-muted-foreground"
+              className="truncate text-compact text-muted-foreground"
               title={trigger.sources?.map((s) => s.name).join("\n")}
             >
               {trigger.trigger_type !== "stream"
@@ -85,7 +85,7 @@ export default function TriggersTable({
       headerClassName: "w-[320px]",
       render: (_value, trigger) =>
         trigger ? (
-          <span className="block truncate text-[13px] font-medium text-foreground group-hover:text-primary">
+          <span className="block truncate text-control font-medium text-foreground group-hover:text-link">
             {trigger.name}
           </span>
         ) : null,
@@ -102,7 +102,7 @@ export default function TriggersTable({
               if (!trigger) return null;
               const sources = describeTriggerSources(trigger);
               return (
-                <span className="block truncate text-[13px] text-muted-foreground">
+                <span className="block truncate text-compact text-muted-foreground">
                   {sources
                     ? [sources, trigger.stream_name].filter(Boolean).join(" · ")
                     : getTriggerDisplayName(trigger, (type) =>
@@ -133,7 +133,7 @@ export default function TriggersTable({
                       size="xs"
                     />
                   )}
-                  <span className="truncate text-[13px] text-muted-foreground">
+                  <span className="truncate text-compact text-muted-foreground">
                     {trigger.agent_name || "—"}
                   </span>
                 </span>
@@ -147,11 +147,11 @@ export default function TriggersTable({
       cellClassName: "hidden lg:table-cell",
       render: (_value, trigger) => {
         if (!trigger?.last_execution_at) {
-          return <span className="text-[13px] text-muted-foreground">—</span>;
+          return <span className="text-compact text-muted-foreground">—</span>;
         }
         const failing = Number(trigger.consecutive_failures ?? 0) > 0;
         return (
-          <span className="flex items-center gap-1 text-[13px] text-muted-foreground">
+          <span className="flex items-center gap-1 text-compact text-muted-foreground">
             <StatusIndicator
               kind={failing ? "failed" : "done"}
               size="sm"
@@ -170,11 +170,11 @@ export default function TriggersTable({
       cellClassName: "hidden xl:table-cell",
       render: (_value, trigger) =>
         trigger?.created_at ? (
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-compact text-muted-foreground">
             {relative(trigger.created_at)}
           </span>
         ) : (
-          <span className="text-[13px] text-muted-foreground">—</span>
+          <span className="text-compact text-muted-foreground">—</span>
         ),
     },
     {

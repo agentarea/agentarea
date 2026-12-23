@@ -31,10 +31,10 @@ export function BudgetSpend({
         meta={tDash("monthToDate")}
       />
 
-      <div className="mt-2 text-[28px] font-semibold leading-none tracking-[-0.03em] tabular-nums">
+      <div className="mt-2 text-page-title font-semibold leading-none tracking-[-0.03em] tabular-nums">
         {fmt(spend.mtd_usd)}
       </div>
-      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12.5px] tabular-nums text-muted-foreground">
+      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-compact tabular-nums text-muted-foreground">
         <span>{t("todayAmount", { amount: fmt(spend.today_usd) })}</span>
         {spend.projected_eom_usd !== null && (
           <span>

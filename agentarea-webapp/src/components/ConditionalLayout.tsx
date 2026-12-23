@@ -166,7 +166,7 @@ export default function ConditionalLayout({
             <main
               id="workspace-main"
               tabIndex={-1}
-              className="flex flex-1 flex-col rounded-sm overflow-hidden max-h-screen bg-white dark:bg-zinc-800 h-full border border-sidebar-border relative"
+              className="flex flex-1 flex-col rounded-sm overflow-hidden max-h-screen bg-card h-full border border-sidebar-border relative"
             >
               <div className="min-h-0 flex-1">
                 <AuthGuard>{children}</AuthGuard>

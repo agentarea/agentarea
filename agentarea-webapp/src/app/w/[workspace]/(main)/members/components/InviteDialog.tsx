@@ -195,13 +195,13 @@ export function InviteDialog({
           onDone={() => onOpenChange(false)}
         >
           {invitation.email_delivery === "sent" && invitation.email && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-caption text-muted-foreground">
               {t("emailSent", { email: invitation.email })}
             </p>
           )}
           {(invitation.email_delivery === "not_configured" ||
             invitation.email_delivery === "failed") && (
-            <p className="text-xs text-destructive" role="alert">
+            <p className="text-caption text-status-danger" role="alert">
               {invitation.email_delivery === "not_configured"
                 ? t("emailNotConfigured")
                 : t("emailFailed")}
@@ -218,7 +218,7 @@ export function InviteDialog({
             }}
           />
           {closeWarning && (
-            <p className="text-xs text-destructive" role="alert">
+            <p className="text-caption text-status-danger" role="alert">
               {t("closeWarning")}
             </p>
           )}
@@ -291,7 +291,7 @@ export function InviteDialog({
                         }
                       >
                         <SelectTrigger
-                          className="min-w-0 flex-1 text-[13px]"
+                          className="min-w-0 flex-1 text-compact"
                           aria-label={t("inviteFoldersLabel")}
                         >
                           <SelectValue
@@ -308,7 +308,7 @@ export function InviteDialog({
                                   other.key !== row.key &&
                                   other.projectId === folder.id
                               )}
-                              className="text-[13px]"
+                              className="text-compact"
                             >
                               {folder.name}
                             </SelectItem>
@@ -322,7 +322,7 @@ export function InviteDialog({
                         }
                       >
                         <SelectTrigger
-                          className="w-[130px] shrink-0 text-[13px]"
+                          className="w-[130px] shrink-0 text-compact"
                           aria-label={t("inviteRoleLabel")}
                         >
                           <SelectValue />
@@ -332,7 +332,7 @@ export function InviteDialog({
                             <SelectItem
                               key={role}
                               value={role}
-                              className="text-[13px]"
+                              className="text-compact"
                             >
                               {t(`role.${role}`)}
                             </SelectItem>
@@ -372,12 +372,12 @@ export function InviteDialog({
               {t("expiryLabel")}
             </FormLabel>
             <Select value={expiresInDays} onValueChange={setExpiresInDays}>
-              <SelectTrigger id="invite-expiry" className="text-[13px]">
+              <SelectTrigger id="invite-expiry" className="text-control">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {EXPIRY_OPTIONS.map((days) => (
-                  <SelectItem key={days} value={days} className="text-[13px]">
+                  <SelectItem key={days} value={days} className="text-compact">
                     {t(`expiry${days}`)}
                   </SelectItem>
                 ))}

@@ -41,11 +41,11 @@ export function AnimatedTabs({
 
   const sizeStyles = {
     sm: {
-      container: "text-xs p-0.5",
+      container: "text-caption p-0.5",
       tab: "py-1 px-2.5",
     },
     md: {
-      container: "text-sm p-1",
+      container: "text-body p-1",
       tab: "py-1.5 px-3",
     },
   };
@@ -53,7 +53,7 @@ export function AnimatedTabs({
   return (
     <div
       className={cn(
-        "relative flex w-full items-center gap-1 rounded-md bg-sidebar dark:bg-zinc-900 font-medium",
+        "relative flex w-full items-center gap-1 rounded-md bg-sidebar dark:bg-card font-medium",
         sizeStyles[size].container,
         className
       )}
@@ -82,7 +82,7 @@ export function AnimatedTabs({
               <motion.div
                 layoutId={`${layoutId}-active`}
                 className={cn(
-                  "absolute inset-0 rounded-sm bg-white dark:bg-zinc-950 shadow-sm ring-1 ring-black/5 dark:ring-white/10",
+                  "absolute inset-0 rounded-sm bg-card shadow-sm ring-1 ring-border/5",
                   activeIndicatorClassName
                 )}
                 initial={false}
@@ -98,7 +98,7 @@ export function AnimatedTabs({
               <motion.div
                 layoutId={`${layoutId}-hover`}
                 className={cn(
-                  "absolute inset-0 rounded-sm bg-zinc-200/50 dark:bg-zinc-700/50",
+                  "absolute inset-0 rounded-sm bg-muted/50",
                   hoverIndicatorClassName
                 )}
                 initial={{ opacity: 0 }}

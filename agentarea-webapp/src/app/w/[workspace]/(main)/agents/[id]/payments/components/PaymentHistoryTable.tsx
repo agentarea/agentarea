@@ -66,7 +66,7 @@ function CopyButton({ text }: { text: string }) {
       title={copied ? "Copied!" : "Copy to clipboard"}
     >
       {copied ? (
-        <Check className="h-3 w-3 text-green-500" />
+        <Check className="h-3 w-3 text-status-success" />
       ) : (
         <Copy className="h-3 w-3 text-muted-foreground" />
       )}
@@ -136,7 +136,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
       render: (value: string) => (
         <Badge
           variant="outline"
-          className="text-xs font-medium border-primary/30 bg-primary/5"
+          className="text-caption font-medium border-primary/30 bg-primary/5"
         >
           {value.toUpperCase()}
         </Badge>
@@ -158,7 +158,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
       accessor: "recipient",
       render: (value: string, _item: PaymentRecordResponse) => (
         <div className="flex items-center">
-          <span className="font-mono text-xs text-foreground">
+          <span className="font-mono text-caption text-foreground">
             {truncateAddress(value)}
           </span>
           <CopyButton text={value} />
@@ -169,7 +169,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
       header: t("table.tool"),
       accessor: "tool_name",
       render: (value: string) => (
-        <span className="text-sm text-muted-foreground">{value || "-"}</span>
+        <span className="text-body text-muted-foreground">{value || "-"}</span>
       ),
     },
     {
@@ -189,7 +189,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
               href={explorerUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-primary hover:underline font-mono"
+              className="inline-flex items-center gap-1 text-caption text-link hover:underline font-mono"
             >
               {truncateAddress(value)}
               <ExternalLink className="h-3 w-3" />
@@ -197,7 +197,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
             <CopyButton text={value} />
           </div>
         ) : (
-          <span className="text-xs text-muted-foreground">-</span>
+          <span className="text-caption text-muted-foreground">-</span>
         );
       },
     },
@@ -236,7 +236,7 @@ export function PaymentHistoryTable({ agentId }: PaymentHistoryTableProps) {
           >
             <ChevronLeft />
           </Button>
-          <span className="text-sm">
+          <span className="text-body">
             Page {page} of {totalPages}
           </span>
           <Button

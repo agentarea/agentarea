@@ -76,25 +76,25 @@ export default function ChatGptSignIn({
       <FormLabel htmlFor="chatgpt-sign-in" icon={LogIn}>
         {t("title")}
       </FormLabel>
-      <p className="text-xs text-muted-foreground">{t("description")}</p>
+      <p className="text-caption text-muted-foreground">{t("description")}</p>
       {step.kind === "code" ? (
         <div className="space-y-2">
-          <p className="text-sm">
+          <p className="text-body">
             {t("openAndEnter", { url: step.code.verification_uri })}
           </p>
           <a
             href={step.code.verification_uri}
             target="_blank"
             rel="noreferrer"
-            className="text-sm text-primary underline"
+            className="text-body text-link underline"
           >
             {step.code.verification_uri}
           </a>
-          <p className="font-mono text-2xl tracking-widest">
+          <p className="font-mono text-page-title tracking-widest">
             {step.code.user_code}
           </p>
           {step.pending && (
-            <p className="text-xs text-muted-foreground">{t("pending")}</p>
+            <p className="text-caption text-muted-foreground">{t("pending")}</p>
           )}
           <Button
             id="chatgpt-sign-in"

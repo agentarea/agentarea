@@ -47,12 +47,12 @@ export function InteractiveListRow({
   selected = false,
   pressed,
   className,
-  dividerClassName = "border-b border-zinc-200 dark:border-zinc-700",
+  dividerClassName = "border-b border-border",
   contentClassName,
   decorationTintClassName,
   decorationVisible = false,
-  hoverClassName = "hover:bg-muted/60 dark:hover:bg-zinc-700/20",
-  selectedClassName = "bg-muted/60 dark:bg-zinc-700/20",
+  hoverClassName = "hover:bg-muted/60 dark:hover:bg-muted/20",
+  selectedClassName = "bg-muted/60 dark:bg-muted/20",
   endClassName,
   hoverActionsClassName,
   hoverActionsWidth = 130,
@@ -205,7 +205,7 @@ export function InteractiveListRow({
       {showIndicator ? (
         <span
           className={cn(
-            "pointer-events-none absolute right-3 z-[2] grid h-[22px] w-[22px] place-items-center text-primary translate-x-1 opacity-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
+            "pointer-events-none absolute right-3 z-[2] grid h-[22px] w-[22px] place-items-center text-link translate-x-1 opacity-0 transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
             forceHoverActionsVisible
               ? "translate-x-0 opacity-100"
               : "group-hover:translate-x-0 group-hover:opacity-100 group-has-[:focus-visible]:translate-x-0 group-has-[:focus-visible]:opacity-100",

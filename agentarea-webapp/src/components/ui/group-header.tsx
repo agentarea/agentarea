@@ -41,7 +41,7 @@ export function GroupHeader({
   const cls = cn(
     "flex h-9 w-full items-center gap-2 text-left",
     variant === "band"
-      ? "skill-hatch border-b border-zinc-100 px-4 dark:border-zinc-800/70"
+      ? "skill-hatch border-b border-border px-4"
       : "px-1",
     variant === "band" && sticky && "sticky top-0 z-10",
     className
@@ -72,9 +72,9 @@ export function GroupHeader({
           style={{ backgroundColor: color }}
         />
       ) : null}
-      <span className="text-[12.5px] font-semibold">{label}</span>
+      <span className="text-compact font-semibold">{label}</span>
       {count != null && (
-        <span className="rounded-full bg-muted px-[7px] text-[11.5px] leading-[17px] text-muted-foreground">
+        <span className="rounded-full bg-muted px-[7px] text-caption text-muted-foreground">
           {count}
         </span>
       )}

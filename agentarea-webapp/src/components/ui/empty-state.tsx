@@ -126,8 +126,8 @@ export function EmptyState({
           )
         )}
       </div>
-      <h3 className="mt-6 text-base font-semibold text-foreground">{title}</h3>
-      <p className="mx-auto mt-1.5 max-w-[440px] whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+      <h3 className="mt-6 text-section-title font-semibold text-foreground">{title}</h3>
+      <p className="mx-auto mt-1.5 max-w-[440px] whitespace-pre-line text-body text-muted-foreground">
         {description}
       </p>
       {hints && hints.length > 0 && (
@@ -136,16 +136,16 @@ export function EmptyState({
         <ul className="mx-auto mt-5 flex w-fit max-w-[440px] flex-col gap-2 text-left">
           {hints.map((hint) => (
             <li key={hint.text} className="flex items-start gap-2">
-              <ArrowRight className="mt-[4px] size-3.5 shrink-0 text-muted-foreground/60" />
+              <ArrowRight className="mt-[4px] size-3.5 shrink-0 text-muted-foreground" />
               {hint.href ? (
                 <Link
                   href={hint.href}
-                  className="text-sm leading-relaxed text-foreground/80 underline-offset-4 hover:text-foreground hover:underline"
+                  className="text-body text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
                 >
                   {hint.text}
                 </Link>
               ) : (
-                <span className="text-sm leading-relaxed text-foreground/80">
+                <span className="text-body text-muted-foreground">
                   {hint.text}
                 </span>
               )}

@@ -95,7 +95,7 @@ export function InboxTaskList({
                     className={cn(
                       "grid h-4 w-4 place-items-center rounded-[4px] border bg-background/95 transition motion-reduce:transition-none",
                       isChecked
-                        ? "border-primary bg-primary text-white opacity-100"
+                        ? "border-primary bg-primary text-primary-foreground opacity-100"
                         : "border-muted-foreground/50 text-transparent",
                       !isChecked &&
                         !anyChecked &&
@@ -112,7 +112,7 @@ export function InboxTaskList({
             end={
               <>
                 <TaskStatus status={status} caption="never" />
-                <span className="whitespace-nowrap text-[11.5px] text-muted-foreground">
+                <span className="whitespace-nowrap text-caption text-muted-foreground">
                   {formatRelative(format, now, task.created_at)}
                 </span>
               </>
@@ -137,10 +137,10 @@ export function InboxTaskList({
             }
           >
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13px] font-medium text-foreground">
+              <p className="truncate text-control font-medium text-foreground">
                 {task.description || t("row.untitled")}
               </p>
-              <div className="mt-0.5 flex min-w-0 items-center gap-2 text-[12px] text-muted-foreground">
+              <div className="mt-0.5 flex min-w-0 items-center gap-2 text-caption text-muted-foreground">
                 {task.workspace && (
                   <>
                     <span className="shrink-0 text-foreground/75">
@@ -157,7 +157,7 @@ export function InboxTaskList({
                   aria-hidden
                   className="h-[3px] w-[3px] shrink-0 rounded-full bg-muted-foreground/50"
                 />
-                <span className="truncate text-[11px] font-light text-muted-foreground">
+                <span className="truncate text-meta text-muted-foreground">
                   {actionPreview}
                 </span>
               </div>

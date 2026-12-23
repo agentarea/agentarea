@@ -23,7 +23,7 @@ const LOGGED = 0.46;
 export default function PaymentsScene() {
   return (
     <Scene>
-      <Tile x={92} y={94} size={48} icon={Bot} iconClassName="text-primary" />
+      <Tile x={92} y={94} size={48} icon={Bot} iconClassName="text-link" />
       <Lifted>
         <rect
           x="58"
@@ -39,7 +39,7 @@ export default function PaymentsScene() {
         x={72}
         y={141}
         size={11}
-        className="text-emerald-600"
+        className="text-status-success"
       />
       <Bar x={82} y={139} w={34} h={4} tone="strong" />
 
@@ -52,8 +52,8 @@ export default function PaymentsScene() {
       >
         <Parcel
           icon={DollarSign}
-          className="fill-emerald-500"
-          iconClassName="text-white"
+          className="fill-status-success"
+          iconClassName="text-primary-foreground"
         />
       </Route>
 
@@ -62,7 +62,7 @@ export default function PaymentsScene() {
         y={94}
         size={48}
         icon={Globe}
-        iconClassName="text-sky-500"
+        iconClassName="text-link"
       />
       {/* 402: the service wants paying first; once paid, it serves. */}
       <Appear at={0} until={PAID} dur={D}>
@@ -72,7 +72,7 @@ export default function PaymentsScene() {
           width="30"
           height="14"
           rx="7"
-          className="fill-amber-500"
+          className="fill-status-attention"
         />
         <rect x="297" y="68" width="16" height="2.5" rx="1.25" fill="white" />
       </Appear>

@@ -41,7 +41,7 @@ export default function ModelsList({ models }: { models: ModelEntry[] }) {
             </span>
           ))}
           {models.length > 2 && (
-            <span className="ml-1 text-xs opacity-60">
+            <span className="ml-1 text-caption opacity-60">
               +{models.length - 2}
             </span>
           )}

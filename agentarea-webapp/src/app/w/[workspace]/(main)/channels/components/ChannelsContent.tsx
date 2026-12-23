@@ -17,7 +17,7 @@ export default async function ChannelsContent() {
 
   if (triggers.error) {
     return (
-      <div className="flex h-64 items-center justify-center text-destructive">
+      <div className="flex h-64 items-center justify-center text-status-danger">
         {t("loadFailed")}
       </div>
     );

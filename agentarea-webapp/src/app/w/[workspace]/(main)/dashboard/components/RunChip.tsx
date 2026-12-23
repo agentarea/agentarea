@@ -32,7 +32,7 @@ export function RunChip({
   return (
     <Link
       href={runHref(run)}
-      className="flex min-w-0 items-center gap-1.5 rounded-md border border-zinc-200 bg-background px-1.5 py-0.5 text-[11.5px] leading-[18px] transition-colors hover:bg-muted dark:border-zinc-700"
+      className="flex min-w-0 items-center gap-1.5 rounded-md border border-border bg-background px-1.5 py-0.5 text-caption transition-colors hover:bg-muted"
       title={name}
       aria-label={`${date} ${time(run.fires_at)} ${name}`}
     >
@@ -42,7 +42,7 @@ export function RunChip({
           size="xs"
         />
       )}
-      <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">
+      <span className="shrink-0 font-mono text-meta text-muted-foreground">
         {time(run.fires_at)}
       </span>
       <span className="min-w-0 truncate font-medium text-foreground">

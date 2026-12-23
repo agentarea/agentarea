@@ -93,20 +93,20 @@ export function PickerRow({
             checked={selected}
             tabIndex={-1}
             aria-hidden
-            className="pointer-events-none border-zinc-300 dark:border-zinc-600 data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
+            className="pointer-events-none border-border data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground"
           />
         ))
       }
     >
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-center gap-1.5">
-          <p className="truncate text-[13px] font-medium leading-5 text-foreground">
+          <p className="truncate text-control text-foreground">
             {title}
           </p>
           {badge}
         </div>
         {subtitle ? (
-          <p className="truncate text-xs leading-4 text-muted-foreground">
+          <p className="truncate text-caption text-muted-foreground">
             {subtitle}
           </p>
         ) : null}

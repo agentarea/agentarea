@@ -94,7 +94,7 @@ export default function ClientToolsView({
     narrowed === null ? t("allServed") : t("someServed", { count: narrowed });
 
   return (
-    <div className="font-inter h-full w-full overflow-y-auto overscroll-contain bg-background px-4 pb-11 pt-[18px]">
+    <div className="font-sans h-full w-full overflow-y-auto overscroll-contain bg-background px-4 pb-11 pt-[18px]">
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <div className="flex min-w-0 flex-col gap-4">
           {attachments.length === 0 && toolsets.length === 0 && (

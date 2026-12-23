@@ -11,7 +11,7 @@ export const NoticePart: React.FC<{ part: Part }> = ({ part }) => {
   return (
     <div
       role="note"
-      className="flex items-center gap-3 px-2 text-[11px] leading-4 text-muted-foreground"
+      className="flex items-center gap-3 px-2 text-meta text-muted-foreground"
     >
       <span aria-hidden className="h-px flex-1 bg-border" />
       <span className="flex min-w-0 items-center gap-1.5">

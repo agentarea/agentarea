@@ -64,21 +64,10 @@ type NavSection = {
   items: NavItem[];
 };
 
-// Rest/hover/active look of a sidebar link. Shared with the header shortcuts
-// (New task, Inbox) so every clickable row in the sidebar reacts the same way.
+// Shared label and icon treatment for navigation and sidebar shortcuts.
 export const navItemClassName = cn(
-  // Smoothly animate color/background changes when the active item switches
-  "transition-colors duration-200 [&>svg]:transition-colors [&>svg]:duration-200",
-  // One scale for every row: 13px label, 16px icon drawn at 1.75 so it weighs
-  // what the text weighs; the icon a step lighter than the label
-  "text-[13px] [&>svg]:[stroke-width:1.75]",
-  "[&>svg]:text-zinc-500 dark:[&>svg]:text-zinc-400",
-  // Active: neutral gray bg (darker than hover, not bluish), distinct from hover
-  "data-[active=true]:bg-zinc-200/80 dark:data-[active=true]:bg-zinc-700/50",
-  // Active: no bold, normal text color
-  "data-[active=true]:font-normal data-[active=true]:text-foreground",
-  // Active: icon turns slightly blue
-  "[&[data-active=true]>svg]:text-primary dark:[&[data-active=true]>svg]:text-primary"
+  "text-compact [&>svg]:[stroke-width:1.75] [&>svg]:text-muted-foreground [&>svg]:transition-colors",
+  "[&[data-active=true]>svg]:text-sidebar-accent-foreground"
 );
 
 const getSectionId = (section: NavSection, index: number) =>
@@ -144,7 +133,7 @@ function NavSectionGroup({
                 className="min-w-44"
                 onCloseAutoFocus={(e) => e.preventDefault()}
               >
-                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                <DropdownMenuLabel className="text-caption font-normal text-muted-foreground">
                   {label}
                 </DropdownMenuLabel>
                 {section.items.map((item) => (
@@ -152,15 +141,14 @@ function NavSectionGroup({
                     key={item.url}
                     asChild
                     className={cn(
-                      "gap-2 text-[13px]",
-                      item.url === activeUrl &&
-                        "bg-zinc-200/80 dark:bg-zinc-700/50"
+                      "gap-2 text-compact",
+                      item.url === activeUrl && "bg-muted/80"
                     )}
                   >
                     <Link href={item.url}>
                       {item.icon && (
                         <item.icon
-                          className="size-4 text-zinc-500 dark:text-zinc-400"
+                          className="size-4 text-muted-foreground"
                           strokeWidth={1.75}
                         />
                       )}
@@ -380,21 +368,11 @@ export function NavMain({
                         <DropdownMenu open={isHovered} modal={false}>
                           <DropdownMenuTrigger asChild>
                             <SidebarMenuButton
-                              className="group/btn relative overflow-hidden transition-colors duration-200 hover:bg-zinc-100 dark:hover:bg-zinc-800 data-[state=open]:bg-zinc-100 dark:data-[state=open]:bg-zinc-800"
+                              className={navItemClassName}
                               onMouseEnter={() => openOnHover(item.url)}
                               onMouseLeave={() => closeOnHoverLeave(item.url)}
                             >
-                              {item.icon && (
-                                <item.icon className="transition-colors group-hover/btn:text-primary" />
-                              )}
-                              {state === "collapsed" ? null : (
-                                <span className="font-medium">
-                                  {item.titleKey
-                                    ? t(item.titleKey)
-                                    : item.title}
-                                </span>
-                              )}
-                              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-0 bg-primary transition-[height] duration-300 group-hover/btn:h-6 rounded-r-full" />
+                              {item.icon && <item.icon />}
                             </SidebarMenuButton>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent
@@ -406,7 +384,7 @@ export function NavMain({
                             onMouseLeave={() => closeOnHoverLeave(item.url)}
                             onCloseAutoFocus={(e) => e.preventDefault()}
                           >
-                            <DropdownMenuLabel className="text-xs text-muted-foreground">
+                            <DropdownMenuLabel className="text-caption text-muted-foreground">
                               {item.titleKey ? t(item.titleKey) : item.title}
                             </DropdownMenuLabel>
                             {item.items?.map((subItem) => (
@@ -459,38 +437,15 @@ export function NavMain({
                             tooltip={
                               item.titleKey ? t(item.titleKey) : item.title
                             }
-                            className={cn(
-                              "group/btn relative overflow-hidden transition-colors duration-200",
-                              isItemActive(item.url)
-                                ? "bg-zinc-100 dark:bg-zinc-800 font-medium text-primary"
-                                : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
-                            )}
+                            className={navItemClassName}
                           >
-                            {item.icon && (
-                              <item.icon
-                                className={cn(
-                                  "transition-colors duration-200",
-                                  isItemActive(item.url)
-                                    ? "text-primary"
-                                    : "text-zinc-500 group-hover/btn:text-zinc-900 dark:text-zinc-400 dark:group-hover/btn:text-zinc-100"
-                                )}
-                              />
-                            )}
-                            <span
-                              className={cn(
-                                "transition-colors",
-                                isItemActive(item.url) ? "text-primary" : ""
-                              )}
-                            >
+                            {item.icon && <item.icon />}
+                            <span>
                               {item.titleKey ? t(item.titleKey) : item.title}
                             </span>
-
-                            {/* Active indicator strip */}
-                            {isItemActive(item.url) && (
-                              <div className="absolute left-0 top-1/2 -translate-y-1/2 w-[3px] h-6 bg-primary rounded-r-full" />
-                            )}
-
-                            <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90 text-zinc-400 group-hover/btn:text-zinc-600 dark:group-hover/btn:text-zinc-300" />
+                            <ChevronRight
+                              className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90"
+                            />
                           </SidebarMenuButton>
                         </CollapsibleTrigger>
                         <CollapsibleContent>
@@ -500,15 +455,8 @@ export function NavMain({
                                 <SidebarMenuSubButton
                                   asChild
                                   isActive={isItemActive(subItem.url)}
-                                  className={cn(
-                                    "transition-colors duration-200 relative overflow-hidden",
-                                    isItemActive(subItem.url)
-                                      ? "bg-primary/5 text-primary font-medium"
-                                      : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50 text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100"
-                                  )}
                                 >
                                   <Link href={subItem.url}>
-                                    {/* Dot indicator removed as requested */}
                                     <span>
                                       {subItem.titleKey
                                         ? t(subItem.titleKey)
@@ -539,7 +487,7 @@ export function NavMain({
                           {item.titleKey ? t(item.titleKey) : item.title}
                         </span>
                         {count > 0 && (
-                          <span className="ml-auto rounded-full bg-[color:var(--status-attention)] px-1.5 text-[11px] font-semibold leading-4 text-white tabular-nums">
+                          <span className="ml-auto rounded-full bg-status-attention px-1.5 text-meta text-background tabular-nums">
                             {count > 99 ? "99+" : count}
                           </span>
                         )}

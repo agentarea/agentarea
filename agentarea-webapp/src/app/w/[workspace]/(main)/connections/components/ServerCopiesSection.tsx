@@ -46,7 +46,7 @@ export function ServerCopiesSection({
         }
       />
       <div className="space-y-2 px-[15px] py-3">
-        <p className="text-[12.5px]">{t("description")}</p>
+        <p className="text-caption">{t("description")}</p>
         {keepsFiles && <p className="note">{t("filesHint")}</p>}
         {error && <FormError>{error}</FormError>}
       </div>

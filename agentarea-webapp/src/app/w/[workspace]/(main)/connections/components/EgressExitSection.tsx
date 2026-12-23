@@ -92,7 +92,7 @@ export function EgressExitSection({
             {error && <FormError>{error}</FormError>}
           </>
         ) : (
-          <p className="text-[12.5px]">
+          <p className="text-compact">
             {!boundExitId
               ? t("direct")
               : (bound?.name ?? t("unknown", { id: boundExitId }))}

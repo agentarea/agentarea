@@ -31,11 +31,11 @@ export default function AgentCard({ agent }: AgentCardProps) {
       <Card
         className={cn(
           "group relative flex h-full cursor-pointer flex-col justify-between overflow-hidden p-0 transition-[box-shadow,border-color,background-color,transform] duration-300",
-          "border border-zinc-200 dark:border-zinc-800",
-          "bg-white dark:bg-zinc-900",
-          "hover:shadow-lg hover:shadow-zinc-200/50 dark:hover:shadow-zinc-950/50",
+          "border border-border",
+          "bg-card",
+          "hover:shadow-lg",
           "hover:border-primary/20 dark:hover:border-primary/40",
-          "hover:bg-white dark:hover:bg-zinc-800",
+          "hover:bg-card",
           "hover:-translate-y-0.5",
           "active:scale-[0.99]"
         )}
@@ -66,7 +66,7 @@ export default function AgentCard({ agent }: AgentCardProps) {
                 agent={{ id: agent.id, name: agent.name }}
                 size="sm"
               />
-              <h3 className="min-w-0 truncate text-[15px] font-medium leading-tight tracking-tight text-zinc-900 transition-colors duration-300 group-hover:text-primary dark:text-zinc-100 dark:group-hover:text-zinc-50">
+              <h3 className="min-w-0 truncate text-body font-medium tracking-tight text-foreground transition-colors duration-300 group-hover:text-link dark:group-hover:text-foreground">
                 {agent.name}
               </h3>
               {agent.bundle && (
@@ -79,10 +79,10 @@ export default function AgentCard({ agent }: AgentCardProps) {
               )}
             </div>
             {/* Two lines always, so cards in a row keep one height. */}
-            <p className="line-clamp-2 min-h-[2lh] text-[13px] leading-snug text-muted-foreground">
+            <p className="line-clamp-2 min-h-[2lh] text-compact leading-snug text-muted-foreground">
               {agent.description || "—"}
             </p>
-            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5 text-body text-muted-foreground">
               <span className={cn("min-w-0", ABOVE_LINK)}>
                 <AgentModel agent={agent} />
               </span>
@@ -93,7 +93,7 @@ export default function AgentCard({ agent }: AgentCardProps) {
                 <AgentInbound inbound={agent.inbound} />
               </span>
               {agent.a2ui_enabled && (
-                <span className="rounded-full bg-blue-100 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                <span className="rounded-full bg-accent-subtle px-2 py-0.5 text-meta font-medium text-accent-subtle-foreground">
                   A2UI
                 </span>
               )}
@@ -103,12 +103,12 @@ export default function AgentCard({ agent }: AgentCardProps) {
           <div
             className={cn(
               "relative overflow-hidden border-t",
-              "border-zinc-200/60 dark:border-zinc-700/60",
+              "border-border/60",
               "pl-[16px] pr-[8px] py-[10px] md:pl-[20px] md:pr-[10px] lg:pl-[24px] lg:pr-[10px]",
               "transition-colors duration-500"
             )}
           >
-            <div className="pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-300 group-hover:opacity-100 dark:bg-zinc-800" />
+            <div className="pointer-events-none absolute inset-0 bg-card opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
             <div className="relative z-10 flex items-center justify-between">
               <span className={ABOVE_LINK}>
                 <AgentConnections

@@ -63,7 +63,7 @@ export default function TableSkeleton({
             <TableHead
               key={index}
               className={cn(
-                "h-auto py-[4px] text-[11px] font-medium uppercase text-zinc-400 first:pl-[20px] last:pr-[20px] dark:text-zinc-400",
+                "h-auto py-[4px] text-meta font-medium uppercase text-muted-foreground first:pl-[20px] last:pr-[20px]",
                 column.headerClassName
               )}
             >
@@ -76,7 +76,7 @@ export default function TableSkeleton({
         {Array.from({ length: rows }).map((_, rowIndex) => (
           <TableRow
             key={rowIndex}
-            className="border-b border-zinc-100 hover:bg-transparent dark:border-zinc-800"
+            className="border-b border-border hover:bg-transparent"
           >
             {columns.map((column, colIndex) => (
               <TableCell

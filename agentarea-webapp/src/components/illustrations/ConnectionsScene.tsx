@@ -16,8 +16,8 @@ import {
 const D = 5.4;
 
 const SERVICES = [
-  { y: 50, icon: Database, tint: "text-primary" },
-  { y: 110, icon: Mail, tint: "text-red-500" },
+  { y: 50, icon: Database, tint: "text-link" },
+  { y: 110, icon: Mail, tint: "text-status-danger" },
   { y: 170, icon: Calendar, tint: "text-muted-foreground" },
 ];
 
@@ -43,7 +43,7 @@ export default function ConnectionsScene() {
         <Card x={36} y={80} w={114} h={60} />
       </Lifted>
       <circle cx="60" cy="110" r="13" className="fill-primary" opacity="0.14" />
-      <Glyph icon={Bot} x={60} y={110} size={15} className="text-primary" />
+      <Glyph icon={Bot} x={60} y={110} size={15} className="text-link" />
       <Bar x={80} y={102} w={52} tone="strong" />
       <Bar x={80} y={113} w={34} />
 

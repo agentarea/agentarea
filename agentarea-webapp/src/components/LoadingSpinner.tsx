@@ -36,14 +36,14 @@ export function LoadingSpinner({
         )}
       ></div>
       {text && (
-        <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{text}</p>
+        <p className="mt-2 text-body text-muted-foreground">{text}</p>
       )}
     </div>
   );
 
   if (fullScreen) {
     return (
-      <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+      <div className="min-h-screen bg-background">
         <div className="mx-auto max-w-6xl px-4 py-4">
           <div className="flex items-center justify-center py-8">{spinner}</div>
         </div>

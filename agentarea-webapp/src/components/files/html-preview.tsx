@@ -53,7 +53,7 @@ export function HtmlPreview({ html, title }: { html: string; title: string }) {
         ref={iframeRef}
         sandbox="allow-scripts allow-same-origin allow-forms"
         title={title}
-        className="h-full w-full border-0 bg-white"
+        className="h-full w-full border-0 bg-card"
       />
       {error && (
         <div className="absolute inset-0 bg-background p-4">

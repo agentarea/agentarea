@@ -72,7 +72,7 @@ function ListSkeleton({
         {Array.from({ length: rows }).map((_, i) => (
           <div
             key={i}
-            className="flex items-center gap-3 border-b border-zinc-200 px-10 py-4 dark:border-zinc-700"
+            className="flex items-center gap-3 border-b border-border px-10 py-4"
           >
             <Skeleton className="h-6 w-6 shrink-0 rounded-md" />
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">

@@ -1,4 +1,5 @@
 @import "../styles/ory-elements.css";
+@import "../styles/theme.css";
 
 @tailwind base;
 @tailwind components;
@@ -39,7 +40,7 @@
     overflow: hidden;
   }
   .form-error {
-    @apply text-xs text-red-500;
+    @apply text-caption text-status-danger;
   }
 
   .go-next {
@@ -49,6 +50,7 @@
   /* ---- Skills brand identity: 135° diagonal hatch ---- */
   /* group-header band — softer hatch than rows/cards */
   .skill-hatch {
+    background-color: hsl(var(--background));
     background-image: var(--hatch-soft);
   }
   .skill-hatch:hover {
@@ -70,7 +72,7 @@
     width: 28px;
     background: repeating-linear-gradient(
       135deg,
-      #e9e9ec 0 1px,
+      hsl(var(--border)) 0 1px,
       transparent 1px 8px
     );
     pointer-events: none;
@@ -78,36 +80,19 @@
   }
   .conn-bp::before {
     left: 0;
-    border-right: 1px dashed #e4e4e7;
+    border-right: 1px dashed var(--board-line);
   }
   .conn-bp::after {
     right: 0;
-    border-left: 1px dashed #e4e4e7;
-  }
-  .dark .conn-bp::before,
-  .dark .conn-bp::after {
-    background: repeating-linear-gradient(
-      135deg,
-      rgba(255, 255, 255, 0.09) 0 1px,
-      transparent 1px 8px
-    );
-  }
-  .dark .conn-bp::before {
-    border-right-color: rgba(255, 255, 255, 0.16);
-  }
-  .dark .conn-bp::after {
-    border-left-color: rgba(255, 255, 255, 0.16);
+    border-left: 1px dashed var(--board-line);
   }
   /* full-width dashed divider between options, with crop-mark crosses */
   .conn-bp-div {
     position: relative;
     height: 0;
     margin: 0 -28px;
-    border-top: 1px dashed #e4e4e7;
+    border-top: 1px dashed var(--board-line);
     z-index: 4;
-  }
-  .dark .conn-bp-div {
-    border-top-color: rgba(255, 255, 255, 0.16);
   }
   .conn-bp-mkp {
     position: absolute;
@@ -117,13 +102,8 @@
     pointer-events: none;
     z-index: 5;
     background:
-      linear-gradient(#bcbfc5, #bcbfc5) center / 1.3px 9px no-repeat,
-      linear-gradient(#bcbfc5, #bcbfc5) center / 9px 1.3px no-repeat;
-  }
-  .dark .conn-bp-mkp {
-    background:
-      linear-gradient(#6b6e76, #6b6e76) center / 1.3px 9px no-repeat,
-      linear-gradient(#6b6e76, #6b6e76) center / 9px 1.3px no-repeat;
+      linear-gradient(var(--board-crop), var(--board-crop)) center / 1.3px 9px no-repeat,
+      linear-gradient(var(--board-crop), var(--board-crop)) center / 9px 1.3px no-repeat;
   }
   .conn-bp-mkp.l {
     left: 28px;
@@ -242,179 +222,23 @@
 
 @layer base {
   :root {
-    --layout-background: 0 0% 98%;
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --sidebar: 240 10% 96%;
-    --text: 220 9% 19%;
-
-    --chat-background: 0 0 98%;
-
-    /* --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%; */
-    --primary: 221 67% 42%; /* #2252B3 */
-    --primary-foreground: 0 0% 100%; /* #FFFFFF */
-    --primary-hover: 221 68% 32%;
-
-    --accent: 221 67% 42%; /* #2252B3 */
-    --accent-foreground: 0 0% 100%; /* #FFFFFF */
-    --accent-hover: 221 68% 32%; /* #1A3F8A */
-
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 40%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --chart-1: 12 76% 61%;
-    --chart-2: 173 58% 39%;
-    --chart-3: 197 37% 24%;
-    --chart-4: 43 74% 66%;
-    --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.9% 10%;
-    --sidebar-primary: 240 5.9% 10%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
-    --sidebar-border: 220 13% 91%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-
-    /* skills brand identity — 135° diagonal hatch */
-    --tile-base: #ffffff;
+    --board-line: hsl(var(--border));
+    --board-crop: hsl(var(--input) / 0.65);
     --hatch: repeating-linear-gradient(
       135deg,
-      #f7f7f9,
-      #f7f7f9 9px,
-      #e7e7ec 9px,
-      #e7e7ec 10px
+      hsl(var(--muted) / 0.7) 0 9px,
+      hsl(var(--border)) 9px 10px
+    );
+    --hatch-soft: repeating-linear-gradient(
+      135deg,
+      hsl(var(--muted) / 0.35) 0 9px,
+      hsl(var(--border) / 0.55) 9px 10px
     );
     --hatch-accent: repeating-linear-gradient(
       135deg,
-      transparent,
-      transparent 9px,
-      rgba(34, 82, 179, 0.07) 9px,
-      rgba(34, 82, 179, 0.07) 10px
+      transparent 0 9px,
+      hsl(var(--link) / 0.09) 9px 10px
     );
-    /* softer hatch for table group headers */
-    --hatch-soft: repeating-linear-gradient(
-      135deg,
-      #fcfcfd,
-      #fcfcfd 9px,
-      #f1f1f4 9px,
-      #f1f1f4 10px
-    );
-
-    /* board: dashed line-grid + technical registration markers */
-    --board-line: #e4e4e7;
-    --board-crop: #bcbfc5;
-    /* violet accent — spend hero chart + budget bar */
-    --violet: #5e6ad2;
-    /* amber accent — kept warm in both themes (unlike --chart-4) */
-    --amber: #d99a00;
-    /* semantic status accents — blocker groups, activity tones, dots */
-    --status-success: #10b981;
-    --status-warning: #f59e0b;
-    --status-danger: #ef4444;
-    --status-info: hsl(var(--primary));
-    /* "needs action" — the one status that asks the user to step in */
-    --status-attention: hsl(var(--foreground));
-  }
-  .dark {
-    --layout-background: 240 5.9% 10%;
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    /* Cards and section blocks wear the sidebar's colour too. */
-    --card: 240 5.9% 10%;
-    --card-foreground: 0 0% 98%;
-    /* Menus and popovers wear the sidebar's colour, not the near-black page. */
-    --popover: 240 5.9% 10%;
-    --popover-foreground: 0 0% 98%;
-    --text: 0 0% 100%;
-    /* --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%; */
-
-    --chat-background: 240 4% 16%;
-
-    --primary: 221 67% 48%;
-    --primary-foreground: 0 0% 100%;
-    --primary-hover: 221 67% 56%;
-
-    --accent: 221 67% 48%;
-    --accent-foreground: 0 0% 100%;
-    --accent-hover: 221 67% 56%;
-
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 68%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
-    --chart-1: 220 70% 50%;
-    --chart-2: 160 60% 45%;
-    --chart-3: 30 80% 55%;
-    --chart-4: 280 65% 60%;
-    --chart-5: 340 75% 55%;
-    --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 0 0% 93%;
-    --sidebar-primary: 224.3 76.3% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 3.7% 15.9%;
-    --sidebar-ring: 217.2 91.2% 59.8%;
-
-    /* skills brand identity — 135° diagonal hatch (dark) */
-    --tile-base: #18181b;
-    --hatch: repeating-linear-gradient(
-      135deg,
-      #1c1c1f,
-      #1c1c1f 9px,
-      #26262b 9px,
-      #26262b 10px
-    );
-    --hatch-accent: repeating-linear-gradient(
-      135deg,
-      transparent,
-      transparent 9px,
-      rgba(120, 150, 235, 0.1) 9px,
-      rgba(120, 150, 235, 0.1) 10px
-    );
-    /* softer hatch for table group headers */
-    --hatch-soft: repeating-linear-gradient(
-      135deg,
-      #1a1a1d,
-      #1a1a1d 9px,
-      #212126 9px,
-      #212126 10px
-    );
-
-    /* board: dashed line-grid + technical registration markers (dark) */
-    /* matches the row-divider tone (zinc-700) so the 4-up grid stays visible */
-    --board-line: #3f3f46;
-    --board-crop: #4c4f56;
-    /* violet accent — spend hero chart + budget bar (dark) */
-    --violet: #8b93ff;
-    /* amber accent — kept warm in both themes (dark) */
-    --amber: #e8b23e;
-    /* semantic status accents — brighter for dark surfaces (dark) */
-    --status-success: #34d399;
-    --status-warning: #fbbf24;
-    --status-danger: #f87171;
-    --status-info: hsl(var(--primary));
-    --status-attention: hsl(var(--foreground));
   }
 }
 
@@ -423,19 +247,19 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background font-sans text-body text-foreground;
   }
 
   h1 {
-    @apply text-xl font-bold md:text-2xl;
+    @apply text-page-title;
   }
 
   h2 {
-    @apply text-lg font-semibold md:text-xl;
+    @apply text-section-title;
   }
 
   h3 {
-    @apply text-[16px] font-[500];
+    @apply text-section-title;
   }
 
   .content-section {
@@ -447,14 +271,14 @@
   }
 
   .card {
-    @apply rounded-md bg-white dark:bg-zinc-800;
+    @apply rounded-md bg-card text-card-foreground;
     @apply cursor-pointer p-[14px] md:p-[16px] lg:p-[18px];
-    @apply border border-zinc-200 dark:border-zinc-700;
+    @apply border border-border;
     @apply transition-shadow duration-300 hover:shadow-md;
   }
 
   .card-shadow {
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+    box-shadow: 0 2px 10px hsl(var(--palette-neutral-975) / 0.04);
   }
 
   /* Brand identity: diagonal hatch. `bg-hatch-on-color` lays light stripes
@@ -509,10 +333,10 @@
   }
 
   .avatar-graphite {
-    background-color: #f4f4f7;
-    background-image: linear-gradient(180deg, #ffffff 0%, #f0f0f3 100%);
+    background-color: hsl(var(--muted));
+    background-image: linear-gradient(180deg, hsl(var(--card)), hsl(var(--muted)));
     box-shadow:
-      inset 0 1px 0 #ffffff,
+      inset 0 1px 0 hsl(var(--palette-neutral-0)),
       inset 0 0 0 0.5px rgba(9, 9, 11, 0.115),
       0 1px 1.5px rgba(9, 9, 11, 0.07),
       0 3px 8px -3px rgba(9, 9, 11, 0.1);
@@ -520,8 +344,8 @@
   }
 
   .dark .avatar-graphite {
-    background-color: #232327;
-    background-image: linear-gradient(180deg, #2b2b30 0%, #202024 100%);
+    background-color: hsl(var(--muted));
+    background-image: linear-gradient(180deg, hsl(var(--muted)) 0%, hsl(var(--card)) 100%);
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.075),
       inset 0 0 0 0.5px rgba(255, 255, 255, 0.1),
@@ -549,9 +373,9 @@
      photographic negative. A plate fixes the contrast without touching the
      brand. No hue here: the logo is the identity. */
   .avatar-plate {
-    background-image: linear-gradient(180deg, #ffffff 0%, #f3f3f6 100%);
+    background-image: linear-gradient(180deg, #ffffff 0%, hsl(var(--palette-neutral-75)) 100%);
     box-shadow:
-      inset 0 1px 0 #ffffff,
+      inset 0 1px 0 hsl(var(--palette-neutral-0)),
       inset 0 0 0 0.5px rgba(9, 9, 11, 0.13),
       0 1px 1.5px rgba(9, 9, 11, 0.07),
       0 3px 8px -3px rgba(9, 9, 11, 0.1);
@@ -560,7 +384,7 @@
   .dark .avatar-plate {
     /* Toned a touch off white so it does not glare on a near-black surface, and
        seated with a ring instead of a drop shadow, which a dark ground eats. */
-    background-image: linear-gradient(180deg, #f7f7f8 0%, #e8e8ec 100%);
+    background-image: linear-gradient(180deg, hsl(var(--palette-neutral-50)) 0%, hsl(var(--palette-neutral-200)) 100%);
     box-shadow:
       inset 0 0 0 0.5px rgba(9, 9, 11, 0.22),
       0 0 0 1px rgba(255, 255, 255, 0.08),
@@ -583,16 +407,16 @@
 
   .label-icon {
     stroke-width: 1.5;
-    @apply h-4 w-4 text-primary dark:text-accent-foreground;
+    @apply h-4 w-4 text-link;
   }
 
   .note {
-    @apply text-xs text-zinc-400;
+    @apply text-caption text-muted-foreground;
   }
 
   /* Shared style for the description column in list/table views. */
   .table-description {
-    @apply text-xs font-light text-muted-foreground;
+    @apply text-caption text-muted-foreground;
   }
 
   .form-content {
@@ -600,9 +424,9 @@
   }
 
   .small-link {
-    @apply text-xs text-primary dark:text-accent-foreground;
+    @apply text-caption text-link;
     @apply flex items-center gap-2;
-    @apply transition-colors duration-300 hover:text-accent;
+    @apply hover:underline;
   }
 
   /* Force select content to match trigger width */
@@ -630,7 +454,7 @@
   }
 
   .card-item {
-    @apply rounded-md border border-border pr-[7px] transition-colors dark:border-zinc-700;
+    @apply rounded-md border border-border pr-[7px] transition-colors;
   }
 
   .loader {
@@ -649,10 +473,10 @@
     );
   }
   .loader-light {
-    --loader-color: hsl(0 0% 100%);
+    --loader-color: hsl(var(--primary-foreground));
   }
   .loader-primary {
-    --loader-color: hsl(var(--primary));
+    --loader-color: hsl(var(--link));
   }
   .loader-small {
     --loader-size: 3px;
@@ -727,23 +551,65 @@
   display: none;
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
+/* --- Ory Elements Overrides --- */
+
+[data-theme-logo="dark"],
+.dark [data-theme-logo="light"] {
+  display: none;
 }
 
-/* --- Ory Elements Overrides --- */
+.dark [data-theme-logo="dark"] {
+  display: block;
+}
 
 /* The Ory theme resets its root to the system font; the auth cards use the
    app's Inter like every other screen. */
 .ory-elements {
   --default-font-family:
     var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--default-font-family);
+  --text-xs: var(--font-size-caption);
+  --text-xs--line-height: var(--line-height-caption);
+  --text-sm: var(--font-size-body);
+  --text-sm--line-height: var(--line-height-body);
+  --text-lg: var(--font-size-section);
+  --text-lg--line-height: var(--line-height-section);
+  --text-xl: var(--font-size-title);
+  --text-xl--line-height: var(--line-height-title);
+  --interface-background-default-primary: hsl(var(--card));
+  --interface-background-default-primary-hover: hsl(var(--muted));
+  --interface-background-default-secondary: hsl(var(--muted));
+  --interface-background-default-secondary-hover: hsl(var(--accent-subtle));
+  --interface-background-default-tertiary: hsl(var(--muted));
+  --interface-background-disabled-disabled: hsl(var(--muted));
+  --interface-background-brand-primary: hsl(var(--primary));
+  --interface-background-brand-primary-hover: hsl(var(--primary-hover));
+  --interface-background-brand-secondary: hsl(var(--accent-subtle));
+  --interface-background-brand-secondary-hover: hsl(var(--accent-subtle));
+  --interface-border-default-primary: hsl(var(--border));
+  --interface-border-disabled-disabled: hsl(var(--border));
+  --interface-border-brand-brand: hsl(var(--ring));
+  --interface-foreground-default-primary: hsl(var(--foreground));
+  --interface-foreground-default-secondary: hsl(var(--muted-foreground));
+  --interface-foreground-default-tertiary: hsl(var(--muted-foreground));
+  --interface-foreground-disabled-disabled: hsl(var(--muted-foreground));
+  --interface-foreground-disabled-on-disabled: hsl(var(--muted-foreground));
+  --interface-foreground-brand-primary: hsl(var(--link));
+  --interface-foreground-brand-on-primary: hsl(var(--primary-foreground));
+  --interface-foreground-brand-on-secondary: hsl(var(--accent-subtle-foreground));
+  --interface-background-default-inverted: hsl(var(--foreground));
+  --interface-foreground-default-inverted: hsl(var(--background));
+  --interface-border-default-inverted: hsl(var(--input));
+  --interface-background-validation-danger: hsl(var(--status-danger));
+  --interface-background-validation-success: hsl(var(--status-success));
+  --interface-background-validation-warning: hsl(var(--status-attention));
+  --interface-border-validation-danger: hsl(var(--status-danger));
+  --interface-border-validation-success: hsl(var(--status-success));
+  --interface-border-validation-warning: hsl(var(--status-attention));
+  --interface-foreground-validation-danger: hsl(var(--status-danger));
+  --interface-foreground-validation-success: hsl(var(--status-success));
+  --interface-foreground-validation-warning: hsl(var(--status-attention));
+  --input-border-default: hsl(var(--input));
 }
 
 /* Layout & Spacing */
@@ -769,7 +635,9 @@
 .ory-elements [data-testid="ory/card"] h2,
 .ory-elements [data-testid="ory/card"] h3 {
   margin-bottom: 1rem !important;
-  font-size: 1.25rem !important;
+  font-size: var(--font-size-title) !important;
+  line-height: var(--line-height-title) !important;
+  font-weight: 700 !important;
 }
 
 /* Footer area */
@@ -783,7 +651,7 @@
   display: none !important;
 }
 
-/* Typography & General sizing (15px normal) */
+/* Compact fields and control labels */
 .ory-elements
   input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not(
     [data-input-otp]
@@ -794,8 +662,14 @@
 .ory-elements input[type="submit"],
 .ory-elements label,
 .ory-elements [data-testid*="form/node"] label {
-  font-size: 0.9375rem !important;
+  font-size: var(--font-size-compact) !important;
+  line-height: var(--line-height-compact) !important;
   font-weight: 400 !important;
+}
+
+.ory-elements button,
+.ory-elements input[type="submit"] {
+  font-weight: 500 !important;
 }
 
 /* Input fields */
@@ -822,6 +696,7 @@
 .ory-elements [data-testid*="form/node"] label {
   margin-bottom: 0.125rem !important;
   display: block !important;
+  font-weight: 500 !important;
 }
 
 .ory-elements label.ory-checkbox-row,
@@ -853,8 +728,8 @@
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  background-color: #2252b3 !important;
-  color: white !important;
+  background-color: hsl(var(--primary)) !important;
+  color: hsl(var(--primary-foreground)) !important;
   border: none !important;
   width: 100% !important;
   margin-top: 24px !important;
@@ -863,7 +738,7 @@
 .ory-elements button[data-testid="ory/form/node/button/method"]:hover,
 .ory-elements button[data-testid="ory/form/node/button/password"]:hover,
 .ory-elements input[type="submit"]:hover {
-  background-color: #1a3f8a !important;
+  background-color: hsl(var(--primary-hover)) !important;
 }
 
 /* Links & Anchors */
@@ -874,8 +749,9 @@
 }
 
 .ory-elements [data-testid="ory/form/node/anchor"] a {
-  font-size: 0.75rem !important;
-  color: #2252b3 !important;
+  font-size: var(--font-size-caption) !important;
+  line-height: var(--line-height-caption) !important;
+  color: hsl(var(--link)) !important;
 }
 
 .ory-elements a,
@@ -884,15 +760,15 @@
 .ory-elements [data-testid="ory/form/node/link"] a,
 .ory-elements [data-testid="ory/form/node/link/recovery"] a,
 .ory-elements [data-testid="ory/form/node/link/registration"] a,
-.ory-elements p,
-.ory-elements span {
-  font-size: 0.75rem !important;
+.ory-elements p {
+  font-size: var(--font-size-caption) !important;
+  line-height: var(--line-height-caption) !important;
 }
 
 .ory-elements a,
 .ory-elements [data-testid*="link"] a,
 .ory-elements button[data-testid="ory/form/node/button/link"] {
-  color: #2252b3 !important;
+  color: hsl(var(--link)) !important;
   text-decoration: none !important;
   font-weight: 500 !important;
   background: transparent !important;
@@ -905,7 +781,7 @@
 .ory-elements [data-testid*="link"] a:hover,
 .ory-elements button[data-testid="ory/form/node/button/link"]:hover {
   text-decoration: underline !important;
-  color: #1a3f8a !important;
+  color: hsl(var(--link)) !important;
 }
 
 /* Inputs Focus & Hover States */
@@ -915,7 +791,7 @@
   ):focus,
 .ory-elements select:focus,
 .ory-elements textarea:focus {
-  border-color: #2252b3 !important;
+  border-color: hsl(var(--ring)) !important;
   background-color: hsl(var(--background)) !important;
 }
 
@@ -936,7 +812,7 @@
   display: flex !important;
   align-items: center !important;
   background-color: hsl(var(--background)) !important;
-  border: 1px solid hsl(var(--border)) !important;
+  border: 1px solid hsl(var(--input)) !important;
   border-radius: 4px !important;
   overflow: hidden !important;
   padding: 0 !important;
@@ -953,7 +829,8 @@
   padding: 0 0.875rem !important;
   flex: 1 !important;
   background: transparent !important;
-  font-size: 0.9375rem !important;
+  font-size: var(--font-size-compact) !important;
+  line-height: var(--line-height-compact) !important;
 }
 
 .ory-elements div[data-radix-password-toggle-field-root] > div button,
@@ -966,38 +843,14 @@
 }
 
 .ory-elements div[data-radix-password-toggle-field-root]:focus-within > div {
-  border-color: #2252b3 !important;
+  border-color: hsl(var(--ring)) !important;
   --tw-ring-color: transparent !important;
 }
 
 /* Keyboard focus rings for Ory controls */
 .ory-elements :focus-visible {
-  outline: 2px solid #2252b3 !important;
+  outline: 2px solid hsl(var(--ring)) !important;
   outline-offset: 2px !important;
-}
-
-.dark .ory-elements :focus-visible {
-  outline-color: #93c5fd !important;
-}
-
-/* Ory Elements ships light-only tokens. The in-app settings form sits on the
-   app's dark surface, where its labels (#0f172a) read at 1.1:1 and inputs stayed
-   white: map the semantic tokens its forms read onto the app theme (derived
-   input/form tokens resolve from these). Auth cards stay light on purpose — the
-   wordmark and provider icons are drawn for a light card. */
-.dark .ory-elements.ory-app-theme {
-  --interface-background-default-primary: hsl(var(--background));
-  --interface-background-default-primary-hover: hsl(var(--accent));
-  --interface-background-default-secondary: hsl(var(--muted));
-  --interface-background-default-secondary-hover: hsl(var(--accent));
-  --interface-background-default-tertiary: hsl(var(--accent));
-  --interface-background-disabled-disabled: hsl(var(--muted));
-  --interface-border-default-primary: hsl(var(--border));
-  --interface-border-disabled-disabled: hsl(var(--border));
-  --interface-foreground-default-primary: hsl(var(--foreground));
-  --interface-foreground-default-secondary: hsl(var(--muted-foreground));
-  --interface-foreground-default-tertiary: hsl(var(--muted-foreground));
-  --interface-foreground-disabled-on-disabled: hsl(var(--muted-foreground));
 }
 
 .ory-elements
@@ -1006,26 +859,15 @@
 .ory-elements
   [data-radix-password-toggle-field-root]:has(:focus-visible)
   > div {
-  outline: 2px solid #2252b3 !important;
+  outline: 2px solid hsl(var(--ring)) !important;
   outline-offset: 2px !important;
-}
-
-.dark
-  .ory-elements
-  div[data-radix-password-toggle-field-root]:has(:focus-visible)
-  > div,
-.dark
-  .ory-elements
-  [data-radix-password-toggle-field-root]:has(:focus-visible)
-  > div {
-  outline-color: #93c5fd !important;
 }
 
 /* Horizontal Divider with Circles */
 .ory-elements hr {
   height: 1px !important;
   border: none !important;
-  background-color: #e2e8f0 !important;
+  background-color: hsl(var(--border)) !important;
   position: relative !important;
   margin: 1.5rem 0 !important;
   overflow: visible !important;
@@ -1039,8 +881,8 @@
   transform: translateY(-50%) !important;
   width: 6px !important;
   height: 6px !important;
-  background-color: white !important;
-  border: 1px solid #94a3b8 !important;
+  background-color: hsl(var(--primary-foreground)) !important;
+  border: 1px solid hsl(var(--input)) !important;
   border-radius: 50% !important;
   z-index: 1 !important;
 }
@@ -1050,16 +892,6 @@
 }
 .ory-elements hr::after {
   right: 0 !important;
-}
-
-.dark .ory-elements hr {
-  background-color: #64748b !important;
-}
-
-.dark .ory-elements hr::before,
-.dark .ory-elements hr::after {
-  background-color: #3f3f46 !important;
-  border-color: #f1f5f9 !important;
 }
 
 /* Decorative Corner Crosses (AgentArea style). `.auth-card` is the same frame
@@ -1076,23 +908,23 @@
   z-index: 20;
   background: 
     /* Top Left Cross */
-    linear-gradient(to right, #2252b3 15px, transparent 0) no-repeat 0 7px /
+    linear-gradient(to right, hsl(var(--link)) 15px, transparent 0) no-repeat 0 7px /
       15px 1px,
-    linear-gradient(to bottom, #2252b3 15px, transparent 0) no-repeat 7px 0 /
+    linear-gradient(to bottom, hsl(var(--link)) 15px, transparent 0) no-repeat 7px 0 /
       1px 15px,
-    /* Top Right Cross */ linear-gradient(to left, #2252b3 15px, transparent 0)
+    /* Top Right Cross */ linear-gradient(to left, hsl(var(--link)) 15px, transparent 0)
       no-repeat 100% 7px / 15px 1px,
-    linear-gradient(to bottom, #2252b3 15px, transparent 0) no-repeat
+    linear-gradient(to bottom, hsl(var(--link)) 15px, transparent 0) no-repeat
       calc(100% - 7px) 0 / 1px 15px,
     /* Bottom Left Cross */
-      linear-gradient(to right, #2252b3 15px, transparent 0) no-repeat 0
+      linear-gradient(to right, hsl(var(--link)) 15px, transparent 0) no-repeat 0
       calc(100% - 7px) / 15px 1px,
-    linear-gradient(to top, #2252b3 15px, transparent 0) no-repeat 7px 100% /
+    linear-gradient(to top, hsl(var(--link)) 15px, transparent 0) no-repeat 7px 100% /
       1px 15px,
     /* Bottom Right Cross */
-      linear-gradient(to left, #2252b3 15px, transparent 0) no-repeat 100%
+      linear-gradient(to left, hsl(var(--link)) 15px, transparent 0) no-repeat 100%
       calc(100% - 7px) / 15px 1px,
-    linear-gradient(to top, #2252b3 15px, transparent 0) no-repeat
+    linear-gradient(to top, hsl(var(--link)) 15px, transparent 0) no-repeat
       calc(100% - 7px) 100% / 1px 15px;
 }
 

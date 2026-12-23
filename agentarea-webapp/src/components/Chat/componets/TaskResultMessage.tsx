@@ -14,7 +14,7 @@ interface TaskResultMessageProps {
 }
 
 const preClass =
-  "mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 font-mono text-xs [overflow-wrap:anywhere]";
+  "mt-2 max-w-full overflow-x-auto whitespace-pre-wrap break-words rounded bg-muted/40 p-2 font-mono text-caption [overflow-wrap:anywhere]";
 
 /**
  * The task's recorded result, set as the agent's answer, for a transcript
@@ -37,11 +37,11 @@ export function TaskResultMessage({
     return (
       <MessageWrapper>
         <div className="min-w-0 flex-1 pb-1">
-          <div className="text-[11px] leading-4 text-muted-foreground">
+          <div className="text-meta leading-4 text-muted-foreground">
             {name}
           </div>
           <details className="mt-1">
-            <summary className="cursor-pointer text-sm text-muted-foreground hover:text-foreground">
+            <summary className="cursor-pointer text-body text-muted-foreground hover:text-foreground">
               {t("structured")}
             </summary>
             <pre className={preClass}>{view.content}</pre>
@@ -65,7 +65,7 @@ export function TaskResultMessage({
       />
       {details && (
         <details className="ml-9 mt-2 border-t border-border/60 pt-2">
-          <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">
+          <summary className="cursor-pointer text-caption text-muted-foreground hover:text-foreground">
             {t("details")}
           </summary>
           <pre className={preClass}>{JSON.stringify(details, null, 2)}</pre>

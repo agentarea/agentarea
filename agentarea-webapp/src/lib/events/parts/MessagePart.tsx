@@ -31,12 +31,12 @@ function DisclosureLine({
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        className="flex items-center gap-2 rounded-md px-1 py-0.5 text-[13px] leading-5 text-muted-foreground hover:text-foreground"
+        className="flex items-center gap-2 rounded-md px-1 py-0.5 text-compact text-muted-foreground hover:text-foreground"
       >
         {icon}
         <span>{label}</span>
         {timestamp && (
-          <span className="text-muted-foreground/70">
+          <span className="text-muted-foreground">
             {formatTimestamp(timestamp)}
           </span>
         )}
@@ -49,7 +49,7 @@ function DisclosureLine({
         />
       </button>
       {open && (
-        <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 px-3 py-2 font-mono text-[11.5px] leading-5 text-muted-foreground">
+        <pre className="mt-1 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-muted/50 px-3 py-2 font-mono text-caption text-muted-foreground">
           {content}
         </pre>
       )}

@@ -94,7 +94,7 @@ export function TaskRunControls({
     <StatusIndicator
       kind="failed"
       size="sm"
-      className="min-w-0 max-w-[16rem] truncate text-xs"
+      className="min-w-0 max-w-[16rem] truncate text-caption"
       title={error}
     >
       {error}
@@ -151,7 +151,7 @@ export function TaskRunControls({
         onClick={() => setConfirmCancel(true)}
         disabled={busy !== null}
         aria-label={t("cancel")}
-        className="text-red-600 hover:border-red-500 hover:bg-red-500/10 hover:text-red-600"
+        className="text-status-danger hover:border-status-danger hover:bg-status-danger/10 hover:text-status-danger"
       >
         <Square />
         <span className="hidden sm:inline">{t("cancel")}</span>
@@ -169,7 +169,7 @@ export function TaskRunControls({
             <DialogDescription>{t("cancelDescription")}</DialogDescription>
           </DialogHeader>
           {error && (
-            <StatusIndicator kind="failed" size="sm" className="text-xs">
+            <StatusIndicator kind="failed" size="sm" className="text-caption">
               {error}
             </StatusIndicator>
           )}

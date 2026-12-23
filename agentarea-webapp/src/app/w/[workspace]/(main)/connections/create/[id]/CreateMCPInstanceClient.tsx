@@ -223,16 +223,16 @@ function SpecHeader({
 
       <div className="min-w-0 flex-1 pt-0.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
+          <h2 className="text-page-title font-semibold tracking-tight">{title}</h2>
           {version && (
-            <span className="font-mono text-[11px] text-muted-foreground">
+            <span className="font-mono text-meta text-muted-foreground">
               v{version.replace(/^v/, "")}
             </span>
           )}
         </div>
 
         {server.description && (
-          <p className="mt-1.5 max-w-[54ch] text-sm text-muted-foreground">
+          <p className="mt-1.5 max-w-[54ch] text-body text-muted-foreground">
             {server.description}
           </p>
         )}
@@ -569,7 +569,7 @@ function UrlConnectForm({
             autoComplete="off"
             {...register("instanceName", { required: true })}
           />
-          <p className="text-xs text-muted-foreground">{t("nameHint")}</p>
+          <p className="text-caption text-muted-foreground">{t("nameHint")}</p>
         </div>
 
         {/* Error */}
@@ -578,7 +578,7 @@ function UrlConnectForm({
         {/* Probing the endpoint for its auth method */}
         {authMode === "loading" && (
           <div className="mt-6 space-y-3" aria-busy="true" aria-live="polite">
-            <p className="text-sm text-muted-foreground">{t("detecting")}</p>
+            <p className="text-body text-muted-foreground">{t("detecting")}</p>
             <Skeleton className="h-9 w-[200px]" />
             <Skeleton className="h-9 w-full" />
           </div>
@@ -634,7 +634,7 @@ function UrlConnectForm({
             {authMode === "oauth" && (
               <button
                 type="button"
-                className="block text-xs text-muted-foreground transition-colors hover:text-foreground"
+                className="block text-caption text-muted-foreground transition-colors hover:text-foreground"
                 onClick={() => {
                   setAuthMode("both");
                   setAuthTab("manual");
@@ -658,7 +658,7 @@ function UrlConnectForm({
 
         {/* Open endpoint: nothing to enter */}
         {authMode === "none" && !validation && (
-          <p className="mt-6 text-sm text-muted-foreground">{t("openEndpoint")}</p>
+          <p className="mt-6 text-body text-muted-foreground">{t("openEndpoint")}</p>
         )}
 
         {/* Validation success — discovered tools preview. Creation itself is

@@ -15,9 +15,9 @@ const EVENTS: {
   className: string;
   w: number;
 }[] = [
-  { x: 150, icon: Zap, className: "text-amber-500", w: 54 },
-  { x: 290, icon: CalendarClock, className: "text-primary", w: 66 },
-  { x: 430, icon: Clock, className: "text-violet-500", w: 48 },
+  { x: 150, icon: Zap, className: "text-status-attention", w: 54 },
+  { x: 290, icon: CalendarClock, className: "text-link", w: 66 },
+  { x: 430, icon: Clock, className: "text-link", w: 48 },
 ];
 
 const at = (x: number) => (x - START) / (END - START);

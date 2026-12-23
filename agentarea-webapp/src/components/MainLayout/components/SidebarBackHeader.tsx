@@ -34,17 +34,17 @@ export function SidebarBackHeader({
           <SidebarMenuButton asChild size="lg" tooltip={backLabel}>
             <Link href={href} className="flex items-center gap-2">
               {mark ?? (
-                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-muted">
                   <ArrowLeft className="size-4" />
                 </div>
               )}
-              <div className="grid flex-1 text-left text-sm leading-tight">
+              <div className="grid flex-1 text-left text-body">
                 {title === null ? (
                   <Skeleton className="h-4 w-24" />
                 ) : (
                   <span className="truncate font-semibold">{title}</span>
                 )}
-                <span className="flex items-center gap-0.5 truncate text-[10px] text-muted-foreground">
+                <span className="flex items-center gap-0.5 truncate text-meta text-muted-foreground">
                   {mark && <ArrowLeft className="size-3 shrink-0" />}
                   {backLabel}
                 </span>

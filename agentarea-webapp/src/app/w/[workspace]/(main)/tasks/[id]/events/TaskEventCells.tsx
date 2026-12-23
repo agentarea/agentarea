@@ -86,11 +86,11 @@ export function EventTypeCell({ type }: { type: string }) {
         aria-hidden
       />
       {label ? (
-        <span className="line-clamp-2 min-w-0 break-words text-[13px] font-medium">
+        <span className="line-clamp-2 min-w-0 break-words text-control font-medium">
           {label}
         </span>
       ) : (
-        <code className="min-w-0 truncate font-mono text-xs">
+        <code className="min-w-0 truncate font-mono text-caption">
           {scope && <span className="text-muted-foreground">{scope}</span>}
           {action}
         </code>
@@ -203,14 +203,14 @@ export function EventDescriptionCell({
   return (
     <div className="min-w-0 space-y-1">
       {summary ? (
-        <p className="line-clamp-2 break-words text-[13px] text-foreground">
+        <p className="line-clamp-2 break-words text-compact text-foreground">
           {summary}
         </p>
       ) : (
         facts.length === 0 && <span className="text-muted-foreground">—</span>
       )}
       {facts.length > 0 && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-meta text-muted-foreground">
           {facts.map((fact) => (
             <EventFactItem key={fact.kind} fact={fact} />
           ))}

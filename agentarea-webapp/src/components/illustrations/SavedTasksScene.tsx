@@ -41,7 +41,7 @@ export default function SavedTasksScene() {
         y={82}
         size={30}
         icon={FolderTree}
-        iconClassName="text-amber-500"
+        iconClassName="text-status-attention"
       />
       <Bar x={98} y={79} w={52} h={6} tone="strong" />
       {FILES.map(({ y, w }) => (
@@ -102,7 +102,7 @@ export default function SavedTasksScene() {
             x={511}
             y={y}
             size={9}
-            className={i === 0 ? "text-white" : "text-muted-foreground"}
+            className={i === 0 ? "text-primary-foreground" : "text-muted-foreground"}
             strokeWidth={2.5}
           />
         </Appear>

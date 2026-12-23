@@ -152,8 +152,8 @@ function inText(iso: string, t: Translator): string {
 // Keep semantic color on the tiny marker only. The label stays neutral so the
 // guardrail summary does not turn into a second, competing palette.
 const EFFECT_MARKER_COLOR: Record<PolicyEffect, string> = {
-  deny: "var(--status-danger)",
-  approval: "var(--status-attention)",
+  deny: "hsl(var(--status-danger))",
+  approval: "hsl(var(--status-attention))",
   cap: "hsl(var(--primary))",
   allow: "hsl(var(--muted-foreground) / 0.72)",
   safety: "hsl(var(--muted-foreground) / 0.72)",
@@ -211,7 +211,7 @@ export async function AgentOverviewView({
   const settingsHref = `/agents/${agentRef}/settings`;
 
   return (
-    <div className="font-inter md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
+    <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
       {/* ===== hero ===== */}
       <OverviewHero
         mark={
@@ -227,14 +227,14 @@ export async function AgentOverviewView({
           model.status.kind !== "active" ? (
             <StatusIndicator
               kind={model.status.kind}
-              className="whitespace-nowrap text-[12px] font-medium"
+              className="whitespace-nowrap text-caption font-medium"
             >
               {model.status.label}
             </StatusIndicator>
           ) : model.runningTasks.length > 0 ? (
             <StatusIndicator
               kind="running"
-              className="whitespace-nowrap text-[12px] font-medium"
+              className="whitespace-nowrap text-caption font-medium"
             >
               {t("running")}
             </StatusIndicator>
@@ -249,7 +249,7 @@ export async function AgentOverviewView({
               <HeroMeta icon={<HarnessIcon kind={model.model.client.kind} />}>
                 {model.model.label && (
                   <>
-                    <b className="font-medium text-foreground/80">
+                    <b className="font-medium text-muted-foreground">
                       {model.model.label}
                     </b>
                     {" · "}
@@ -276,7 +276,7 @@ export async function AgentOverviewView({
                     )
                   }
                 >
-                  <b className="font-medium text-foreground/80">
+                  <b className="font-medium text-muted-foreground">
                     {model.model.label}
                   </b>
                   {model.model.provider && <> · {model.model.provider}</>}
@@ -289,7 +289,7 @@ export async function AgentOverviewView({
             {!loadErrors.overview && (
               <HeroMeta icon={<Clock />}>
                 {t("lastActive")}{" "}
-                <b className="font-medium text-foreground/80">{lastActive}</b>
+                <b className="font-medium text-muted-foreground">{lastActive}</b>
                 {lastActiveHasAgo && <> {t("ago")}</>}
               </HeroMeta>
             )}
@@ -537,11 +537,11 @@ export async function AgentOverviewView({
               />
               <div className="border-b border-border/60 px-[15px] py-3">
                 <div className="mb-2 flex items-baseline justify-between gap-3">
-                  <span className="text-[12px] font-medium text-foreground/80">
+                  <span className="text-caption font-medium text-muted-foreground">
                     {t("spendThisMonth")}
                   </span>
                   {!loadErrors.overview && (
-                    <span className="text-[11.5px] text-muted-foreground">
+                    <span className="text-caption text-muted-foreground">
                       <b className="font-semibold text-foreground tabular-nums">
                         {fmtCost(stats.costMtd)}
                       </b>
@@ -563,7 +563,7 @@ export async function AgentOverviewView({
                     />
                   </div>
                 ) : (
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-meta text-muted-foreground">
                     {t("noCapConfigured")}
                   </p>
                 )}
@@ -578,7 +578,7 @@ export async function AgentOverviewView({
                     rounded={7}
                     color={
                       model.pendingApprovals.length > 0
-                        ? "var(--status-attention)"
+                        ? "hsl(var(--status-attention))"
                         : "hsl(var(--muted-foreground))"
                     }
                     icon={<Clock strokeWidth={1.8} />}
@@ -602,11 +602,11 @@ export async function AgentOverviewView({
                 trailing={
                   model.pendingApprovals.length > 0 ? (
                     <span
-                      className="rounded-[2px] px-[7px] py-px text-[11px] font-bold tabular-nums"
+                      className="rounded-[2px] px-[7px] py-px text-meta font-bold tabular-nums"
                       style={{
-                        color: "var(--status-attention)",
+                        color: "hsl(var(--status-attention))",
                         background:
-                          "color-mix(in srgb, var(--status-attention) 14%, transparent)",
+                          "color-mix(in srgb, hsl(var(--status-attention)) 14%, transparent)",
                       }}
                     >
                       {model.pendingApprovals.length}
@@ -635,7 +635,7 @@ export async function AgentOverviewView({
                         (e) => (
                           <span
                             key={e}
-                            className="font-medium text-foreground/70"
+                            className="font-medium text-muted-foreground"
                           >
                             {createElement(EFFECT_MARKER_ICON[e], {
                               "aria-hidden": true,
@@ -721,12 +721,12 @@ function UpcomingRow({
         />
       }
       end={
-        <span className="whitespace-nowrap text-[11.5px] text-muted-foreground">
+        <span className="whitespace-nowrap text-caption text-muted-foreground">
           {inText(item.firesAt, t)}
         </span>
       }
     >
-      <div className="min-w-0 flex-1 truncate text-[12.5px] font-medium">
+      <div className="min-w-0 flex-1 truncate text-control font-medium">
         {item.title}
       </div>
     </InteractiveListRow>

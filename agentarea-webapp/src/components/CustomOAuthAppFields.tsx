@@ -141,9 +141,9 @@ export function CustomOAuthAppFields({
           )}
         </div>
       </div>
-      {secretsError && <p className="text-xs text-red-600">{secretsError}</p>}
+      {secretsError && <p className="text-caption text-status-danger">{secretsError}</p>}
       {secrets !== null && reusableSecrets.length === 0 && (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           No reusable workspace secrets yet. You can enter both values here.
         </p>
       )}

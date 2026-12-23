@@ -174,7 +174,7 @@ function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={htmlFor} className="text-xs text-muted-foreground">
+      <Label htmlFor={htmlFor} className="text-caption text-muted-foreground">
         {label}
       </Label>
       {children}
@@ -288,7 +288,7 @@ export function CronScheduler({
           className="w-[72px]"
           ariaLabel={t("hour")}
         />
-        <span className="text-sm text-muted-foreground">:</span>
+        <span className="text-body text-muted-foreground">:</span>
         <OptionSelect
           value={minute}
           onChange={setMinute}
@@ -411,7 +411,7 @@ export function CronScheduler({
         )}
       </div>
 
-      <div className="flex items-center gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+      <div className="flex items-center gap-2 rounded-md border border-border/70 bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
         <span>{description}</span>
         {frequency !== "custom" && (
           <code className="ml-auto font-mono">{cronExpr}</code>

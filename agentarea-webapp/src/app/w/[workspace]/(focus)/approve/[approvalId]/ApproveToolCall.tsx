@@ -97,7 +97,7 @@ export default function ApproveToolCall({
         <div className="space-y-1.5">
           <label
             htmlFor={commentId}
-            className="text-xs font-medium text-muted-foreground"
+            className="text-caption font-medium text-muted-foreground"
           >
             {tApprovals("commentLabel")}
           </label>
@@ -106,7 +106,7 @@ export default function ApproveToolCall({
             value={comment}
             onChange={(event) => setComment(event.target.value)}
             placeholder={tApprovals("commentPlaceholder")}
-            className="min-h-[56px] bg-background text-sm"
+            className="min-h-[56px] bg-background text-body"
             disabled={Boolean(deciding)}
           />
         </div>
@@ -201,7 +201,7 @@ export default function ApproveToolCall({
         })}
         subtitle={t("workspace", { workspace: workspaceName })}
       />
-      <dl className="space-y-3 text-sm">
+      <dl className="space-y-3 text-body">
         <Detail label={t("askedBy")}>
           {approval.client_name
             ? t("askedByVia", {
@@ -212,15 +212,15 @@ export default function ApproveToolCall({
         </Detail>
         <Detail label={t("tool")}>
           <span className="flex flex-wrap items-center gap-2">
-            <code className="break-all font-mono text-xs">
+            <code className="break-all font-mono text-caption">
               {approval.policy_name}
             </code>
             {approval.hint && (
               <span
                 className={cn(
-                  "rounded-full border px-2 py-0.5 text-[11px] font-medium",
+                  "rounded-full border px-2 py-0.5 text-meta font-medium",
                   approval.hint === "destructive"
-                    ? "border-red-500/40 text-red-600 dark:text-red-400"
+                    ? "border-status-danger/40 text-status-danger"
                     : "border-border text-muted-foreground"
                 )}
               >
@@ -239,7 +239,7 @@ export default function ApproveToolCall({
           {approval.arguments ? (
             <ToolArguments args={approval.arguments} />
           ) : (
-            <span className="text-xs text-muted-foreground">
+            <span className="text-caption text-muted-foreground">
               {t("argumentsHidden")}
             </span>
           )}

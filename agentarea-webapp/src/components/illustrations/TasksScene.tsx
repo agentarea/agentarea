@@ -23,7 +23,7 @@ function Row({ y, children }: { y: number; children?: React.ReactNode }) {
   return (
     <g>
       <circle cx="350" cy={y} r="10" className="fill-primary" opacity="0.14" />
-      <Glyph icon={Bot} x={350} y={y} size={12} className="text-primary" />
+      <Glyph icon={Bot} x={350} y={y} size={12} className="text-link" />
       <Bar x={368} y={y - 7} w={92} tone="strong" />
       <Bar x={368} y={y + 3} w={60} />
       {children}
@@ -53,7 +53,7 @@ export default function TasksScene() {
         x={196}
         y={126}
         size={12}
-        className="text-white"
+        className="text-primary-foreground"
         strokeWidth={2.5}
       />
 

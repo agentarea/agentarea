@@ -152,7 +152,7 @@ export function AttentionPanel({
           className="mt-px"
           aria-label={t("allClearTitle")}
         />
-        <div className="min-w-0 text-[13px]">
+        <div className="min-w-0 text-compact">
           <span className="font-medium text-foreground">
             {t("allClearTitle")}
           </span>
@@ -179,7 +179,7 @@ export function AttentionPanel({
 
   return (
     <div className="flex min-h-0 flex-col">
-      <div className="border-b border-zinc-200 px-10 pb-5 pt-7 dark:border-zinc-700">
+      <div className="border-b border-border px-10 pb-5 pt-7">
         <BoardSectionHeader
           icon={<Shield />}
           color="hsl(var(--foreground))"

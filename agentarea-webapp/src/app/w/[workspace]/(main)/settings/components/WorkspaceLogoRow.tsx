@@ -96,7 +96,7 @@ export default function WorkspaceLogoRow({
               className={cn(
                 "grid h-8 w-8 shrink-0 place-items-center rounded-md border bg-background",
                 isDragging
-                  ? "border-primary/30 text-primary"
+                  ? "border-primary/30 text-link"
                   : "border-border text-muted-foreground"
               )}
             >
@@ -107,18 +107,18 @@ export default function WorkspaceLogoRow({
               )}
             </span>
             <span className="min-w-0">
-              <span className="block text-xs font-medium text-foreground/80">
+              <span className="block text-caption font-medium text-muted-foreground">
                 {t.rich("logoDrop", {
                   browse: (chunks) => (
-                    <span className="text-primary">{chunks}</span>
+                    <span className="text-link">{chunks}</span>
                   ),
                 })}
               </span>
               <span
                 role={error ? "alert" : undefined}
                 className={cn(
-                  "mt-0.5 block text-xs",
-                  error ? "text-destructive" : "text-muted-foreground"
+                  "mt-0.5 block text-caption",
+                  error ? "text-status-danger" : "text-muted-foreground"
                 )}
               >
                 {error ?? t("logoFormats")}

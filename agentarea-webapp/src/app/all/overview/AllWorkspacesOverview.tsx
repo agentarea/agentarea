@@ -27,7 +27,7 @@ type Row = {
 function NumberCell({ value, alarm }: { value: number; alarm?: boolean }) {
   if (value === 0) return <span className="text-muted-foreground">—</span>;
   return (
-    <span className={alarm ? "text-red-600 dark:text-red-400" : undefined}>
+    <span className={alarm ? "text-status-danger" : undefined}>
       {value}
     </span>
   );

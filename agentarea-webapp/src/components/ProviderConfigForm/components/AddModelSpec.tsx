@@ -123,7 +123,7 @@ export default function AddModelSpec({
         variant="outline"
         size="sm"
         onClick={() => setOpen(true)}
-        className="h-7 gap-1.5 text-xs"
+        className="h-7 gap-1.5 text-caption"
       >
         <Plus />
         {t("addModelManually")}

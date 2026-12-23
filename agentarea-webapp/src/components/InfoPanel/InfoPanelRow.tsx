@@ -40,13 +40,13 @@ export default function InfoPanelRow({
       {avatar}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-[12px] font-medium text-foreground">
+          <span className="truncate text-caption font-medium text-foreground">
             {name}
           </span>
           {badge}
         </span>
         {sub && (
-          <span className="block truncate text-[10px] text-muted-foreground">
+          <span className="block truncate text-meta text-muted-foreground">
             {sub}
           </span>
         )}

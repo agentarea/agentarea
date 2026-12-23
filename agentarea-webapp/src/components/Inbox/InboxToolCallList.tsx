@@ -26,7 +26,7 @@ export function InboxToolCallList({
 
   return (
     <section aria-label={t("title")}>
-      <h2 className="border-b border-zinc-200 px-4 py-2 text-xs font-medium uppercase tracking-wide text-muted-foreground dark:border-zinc-700">
+      <h2 className="border-b border-border px-4 py-2 text-caption font-medium uppercase tracking-wide text-muted-foreground">
         {t("title")}
       </h2>
       {approvals.map((approval) =>
@@ -62,17 +62,17 @@ function ToolCallRow({ approval }: { approval: InboxToolCall }) {
       end={
         <>
           <StatusIndicator kind="attention" aria-label={t("waiting")} />
-          <span className="whitespace-nowrap text-[11.5px] text-muted-foreground">
+          <span className="whitespace-nowrap text-caption text-muted-foreground">
             {formatRelative(format, now, approval.created_at)}
           </span>
         </>
       }
     >
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[13px] font-medium text-foreground">
+        <p className="truncate text-control text-foreground">
           {t("row", { tool: approval.tool, connector: approval.connector })}
         </p>
-        <p className="mt-0.5 truncate text-[12px] text-muted-foreground">
+        <p className="mt-0.5 truncate text-caption text-muted-foreground">
           {approval.workspace && (
             <span className="text-foreground/75">
               {approval.workspace.name} ·{" "}

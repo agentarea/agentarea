@@ -90,7 +90,7 @@ export default function AccordionControl({
                   <TooltipProvider>
                     <Tooltip delayDuration={300}>
                       <TooltipTrigger asChild>
-                        <HelpCircle className="h-6 w-4 min-w-4 text-muted-foreground transition-colors duration-300 hover:text-primary" />
+                        <HelpCircle className="h-6 w-4 min-w-4 text-muted-foreground transition-colors duration-300 hover:text-link" />
                       </TooltipTrigger>
                       <TooltipContent className="max-w-xs">
                         {note}
@@ -121,7 +121,7 @@ export default function AccordionControl({
                             className="flex cursor-pointer flex-row items-center gap-2"
                           >
                             <div className="h-4 w-4 min-w-4">{item.icon}</div>
-                            <div className="text-sm font-light">
+                            <div className="text-body ">
                               {item.label}
                             </div>
                           </DropdownMenuItem>
@@ -139,7 +139,7 @@ export default function AccordionControl({
               <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200 group-data-[state=open]:rotate-90" />
             )}
             {!!count && (
-              <span className="rounded-full bg-muted px-1.5 text-[11px] font-medium leading-4 tabular-nums text-muted-foreground no-underline dark:bg-zinc-700 dark:text-zinc-300">
+              <span className="rounded-full bg-muted px-1.5 text-meta font-medium tabular-nums text-muted-foreground no-underline dark:bg-muted">
                 {count}
               </span>
             )}

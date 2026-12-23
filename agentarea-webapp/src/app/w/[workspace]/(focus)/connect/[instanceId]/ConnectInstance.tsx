@@ -241,7 +241,7 @@ export default function ConnectInstance({
         {install(false)}
         <Link
           href={`/connections/${instanceId}`}
-          className="self-center text-xs text-primary transition-all duration-300 hover:text-accent dark:text-accent-foreground"
+          className="self-center text-caption text-link transition-all duration-300 hover:text-link"
         >
           {t("openSettings")}
         </Link>

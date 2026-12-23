@@ -46,7 +46,7 @@ export default function ExpandableText({
       <p
         ref={textRef}
         className={cn(
-          "text-xs text-foreground/90 leading-relaxed whitespace-pre-wrap overflow-hidden",
+          "text-caption text-foreground/90 whitespace-pre-wrap overflow-hidden",
           textClassName
         )}
         style={
@@ -65,7 +65,7 @@ export default function ExpandableText({
         <button
           type="button"
           onClick={() => setIsExpanded(!isExpanded)}
-          className="flex items-center gap-1 text-[11px] font-medium text-primary hover:text-primary/80 transition-colors focus:outline-none"
+          className="flex items-center gap-1 text-meta font-medium text-link hover:text-link transition-colors focus:outline-none"
         >
           {isExpanded ? (
             <>

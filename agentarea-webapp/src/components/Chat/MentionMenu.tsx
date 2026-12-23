@@ -67,9 +67,9 @@ export function MentionMenu({
       role="listbox"
       aria-label={t("mentionHeading")}
       className={cn(
-        "fixed z-[100] overflow-hidden rounded-md border border-zinc-200/90 bg-white p-1 text-zinc-900",
-        "shadow-[0_12px_32px_rgba(15,23,42,0.10),0_2px_6px_rgba(15,23,42,0.04)]",
-        "dark:border-zinc-800 dark:bg-zinc-950/95 dark:text-zinc-100"
+        "fixed z-[100] overflow-hidden rounded-md border border-border/90 bg-popover p-1 text-foreground",
+        "shadow-[0_12px_32px_hsl(var(--palette-neutral-975)/0.1),0_2px_6px_hsl(var(--palette-neutral-975)/0.04)]",
+        "dark:border-border dark:bg-popover/95 dark:text-foreground"
       )}
       style={{
         top: `${position.top}px`,
@@ -94,16 +94,16 @@ export function MentionMenu({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => onAgentSelect(agent)}
               className={cn(
-                "flex min-h-8 w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-[13px] text-zinc-800 transition-colors",
-                "hover:bg-zinc-100/90 dark:text-zinc-100 dark:hover:bg-zinc-900",
-                active && "bg-zinc-100/90 dark:bg-zinc-900"
+                "flex min-h-8 w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-compact text-foreground transition-colors",
+                "hover:bg-foreground/90 dark:text-background",
+                active && "bg-popover/90"
               )}
             >
               <AgentAvatar agent={agent} size="xs" className="shrink-0" />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate leading-4">{agent.name}</span>
                 {agent.description ? (
-                  <span className="truncate pt-0.5 text-[11px] leading-4 text-zinc-500 dark:text-zinc-400">
+                  <span className="truncate pt-0.5 text-meta text-muted-foreground">
                     {agent.description}
                   </span>
                 ) : null}

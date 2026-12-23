@@ -138,7 +138,7 @@ export default function MCPInstanceConfigForm({
             onChange={(e) => onChangeName(e.target.value)}
             required
             disabled={disabled}
-            className={getErrorText("name") ? "border-red-500" : ""}
+            className={getErrorText("name") ? "border-status-danger" : ""}
           />
           {getErrorText("name") && (
             <p className="form-error">{getErrorText("name")}</p>
@@ -163,15 +163,15 @@ export default function MCPInstanceConfigForm({
       {envSchema && envSchema.length > 0 && (
         <div className="grid gap-4">
           <div className="flex items-center gap-2">
-            <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
               {t("envVarsTitle")}
             </div>
             <TooltipProvider>
               <Tooltip delayDuration={300}>
                 <TooltipTrigger asChild>
-                  <Info className="h-3.5 w-3.5 text-muted-foreground transition-colors duration-300 hover:text-primary" />
+                  <Info className="h-3.5 w-3.5 text-muted-foreground transition-colors duration-300 hover:text-link" />
                 </TooltipTrigger>
-                <TooltipContent className="max-w-xs text-xs">
+                <TooltipContent className="max-w-xs text-caption">
                   {t("envVarsTooltip")}
                 </TooltipContent>
               </Tooltip>
@@ -189,7 +189,7 @@ export default function MCPInstanceConfigForm({
                   <div className="flex items-center gap-2">
                     <FormLabel htmlFor={`env_${envName}`}>{envName}</FormLabel>
                     {isRequired && (
-                      <span className="rounded bg-red-100 px-1 text-[10px] text-red-700">
+                      <span className="rounded bg-status-danger/10 px-1 text-meta text-status-danger">
                         {t("required")}
                       </span>
                     )}
@@ -209,7 +209,7 @@ export default function MCPInstanceConfigForm({
                     className={
                       (isRequired && !envVars[envName]?.trim()) ||
                       getErrorText(errorKey)
-                        ? "border-red-300"
+                        ? "border-status-danger/40"
                         : ""
                     }
                   />
@@ -228,7 +228,7 @@ export default function MCPInstanceConfigForm({
 
       {onValidate && (
         <div className="flex items-center justify-between gap-2">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("validationTitle")}
           </div>
           <Button
@@ -247,14 +247,14 @@ export default function MCPInstanceConfigForm({
 
       {showContainerSummary && (
         <div className="grid gap-2">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div className="text-meta font-medium uppercase tracking-wide text-muted-foreground">
             {t("containerTitle")}
           </div>
-          <div className="space-y-1 rounded-lg border border-border/60 bg-muted/40 p-3 dark:border-zinc-700/60 dark:bg-zinc-900/60">
-            <div className="text-xs">
+          <div className="space-y-1 rounded-lg border border-border/60 bg-muted/40 p-3 dark:border-border/60 dark:bg-card/60">
+            <div className="text-caption">
               <span className="font-medium">{t("image")}:</span> {resolvedImage}
             </div>
-            <div className="text-xs">
+            <div className="text-caption">
               <span className="font-medium">{t("port")}:</span> {resolvedPort}
             </div>
           </div>

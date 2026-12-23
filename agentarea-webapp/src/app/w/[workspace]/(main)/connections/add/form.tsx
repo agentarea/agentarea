@@ -521,7 +521,7 @@ export function AddMCPServerForm({
                 value={jsonInput}
                 onChange={(e) => applyJsonToForm(e.target.value)}
                 placeholder={'{\n  "servers": {\n    "github": {\n      "type": "http",\n      "url": "https://api.githubcopilot.com/mcp/"\n    }\n  }\n}'}
-                className="h-[260px] resize-none font-mono text-xs"
+                className="h-[260px] resize-none font-mono text-caption"
                 aria-invalid={Boolean(jsonError)}
               />
               {jsonError ? (
@@ -856,7 +856,7 @@ export function AddMCPServerForm({
                       data-auth-config-panel
                       className="mt-3 space-y-4 rounded-lg border p-4"
                     >
-                      <p className="text-sm font-medium">{t("auth.newTitle")}</p>
+                      <p className="text-body font-medium">{t("auth.newTitle")}</p>
 
                       <div className="space-y-2">
                         <FormLabel htmlFor="newAuthName" required>

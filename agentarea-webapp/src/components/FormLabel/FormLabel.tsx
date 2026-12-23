@@ -32,9 +32,9 @@ export default function FormLabel({
         </div>
       )}
       {children}
-      {required && <span className="text-sm text-red-500">*</span>}
+      {required && <span className="text-body text-status-danger">*</span>}
       {optional && (
-        <span className="text-xs font-light text-muted-foreground">
+        <span className="text-caption text-muted-foreground">
           ({t("optional")})
         </span>
       )}

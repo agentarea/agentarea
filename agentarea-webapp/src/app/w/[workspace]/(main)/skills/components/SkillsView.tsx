@@ -195,7 +195,7 @@ export default function SkillsView({
           </div>
         )}
         {loadFailed ? (
-          <div className="flex h-64 items-center justify-center text-destructive">
+          <div className="flex h-64 items-center justify-center text-status-danger">
             {t("error.loadSkills")}
           </div>
         ) : skills.length === 0 ? (

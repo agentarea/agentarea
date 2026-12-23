@@ -38,7 +38,7 @@ async function PlanUsageWindows({ configId }: { configId: string }) {
       apiErrorMessage(result, configId)
     );
     return (
-      <p className="text-xs text-muted-foreground">
+      <p className="text-caption text-muted-foreground">
         {result.status === 409 ? t("signInExpired") : t("unavailable")}
       </p>
     );
@@ -57,7 +57,7 @@ async function PlanUsageWindows({ configId }: { configId: string }) {
       {result.data.windows.map((window) => {
         const spent = Math.round(window.used_percent);
         return (
-          <div key={window.window_minutes ?? "window"} className="text-xs">
+          <div key={window.window_minutes ?? "window"} className="text-caption">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-muted-foreground">{length(window)}</span>
               <span className={cn("font-medium", capTone(spent))}>

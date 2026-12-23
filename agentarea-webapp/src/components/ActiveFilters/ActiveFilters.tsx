@@ -40,7 +40,7 @@ export default function ActiveFilters({
         <span
           key={filter.id}
           title={filter.label}
-          className="inline-flex h-6 max-w-xs items-center gap-1 rounded-md bg-muted pl-1.5 text-[12px] text-foreground/80"
+          className="inline-flex h-6 max-w-xs items-center gap-1 rounded-md bg-muted pl-1.5 text-caption text-muted-foreground"
         >
           {filter.icon ?? (
             <span className="shrink-0 text-muted-foreground">

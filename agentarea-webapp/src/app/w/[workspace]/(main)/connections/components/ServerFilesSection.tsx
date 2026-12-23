@@ -91,7 +91,7 @@ export function ServerFilesSection({ connectionId }: { connectionId: string }) {
     <SectionCard>
       <SectionCardHead icon={<Files />} title={t("title")} />
       <div className="space-y-3 px-[15px] py-3">
-        <p className="text-[12.5px]">{t("description")}</p>
+        <p className="text-caption">{t("description")}</p>
         <p className="note">{t("uploadHint")}</p>
         <div className="flex flex-wrap items-center gap-2">
           <Button

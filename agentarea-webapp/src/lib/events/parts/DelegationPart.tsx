@@ -34,7 +34,7 @@ export const DelegationPart: React.FC<{ part: Part }> = ({ part }) => {
   const failed = d.status === "failed" || d.status === "cancelled";
 
   return (
-    <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-[13px] leading-5">
+    <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-compact">
       <div className="flex min-w-0 items-center gap-2">
         <AgentAvatar
           agent={{ id: d.agentId ?? d.agentName, name: d.agentName }}
@@ -60,7 +60,7 @@ export const DelegationPart: React.FC<{ part: Part }> = ({ part }) => {
         </p>
       )}
       {(cost || (failed && d.error)) && (
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-caption text-muted-foreground">
           {[cost, failed ? d.error : null].filter(Boolean).join(" · ")}
         </p>
       )}

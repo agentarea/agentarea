@@ -55,7 +55,7 @@ export function HarnessIcon({
 
 export function HarnessBadge({ kind }: { kind?: string | null }) {
   return (
-    <Badge variant="outline" className="text-xs">
+    <Badge variant="outline" className="text-caption">
       {harnessOf(kind).label}
     </Badge>
   );
@@ -75,7 +75,7 @@ export function HarnessClientLink({
     <Link
       href={`/clients/${client.id}`}
       className={cn(
-        "inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm text-foreground/80 hover:text-foreground hover:underline",
+        "inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm text-muted-foreground hover:text-foreground hover:underline",
         className
       )}
     >

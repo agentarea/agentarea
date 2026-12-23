@@ -48,7 +48,7 @@ export default async function ProviderConfigFormWrapper({
       console.error("Failed to load provider config for editing:", error);
       return (
         <div className="py-10 text-center">
-          <p className="text-red-500">{t("error.loadingDataEdit")}</p>
+          <p className="text-status-danger">{t("error.loadingDataEdit")}</p>
         </div>
       );
     }

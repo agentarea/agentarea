@@ -22,7 +22,7 @@ export function ThemeSwitch() {
   useEffect(() => setMounted(true), []);
 
   return (
-    <div className="flex items-center justify-between gap-3 px-2 py-1.5 text-sm">
+    <div className="flex items-center justify-between gap-3 px-2 py-1.5 text-body">
       <span>{t("theme")}</span>
       <div
         role="radiogroup"

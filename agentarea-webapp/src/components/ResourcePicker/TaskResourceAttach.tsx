@@ -96,14 +96,14 @@ export function TaskResourceAttach({
                     ? `${t("attachTitle")}: ${names.join(", ")}`
                     : t("attachTitle")
                 }
-                className="h-7 min-w-7 shrink-0 gap-2 rounded-md px-1.5 text-[13px] text-zinc-400 hover:bg-muted hover:text-zinc-500 data-[state=open]:bg-muted data-[state=open]:text-zinc-500 dark:text-zinc-500 dark:hover:bg-muted dark:hover:text-zinc-300 dark:data-[state=open]:text-zinc-300"
+                className="h-7 min-w-7 shrink-0 gap-2 rounded-md px-1.5 text-compact text-muted-foreground hover:bg-muted hover:text-muted-foreground data-[state=open]:bg-muted data-[state=open]:text-muted-foreground dark:hover:bg-muted"
               >
                 {counts.length ? (
                   counts.map(({ kind, Icon, count }) => (
                     <span key={kind} className="flex items-center gap-1">
                       <Icon />
                       {/* Icon and number take the pickers' two greys. */}
-                      <span className="tabular-nums dark:text-zinc-300">
+                      <span className="tabular-nums dark:text-foreground">
                         {count}
                       </span>
                     </span>

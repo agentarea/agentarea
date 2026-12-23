@@ -234,7 +234,7 @@ export default function AddSourceDialog({
             ))}
           {!mcpEvents && type?.verification_header && (
             <SuccessModalDetail label={t("signedWith")}>
-              <code className="font-mono text-[12px] text-foreground">
+              <code className="font-mono text-caption text-foreground">
                 {type.verification_header}
               </code>
             </SuccessModalDetail>
@@ -369,7 +369,7 @@ export default function AddSourceDialog({
                 </div>
               ))}
             {type && !mcpEvents && resources.failed.includes("secrets") && (
-              <p role="alert" className="text-xs text-destructive">
+              <p role="alert" className="text-caption text-status-danger">
                 {t("dialog.secretsLoadFailed")}
               </p>
             )}
@@ -444,7 +444,7 @@ export default function AddSourceDialog({
                   {type.events.map((event) => (
                     <code
                       key={event}
-                      className="rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-muted-foreground"
+                      className="rounded-md bg-muted px-2 py-0.5 font-mono text-caption text-muted-foreground"
                     >
                       {event}
                     </code>

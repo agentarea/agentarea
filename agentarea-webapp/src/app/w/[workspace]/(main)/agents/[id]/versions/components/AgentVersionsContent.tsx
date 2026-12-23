@@ -112,7 +112,7 @@ export default async function AgentVersionsContent({
       />
       <section className="min-w-0 flex-1 space-y-4">
         <header className="flex min-h-8 flex-wrap items-center gap-3">
-          <h2 className="text-base font-semibold">{t("title", { number })}</h2>
+          <h2 className="text-section-title">{t("title", { number })}</h2>
           {!version.current && (
             <>
               <VersionCompareSwitch

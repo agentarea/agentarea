@@ -64,7 +64,7 @@ export default async function CreateMCPInstancePage({
     >
       {!mcpServer ? (
         <div className="py-6">
-          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-sm text-destructive">
+          <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-4 text-body text-status-danger">
             {serverErrorText}{" "}
             (id: {id})
           </div>

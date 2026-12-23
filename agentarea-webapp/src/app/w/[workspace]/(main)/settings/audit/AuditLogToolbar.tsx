@@ -306,7 +306,7 @@ function PeriodFilter() {
         <ToolbarButton active={open} aria-label={t("period")}>
           <CalendarRange className={ICON} />
           <span className="max-sm:sr-only">{label}</span>
-          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground/70" />
+          <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
         </ToolbarButton>
       </PopoverTrigger>
       <PopoverContent
@@ -338,7 +338,7 @@ function PeriodFilter() {
               onPick={pick}
               max={endOfDay(new Date())}
             />
-            <p className="mt-2 text-center text-xs text-muted-foreground">
+            <p className="mt-2 text-center text-caption text-muted-foreground">
               {rangeStart
                 ? t("pickEnd", { date: short(rangeStart) })
                 : t("pickStart")}

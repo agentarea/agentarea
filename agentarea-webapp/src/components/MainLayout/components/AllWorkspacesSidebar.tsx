@@ -67,9 +67,9 @@ export function AllWorkspacesSidebarContent({
             <SidebarMenuButton size="lg" asChild>
               <Link href={`${ALL_WORKSPACES_PATH}/overview`}>
                 <div className="flex aspect-square size-8 items-center justify-center">
-                  <Layers className="size-5 text-zinc-500 dark:text-zinc-400" />
+                  <Layers className="size-5 text-muted-foreground" />
                 </div>
-                <span className="flex-1 truncate text-left text-sm font-semibold leading-tight tracking-tight text-zinc-900 dark:text-zinc-100">
+                <span className="flex-1 truncate text-left text-body font-semibold tracking-tight text-sidebar-foreground">
                   {t("allWorkspaces")}
                 </span>
               </Link>

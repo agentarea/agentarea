@@ -139,9 +139,9 @@ function IdentityHead() {
     <div className="flex items-center gap-3 border-b border-border/60 bg-muted/20 px-4 py-3.5">
       <PersonAvatar id={user?.id} name={name} src={picture} size={44} />
       <div className="min-w-0">
-        <div className="truncate text-sm font-semibold">{name}</div>
+        <div className="truncate text-body font-semibold">{name}</div>
         {username && (
-          <div className="truncate font-mono text-xs text-muted-foreground">
+          <div className="truncate font-mono text-caption text-muted-foreground">
             @{username}
           </div>
         )}

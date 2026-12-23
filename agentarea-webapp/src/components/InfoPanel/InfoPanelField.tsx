@@ -22,12 +22,12 @@ export default function InfoPanelField({
       <div
         className={cn(
           Icon
-            ? "flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground"
-            : "text-[11px] font-medium uppercase tracking-wide text-muted-foreground",
+            ? "flex items-center gap-1.5 text-meta font-medium uppercase tracking-wide text-muted-foreground"
+            : "text-meta font-medium uppercase tracking-wide text-muted-foreground",
           labelClassName
         )}
       >
-        {Icon && <Icon className="h-3 w-3 text-primary" />}
+        {Icon && <Icon className="h-3 w-3 text-link" />}
         {label}
       </div>
       {children}

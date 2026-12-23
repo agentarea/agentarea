@@ -2,45 +2,45 @@ import * as React from "react";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
+const brand = "border-transparent bg-accent-subtle text-accent-subtle-foreground";
+const quiet = "border-transparent bg-muted text-foreground";
+const danger = "border-transparent bg-status-danger/10 text-status-danger";
+const success = "border-transparent bg-status-success/10 text-status-success";
+
 const badgeVariants = cva(
-  "w-max inline-flex gap-1 items-center rounded-full border font-base transition-colors",
+  "inline-flex w-max items-center gap-1 rounded-full border transition-colors",
   {
     variants: {
       variant: {
-        default:
-          "border-transparent bg-primary/15 text-primary dark:bg-blue-950 dark:text-blue-200",
+        default: brand,
         secondary:
           "border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        disabled: "border-transparent bg-zinc-100 text-zinc-400",
-        destructive:
-          "border-transparent bg-destructive/15 text-destructive dark:bg-destructive/50 dark:text-white",
+        disabled: "border-transparent bg-muted text-muted-foreground",
+        destructive: danger,
         outline: "text-foreground",
         light: "border-transparent bg-transparent text-muted-foreground",
-        success: "border-transparent bg-green-100 text-green-500",
-        blue: "border-transparent bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200",
-        sky: "border-transparent bg-sky-100 text-sky-700 dark:bg-sky-900 dark:text-sky-200",
-        orange: "border-transparent bg-muted text-foreground",
-        yellow: "border-transparent bg-muted text-foreground",
-        gray: "border-transparent bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300",
-        teal: "border-transparent bg-teal-100 text-teal-700 dark:bg-teal-900 dark:text-teal-200",
-        slate:
-          "border-transparent bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-        emerald:
-          "border-transparent bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200",
-        zinc: "border-transparent bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300",
-        rose: "border-transparent bg-rose-100 text-rose-700 dark:bg-rose-900 dark:text-rose-200",
-        neutral:
-          "border-transparent bg-neutral-100 text-neutral-700 dark:bg-neutral-800 dark:text-neutral-300",
-        amber: "border-transparent bg-muted text-foreground",
-        dark: "border-transparent bg-zinc-700 text-white dark:bg-zinc-100 dark:text-zinc-900",
+        success,
+        blue: brand,
+        sky: brand,
+        orange: quiet,
+        yellow: quiet,
+        gray: quiet,
+        teal: brand,
+        slate: quiet,
+        emerald: success,
+        zinc: quiet,
+        rose: danger,
+        neutral: quiet,
+        amber: quiet,
+        dark: "border-transparent bg-foreground text-background",
       },
       size: {
-        default: "text-xs px-2.5 py-0.5",
-        sm: "text-[10px] px-1.5 py-0.5",
+        default: "text-caption px-2.5 py-0.5",
+        sm: "text-meta px-1.5 py-0.5",
       },
       // Opt-in hover/cursor affordance for clickable badges (links, filters…).
       interactive: {
-        true: "cursor-pointer hover:border-accent/30 hover:bg-accent/10 hover:text-accent dark:hover:bg-accent/15",
+        true: "cursor-pointer hover:border-link hover:bg-accent-subtle hover:text-accent-subtle-foreground",
         false: "",
       },
     },
