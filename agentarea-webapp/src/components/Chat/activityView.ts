@@ -2,6 +2,7 @@ import { chatMcpApp } from "@/lib/apps/mcp/chat";
 import { stripA2UIFromStreamingContent } from "@/lib/events/a2ui";
 import type { Part } from "@/lib/events/contract";
 import type { CompletedRun } from "@/lib/events/reducer";
+import { isUnavailableToolValue } from "./utils/toolDetails";
 
 export interface ActivityRun {
   id: string;
@@ -87,6 +88,21 @@ function hasText(part: Part): boolean {
     part.kind === "llm" &&
     part.eventType === "llm.call.completed" &&
     llmContent(part).length > 0
+  );
+}
+
+/**
+ * Whether opening the part shows anything. A reply that only finished the task
+ * has no text of its own: its answer comes with the task's end.
+ */
+function hasSomethingToRead(part: Part): boolean {
+  if (part.kind !== "llm" || part.eventType === "llm.call.failed") return true;
+  const { thinking } = part.data;
+  return (
+    hasLlmContent(part) ||
+    (typeof thinking === "string" &&
+      thinking.trim().length > 0 &&
+      !isUnavailableToolValue(thinking))
   );
 }
 
@@ -179,7 +195,9 @@ export function buildActivitySegments(
       // What the model wrote on the way to an answer is its thinking even
       // without a tool call: it folds with the work instead of reading as a reply.
       const folds = tools.length > 0 || (run.completed && Boolean(answerPart));
-      if (work.length > 0 && folds) {
+      if (folds && !work.some(hasSomethingToRead)) {
+        work = [];
+      } else if (work.length > 0 && folds) {
         const first = tools[0] ?? work[0];
         segments.push({
           kind: "work",
