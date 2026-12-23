@@ -180,7 +180,7 @@ func (h *TriggerHandler) handle(ctx context.Context, sub domain.Subscription, e 
 			te.Data = withText
 		}
 	}
-	chat := ""
+	var chat service.ChatContext
 	if door != nil {
 		if chat, err = svc.Overheard(ctx, ws, e, *door); err != nil {
 			return store.Result{}, err

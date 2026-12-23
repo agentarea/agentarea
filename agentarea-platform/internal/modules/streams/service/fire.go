@@ -59,7 +59,7 @@ type FireRequest struct {
 	StreamEvent *domain.Event
 	// Chat is what surrounds the message in the chat it was written in; the agent is told it
 	// beside the message.
-	Chat string
+	Chat ChatContext
 	// Caller is the admitted sender a messenger event came from; the task is theirs.
 	Caller   string
 	Delivery *TaskDelivery

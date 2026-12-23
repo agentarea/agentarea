@@ -133,22 +133,9 @@ func FormatEvent(m Markup, e Event, presentation string) string {
 // sayingLimit is how much of what the agent says before its tool calls a chat shows.
 const sayingLimit = 300
 
-// saidBeforeTools is the sentence the agent wrote beside its tool calls, "" when the turn calls no
-// tool but the one that ends the run, or says nothing.
+// saidBeforeTools is the first paragraph of what the run says beside its tool calls, on one line.
 func saidBeforeTools(d map[string]any) string {
-	works := false
-	calls, _ := d["tool_calls"].([]any)
-	for _, c := range calls {
-		call, _ := c.(map[string]any)
-		function, _ := call["function"].(map[string]any)
-		if name, _ := function["name"].(string); name != "" && name != "completion" {
-			works = true
-		}
-	}
-	text, _ := d["content"].(string)
-	if !works {
-		return ""
-	}
+	text, _ := d["said"].(string)
 	text, _, _ = strings.Cut(strings.TrimSpace(text), "\n\n")
 	text = strings.Join(strings.Fields(text), " ")
 	if r := []rune(text); len(r) > sayingLimit {

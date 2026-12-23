@@ -157,8 +157,8 @@ takes a message that mentions it by `@handle` or replies to one of its messages.
 Everything else people say there starts nothing, also after a conversation has
 opened, and is recorded as a `skipped` reaction. The bot marks a message it took
 with 👀 and answers it with a reply. The agent is told who wrote the message, the
-message it answers and what was said since it last took one, up to 15 messages
-of the last day, so nobody has to repeat what was just said. The task itself is
+message it answers and up to 15 messages of the last day (in a running task,
+only those since it last took one), so nobody has to repeat what was just said. The task itself is
 the message as written: a chat trigger's own text and the chat around the
 message are its context, shown on demand on the task's page. A group is one session: a later question joins the
 running task until the idle timeout. A sender who has not linked their account

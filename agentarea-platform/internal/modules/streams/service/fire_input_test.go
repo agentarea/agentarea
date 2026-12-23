@@ -61,13 +61,13 @@ func TestAChatTriggersTextIsToldBesideTheMessage(t *testing.T) {
 	e, data := chatEvent("what can you do?")
 	tr := domain.Trigger{Name: "Assistant", Type: "stream", TaskParameters: map[string]any{"text": "Answer politely."}}
 	in := fireOn(t, tr, e, data)
-	in.chat = "## The chat"
+	in.chat = ChatContext{Opening: "## The chat", FollowUp: "## Since"}
 	if in.message != "what can you do?" {
 		t.Errorf("the task is what the person wrote, not:\n%s", in.message)
 	}
 	params := in.stamp(map[string]any{})
 	if params[runsapi.ParamMessageContext] != "## How to handle this message\n\nAnswer politely.\n\n## The chat" ||
-		params[runsapi.ParamFollowUpContext] != "## The chat" {
+		params[runsapi.ParamFollowUpContext] != "## Since" {
 		t.Errorf("told beside it: %q, with a follow-up: %q", params[runsapi.ParamMessageContext], params[runsapi.ParamFollowUpContext])
 	}
 	assertEventKept(t, in, data)

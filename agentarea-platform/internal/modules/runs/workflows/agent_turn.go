@@ -232,7 +232,7 @@ func (r *agentRun) seedConversation(ctx workflow.Context, firstMessage bool) str
 	if firstMessage {
 		goalText = domain.FirstMessageIsTheTask
 	}
-	prompt := domain.SystemPrompt(firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), r.followedInChat(), workflow.Now(ctx))
+	prompt := domain.SystemPrompt(firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), r.narrates(), workflow.Now(ctx))
 	switch {
 	case firstMessage:
 		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, r.task().message())
@@ -437,6 +437,9 @@ func (r *agentRun) callLLM(ctx workflow.Context) (llmReply, error) {
 		"total_cost": r.cost.String(), "usage": map[string]any{"cost": res.Cost.String(), "usage": usageValue(res.Usage)},
 		"content": display, "thinking": res.Thinking, "tool_calls": toolCallsValue(res.ToolCalls), "role": role,
 		"finish_reason": nullable(res.FinishReason),
+	}
+	if said := r.saidWith(display, res.ToolCalls); said != "" {
+		completed["said"] = said
 	}
 	if res.Quota != nil {
 		completed["plan_quota"] = res.Quota

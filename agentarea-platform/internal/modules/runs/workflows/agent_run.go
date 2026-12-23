@@ -2,6 +2,7 @@ package workflows
 
 import (
 	"slices"
+	"strings"
 	"time"
 
 	"go.temporal.io/sdk/workflow"
@@ -402,6 +403,23 @@ func (r *agentRun) followedInChat() bool {
 	}
 	address, _ := r.goal.Context[api.ParamDeliveryAddress].(map[string]any)
 	return address["presentation"] == "concise"
+}
+
+// narrates is whether the chat shows what the agent says beside its tool calls. A run whose answer
+// is checked before anyone reads it says nothing on the way: what it writes then may quote the
+// check's notes, and no check has read it.
+func (r *agentRun) narrates() bool {
+	_, checked := r.acceptanceSet()
+	return r.followedInChat() && !checked && r.answerCheck() == nil
+}
+
+// saidWith is what the agent wrote beside calls that do work, for the chat that follows the run.
+func (r *agentRun) saidWith(text string, calls []ToolCall) string {
+	works := slices.ContainsFunc(calls, func(c ToolCall) bool { return c.Name != domain.ToolCompletion && c.Name != domain.ToolTaskComplete })
+	if !works || !r.narrates() {
+		return ""
+	}
+	return strings.TrimSpace(text)
 }
 
 // toolTitle is what a person calls the tool, "" when its server names none.

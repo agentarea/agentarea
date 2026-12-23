@@ -181,11 +181,12 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	if reqs = c.tasks.Submitted(); len(reqs) != 2 {
 		t.Fatalf("a command to the bot: %d tasks", len(reqs))
 	}
-	if again := told(1); !strings.Contains(again, "docs/ask@door_bot") || strings.Contains(again, "owes us") {
-		t.Errorf("told more than what is new since the last question:\n%s", again)
+	if again := told(1); !strings.Contains(again, "docs/ask@door_bot") || !strings.Contains(again, "who owes us?") {
+		t.Errorf("a new task is not told the earlier question:\n%s", again)
 	}
-	if next, _ := reqs[1].Parameters["follow_up_context"].(string); !strings.Contains(next, "docs/ask@door_bot") || strings.Contains(next, "handle it") {
-		t.Errorf("a follow-up is told %q", next)
+	if next, _ := reqs[1].Parameters["follow_up_context"].(string); !strings.Contains(next, "docs/ask@door_bot") ||
+		strings.Contains(next, "owes us") || strings.Contains(next, "handle it") {
+		t.Errorf("a follow-up is told more than what is new:\n%s", next)
 	}
 	if got := c.refused(c.says(1, "Ann", "lunch?", nil)); got != talk {
 		t.Fatalf("chatter after a conversation opened: %q", got)

@@ -77,9 +77,6 @@ func TestFormatEvent(t *testing.T) {
 	slack, _ := replies.MarkupNamed("slack")
 	tg, _ := replies.MarkupNamed("telegram")
 	ev := func(kind string, d map[string]any) replies.Event { return replies.Event{Type: kind, Data: d} }
-	calls := func(name string) []any {
-		return []any{map[string]any{"id": "c1", "type": "function", "function": map[string]any{"name": name, "arguments": "{}"}}}
-	}
 	for _, c := range []struct {
 		m    replies.Markup
 		e    replies.Event
@@ -96,10 +93,9 @@ func TestFormatEvent(t *testing.T) {
 		{slack, ev("tool.call", map[string]any{"tool_name": "shell"}), replies.Concise, ":hourglass_flowing_sand: Shell…"},
 		{slack, ev("tool.call", map[string]any{"tool_name": "mcp__aa_crm__search_deals"}), replies.Concise, ":hourglass_flowing_sand: aa crm: search deals…"},
 		{slack, ev("tool.call", map[string]any{"tool_name": "mcp__crm__search", "title": "Поиск в CRM"}), replies.Concise, ":hourglass_flowing_sand: Поиск в CRM…"},
-		{slack, ev("llm.call.completed", map[string]any{"content": "Смотрю **сделки** без\nследующего шага.\n\nПотом задачи.", "tool_calls": calls("mcp__crm__search")}),
+		{slack, ev("llm.call.completed", map[string]any{"said": "Смотрю **сделки** без\nследующего шага.\n\nПотом задачи."}),
 			replies.Concise, ":hourglass_flowing_sand: Смотрю *сделки* без следующего шага."},
-		{slack, ev("llm.call.completed", map[string]any{"content": "Готово", "tool_calls": calls("completion")}), replies.Concise, ""},
-		{slack, ev("llm.call.completed", map[string]any{"content": "Вот ответ", "tool_calls": []any{}}), replies.Concise, ""},
+		{slack, ev("llm.call.completed", map[string]any{"content": "What the run did not mean for the chat"}), replies.Concise, ""},
 		{slack, ev("tool.call", map[string]any{"tool_name": "shell"}), replies.Verbose, ":information_source: tool.call"},
 		{tg, ev("task.completed", map[string]any{"result": "1.5 (ok)!"}), replies.Concise, `1\.5 \(ok\)\!`},
 		{slack, ev("delegation.started", map[string]any{"target_agent_name": "Codex", "tool_name": "delegate_codex"}), replies.Concise, ":robot_face: Delegating to _Codex_"},
@@ -803,12 +799,14 @@ func TestAChatWithLiveRepliesEditsOneMessageThroughATurn(t *testing.T) {
 	send("tool.call", "2026-12-07T10:00:01Z", map[string]any{"tool_name": "shell"})
 	send("tool.call", "2026-12-07T10:00:02Z", map[string]any{"tool_name": "shell"})
 	// What the agent says replaces the tool's name, and the calls it said it for change nothing.
-	send("llm.call.completed", "2026-12-07T10:00:02Z", map[string]any{"iteration": 2, "content": "Counting the files",
-		"tool_calls": []any{map[string]any{"function": map[string]any{"name": "shell"}}}})
+	send("llm.call.completed", "2026-12-07T10:00:02Z", map[string]any{"iteration": 2, "said": "Counting the files"})
 	send("tool.call", "2026-12-07T10:00:02Z", map[string]any{"iteration": 2, "tool_name": "shell"})
+	// The same words in the next turn still stand for its calls.
+	send("llm.call.completed", "2026-12-07T10:00:02Z", map[string]any{"iteration": 3, "said": "Counting the files"})
+	send("tool.call", "2026-12-07T10:00:02Z", map[string]any{"iteration": 3, "tool_name": "shell"})
 	// A question to a person stays while the work goes on.
 	send("approval.requested", "2026-12-07T10:00:02Z", map[string]any{"question": "Delete?"})
-	send("tool.call", "2026-12-07T10:00:02Z", map[string]any{"iteration": 3, "tool_name": "read_file"})
+	send("tool.call", "2026-12-07T10:00:02Z", map[string]any{"iteration": 4, "tool_name": "read_file"})
 	send("task.completed", "2026-12-07T10:00:03Z", map[string]any{"result": "Done: **3** files"})
 	// The completed turn's late retry is dropped; the session's next turn gets a message of its own.
 	send("task.completed", "2026-12-07T10:00:03Z", map[string]any{"result": "Done: **3** files"})

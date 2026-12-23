@@ -272,6 +272,13 @@ func conversationResume(ctx context.Context, database db.Database, log *slog.Log
 		response, _ = v.(string)
 	}
 	rebuilt := reconstruct(outline, t.Description, response)
+	if told, _ := t.Parameters.Get(api.ParamMessageContext); told != nil {
+		for i := range rebuilt.appended {
+			if rebuilt.appended[i].Role == "user" {
+				rebuilt.appended[i].Meta = map[string]any{domain.MetaContext: told}
+			}
+		}
+	}
 	if len(rebuilt.appended) > 0 {
 		if err := database.Write(ctx, ws, func(ctx context.Context, tx db.Session) error {
 			ref, err := store.Runs{}.Task(ctx, tx, t.ID)

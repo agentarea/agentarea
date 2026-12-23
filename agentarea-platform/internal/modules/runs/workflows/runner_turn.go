@@ -381,7 +381,7 @@ func (r *agentRun) serveRunnerTurn(ctx workflow.Context, deliver bool) error {
 			m := r.messageQueue[0]
 			r.messageQueue = r.messageQueue[1:]
 			r.runner.steering = append(r.runner.steering, m)
-			if err := r.deliverToRunner(ctx, DeliverToRunnerRequest{Kind: "steer", MessageID: m.ID, Text: m.Content}); err != nil {
+			if err := r.deliverToRunner(ctx, DeliverToRunnerRequest{Kind: "steer", MessageID: m.ID, Text: m.text()}); err != nil {
 				return err
 			}
 		}

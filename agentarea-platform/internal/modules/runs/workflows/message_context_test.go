@@ -14,7 +14,7 @@ import (
 func TestAChatRunKeepsTheContextBesideEachMessage(t *testing.T) {
 	f := newFakeRun()
 	f.cfg.Tools[0].Title = "Поиск"
-	f.llm[parentTask] = turns(calls(search("a1")), calls(complete("a2", "first")), calls(complete("b1", "second")))
+	f.llm[parentTask] = turns(saying("Смотрю сделки", search("a1")), saying("Готово", complete("a2", "first")), calls(complete("b1", "second")))
 	env := newEnv(t, f)
 	req := sessionRequest()
 	req.TaskParameters[api.ParamMessageContext] = "## The chat"
@@ -34,8 +34,29 @@ func TestAChatRunKeepsTheContextBesideEachMessage(t *testing.T) {
 	if system := f.messages(parentTask, "system"); len(system) == 0 || !strings.Contains(system[0].Content, "# Progress in the chat") {
 		t.Error("the agent is not asked to say what it does in a chat")
 	}
+	if turns := f.eventData(parentTask, "llm.call.completed"); turns[0]["said"] != "Смотрю сделки" || turns[1]["said"] != nil {
+		t.Errorf("said %v, then %v", turns[0]["said"], turns[1]["said"])
+	}
 	if called := f.eventData(parentTask, "tool.call"); len(called) == 0 || called[0]["title"] != "Поиск" {
 		t.Errorf("tool.call = %+v", called)
+	}
+}
+
+func saying(words string, cs ...ToolCall) LLMCallResult {
+	res := calls(cs...)
+	res.Content = words
+	return res
+}
+
+// What a run says on the way may quote the notes of its acceptance check, which the chat never sees.
+func TestACheckedRunSaysNothingOnTheWay(t *testing.T) {
+	r := &agentRun{goal: &Goal{Context: map[string]any{api.ParamDeliveryAddress: map[string]any{"presentation": "concise"}}}}
+	if got := r.saidWith("Looking", []ToolCall{search("a1")}); got != "Looking" {
+		t.Fatalf("an unchecked run says %q", got)
+	}
+	r.metadata = map[string]any{acceptanceKey: map[string]any{"agent_id": "checker"}}
+	if got := r.saidWith("Fixing what the reviewer flagged", []ToolCall{search("a1")}); got != "" {
+		t.Fatalf("a checked run says %q", got)
 	}
 }
 

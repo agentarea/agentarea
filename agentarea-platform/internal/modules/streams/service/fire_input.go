@@ -185,7 +185,8 @@ type taskInput struct {
 	followUp     string
 	// instructions are the trigger's own words about how to handle a chat message, chat what
 	// surrounds it there: the agent is told both beside the message.
-	instructions, chat string
+	instructions string
+	chat         ChatContext
 }
 
 func (in taskInput) stamp(p map[string]any) map[string]any {
@@ -196,11 +197,11 @@ func (in taskInput) stamp(p map[string]any) map[string]any {
 	if in.followUp != "" {
 		p[FollowUpMessageParameter] = in.followUp
 	}
-	if told := joinNonEmpty(in.instructions, in.chat); told != "" {
+	if told := joinNonEmpty(in.instructions, in.chat.Opening); told != "" {
 		p[MessageContextParameter] = told
 	}
-	if in.chat != "" {
-		p[FollowUpContextParameter] = in.chat
+	if in.chat.FollowUp != "" {
+		p[FollowUpContextParameter] = in.chat.FollowUp
 	}
 	return p
 }
