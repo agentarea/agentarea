@@ -177,6 +177,9 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	if got := c.refused(c.says(1, "Ann", "see docs/ask@door_bot", nil)); got != talk {
 		t.Fatalf("a path: %q", got)
 	}
+	if got := c.refused(c.says(2, "Bob", "@door_bot me too", nil)); !strings.Contains(got, "not linked") {
+		t.Fatalf("an unlinked sender: %q", got)
+	}
 	c.says(1, "Ann", "/ask@Door_Bot again", nil)
 	if reqs = c.tasks.Submitted(); len(reqs) != 2 {
 		t.Fatalf("a command to the bot: %d tasks", len(reqs))
@@ -184,7 +187,7 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	if again := told(1); !strings.Contains(again, "docs/ask@door_bot") || !strings.Contains(again, "who owes us?") {
 		t.Errorf("a new task is not told the earlier question:\n%s", again)
 	}
-	if next, _ := reqs[1].Parameters["follow_up_context"].(string); !strings.Contains(next, "docs/ask@door_bot") ||
+	if next, _ := reqs[1].Parameters["follow_up_context"].(string); !strings.Contains(next, "docs/ask@door_bot") || !strings.Contains(next, "me too") ||
 		strings.Contains(next, "owes us") || strings.Contains(next, "handle it") {
 		t.Errorf("a follow-up is told more than what is new:\n%s", next)
 	}
@@ -200,7 +203,7 @@ func TestAGroupsAgentAnswersOnlyWhoAddressesIt(t *testing.T) {
 	if n := len(c.api.made("getMe")); n != 1 {
 		t.Errorf("asked for the bot handle %d times", n)
 	}
-	if sent := c.api.made("sendMessage"); len(sent) != 0 {
+	if sent := c.api.made("sendMessage"); len(sent) != 1 || sent[0]["ephemeral_message_parameters"] == nil {
 		t.Errorf("wrote to the group: %v", sent)
 	}
 }
