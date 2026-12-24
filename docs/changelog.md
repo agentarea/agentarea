@@ -19,6 +19,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ### Added
 - **A task opens at the side.** Clicking a task in a list, on the dashboard, on a trigger or in a project shows it in a panel next to the page; the arrow keys go through the list, Esc closes it, and the full page is one click away.
 - **An app is connected on its catalog card.** A key, a sign-in and a hosted MCP server are set up in the card in **Explore**, and a sign-in comes back to the same card.
+- The dashboard API gives `daily_tasks`: for each of the last 30 days, how many tasks were completed and how many failed or were blocked.
 - **A skill opens on what it does and who has it**, and is given to an agent from there. Its files moved to a tab.
 - **The API logs who did what.** Every request to the API writes one `http request` line: the person or API key, the workspace, the client's address, the route, the status and the bytes sent. Reads are in it, which the audit trail never recorded. Every audit event is copied to the log as `audit event`, and a request to an address inside a network that somebody chose as `outbound destination refused`. See [Observability](/self-host/observability).
 - **`agentarea block-user <user id> --reason <why>`** shuts a person out in one step: every session, API key and token they hold is refused from the next request on, and they cannot sign in. `--undo` lets them back in. Both are recorded in the audit trail.

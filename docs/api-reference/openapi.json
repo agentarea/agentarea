@@ -6217,6 +6217,30 @@
         "title": "DailyTaskCounts",
         "type": "object"
       },
+      "DailyTaskOutcomes": {
+        "description": "Runs that ended on one UTC day: completed, and failed or blocked.",
+        "properties": {
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "completed",
+          "failed"
+        ],
+        "title": "DailyTaskOutcomes",
+        "type": "object"
+      },
       "DashboardResponse": {
         "properties": {
           "active_tasks": {
@@ -6234,6 +6258,13 @@
               "$ref": "#/components/schemas/DailySpendPoint"
             },
             "title": "Daily Spend",
+            "type": "array"
+          },
+          "daily_tasks": {
+            "items": {
+              "$ref": "#/components/schemas/DailyTaskOutcomes"
+            },
+            "title": "Daily Tasks",
             "type": "array"
           },
           "health": {
@@ -6277,6 +6308,7 @@
           "recent_tasks",
           "schedule",
           "daily_spend",
+          "daily_tasks",
           "top_agents",
           "health",
           "usage"

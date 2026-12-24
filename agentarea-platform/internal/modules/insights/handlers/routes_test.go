@@ -191,6 +191,7 @@ func TestDashboardFieldOrder(t *testing.T) {
 		Spend:       service.SpendCard{Today: money.MustParse("1"), MTD: money.MustParse("5"), PctOfCap: &pct, ProjectedEOM: money.MustParse("9.00"), MTDEstimateUSD: money.Zero()},
 		ActiveTasks: []service.DashboardTask{{TaskID: "t1", AgentID: "a1", AgentName: &name, Title: "crawl", Status: "running", StartedAt: &at}},
 		Schedule:    service.Schedule{HorizonDays: 42},
+		DailyTasks:  []service.DayOutcomes{{Date: "2026-11-14", Completed: 3, Failed: 1}},
 	}
 	raw, err := wirejson.Marshal(dashboardJSON(d), wirejson.Compact)
 	if err != nil {
@@ -199,7 +200,7 @@ func TestDashboardFieldOrder(t *testing.T) {
 	want := `{"spend":{"today_usd":"1","mtd_usd":"5","cap_usd":null,"pct_of_cap":12.5,"projected_eom_usd":"9.00","projection_method":"trailing-7d","not_covered":[],"mtd_estimate_usd":"0"},` +
 		`"blockers":{"hitl":[],"awaiting_continuation":[],"blocked_24h":[],"wallet_exhausted":[],"failed_24h":[]},` +
 		`"active_tasks":[{"task_id":"t1","agent_id":"a1","agent_name":"Scout","title":"crawl","status":"running","started_at":"2026-11-15T09:30:00.000120Z","finished_at":null,"cost_usd":null}],` +
-		`"recent_tasks":[],"schedule":{"horizon_days":42,"runs":[],"frequent":[]},"daily_spend":[],"top_agents":[],"health":{"connections":[],"triggers":[]},"usage":null}`
+		`"recent_tasks":[],"schedule":{"horizon_days":42,"runs":[],"frequent":[]},"daily_spend":[],"daily_tasks":[{"date":"2026-11-14","completed":3,"failed":1}],"top_agents":[],"health":{"connections":[],"triggers":[]},"usage":null}`
 	if string(raw) != want {
 		t.Fatalf("got  %s\nwant %s", raw, want)
 	}

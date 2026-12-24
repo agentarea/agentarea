@@ -133,6 +133,9 @@ func dashboardJSON(d service.Dashboard) wirejson.Object {
 		{Key: "spend", Value: spend}, {Key: "blockers", Value: blockers},
 		{Key: "active_tasks", Value: list(d.ActiveTasks, taskJSON)}, {Key: "recent_tasks", Value: list(d.RecentTasks, taskJSON)},
 		{Key: "schedule", Value: schedule}, {Key: "daily_spend", Value: list(d.DailySpend, daySpendJSON)},
+		{Key: "daily_tasks", Value: list(d.DailyTasks, func(o service.DayOutcomes) wirejson.Object {
+			return wirejson.Object{{Key: "date", Value: o.Date}, {Key: "completed", Value: o.Completed}, {Key: "failed", Value: o.Failed}}
+		})},
 		{Key: "top_agents", Value: list(d.TopAgents, func(a service.AgentSpend) wirejson.Object {
 			return wirejson.Object{{Key: "agent_id", Value: a.AgentID}, {Key: "agent_name", Value: optStr(a.AgentName)}, {Key: "usd", Value: a.USD}}
 		})},

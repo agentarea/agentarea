@@ -158,3 +158,28 @@ func TestInsightsTaskBoard(t *testing.T) {
 		t.Fatalf("other agent: %+v", other)
 	}
 }
+
+func TestInsightsTasksEndedByDay(t *testing.T) {
+	d := openDB(t)
+	ws, other := insightsWorkspace(t, d), insightsWorkspace(t, d)
+	r := InsightsReads{DB: d}
+	day := time.Date(2026, 11, 14, 0, 0, 0, 0, time.UTC)
+	agent := uuid.NewString()
+	// Started the evening before, ended after midnight: it counts on the day it ended.
+	task(t, d, ws, agent, "completed", day.Add(-2*time.Hour), day.Add(-time.Hour), day.Add(time.Minute), nil, "")
+	task(t, d, ws, agent, "failed", day, day, day.Add(23*time.Hour), nil, "")
+	// A blocked run has no completed_at: it ended when it was last updated.
+	task(t, d, ws, agent, "blocked", day.Add(time.Hour), nil, nil, nil, "")
+	task(t, d, ws, agent, "cancelled", day, day, day.Add(time.Hour), nil, "")
+	task(t, d, ws, agent, "running", day, day, nil, nil, "")
+	task(t, d, ws, agent, "completed", day.Add(-26*time.Hour), nil, day.Add(-25*time.Hour), nil, "")
+	task(t, d, other, agent, "completed", day, day, day.Add(time.Hour), nil, "")
+
+	days, err := r.TasksEndedByDay(context.Background(), ws, day, []string{"failed", "blocked"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := (api.DayOutcomes{Completed: 1, Failed: 2}); len(days) != 1 || days["2026-11-14"] != want {
+		t.Fatalf("days %+v", days)
+	}
+}

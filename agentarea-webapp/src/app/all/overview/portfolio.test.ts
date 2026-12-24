@@ -21,6 +21,7 @@ function dashboard(over: Partial<DashboardResponse> = {}): DashboardResponse {
       wallet_exhausted: [],
     },
     daily_spend: [],
+    daily_tasks: [],
     health: { connections: [], triggers: [] },
     recent_tasks: [],
     schedule: {} as DashboardResponse["schedule"],

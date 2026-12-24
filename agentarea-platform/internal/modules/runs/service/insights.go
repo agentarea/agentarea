@@ -200,3 +200,23 @@ func (r InsightsReads) AgentActivity(ctx context.Context, ws scope.Workspace, ag
 	})
 	return out, err
 }
+
+// TasksEndedByDay implements api.TaskBoard.
+func (r InsightsReads) TasksEndedByDay(ctx context.Context, ws scope.Workspace, since time.Time, failedStatuses []string) (map[string]api.DayOutcomes, error) {
+	var rows []store.InsightsTasksEndedByDayRow
+	err := r.read(ctx, ws, func(s *store.Queries) error {
+		var err error
+		rows, err = s.InsightsTasksEndedByDay(ctx, store.InsightsTasksEndedByDayParams{
+			WorkspaceID: ws.ID(), Since: store.Timestamp(since), FailedStatuses: failedStatuses,
+		})
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]api.DayOutcomes, len(rows))
+	for _, row := range rows {
+		out[row.Day] = api.DayOutcomes{Completed: row.Completed, Failed: row.Failed}
+	}
+	return out, nil
+}

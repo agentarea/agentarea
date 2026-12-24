@@ -295,6 +295,49 @@ func (q *Queries) InsightsTasks(ctx context.Context, arg InsightsTasksParams) ([
 	return items, nil
 }
 
+const insightsTasksEndedByDay = `-- name: InsightsTasksEndedByDay :many
+SELECT COALESCE(completed_at, updated_at)::date::text AS day,
+    count(*) FILTER (WHERE status = 'completed')::bigint AS completed,
+    count(*) FILTER (WHERE status = ANY($1::text[]))::bigint AS failed
+FROM tasks
+WHERE workspace_id = $2
+  AND (status = 'completed' OR status = ANY($1::text[]))
+  AND COALESCE(completed_at, updated_at) >= $3::timestamp
+GROUP BY 1
+`
+
+type InsightsTasksEndedByDayParams struct {
+	FailedStatuses []string
+	WorkspaceID    string
+	Since          pgtype.Timestamp
+}
+
+type InsightsTasksEndedByDayRow struct {
+	Day       string
+	Completed int64
+	Failed    int64
+}
+
+func (q *Queries) InsightsTasksEndedByDay(ctx context.Context, arg InsightsTasksEndedByDayParams) ([]InsightsTasksEndedByDayRow, error) {
+	rows, err := q.db.Query(ctx, insightsTasksEndedByDay, arg.FailedStatuses, arg.WorkspaceID, arg.Since)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []InsightsTasksEndedByDayRow
+	for rows.Next() {
+		var i InsightsTasksEndedByDayRow
+		if err := rows.Scan(&i.Day, &i.Completed, &i.Failed); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const insightsTopAgents = `-- name: InsightsTopAgents :many
 SELECT c.agent_id::uuid AS agent_id, sum(c.amount)::text AS total FROM cost_entries c
 WHERE c.workspace_id = $1 AND c.occurred_at >= $2
