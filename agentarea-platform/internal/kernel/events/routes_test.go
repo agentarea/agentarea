@@ -8,14 +8,14 @@ import (
 
 func TestRoutesForDLQ(t *testing.T) {
 	routes := ConfiguredRoutes(3)
-	if len(routes) != 8+2*3 {
+	if len(routes) != 10+2*3 {
 		t.Fatalf("%d routes", len(routes))
 	}
 	if sandboxes, err := RoutesForDLQ(routes, "tasks.events.sandboxes.dlq"); err != nil || len(sandboxes) != 1 || sandboxes[0].Group != SandboxesGroup {
 		t.Fatalf("the sandbox manager's group on task events: %v %v", sandboxes, err)
 	}
-	if mail, err := RoutesForDLQ(routes, "domain.events.trigger.failing.failure-mail.dlq"); err != nil || len(mail) != 2 {
-		t.Fatalf("failure mail's two topics: %v %v", mail, err)
+	if mail, err := RoutesForDLQ(routes, "domain.events.trigger.failing.failure-mail.dlq"); err != nil || len(mail) != 4 {
+		t.Fatalf("failure mail's four topics: %v %v", mail, err)
 	}
 	router, err := RoutesForDLQ(routes, "streams.events.router.dlq")
 	if err != nil {

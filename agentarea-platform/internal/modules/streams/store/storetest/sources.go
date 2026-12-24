@@ -19,6 +19,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
 // SourceTypes is the catalog's source types from the shipped data/catalog/source-types.json,
@@ -262,6 +263,24 @@ func (q *Quota) Admit(_ context.Context, ws string, limit int) (bool, error) {
 	}
 	q.Taken[ws]++
 	return true, nil
+}
+
+// AdmitDaily counts without a window: a source's and a workspace's events ever.
+func (q *Quota) AdmitDaily(_ context.Context, ws, source string, l domain.DailyLimits) (domain.DailyUse, error) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	if q.Taken == nil {
+		q.Taken = map[string]int{}
+	}
+	sourceKey, wsKey := "day:"+source, "day:"+ws
+	u := domain.DailyUse{Source: q.Taken[sourceKey] + 1, Workspace: q.Taken[wsKey] + 1}
+	u.SourceOver = l.Source > 0 && u.Source > l.Source
+	u.WorkspaceOver = l.Workspace > 0 && u.Workspace > l.Workspace
+	if !u.Refused() {
+		q.Taken[sourceKey]++
+		q.Taken[wsKey]++
+	}
+	return u, nil
 }
 
 // Blob is an in-memory object store answering Put, Stat and Get.

@@ -453,15 +453,18 @@ On the machine itself, `agentarea dataplane` reads:
 
 ### Event streams (not in `config.yaml`)
 
-Read by `EventStreamSettings` inside both the backend (webhook intake, the
-`/streams` routes) and the worker (the `router` and `events-view` consumer
-groups and the partition maintainer). Not wired into any Helm group yet — set
-these through `backend.extraEnv` and `worker.extraEnv`, matching values on
-both, the same way as the secret manager settings just above.
+Read by the backend (webhook intake, the `/streams` routes), the event service
+(polled sources, the `router` and `events-view` consumer groups) and the
+worker (triggers it starts). Not wired into any Helm group yet — set these
+through `backend.extraEnv`, `eventService.extraEnv` and `worker.extraEnv`,
+matching values on all three, the same way as the secret manager settings just
+above.
 
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `AGENTAREA_EVENT_WRITE_QUOTA` | integer | `600` | Events one workspace may append per rolling minute, counted across every stream it owns. Exceeding it answers a webhook `429`. |
+| `AGENTAREA_EVENT_SOURCE_DAILY_QUOTA` | integer | `0` | Events one source may bring in a rolling 24 hours; `0` is no limit. Past it a webhook is answered `429` and a polled source waits. Whoever added the source is mailed at 80% and when it is reached. |
+| `AGENTAREA_EVENT_DAILY_QUOTA` | integer | `0` | Events all sources of one workspace may bring in a rolling 24 hours; `0` is no limit. The workspace's owner is mailed. Task outcomes and forwarded copies are not counted. |
 | `AGENTAREA_EVENT_RETENTION` | duration | `7d` | How long the events read model (`stream_events`) keeps a day: an older daily partition is dropped whole. One setting for every stream. |
 | `AGENTAREA_EVENT_ARCHIVE` | boolean | `false` | Before an expired day is dropped, write its events to the object store (`AGENTAREA_S3_BUCKET`) as gzipped JSONL, one object per workspace at `event-archive/<workspace>/<YYYY-MM-DD>.jsonl.gz`. A day the store does not take is kept, logged as an error, and tried again on the next pass. |
 | `AGENTAREA_EVENT_PARTITIONS_AHEAD` | integer | `7` | Daily read-model partitions kept created ahead of today. |
@@ -720,7 +723,7 @@ than starting with them empty.
 | A connection fails with `CERTIFICATE_VERIFY_FAILED` | The host's chain ends at a CA outside the public roots | Add that CA to `AGENTAREA_HTTP_EXTRA_CA_CERTS` |
 | Presigned upload URLs point at an unreachable host | `AGENTAREA_S3_PUBLIC_ENDPOINT` empty with a cluster-only object store | Set `global.storage.publicEndpoint` |
 | CI fails on a Helm change with a configs diff | `templates/configs/` is stale relative to `config.yaml` | Run `make helm-gen` and commit |
-| A webhook answers `429` | The workspace crossed `AGENTAREA_EVENT_WRITE_QUOTA` events in the trailing minute, across every stream it owns | Raise `AGENTAREA_EVENT_WRITE_QUOTA`; it is workspace-wide, not per stream |
+| A webhook answers `429` | The workspace crossed `AGENTAREA_EVENT_WRITE_QUOTA` events in the trailing minute, or a daily limit (`AGENTAREA_EVENT_SOURCE_DAILY_QUOTA`, `AGENTAREA_EVENT_DAILY_QUOTA`); the answer names which | Raise the limit named; the per-minute one is workspace-wide, not per stream |
 | A webhook answers `413` | The request body is over the fixed 256 KiB event size cap | Send a reference to a workspace file instead of the content itself |
 
 ## Example

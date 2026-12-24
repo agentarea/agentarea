@@ -101,7 +101,7 @@ func (n *TriggerFailures) Handle(ctx context.Context, e events.IntegrationEvent)
 			return nil
 		}
 	}
-	return n.once(ctx, log, key, func() error {
+	return once(ctx, n.Sent, log, key, func() error {
 		mail, err := n.compose(ctx, ws, t, e)
 		if err != nil {
 			return err
@@ -110,13 +110,13 @@ func (n *TriggerFailures) Handle(ctx context.Context, e events.IntegrationEvent)
 	})
 }
 
-// once sends the mail key names unless it was sent within Window. The claim only covers the send:
+// once sends the mail key names unless sent holds it already. The claim only covers the send:
 // a process that dies in it leaves the event to be redelivered, not a mail counted as sent.
-func (n *TriggerFailures) once(ctx context.Context, log *slog.Logger, key string, send func() error) error {
-	if done, err := n.Sent.Contains(ctx, key); err != nil || done {
+func once(ctx context.Context, sent events.Dedup, log *slog.Logger, key string, send func() error) error {
+	if done, err := sent.Contains(ctx, key); err != nil || done {
 		return err
 	}
-	first, err := n.Sent.Claim(ctx, "sending:"+key, sendingHold)
+	first, err := sent.Claim(ctx, "sending:"+key, sendingHold)
 	if err != nil {
 		return fmt.Errorf("claim a failure mail: %w", err)
 	}
@@ -125,18 +125,18 @@ func (n *TriggerFailures) once(ctx context.Context, log *slog.Logger, key string
 	}
 	ending := context.WithoutCancel(ctx)
 	defer func() {
-		if err := n.Sent.Release(ending, "sending:"+key); err != nil {
+		if err := sent.Release(ending, "sending:"+key); err != nil {
 			log.ErrorContext(ctx, "The claim of a failure mail was not released", "error", err)
 		}
 	}()
 	switch err := send(); {
 	case errors.Is(err, identityapi.ErrNoAddress):
-		log.WarnContext(ctx, "Whoever set up the failing trigger has no email; not mailed")
+		log.WarnContext(ctx, "The person to mail has no email; not mailed")
 		return nil
 	case err != nil:
-		return fmt.Errorf("mail a failing trigger: %w", err)
+		return fmt.Errorf("send a failure mail: %w", err)
 	}
-	if err := n.Sent.Keep(ending, key); err != nil {
+	if err := sent.Keep(ending, key); err != nil {
 		log.ErrorContext(ctx, "A failure mail that was sent was not recorded; another may follow", "error", err)
 	}
 	return nil

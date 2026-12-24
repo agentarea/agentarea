@@ -126,6 +126,9 @@ type Broker interface {
 	GroupInfo(ctx context.Context, stream, group string) (*GroupInfo, error)
 	Pending(ctx context.Context, stream, group string) (PendingSummary, error)
 	Length(ctx context.Context, stream string) (int64, error)
+	// TrimHandled drops entries older than keep that every group on stream has acknowledged, and
+	// returns how many. It drops nothing while one of groups does not exist yet.
+	TrimHandled(ctx context.Context, stream string, groups []string, keep time.Duration) (int64, error)
 	// ReadRange returns entries with ids in [start, end] ("-", "+", "(" exclusive).
 	ReadRange(ctx context.Context, stream, start, end string, count int) ([]Message, error)
 	// LastID is the newest entry's id, "0-0" when empty.

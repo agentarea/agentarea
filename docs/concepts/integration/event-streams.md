@@ -99,7 +99,13 @@ the agent to read.
 
 A webhook request may be up to 25 MB. A workspace may record
 `AGENTAREA_EVENT_WRITE_QUOTA` events per rolling minute across all its
-streams, 600 by default; past that a webhook is answered `429`.
+streams, 600 by default; past that a webhook is answered `429`. A deployment
+can also cap what one source (`AGENTAREA_EVENT_SOURCE_DAILY_QUOTA`) and all
+sources of a workspace (`AGENTAREA_EVENT_DAILY_QUOTA`) bring in 24 hours. Past
+a daily limit a webhook is answered `429` and a polled source waits; earlier
+events pass out of the 24 hours and make room. When 80% of a daily limit is
+used, and again when it is reached, whoever added the source is mailed, or the
+workspace's owner for the workspace's limit.
 
 **Subscriptions take events out.** Each subscription has a filter of event
 kinds and exact field values, for example
@@ -240,8 +246,11 @@ stays in the body, where an agent reads it or a filter matches it as `body.*`.
 
 - **Read access is per stream.** Whoever can read a stream sees every event in
   it, including events their own subscriptions would never match.
-- **The write quota is per workspace.** One noisy source can use up the minute's
-  budget for every other stream in the workspace.
+- **The per-minute quota is per workspace.** One noisy source can use up the
+  minute's budget for every other stream in the workspace. Set
+  `AGENTAREA_EVENT_SOURCE_DAILY_QUOTA` to cap how long it can go on.
+- **A refused event is only as safe as its sender's retry.** The platform keeps
+  nothing of an event it answered `429`; a provider that does not retry loses it.
 - **An event without a key is never a repeat.** When neither the request nor
   the entry names a delivery id, each retry from the sender is a new event and
   can start a new task.

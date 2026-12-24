@@ -51,8 +51,10 @@ type Deps struct {
 	Bus    events.Publisher
 	Broker events.Broker
 	Dedup  events.Dedup
-	// Quota is the per-workspace event write quota.
-	Quota service.WriteQuota
+	// Quota counts events against the per-minute and daily limits; QuotaNotices keeps which daily
+	// limits were announced.
+	Quota        service.WriteQuota
+	QuotaNotices events.Dedup
 	// RateLimiter limits webhook deliveries per webhook id.
 	RateLimiter httpx.RateLimiter
 	// Out is the outbound HTTP clients (api_lookup verification).
@@ -124,7 +126,7 @@ func New(d Deps) *Module {
 	return &Module{d: d, svc: service.New(service.Deps{
 		DB: d.DB, Graph: d.Graph, Agents: d.Agents, Schedules: d.Schedules, TriggerQueue: d.TriggerQueue,
 		SourceTypes: d.SourceTypes, Secrets: d.Secrets, SecretCatalog: d.SecretCatalog, Blob: d.Blob,
-		Bus: d.Bus, Broker: d.Broker, Dedup: d.Dedup, Quota: d.Quota, Tasks: d.Tasks, Turns: d.Turns, Audit: d.Audit,
+		Bus: d.Bus, Broker: d.Broker, Dedup: d.Dedup, Quota: d.Quota, QuotaNotices: d.QuotaNotices, Tasks: d.Tasks, Turns: d.Turns, Audit: d.Audit,
 		TaskReads: d.TaskReads, FiringTasks: d.FiringTasks, TaskOutcomes: d.TaskOutcomes, Executor: d.Executor,
 		APIURL: d.APIURL, WebhookURL: d.WebhookURL, Settings: d.Settings, Now: d.Now, Log: d.Log,
 		Out: d.Out, MCPEventSources: d.MCPEventSources, ModelKinds: d.ModelKinds, Models: d.Models, AgentModels: d.AgentModels,

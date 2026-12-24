@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -773,4 +774,81 @@ func must(b []byte, err error) []byte {
 		panic(err)
 	}
 	return b
+}
+
+func TestTrimHandledDropsOnlyWhatEveryGroupIsDoneWith(t *testing.T) {
+	e := testEnv(t)
+	b := newBroker(t, e, namespace())
+	ctx := context.Background()
+	groups := []string{"router", "view"}
+	const total = 400
+	for range total {
+		if _, err := b.Submit(ctx, "s", map[string]string{"data": strings.Repeat("x", 500)}, time.Hour); err != nil {
+			t.Fatal(err)
+		}
+	}
+	trim := func(keep time.Duration) int64 {
+		t.Helper()
+		if _, err := b.TrimHandled(ctx, "s", groups, keep); err != nil {
+			t.Fatal(err)
+		}
+		n, err := b.Length(ctx, "s")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	read := func(group string, count int) []kernel.Message {
+		t.Helper()
+		msgs, err := b.Consume(ctx, "s", group, "c", count, time.Millisecond)
+		if err != nil || len(msgs) != count {
+			t.Fatalf("%s read %d: %v", group, len(msgs), err)
+		}
+		return msgs
+	}
+	ack := func(group string, msgs []kernel.Message) {
+		t.Helper()
+		for _, m := range msgs {
+			if err := b.Ack(ctx, "s", group, m.ID); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := b.EnsureGroup(ctx, "s", "router", "0"); err != nil {
+		t.Fatal(err)
+	}
+	ack("router", read("router", total))
+	time.Sleep(5 * time.Millisecond)
+	if n := trim(0); n != total {
+		t.Fatalf("trimmed before the view's group existed: %d left", n)
+	}
+	if err := b.EnsureGroup(ctx, "s", "view", "0"); err != nil {
+		t.Fatal(err)
+	}
+	if n := trim(0); n != total {
+		t.Fatalf("trimmed what the view was not delivered: %d left", n)
+	}
+	first := read("view", total)
+	ack("view", append(append([]kernel.Message{}, first[:200]...), first[201:]...))
+	if n := trim(time.Hour); n != total {
+		t.Fatalf("trimmed entries younger than keep: %d left", n)
+	}
+	if n := trim(0); n < 200 || n > 210 {
+		t.Fatalf("%d left, want the pending entry and what follows it", n)
+	}
+	held, err := b.ReadRange(ctx, "s", first[200].ID, first[200].ID, 1)
+	if err != nil || len(held) != 1 {
+		t.Fatalf("the pending entry is gone: %v", err)
+	}
+	ack("view", first[200:201])
+	if n := trim(0); n > 10 {
+		t.Fatalf("%d left after every group was done", n)
+	}
+	info, err := b.GroupInfo(ctx, "s", "view")
+	if err != nil || info == nil || info.Lag != 0 {
+		t.Fatalf("%+v %v", info, err)
+	}
+	if _, err := b.TrimHandled(ctx, "absent", groups, 0); err != nil {
+		t.Fatal(err)
+	}
 }

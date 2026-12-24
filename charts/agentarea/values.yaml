@@ -1236,7 +1236,8 @@ valkey:
     enabled: false  # Standalone mode
   # Valkey is a store, not a cache: the event bus runs on Redis Streams
   # consumer groups, so data must survive a restart and must never be evicted.
-  # Size memory for 24-72 h of bus and tasks topics; history lives in Postgres.
+  # Entries leave an hour after every group handled them, unhandled ones after 72 h: size
+  # memory for the longest consumer outage to ride out. History lives in Postgres.
   # Recreate stops the old pod before the new one mounts the ReadWriteOnce volume.
   deploymentStrategy: Recreate
   dataStorage:

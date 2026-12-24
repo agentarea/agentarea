@@ -26,7 +26,7 @@ const (
 	PlatformGroup       = "platform"
 	TriggerOutcomeGroup = "trigger-outcomes"
 	MonitorsGroup       = "monitors"
-	// FailureMailGroup mails whoever set up a trigger that fails.
+	// FailureMailGroup mails whoever set up a trigger that fails or a source at its limit.
 	FailureMailGroup = "failure-mail"
 	IngestGroup      = "ingest"
 	// SandboxesGroup is the sandbox manager reading when a task no longer needs its sandbox.
@@ -40,10 +40,18 @@ const (
 	TriggerAutoDisabled = "trigger.auto_disabled"
 )
 
-// BusRetention is how long a topic keeps its entries; DeadLetterRetention
-// how long dead letters wait for an operator.
+// Domain events of a stream source's daily event limit: nearly used, and used up.
+const (
+	SourceQuotaNear    = "stream_source.quota_near"
+	SourceQuotaReached = "stream_source.quota_reached"
+)
+
+// BusRetention is how long a topic keeps an entry some group has yet to acknowledge;
+// HandledRetention how long it keeps one every group is done with, for readers without a group
+// (Tail); DeadLetterRetention how long dead letters wait for an operator.
 const (
 	BusRetention        = 72 * time.Hour
+	HandledRetention    = time.Hour
 	DeadLetterRetention = 14 * 24 * time.Hour
 )
 

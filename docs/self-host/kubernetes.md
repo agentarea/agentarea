@@ -114,8 +114,9 @@ you install, not after.
     ```
 
     With `noeviction`, a full Valkey rejects writes instead of dropping data.
-    Size memory for 24 to 72 hours of bus and task traffic; the 7-day event
-    history lives in PostgreSQL, not in Valkey. Keep `maxmemory` about a quarter
+    Handled entries are dropped after an hour, so size memory for the traffic
+    of the longest consumer outage you want to ride out, up to 72 hours; the
+    7-day event history lives in PostgreSQL, not in Valkey. Keep `maxmemory` about a quarter
     below the memory limit, which leaves room for the AOF rewrite fork and client
     buffers. Keep the PVC at several times `maxmemory`, since the AOF grows to
     roughly twice the dataset before it is rewritten.

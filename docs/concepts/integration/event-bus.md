@@ -52,8 +52,9 @@ two namespaces.
 | `<topic>.<group>.dlq` | a group, for a message it gave up on | operators, through DLQ replay |
 | pub/sub `streams.live.<workspace>` and `tasks.live.<task>` | the router and events view; model and tool activities | open events pages and task feeds; nothing is kept |
 
-The broker keeps a topic's entries for 72 hours: long enough to ride out a
-consumer outage. Dead letters are kept for 14 days. The history you read
+The broker keeps an entry until every group of its topic has handled it, and
+an hour after that. An entry some group has not handled stays for 72 hours:
+long enough to ride out a consumer outage. Dead letters are kept for 14 days. The history you read
 comes from Postgres, not from the broker.
 
 **One stream, one partition.** A stream's events go to
@@ -192,7 +193,7 @@ one to one onto Kafka partitions.
   after a crash. Reactions are recorded by (subscription, event) and the read
   model by event id, so a repeat finds its earlier result. A webhook or channel
   send that succeeded just before a crash can still be sent again.
-- **The broker keeps 72 hours.** A group that is down longer than that misses
+- **The broker keeps what is not handled for 72 hours.** A group that is down longer than that misses
   what the broker trimmed in the meantime. The read model then holds only what
   the events view wrote before the outage.
 - **Order holds within a stream, not across streams.** Two streams on

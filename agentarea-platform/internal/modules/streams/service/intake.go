@@ -167,6 +167,9 @@ type intake struct {
 	receivedAt   time.Time
 	kindOverride string
 	keyOverride  string
+	// notices collects the daily limits this event found nearly or wholly used, for the caller
+	// to announce once its session has ended.
+	notices *[]quotaNotice
 }
 
 func eventFilePath(streamID, eventID, name string) string {
@@ -340,6 +343,9 @@ func (s *Service) ingest(ctx context.Context, sess db.Session, in intake) (Recei
 		key = "recv:" + uuid.NewString()
 	}
 	eventID := domain.EventIDFor(in.src.StreamID, key)
+	if err := s.admitDaily(ctx, in, eventID); err != nil {
+		return Receipt{}, err
+	}
 	body, attachments, err := s.storeAttachments(ctx, in, eventID)
 	if err != nil {
 		return Receipt{}, err
@@ -564,11 +570,13 @@ func (s *Service) ingestPolled(ctx context.Context, sourceID string, body any, r
 		return err
 	}
 	var r Receipt
+	var notices []quotaNotice
 	err = s.read(ctx, ws, func(sess db.Session) error {
 		r, err = s.ingest(ctx, sess, intake{src: src, entry: entry, body: body, headers: map[string]string{},
-			receivedAt: receivedAt.UTC(), kindOverride: kind, keyOverride: key})
+			receivedAt: receivedAt.UTC(), kindOverride: kind, keyOverride: key, notices: &notices})
 		return err
 	})
+	s.announceQuota(ctx, ws, notices)
 	if errors.Is(err, domain.ErrStreamNotFound) {
 		s.log.InfoContext(ctx, "Polled item of a source whose stream is gone dropped", "source_id", src.ID)
 		return nil

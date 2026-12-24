@@ -27,6 +27,8 @@ func ConfiguredRoutes(partitions int) []GroupRoute {
 		{TaskEvents, SandboxesGroup, DeadLetterTopic(TaskEvents, SandboxesGroup)},
 		{DomainEventsTopic(TriggerFailing), FailureMailGroup, failureMail},
 		{DomainEventsTopic(TriggerAutoDisabled), FailureMailGroup, failureMail},
+		{DomainEventsTopic(SourceQuotaNear), FailureMailGroup, failureMail},
+		{DomainEventsTopic(SourceQuotaReached), FailureMailGroup, failureMail},
 	}
 	for _, g := range []string{RouterGroup, EventsViewGroup} {
 		for _, p := range StreamEventsPartitions(partitions) {

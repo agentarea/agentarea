@@ -21,6 +21,7 @@ import (
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 )
 
 // Agents is what triggers read of agents: whether the workspace has the agent (agents' Lookup).
@@ -92,8 +93,11 @@ type Deps struct {
 	Broker events.Broker
 	// Dedup is the event dedup cache (stream-event prefix).
 	Dedup events.Dedup
-	// Quota is the per-workspace event write quota.
+	// Quota counts events against the per-minute and daily limits.
 	Quota WriteQuota
+	// QuotaNotices keeps which daily limits were announced (prefix QuotaNoticePrefix); nil
+	// announces none.
+	QuotaNotices events.Dedup
 	// Tasks starts a trigger's task; nil leaves firing unmounted.
 	Tasks Tasks
 	// Turns records where a routed follow-up is answered; nil answers every turn of a session
@@ -184,12 +188,17 @@ type ProcessorRunner interface {
 type WriteQuota interface {
 	// Admit takes one event of the workspace's per-minute limit; false when it is used up.
 	Admit(ctx context.Context, workspaceID string, limit int) (bool, error)
+	// AdmitDaily takes one event a source brought from its and its workspace's daily limits;
+	// it is not counted when either refuses it.
+	AdmitDaily(ctx context.Context, workspaceID, sourceID string, l domain.DailyLimits) (domain.DailyUse, error)
 }
 
 // Settings are the stream and trigger settings (config/streams.py, config/triggers.py).
 type Settings struct {
-	Partitions     int
-	WriteQuota     int
+	Partitions int
+	WriteQuota int
+	// Daily caps what sources bring in 24 hours.
+	Daily          domain.DailyLimits
 	ForwardDepth   int
 	MaxAttempts    int
 	BatchMaxEvents int
