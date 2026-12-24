@@ -66,6 +66,11 @@ func TestAccounts(t *testing.T) {
 		t.Fatalf("connection reads %q, %v", c.Accounts, err)
 	}
 
+	// A member's sign-in that comes back late does not make the connection theirs.
+	if kind, err := (OAuthConnect{}).AttachConnectionAuth(ctx, s, conn, uuid.MustParse(rows[0].AuthConfigID), now); err != nil || kind != "" {
+		t.Fatalf("attached: %q %v", kind, err)
+	}
+
 	// Deleting an account's auth config takes the account; deleting the connection takes the rest.
 	if _, err := (Auth{}).Delete(ctx, s, uuid.MustParse(rows[0].AuthConfigID)); err != nil {
 		t.Fatal(err)

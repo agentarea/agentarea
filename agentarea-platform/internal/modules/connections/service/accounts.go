@@ -132,6 +132,21 @@ func (s *Service) keepClientOnly(ctx context.Context, sess db.Session, c authn.C
 	if !ok || a.AuthType != "oauth2" {
 		return ErrAccountsNeedClient
 	}
+	id := uuid.MustParse(a.ID)
+	if _, err := s.GetAuthConfigForUse(ctx, sess, c, id); err != nil {
+		return err
+	}
+	insts, err := s.d.Auth.LinkedInstances(ctx, sess, id)
+	if err != nil {
+		return err
+	}
+	conns, err := s.d.Auth.LinkedConnections(ctx, sess, id)
+	if err != nil {
+		return err
+	}
+	if len(insts)+len(conns) > 1 {
+		return &domain.Linked{Msg: "Another connection uses the same sign-in. Give this one a sign-in of its own first."}
+	}
 	creds, err := oaLoadCredentials(ctx, s.d.Secrets.Manager(sess, a.CreatedBy), a)
 	if err != nil {
 		return err
@@ -202,22 +217,23 @@ func (s *Service) ConfirmAccount(ctx context.Context, c authn.Caller, connID, id
 	if err != nil {
 		return domain.Account{}, err
 	}
-	var out domain.Account
+	a, err := s.confirmable(ctx, c, connID, id, in.EndUserID)
+	if err != nil || a.Status == domain.AccountActive {
+		return a, err
+	}
+	// The graph first, with no session held: until the row says active the
+	// account is refused whatever the graph answers.
+	if err := authz.GrantAccount(ctx, w, a.ID, a.ConnectionID, authz.EndUserSubject(c.Workspace.ID(), a.EndUserID)); err != nil {
+		return domain.Account{}, err
+	}
 	var lapsed []domain.Account
 	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
-		a, ok, err := s.d.Accounts.Lock(ctx, sess, connID, id)
+		now, ok, err := s.d.Accounts.Lock(ctx, sess, connID, id)
 		if err != nil {
 			return err
 		}
-		if !ok || a.EndUserID != in.EndUserID {
+		if !ok || now.Status == domain.AccountReauthRequired {
 			return domain.ErrAccountNotFound()
-		}
-		if a.Status == domain.AccountReauthRequired {
-			return &domain.Linked{Msg: "This account must be signed in to again."}
-		}
-		out = a
-		if a.Status == domain.AccountActive {
-			return nil
 		}
 		theirs, err := s.d.Accounts.List(ctx, sess, connID, &a.EndUserID, nil)
 		if err != nil {
@@ -228,22 +244,40 @@ func (s *Service) ConfirmAccount(ctx context.Context, c authn.Caller, connID, id
 				lapsed = append(lapsed, o)
 			}
 		}
-		if err := authz.GrantAccount(ctx, w, a.ID, a.ConnectionID, authz.EndUserSubject(c.Workspace.ID(), a.EndUserID)); err != nil {
-			return err
-		}
-		out.Status = domain.AccountActive
 		_, err = s.d.Accounts.SetStatus(ctx, sess, id, domain.AccountActive, s.d.Now())
 		return err
 	})
 	if err != nil {
 		return domain.Account{}, err
 	}
+	a.Status = domain.AccountActive
 	for _, o := range lapsed {
 		if err := s.dropAccount(ctx, c, o); err != nil {
 			s.d.Log.ErrorContext(ctx, "Failed to remove an account its owner signed in to again", "account_id", o.ID, "error", err)
 		}
 	}
-	return out, nil
+	return a, nil
+}
+
+// confirmable is the account id of endUser on the connection, one that lapsed refused.
+func (s *Service) confirmable(ctx context.Context, c authn.Caller, connID, id uuid.UUID, endUser string) (domain.Account, error) {
+	var found []domain.Account
+	if err := s.read(ctx, c, func(sess db.Session) (err error) {
+		found, err = s.d.Accounts.List(ctx, sess, connID, &endUser, nil)
+		return err
+	}); err != nil {
+		return domain.Account{}, err
+	}
+	for _, a := range found {
+		if a.ID != id.String() {
+			continue
+		}
+		if a.Status == domain.AccountReauthRequired {
+			return domain.Account{}, &domain.Linked{Msg: "This account must be signed in to again."}
+		}
+		return a, nil
+	}
+	return domain.Account{}, domain.ErrAccountNotFound()
 }
 
 func (s *Service) redeemConfirmCode(ctx context.Context, id uuid.UUID, code string) error {

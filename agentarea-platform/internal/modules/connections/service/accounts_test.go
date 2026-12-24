@@ -82,6 +82,20 @@ func (a cascadeAuth) Delete(_ context.Context, _ db.Session, id uuid.UUID) (bool
 	return ok, nil
 }
 
+func (a cascadeAuth) LinkedInstances(context.Context, db.Session, uuid.UUID) ([]string, error) {
+	return nil, nil
+}
+
+func (a cascadeAuth) LinkedConnections(_ context.Context, _ db.Session, id uuid.UUID) ([]string, error) {
+	var out []string
+	for _, c := range a.accounts.conns.rows {
+		if c.AuthConfigID != nil && *c.AuthConfigID == id.String() {
+			out = append(out, c.ID)
+		}
+	}
+	return out, nil
+}
+
 // accountGraph answers accounts from the tuples written, everything else yes.
 type accountGraph struct {
 	oaGraph
@@ -491,11 +505,39 @@ func TestACustomersSignInServesNothingElse(t *testing.T) {
 	}
 	_, err = f.svc.UpdateAuthConfig(ctx, f.caller, auth, domain.AuthConfigPatch{Config: map[string]any{"token_url": "https://elsewhere.test"}})
 	refused("an edit of the sign-in", err)
+	refused("a delete of the sign-in", f.svc.DeleteAuthConfig(ctx, f.caller, auth))
+	_, err = f.svc.UpdateAuthConfig(ctx, f.caller, f.template, domain.AuthConfigPatch{Config: map[string]any{"token_url": "https://elsewhere.test", "client_id": "cid"}})
+	refused("sending customers' codes elsewhere", err)
 	_, err = f.svc.UpdateConnection(ctx, f.caller, f.conn, ConnectionPatch{BaseURL: "https://elsewhere.test", BaseURLSet: true})
 	refused("pointing the connection elsewhere", err)
 	_, err = f.svc.UpdateConnection(ctx, f.caller, f.conn, ConnectionPatch{AuthConfigSet: true})
 	refused("taking the connection's OAuth app away", err)
 	if r := f.post("anna"); !r.Success {
 		t.Fatalf("anna's own task: %+v", r)
+	}
+}
+
+func TestASharedSignInIsNotStripped(t *testing.T) {
+	f := newAccountFixture(t)
+	other := f.accounts.conns.rows[f.conn]
+	id := uuid.New()
+	other.ID = id.String()
+	f.accounts.conns.rows[id] = other
+	if err := f.svc.SetAccounts(context.Background(), f.caller, f.conn, domain.AccountsEndUser); err == nil {
+		t.Fatal("another connection's tokens were dropped")
+	}
+	if got := f.stored(t, f.template); got["access_token"] != "founder" {
+		t.Fatalf("stored %v", got)
+	}
+}
+
+func TestACustomersSignInTakesNoInstallationOfTheWorkspace(t *testing.T) {
+	f := newAccountFixture(t)
+	template := f.auth.rows[f.template]
+	template.Config[cfgInstallationID], template.Config[cfgInstallationAccount], template.Config[cfgInstallationRepos] = 7, "acme", []any{"r"}
+	f.customers(t)
+	a := f.connect(t, "anna", "one")
+	if _, bound := installationBindingOf(f.auth.rows[uuid.MustParse(a.AuthConfigID)].Config); bound {
+		t.Fatal("anna's account is bound to the workspace's installation")
 	}
 }

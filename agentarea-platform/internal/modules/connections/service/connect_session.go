@@ -397,6 +397,10 @@ func (s *Service) storeAccount(ctx context.Context, ws scope.Workspace, ses conn
 	id, authID := s.d.NewID(), s.d.NewID()
 	now := s.d.Now()
 	cfg := maps.Clone(template.Config)
+	// The workspace's GitHub installation is not the customer's.
+	for _, k := range []string{cfgInstallationID, cfgInstallationAccount, cfgInstallationRepos} {
+		delete(cfg, k)
+	}
 	cfg[domain.ConfigEndUser] = true
 	err := s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
 		n := domain.AuthConfigNew{Name: "account-" + id.String()[:8], AuthType: "oauth2", Config: cfg}
