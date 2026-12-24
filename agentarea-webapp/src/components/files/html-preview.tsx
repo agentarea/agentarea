@@ -1,40 +1,255 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import FormError from "@/components/FormError";
 import {
   openSandboxProxy,
+  sandboxHoldsData,
   sandboxProxy,
   showInSandbox,
+  type SandboxProxy,
 } from "@/components/McpAppFrame/sandbox";
+import NoticeBanner from "@/components/NoticeBanner";
+import { Button } from "@/components/ui/button";
+import { useUser } from "@/hooks/useUser";
+import { useWorkspaceSlug } from "@/hooks/useWorkspaceNavigation";
+import { formatApiError } from "@/lib/api-errors";
+import { hasConsented, rememberConsent } from "@/lib/pages/consent";
+import { limiter } from "@/lib/pages/limiter";
+import {
+  pageMessage,
+  pageNeeds,
+  type PageAnswer,
+  type PageConnection,
+  type PageMessage,
+  type PageNeeds,
+} from "@/lib/pages/live-page";
+import { withPageApi } from "@/lib/pages/page-api";
+import { currentWorkspaceHeaders } from "@/lib/workspace-browser";
+
+type Read = Extract<PageMessage, { method: "agentarea/read" }>;
+
+function inspectPage(html: string): {
+  needs: PageNeeds | null;
+  problem: string | null;
+} {
+  try {
+    return { needs: pageNeeds(html), problem: null };
+  } catch (err) {
+    return {
+      needs: null,
+      problem: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+const ASK_TIMEOUT_MS = 70_000;
+/** Reads a page may ask for before the viewer decided. */
+const MAX_WAITING = 200;
+const MAX_ARGS_LENGTH = 64 * 1024;
+
+/** Asks one of the app's routes for a page; never rejects. */
+async function ask(
+  route: "connections" | "read",
+  body: object
+): Promise<PageAnswer> {
+  try {
+    const response = await fetch(`/api/pages/${route}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...currentWorkspaceHeaders(),
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(ASK_TIMEOUT_MS),
+    });
+    if (!response.headers.get("content-type")?.includes("json")) {
+      throw new Error(`HTTP ${response.status}`);
+    }
+    return (await response.json()) as PageAnswer;
+  } catch (err) {
+    console.error(`A page's ${route} failed`, err);
+    return { ok: false, error: formatApiError(err) };
+  }
+}
+
+/** SHA-256 of `text`, null on an origin without https, where none is offered. */
+async function digest(text: string): Promise<string | null> {
+  if (!globalThis.crypto?.subtle) return null;
+  const hash = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text)
+  );
+  return Array.from(new Uint8Array(hash), (byte) =>
+    byte.toString(16).padStart(2, "0")
+  ).join("");
+}
 
 /**
  * An HTML file rendered as a page, in the sandbox MCP Apps run in: on its own
  * origin, under the restrictive CSP, so it reaches neither the app nor the
  * network. Files beside it are not served there; a page shows what it inlines.
+ *
+ * A page that declares which read-only tools of which connections it calls is
+ * live: this component calls them for it, as the person looking at it and once
+ * they allowed it. One content per mount: the parent remounts it for another.
  */
 export function HtmlPreview({ html, title }: { html: string; title: string }) {
   const t = useTranslations("FilesPage");
+  const { user, isLoaded } = useUser();
+  const workspace = useWorkspaceSlug();
   const iframeRef = useRef<HTMLIFrameElement>(null);
+  const { needs, problem } = useMemo(() => inspectPage(html), [html]);
   const [error, setError] = useState<string | null>(null);
 
+  // What the declared names are to this viewer; null until that is known.
+  const [found, setFound] = useState<{
+    connections: PageConnection[];
+    /** Why they could not be read at all. */
+    unknown: string | null;
+    sha: string | null;
+  } | null>(null);
+  useEffect(() => {
+    if (!needs) return;
+    let disposed = false;
+    void Promise.all([ask("connections", needs.reads), digest(html)]).then(
+      ([answered, sha]) => {
+        if (disposed) return;
+        setFound({
+          connections: answered.ok ? (answered.data as PageConnection[]) : [],
+          unknown: answered.ok ? null : answered.error,
+          sha,
+        });
+      }
+    );
+    return () => {
+      disposed = true;
+    };
+  }, [needs, html]);
+  const consentTo = useMemo(
+    () =>
+      user && workspace && found?.sha
+        ? {
+            userId: user.id,
+            workspace,
+            sha: found.sha,
+            connections: found.connections,
+          }
+        : null,
+    [user, workspace, found]
+  );
+  const [decision, setDecision] = useState<boolean | null>(null);
+  // In a browser that lets a page send data out, nothing is remembered: each
+  // opening is a decision about whoever could have changed the file.
+  const allowed =
+    decision ??
+    (consentTo !== null && sandboxHoldsData() && hasConsented(consentTo)
+      ? true
+      : null);
+  const decide = (allow: boolean) => {
+    setDecision(allow);
+    if (allow && consentTo && sandboxHoldsData()) rememberConsent(consentTo);
+  };
+
+  // Null until the sandbox is there, or when it is not configured.
+  const sandbox = useRef<SandboxProxy | null>(null);
+  const answer = ({ session, id }: Read, body: PageAnswer) => {
+    if (sandbox.current === null) return;
+    iframeRef.current?.contentWindow?.postMessage(
+      { method: "agentarea/answer", session, id, ...body },
+      sandbox.current.target
+    );
+  };
+  const refuse = (asked: Read, reason: string) =>
+    answer(asked, { ok: false, error: reason });
+
+  const [limited] = useState(() => limiter(8, MAX_WAITING));
+  const read = async (asked: Read) => {
+    const { connector, tool, args } = asked;
+    const connection = found?.connections.find((c) => c.declared === connector);
+    if (!connection) {
+      return refuse(
+        asked,
+        found?.unknown ?? t("pageNoConnection", { connector })
+      );
+    }
+    if (!connection.tools.includes(tool)) {
+      return refuse(asked, t("pageNoTool", { connector, tool }));
+    }
+    if (JSON.stringify(args).length > MAX_ARGS_LENGTH) {
+      return refuse(asked, "The arguments are too large");
+    }
+    answer(
+      asked,
+      await limited(() =>
+        ask("read", { connector: connection.id, tool, args })
+      ).catch((err: Error) => ({ ok: false, error: err.message }))
+    );
+  };
+
+  // Reads wait until it is known what they read and whether they may. With
+  // nothing to allow there is nothing to ask, and each says why.
+  const waiting = useRef<Read[]>([]);
+  const nothing = found?.connections.length === 0;
+  const settle = () => {
+    if (found === null || (allowed === null && !nothing)) return;
+    for (const asked of waiting.current.splice(0)) {
+      if (allowed || nothing) void read(asked);
+      else refuse(asked, t("pageReadRefused"));
+    }
+  };
+  useEffect(settle);
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (
+        event.source !== iframeRef.current?.contentWindow ||
+        event.origin !== sandbox.current?.origin
+      ) {
+        return;
+      }
+      const message = pageMessage(event.data);
+      if (!message || !needs) return;
+      if (message.method === "agentarea/open") {
+        // Another opening: whoever asked before is gone.
+        waiting.current = [];
+      } else if (
+        !Object.hasOwn(needs.reads, message.connector) ||
+        !needs.reads[message.connector].includes(message.tool)
+      ) {
+        const { connector, tool } = message;
+        refuse(message, `The page does not declare ${connector}: ${tool}`);
+      } else if (waiting.current.length >= MAX_WAITING) {
+        refuse(message, "The page asks for too much at once");
+      } else {
+        waiting.current.push(message);
+        settle();
+      }
+    };
+    window.addEventListener("message", onMessage);
+    return () => window.removeEventListener("message", onMessage);
+  });
+
+  const live = needs !== null;
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;
     setError(null);
     let disposed = false;
-    let proxy: ReturnType<typeof sandboxProxy>;
+    let proxy: SandboxProxy;
     try {
-      proxy = sandboxProxy();
+      proxy = sandboxProxy(undefined, live);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
       return;
     }
+    sandbox.current = proxy;
     const { ready, cancel } = openSandboxProxy(iframe, proxy);
     ready
       .then(() => {
-        if (!disposed) showInSandbox(iframe, proxy.origin, html);
+        if (disposed) return;
+        showInSandbox(iframe, proxy, live ? withPageApi(html) : html);
       })
       .catch((err: unknown) => {
         if (disposed) return;
@@ -45,15 +260,43 @@ export function HtmlPreview({ html, title }: { html: string; title: string }) {
       disposed = true;
       cancel();
     };
-  }, [html]);
+  }, [html, live]);
 
+  const asking = found !== null && !nothing && allowed === null && isLoaded;
   return (
-    <div className="relative h-full w-full">
+    <div className="relative flex h-full w-full flex-col">
+      {asking && (
+        <NoticeBanner
+          tone="attention"
+          className="m-3"
+          title={t("pageReadAsk")}
+          action={
+            <span className="flex gap-2">
+              <Button size="sm" variant="outline" onClick={() => decide(false)}>
+                {t("pageReadRefuse")}
+              </Button>
+              <Button size="sm" onClick={() => decide(true)}>
+                {t("pageReadAllow")}
+              </Button>
+            </span>
+          }
+        >
+          {found.connections.map(({ id, name, tools }) => (
+            <p key={id}>{`«${name}»: ${tools.join(", ")}`}</p>
+          ))}
+          {!sandboxHoldsData() && <p>{t("pageReadUnguarded")}</p>}
+        </NoticeBanner>
+      )}
+      {problem && (
+        <FormError className="m-3 w-auto">
+          {`${t("pageNeedsWrong")}: ${problem}`}
+        </FormError>
+      )}
       <iframe
         ref={iframeRef}
-        sandbox="allow-scripts allow-same-origin allow-forms"
+        sandbox="allow-scripts allow-forms"
         title={title}
-        className="h-full w-full border-0 bg-card"
+        className="min-h-0 w-full flex-1 border-0 bg-card"
       />
       {error && (
         <div className="absolute inset-0 bg-background p-4">
