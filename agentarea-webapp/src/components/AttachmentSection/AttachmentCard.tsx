@@ -54,8 +54,6 @@ type AttachmentCardProps<T extends AttachmentItem> = {
   itemHref?: (item: T) => string | undefined;
   /** The row's second line; the item's description by default. */
   renderSub?: (item: T) => ReactNode;
-  /** A logo for the item's tile in the picker, in place of the section glyph. */
-  pickerIconSrc?: (item: T) => string | null | undefined;
   /** The item's own 32px avatar in the picker, in place of the tile. */
   renderAvatar?: (item: T) => ReactNode;
   /** Lists what is attached without the add and remove controls. */
@@ -89,7 +87,6 @@ export function AttachmentCard<T extends AttachmentItem>({
   renderTile,
   itemHref,
   renderSub,
-  pickerIconSrc,
   renderAvatar,
   readOnly = false,
 }: AttachmentCardProps<T>) {
@@ -136,7 +133,6 @@ export function AttachmentCard<T extends AttachmentItem>({
                   {addLabel}
                 </Button>
               }
-              extractIconSrc={pickerIconSrc}
               renderAvatar={renderAvatar}
             />
           )

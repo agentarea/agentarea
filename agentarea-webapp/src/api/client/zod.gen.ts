@@ -2961,6 +2961,7 @@ export const zOpenApiConnectionResponse = z.object({
   custom_headers: z.array(zHeaderOutput).nullish(),
   custom_query_params: z.array(zQueryParamOutput).nullish(),
   description: z.string().nullish(),
+  icon_url: z.string().nullish(),
   id: z.uuid(),
   is_owner: z.boolean().optional().default(false),
   last_dispatch: z.record(z.string(), z.unknown()).nullish(),

@@ -50,6 +50,7 @@ type RegistryStore interface {
 	SetItemCount(ctx context.Context, s db.Session, id string, now time.Time) error
 	Delete(ctx context.Context, s db.Session, id string) (bool, error)
 	GetItem(ctx context.Context, s db.Session, id string) (domain.Item, bool, error)
+	ItemIcons(ctx context.Context, s db.Session, ids []string) (map[string]string, error)
 	ItemByExternalID(ctx context.Context, s db.Session, registryID, externalID string) (domain.Item, bool, error)
 	ListItems(ctx context.Context, s db.Session, registryID string, limit, offset int32) ([]domain.Item, error)
 	NextRank(ctx context.Context, s db.Session, registryID string) (int, error)

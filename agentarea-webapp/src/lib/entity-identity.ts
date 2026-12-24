@@ -26,40 +26,60 @@ export const BRAND_MARKS: Partial<Record<EntityKind, string>> = {
   mcp: "/mcp.svg",
 };
 
-type JsonSpecLike = { icons?: unknown } | null | undefined;
-
 /**
- * Minimal shape needed to resolve a connection icon: just the `json_spec`.
- * Both the OpenAPI-schema instance and server types (whose `json_spec` is a
- * `Record<string, unknown>`) satisfy this, so callers pass them directly
- * without weakening the type. Kept narrow on purpose so it doesn't drag in
- * `verification`/`tools`.
+ * Minimal shape needed to depict an MCP connection: its `json_spec`, and the
+ * address a remote server runs at. Both the instance and the server types
+ * satisfy it, so callers pass them directly. Kept narrow on purpose so it
+ * doesn't drag in `verification`/`tools`.
  */
-export type IconSpecSource = { json_spec?: Record<string, unknown> | null };
+export type IconSpecSource = {
+  json_spec?: Record<string, unknown> | null;
+  remote_url?: string | null;
+};
 
-/** First icon URL declared by a raw registry ServerJSON spec. */
-export function firstIconSrc(spec: JsonSpecLike): string | undefined {
-  const icons = spec?.icons;
-  const firstIcon: unknown = Array.isArray(icons) ? icons[0] : undefined;
-  if (
-    typeof firstIcon === "object" &&
-    firstIcon !== null &&
-    !Array.isArray(firstIcon) &&
-    "src" in firstIcon
-  ) {
-    const src = firstIcon.src;
-    return typeof src === "string" && src.length > 0 ? src : undefined;
-  }
-  return undefined;
+type Json = Record<string, unknown>;
+
+function record(value: unknown): Json {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Json)
+    : {};
 }
 
-export function getMCPConnectionIconSrc(
-  instance: IconSpecSource,
-  serverSpec?: IconSpecSource | null
+/** An image address a page may load, or null for anything else. */
+function imageSrc(value: unknown): string | null {
+  return typeof value === "string" && /^(https?:\/\/|\/)/i.test(value)
+    ? value
+    : null;
+}
+
+function unique(sources: (string | null | undefined)[]): string[] {
+  return [...new Set(sources.filter((src): src is string => Boolean(src)))];
+}
+
+/** The logos a raw registry ServerJSON spec declares, best first. */
+export function specLogos(spec: Json | null | undefined): string[] {
+  const icons = Array.isArray(spec?.icons) ? spec.icons : [];
+  return unique([
+    ...icons.map((icon) => imageSrc(record(icon).src)),
+    imageSrc(record(spec?.metadata)["agentarea:logo_source_url"]),
+  ]);
+}
+
+/** The first logo a raw registry ServerJSON spec declares. */
+export function firstIconSrc(
+  spec: Json | null | undefined
 ): string | undefined {
-  return (
-    firstIconSrc(instance.json_spec) ?? firstIconSrc(serverSpec?.json_spec)
-  );
+  return specLogos(spec)[0];
+}
+
+/** The avatar of the GitHub owner a server's code is published by. */
+export function repositoryAvatar(spec: Json | null | undefined): string | null {
+  const url = record(spec?.repository).url;
+  const owner =
+    typeof url === "string"
+      ? url.match(/^(?:git\+)?https?:\/\/(?:www\.)?github\.com\/([\w-]+)/i)?.[1]
+      : undefined;
+  return owner ? `https://github.com/${owner}.png?size=128` : null;
 }
 
 /**
@@ -92,7 +112,15 @@ export function faviconSources(url: string | null | undefined): string[] {
     // Callers pass raw config values; a host on its own is a fair guess.
     hostname = url.trim();
   }
-  if (!hostname || !hostname.includes(".")) return [];
+  // An address inside a network is nobody's site, and asking a viewer's browser
+  // for it reaches whatever sits there on their side.
+  if (
+    !hostname.includes(".") ||
+    /^[\d.]+$/.test(hostname) ||
+    /\.(local|internal)$/i.test(hostname)
+  ) {
+    return [];
+  }
 
   const site = siteHost(hostname);
   const hosts = site === hostname ? [hostname] : [hostname, site];
@@ -136,35 +164,48 @@ export function nameInitials(name: string): string {
     .join("");
 }
 
-export function getOpenApiConnectionInitials(connection?: {
-  base_url: string | null;
-  name: string;
-}): string {
-  if (!connection) return "API";
-  return domainInitials(connection.base_url, connection.name);
-}
-
-/** Identity of an MCP connection: registry logo, else the generic MCP mark. */
+/**
+ * Identity of an MCP connection: the logos it or its spec declares, the favicon
+ * of the site a remote server runs on, then whoever publishes its code.
+ */
 export function mcpIdentity(
   instance: IconSpecSource,
   serverSpec?: IconSpecSource | null,
   endpointUrl?: string | null
 ): EntityIdentity {
-  const logo = getMCPConnectionIconSrc(instance, serverSpec);
+  const own = instance.json_spec?.endpoint_url;
+  const endpoint =
+    endpointUrl ||
+    (typeof own === "string" && own) ||
+    serverSpec?.remote_url ||
+    instance.remote_url;
   return {
     kind: "mcp",
-    sources: logo ? [logo] : faviconSources(endpointUrl),
+    sources: unique([
+      ...specLogos(instance.json_spec),
+      ...specLogos(serverSpec?.json_spec),
+      ...faviconSources(endpoint),
+      repositoryAvatar(instance.json_spec),
+      repositoryAvatar(serverSpec?.json_spec),
+    ]),
   };
 }
 
-/** Identity of an OpenAPI connection: the favicon of the API it points at. */
+/**
+ * Identity of an OpenAPI connection: the logo of the catalog item it was made
+ * from, else the favicon of the API it points at.
+ */
 export function openApiIdentity(connection: {
+  icon_url?: string | null;
   base_url?: string | null;
   name?: string | null;
 }): EntityIdentity {
   return {
     kind: "client",
-    sources: faviconSources(connection.base_url),
+    sources: unique([
+      imageSrc(connection.icon_url),
+      ...faviconSources(connection.base_url),
+    ]),
     initials: domainInitials(connection.base_url, connection.name),
   };
 }

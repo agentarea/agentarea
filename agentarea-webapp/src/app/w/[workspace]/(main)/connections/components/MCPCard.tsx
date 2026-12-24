@@ -30,7 +30,8 @@ import {
 } from "@/components/ui/tooltip";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import {
-  getMCPConnectionIconSrc,
+  mcpIdentity,
+  nameInitials,
   openApiIdentity,
 } from "@/lib/entity-identity";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
@@ -160,14 +161,22 @@ export function MCPInstanceCard({
   });
   const facts = useUsageFacts(usage);
 
-  const providerIcon = getMCPConnectionIconSrc(instance, serverSpec);
   const displayTitle = getMCPConnectionTitle(instance, serverSpec);
 
   return (
     <LinkedCard
       href={`/connections/${instance.id}`}
       title={displayTitle}
-      icon={providerIcon || getMCPIcon(instance.name)}
+      icon={
+        <EntityMark
+          identity={{
+            ...mcpIdentity(instance, serverSpec),
+            initials: nameInitials(displayTitle),
+          }}
+          brandFallback={false}
+          className="h-6 w-6 shrink-0 rounded-md text-[9px]"
+        />
+      }
       type="view"
       subtitle={
         <CardSubtitle
@@ -312,14 +321,15 @@ export function OpenAPIConnectionCard({
 }
 
 /**
- * Identity mark for an OpenAPI connection: the favicon of the API it points
- * at, falling back to the domain initials when that host serves none.
+ * Identity mark for an OpenAPI connection: its catalog item's logo, else the
+ * favicon of the API it points at, else the domain initials.
  */
 export function OpenAPIConnectionMark({
   connection,
   className,
 }: {
-  connection?: Pick<OpenAPIConnection, "base_url" | "name">;
+  connection?: Pick<OpenAPIConnection, "base_url" | "name"> &
+    Partial<Pick<OpenAPIConnection, "icon_url">>;
   className?: string;
 }) {
   return (

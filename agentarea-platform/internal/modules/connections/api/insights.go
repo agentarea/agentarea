@@ -30,7 +30,9 @@ type OpenAPIState struct {
 	Description *string
 	Status      string
 	BaseURL     *string
-	ToolCount   int
+	// IconURL is the logo of the catalog item it was made from, "" for none.
+	IconURL   string
+	ToolCount int
 }
 
 // ConnectionBoard is what the dashboard and the network graph read of connections.

@@ -7,6 +7,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
@@ -17,6 +18,8 @@ type ConnectionView struct {
 	Connection domain.Connection
 	Sharing    domain.Sharing
 	Rights
+	// IconURL is the logo of the catalog item it was made from, "" for none.
+	IconURL string
 }
 
 // actor is the catalog's view of the caller.
@@ -85,9 +88,41 @@ func (s *Service) views(ctx context.Context, c authn.Caller, rows []domain.Conne
 	if err != nil {
 		return nil, err
 	}
+	icons, err := connectionIcons(ctx, s.d.ItemIcons, c.Workspace, rows)
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ConnectionView, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, ConnectionView{Connection: r, Sharing: sharing[r.ID], Rights: rights[r.ID]})
+		out = append(out, ConnectionView{Connection: r, Sharing: sharing[r.ID], Rights: rights[r.ID], IconURL: icons[r.ID]})
+	}
+	return out, nil
+}
+
+// ItemIcons is catalog's read of the logos of its items, by item id.
+type ItemIcons func(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
+
+// connectionIcons is the logo of each of conns made from a catalog item that
+// has one, by connection id.
+func connectionIcons(ctx context.Context, read ItemIcons, ws scope.Workspace, conns []domain.Connection) (map[string]string, error) {
+	var ids []string
+	for _, c := range conns {
+		if c.RegistryItemID != nil {
+			ids = append(ids, *c.RegistryItemID)
+		}
+	}
+	if read == nil || len(ids) == 0 {
+		return nil, nil
+	}
+	icons, err := read(ctx, ws, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(ids))
+	for _, c := range conns {
+		if c.RegistryItemID != nil {
+			out[c.ID] = icons[*c.RegistryItemID]
+		}
 	}
 	return out, nil
 }

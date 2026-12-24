@@ -283,6 +283,7 @@ type MCPBinding struct {
 type OpenAPIBinding struct {
 	ConnectionID   string         `json:"connection_id"`
 	ConnectionName string         `json:"connection_name"`
+	ConnectionIcon string         `json:"connection_icon,omitempty"`
 	OperationID    string         `json:"operation_id"`
 	Method         string         `json:"method"`
 	BaseURL        string         `json:"base_url"`

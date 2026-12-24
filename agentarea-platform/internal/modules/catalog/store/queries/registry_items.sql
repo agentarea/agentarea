@@ -1,6 +1,10 @@
 -- name: GetItem :one
 SELECT * FROM registry_items WHERE id = @id;
 
+-- name: ItemIcons :many
+SELECT id, (spec #>> '{icons,0,src}')::text AS icon FROM registry_items
+WHERE id = ANY(@ids::uuid[]) AND spec #>> '{icons,0,src}' <> '';
+
 -- name: GetItemByExternalID :one
 SELECT * FROM registry_items WHERE registry_id = @registry_id AND external_id = @external_id;
 

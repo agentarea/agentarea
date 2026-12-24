@@ -9,6 +9,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 )
 
 // ErrMembershipGraphDown is a membership graph read that failed (503).
@@ -48,7 +49,7 @@ func (s *Service) Topology(ctx context.Context, c authn.Caller) (Topology, error
 	specs := map[string]map[string]any{}
 	for _, i := range instances {
 		gi := GraphInstance{ID: i.ID, Name: i.Name, NetworkScope: i.NetworkScope, ToolCount: i.ToolCount, JSONSpec: i.JSONSpec}
-		if FirstIconSrc(i.JSONSpec) == nil && i.ServerSpecID != "" {
+		if connectionsapi.FirstIconSrc(i.JSONSpec) == "" && i.ServerSpecID != "" {
 			spec, seen := specs[i.ServerSpecID]
 			if !seen {
 				if spec, err = s.specJSON(ctx, ws, i.ServerSpecID, i.Platform); err != nil {
@@ -65,7 +66,7 @@ func (s *Service) Topology(ctx context.Context, c authn.Caller) (Topology, error
 		return Topology{}, fmt.Errorf("openapi connections: %w", err)
 	}
 	for _, c := range conns {
-		in.OpenAPI = append(in.OpenAPI, GraphOpenAPI{ID: c.ID, Name: c.Name, Status: c.Status, Description: c.Description, BaseURL: c.BaseURL, ToolCount: c.ToolCount})
+		in.OpenAPI = append(in.OpenAPI, GraphOpenAPI{ID: c.ID, Name: c.Name, Status: c.Status, Description: c.Description, BaseURL: c.BaseURL, IconURL: c.IconURL, ToolCount: c.ToolCount})
 	}
 	triggers, err := r.AllTriggers.ListTriggers(ctx, ws, nil)
 	if err != nil {

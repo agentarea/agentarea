@@ -39,6 +39,7 @@ describe("resolveAgentToolIcons", () => {
             id: "c1",
             name: "Yandex Metrica — Read Only",
             base_url: "https://api-metrika.yandex.net",
+            icon_url: "https://cdn.test/metrica.png",
           },
         ],
       }
@@ -47,7 +48,14 @@ describe("resolveAgentToolIcons", () => {
     expect(icon).toEqual({
       kind: "openapi",
       label: "Yandex Metrica — Read Only",
-      initials: "YA",
+      identity: {
+        kind: "client",
+        sources: [
+          "https://cdn.test/metrica.png",
+          "https://api-metrika.yandex.net/favicon.ico",
+        ],
+        initials: "YA",
+      },
       resolved: true,
     });
   });
@@ -80,7 +88,7 @@ describe("resolveAgentToolIcons", () => {
 
     expect(icon).toEqual({
       kind: "mcp",
-      src: undefined,
+      identity: undefined,
       label: "dangling-ref",
       resolved: false,
     });

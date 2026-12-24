@@ -103,6 +103,10 @@ func connectionJSON(v service.ConnectionView) wirejson.Object {
 	if b := c.VisibleBaseURL(); b != nil {
 		base = *b
 	}
+	var icon any
+	if v.IconURL != "" {
+		icon = v.IconURL
+	}
 	var vars any
 	if c.URLVariables != nil {
 		vars = c.URLVariables
@@ -128,6 +132,7 @@ func connectionJSON(v service.ConnectionView) wirejson.Object {
 		{Key: "id", Value: c.ID},
 		{Key: "name", Value: c.Name},
 		{Key: "base_url", Value: base},
+		{Key: "icon_url", Value: icon},
 		{Key: "description", Value: orNil(c.Description)},
 		{Key: "spec_url", Value: orNil(c.SpecURL)},
 		{Key: "auth_config_id", Value: orNil(c.AuthConfigID)},

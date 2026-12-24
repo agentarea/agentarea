@@ -2,9 +2,9 @@
 
 import { createElement, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import Image from "next/image";
 import { AlertCircle, Globe, Plug } from "lucide-react";
 import { getBuiltinToolIcon } from "@/app/w/[workspace]/(main)/agents/create/utils/builtinToolUtils";
+import EntityMark from "@/components/EntityMark";
 import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
@@ -41,21 +41,12 @@ function ToolTile({ tool }: { tool: AgentToolIcon }) {
     content = createElement(getBuiltinToolIcon(tool.toolName), {
       className: "h-3.5 w-3.5 text-muted-foreground",
     });
-  } else if (tool.kind === "mcp" && tool.src) {
+  } else if ("identity" in tool && tool.identity) {
     content = (
-      <Image
-        src={tool.src}
-        alt={tool.label}
-        width={24}
-        height={24}
-        className="h-full w-full rounded-sm object-contain"
+      <EntityMark
+        identity={tool.identity}
+        className="h-full w-full rounded-sm"
       />
-    );
-  } else if (tool.kind === "openapi" && tool.initials) {
-    content = (
-      <span className="grid h-full w-full place-items-center rounded-sm bg-foreground text-[8px] font-semibold leading-none text-background">
-        {tool.initials}
-      </span>
     );
   } else {
     const icon =

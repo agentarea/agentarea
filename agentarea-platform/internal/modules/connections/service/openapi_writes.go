@@ -416,8 +416,12 @@ func (s *Service) CreateConnection(ctx context.Context, c authn.Caller, in Conne
 	if err != nil {
 		return ConnectionView{}, err
 	}
+	icons, err := connectionIcons(ctx, s.d.ItemIcons, c.Workspace, []domain.Connection{conn})
+	if err != nil {
+		return ConnectionView{}, err
+	}
 	return ConnectionView{Connection: conn, Sharing: domain.Sharing{Personal: true, IsOwner: conn.CreatedBy == c.UserID},
-		Rights: rights[conn.ID]}, nil
+		Rights: rights[conn.ID], IconURL: icons[conn.ID]}, nil
 }
 
 // UpdateConnection is update_connection with every check made before the

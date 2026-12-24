@@ -7,16 +7,15 @@ import { useSearchParams } from "next/navigation";
 import { Activity, CircleAlert, CircleDashed } from "lucide-react";
 import CatalogSuggestions from "@/components/CatalogSuggestions";
 import EmptyState from "@/components/EmptyState";
+import EntityMark from "@/components/EntityMark";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import Table from "@/components/Table/Table";
-import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { CollapsibleGroup } from "@/components/ui/group-header";
 import { Hint } from "@/components/ui/hint";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
-import { deterministicHue } from "@/lib/avatar-hue";
 import { CARD_GRID_DENSE } from "@/lib/collectionGrids";
-import { getMCPConnectionIconSrc, nameInitials } from "@/lib/entity-identity";
+import { mcpIdentity, nameInitials } from "@/lib/entity-identity";
 import { getOpenApiConnectionDisplayStatus } from "@/lib/status";
 import type { ConnectionRights } from "../connection-item";
 import {
@@ -192,10 +191,6 @@ export function MyMCPsSection({
     {
       ...heading("name"),
       render: (value: string, item: TableRow) => {
-        const providerIcon =
-          item._type === "mcp" && item._instance
-            ? getMCPConnectionIconSrc(item._instance, item._serverSpec)
-            : undefined;
         return (
           <div className="flex min-w-0 items-center gap-3">
             {item._type === "openapi" && item._connection ? (
@@ -204,25 +199,14 @@ export function MyMCPsSection({
                 className="h-7 w-7 shrink-0 rounded-lg text-[9px]"
               />
             ) : (
-              <EntityAvatar
-                size={28}
-                rounded={8}
-                hue={deterministicHue(item.id || value || "mcp")}
-                iconScale={providerIcon ? 0.68 : 0.5}
-                text={providerIcon ? undefined : nameInitials(value)}
-                icon={
-                  providerIcon ? (
-                    <Image
-                      src={providerIcon}
-                      alt=""
-                      aria-hidden="true"
-                      width={18}
-                      height={18}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : undefined
-                }
-                aria-hidden
+              <EntityMark
+                identity={{
+                  ...mcpIdentity(item._instance ?? {}, item._serverSpec),
+                  initials: nameInitials(value),
+                }}
+                // Every unbranded server would wear the same mark in a list.
+                brandFallback={false}
+                className="h-7 w-7 shrink-0 rounded-lg text-[9px]"
               />
             )}
             <div className="min-w-0">

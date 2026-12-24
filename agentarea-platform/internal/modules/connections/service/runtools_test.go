@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
@@ -501,4 +502,55 @@ func TestATaskNarrowsAConnectionForItsRun(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
+}
+
+// A call shows the logo of the service behind it; the binding had the field and
+// nothing filled it, so no call in a chat ever did.
+func TestRunToolsCarryTheLogoOfTheirConnection(t *testing.T) {
+	f := newRTFixture()
+	branded, remote, item := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	a := succeeded(branded, "Notion", tool("search", nil))
+	a.JSONSpec = map[string]any{"icons": []any{map[string]any{"src": "https://cdn.test/notion.png"}}}
+	b := succeeded(remote, "Acme", tool("find", nil))
+	b.JSONSpec, b.ServerSpecID = map[string]any{"endpoint_url": "https://mcp.acme.example/sse"}, "spec"
+	f.insts.rows[branded], f.insts.rows[remote] = a, b
+	fromCatalog, byHand := uuid.New(), uuid.New()
+	f.conns.rows[fromCatalog] = domain.Connection{ID: fromCatalog.String(), Name: "YouTube", RegistryItemID: &item, BaseURL: "https://youtube.googleapis.com",
+		AvailableTools: []domain.Tool{{Name: "upload"}}}
+	f.conns.rows[byHand] = domain.Connection{ID: byHand.String(), Name: "Own", BaseURL: "https://api.own.example/v1", AvailableTools: []domain.Tool{{Name: "ping"}}}
+	f.svc.d.Specs = iconSpecs{}
+	f.svc.d.ItemIcons = func(_ context.Context, _ scope.Workspace, ids []string) (map[string]string, error) {
+		return map[string]string{ids[0]: "https://cdn.test/youtube.png"}, nil
+	}
+	var selected []string
+	for _, id := range []string{branded, remote, fromCatalog.String(), byHand.String()} {
+		f.graph.allowed["User:u1#"+id] = true
+		selected = append(selected, id)
+	}
+	got, err := f.resolve(t, runsapi.AgentSpec{Name: "bot"}, selected...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	icons := map[string]string{}
+	for name, b := range got.Bindings {
+		if b.MCP != nil {
+			icons[name] = b.MCP.ServerIcon
+		} else if b.OpenAPI != nil {
+			icons[name] = b.OpenAPI.ConnectionIcon
+		}
+	}
+	want := map[string]string{
+		"mcp__notion__search": "https://cdn.test/notion.png", "mcp__acme__find": "https://acme.example/favicon.ico",
+		"upload": "https://cdn.test/youtube.png", "ping": "https://own.example/favicon.ico",
+	}
+	if !maps.Equal(icons, want) {
+		t.Fatalf("icons %v, want %v", icons, want)
+	}
+}
+
+// iconSpecs answers every server spec as one that declares no logo.
+type iconSpecs struct{ catalogapi.MCPSpecs }
+
+func (iconSpecs) Get(context.Context, scope.Workspace, string, catalogapi.MCPSpecGet) (catalogapi.MCPSpec, bool, error) {
+	return catalogapi.MCPSpec{}, true, nil
 }

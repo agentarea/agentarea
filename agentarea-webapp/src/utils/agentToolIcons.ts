@@ -1,5 +1,5 @@
 import { getBuiltinToolLabel } from "@/app/w/[workspace]/(main)/agents/create/utils/builtinToolUtils";
-import { getOpenApiConnectionInitials } from "@/lib/entity-identity";
+import { openApiIdentity, type EntityIdentity } from "@/lib/entity-identity";
 import { McpInstance, McpServer, resolveMcpRef } from "@/lib/mcp/resolveMcpRef";
 import { Agent } from "@/types";
 
@@ -8,21 +8,25 @@ export type OpenApiConnectionRef = {
   id: string;
   name: string;
   base_url: string | null;
+  icon_url?: string | null;
 };
 
 /**
  * Render-ready descriptor for one of an agent's tools.
  *
- * MCP icons are resolved from the live registry (see {@link resolveMcpRef});
- * OpenAPI tools resolve to a workspace connection and carry its domain initials
- * (those connections have no logo to show); builtin toolsets map to a lucide
- * icon by namespace. A ref that resolves to nothing is marked `resolved: false`
+ * A connection of either kind carries the identity every other screen draws it
+ * by; builtin toolsets map to a lucide icon by namespace. A ref that resolves to nothing is marked `resolved: false`
  * so the UI can show it as "not connected" instead of faking an identity.
  */
 export type AgentToolIcon =
   | { kind: "builtin"; toolName: string; label: string }
-  | { kind: "mcp"; src?: string; label: string; resolved: boolean }
-  | { kind: "openapi"; initials?: string; label: string; resolved: boolean }
+  | {
+      kind: "mcp" | "openapi";
+      /** Absent when the ref resolves to nothing. */
+      identity?: EntityIdentity;
+      label: string;
+      resolved: boolean;
+    }
   // A connection entry of no known kind: the workspace does not see its connection.
   | { kind: "connection"; label: string; resolved: false }
   | { kind: "agent"; label: string };
@@ -64,7 +68,7 @@ export function resolveAgentToolIcons(
       const res = resolveMcpRef(tool.name, mcpInstances, mcpServers);
       icons.push({
         kind: "mcp",
-        src: res.status === "unresolved" ? undefined : res.iconSrc,
+        identity: res.status === "unresolved" ? undefined : res.identity,
         label: res.displayName,
         resolved: res.status !== "unresolved",
       });
@@ -73,9 +77,7 @@ export function resolveAgentToolIcons(
       icons.push({
         kind: "openapi",
         label: connection?.name ?? tool.name,
-        initials: connection
-          ? getOpenApiConnectionInitials(connection)
-          : undefined,
+        identity: connection ? openApiIdentity(connection) : undefined,
         resolved: Boolean(connection),
       });
     } else if (tool.type === "connection") {

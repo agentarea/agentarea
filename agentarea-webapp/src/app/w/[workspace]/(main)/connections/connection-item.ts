@@ -146,7 +146,8 @@ export function rightsOf(item: ConnectionResponse): ConnectionRights {
 
 /**
  * The mark a connection shows in a picker: an MCP server's as its instance
- * and spec resolve it, an API connection's from the API it points at.
+ * and spec resolve it, an API connection's from its catalog item or the API
+ * it points at.
  */
 export function connectionIdentity(
   item: Pick<ConnectionResponse, "id" | "name" | "kind"> &
@@ -155,8 +156,9 @@ export function connectionIdentity(
   servers: McpServer[]
 ): EntityIdentity {
   if (item.kind === "mcp") return mcpRefIdentity(item.id, instances, servers);
-  const baseUrl = item.openapi?.base_url;
+  const { base_url: baseUrl, icon_url: iconUrl } = item.openapi ?? {};
   return openApiIdentity({
+    icon_url: typeof iconUrl === "string" ? iconUrl : null,
     base_url: typeof baseUrl === "string" ? baseUrl : null,
     name: item.name,
   });
