@@ -16,6 +16,8 @@ import (
 // ConnectionBoard implements api.ConnectionBoard over the read pool.
 type ConnectionBoard struct {
 	DB db.Database
+	// ItemIcons is catalog's logos of the items connections are made from; nil shows none.
+	ItemIcons ItemIcons
 }
 
 var _ api.ConnectionBoard = ConnectionBoard{}
@@ -84,24 +86,34 @@ func (b ConnectionBoard) MCPInstances(ctx context.Context, ws scope.Workspace) (
 
 // OpenAPIConnections implements api.ConnectionBoard.
 func (b ConnectionBoard) OpenAPIConnections(ctx context.Context, ws scope.Workspace) ([]api.OpenAPIState, error) {
-	var out []api.OpenAPIState
+	var conns []domain.Connection
 	err := b.read(ctx, ws, func(s db.Session) error {
 		rows, err := store.OpenAPI{}.List(ctx, s, store.Filter{}, math.MaxInt32, 0)
 		if err != nil {
 			return err
 		}
 		for _, c := range rows {
-			if c.WorkspaceID != ws.ID() {
-				continue
+			if c.WorkspaceID == ws.ID() {
+				conns = append(conns, c)
 			}
-			out = append(out, openAPIState(c))
 		}
 		return nil
 	})
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	icons, err := connectionIcons(ctx, b.ItemIcons, ws, conns)
+	if err != nil {
+		return nil, err
+	}
+	var out []api.OpenAPIState
+	for _, c := range conns {
+		out = append(out, openAPIState(c, icons[c.ID]))
+	}
+	return out, nil
 }
 
-func openAPIState(c domain.Connection) api.OpenAPIState {
-	return api.OpenAPIState{ID: c.ID, Name: c.Name, Description: c.Description, Status: c.Status,
+func openAPIState(c domain.Connection, icon string) api.OpenAPIState {
+	return api.OpenAPIState{ID: c.ID, Name: c.Name, Description: c.Description, Status: c.Status, IconURL: icon,
 		BaseURL: c.VisibleBaseURL(), ToolCount: len(c.AvailableTools)}
 }

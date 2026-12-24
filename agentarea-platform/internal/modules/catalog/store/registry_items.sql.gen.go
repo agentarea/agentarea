@@ -249,6 +249,36 @@ func (q *Queries) GetItemByExternalID(ctx context.Context, arg GetItemByExternal
 	return i, err
 }
 
+const itemIcons = `-- name: ItemIcons :many
+SELECT id, (spec #>> '{icons,0,src}')::text AS icon FROM registry_items
+WHERE id = ANY($1::uuid[]) AND spec #>> '{icons,0,src}' <> ''
+`
+
+type ItemIconsRow struct {
+	ID   uuid.UUID
+	Icon string
+}
+
+func (q *Queries) ItemIcons(ctx context.Context, ids []uuid.UUID) ([]ItemIconsRow, error) {
+	rows, err := q.db.Query(ctx, itemIcons, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ItemIconsRow
+	for rows.Next() {
+		var i ItemIconsRow
+		if err := rows.Scan(&i.ID, &i.Icon); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRegistryItems = `-- name: ListRegistryItems :many
 SELECT id, registry_id, external_id, name, description, version, spec, tags, installed_entity_id, update_available, installed_version, created_at, updated_at, category, sort_key, featured, recommendation_rank, registry_type, registry_priority, registry_active, protocol, in_source, hosting, pricing, registry_workspace_id, registry_trust FROM registry_items WHERE registry_id = $1
 ORDER BY lower(name) LIMIT $3 OFFSET $2

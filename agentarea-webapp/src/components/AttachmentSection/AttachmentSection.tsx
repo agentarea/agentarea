@@ -106,8 +106,6 @@ type AttachmentPickerSheetProps<T extends AttachmentItem> = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   triggerComponent: ReactNode;
-  /** A logo for the row's tile, in place of the section glyph. */
-  extractIconSrc?: (item: T) => string | null | undefined;
   /** The item's own avatar on its row, 32px, in place of the tile. */
   renderAvatar?: (item: T) => ReactNode;
 };
@@ -134,7 +132,6 @@ export function AttachmentPickerSheet<T extends AttachmentItem>({
   open,
   onOpenChange,
   triggerComponent,
-  extractIconSrc,
   renderAvatar,
 }: AttachmentPickerSheetProps<T>) {
   const [query, setQuery] = useState("");
@@ -173,7 +170,6 @@ export function AttachmentPickerSheet<T extends AttachmentItem>({
           extractTitle={(item) => item.name}
           extractSubtitle={(item) => item.description}
           extractIcon={() => <Icon strokeWidth={1.85} />}
-          extractIconSrc={extractIconSrc}
           renderAvatar={renderAvatar}
           loading={loading}
           failed={false}

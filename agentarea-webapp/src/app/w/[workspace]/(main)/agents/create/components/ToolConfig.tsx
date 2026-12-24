@@ -17,6 +17,7 @@ import type { OpenAPIConnection } from "@/app/w/[workspace]/(main)/connections/t
 import AccordionControl from "@/components/AccordionControl";
 import ConfigSheet from "@/components/ConfigSheet";
 import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
+import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
 import ToolsScene from "@/components/illustrations/ToolsScene";
@@ -30,10 +31,11 @@ import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { Switch } from "@/components/ui/switch";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { deterministicHue } from "@/lib/avatar-hue";
-import { getMCPConnectionIconSrc } from "@/lib/entity-identity";
+import { mcpIdentity } from "@/lib/entity-identity";
 import {
   McpAvailableTool,
   McpInstance,
+  mcpRefIdentity,
   resolveMcpRef,
 } from "@/lib/mcp/resolveMcpRef";
 import {
@@ -465,17 +467,6 @@ const ToolConfig = ({
       disabled_methods: field.disabled_methods || {},
     })) || [];
 
-  // Resolve a connection icon the same way the /connections page does: the icon
-  // usually lives on the server spec, so pair the instance with its spec.
-  const instanceIconSrc = (instance: McpInstance): string | undefined => {
-    const serverSpec = instance.server_spec_id
-      ? mcpServers.find((s) => s.id === instance.server_spec_id)
-      : undefined;
-    return getMCPConnectionIconSrc(instance, serverSpec);
-  };
-  const serverIconSrc = (server: MCPServer): string | undefined =>
-    getMCPConnectionIconSrc(server);
-
   // Tools discovered for an MCP instance (top-level `tools` from verification,
   // or json_spec.available_tools for older/bundle specs) — normalized by the
   // shared resolver.
@@ -509,7 +500,7 @@ const ToolConfig = ({
         id: res.instance.id,
         name: res.instance.name,
         description: res.instance.description ?? undefined,
-        iconSrc: res.iconSrc,
+        identity: res.identity,
         available_tools: res.availableTools,
       };
     }
@@ -518,7 +509,7 @@ const ToolConfig = ({
         id: res.server.id,
         name: res.server.name,
         description: res.server.description ?? undefined,
-        iconSrc: res.iconSrc,
+        identity: res.identity,
         available_tools: [] as McpAvailableTool[],
       };
     }
@@ -529,7 +520,7 @@ const ToolConfig = ({
       name: mcpServerId,
       label: mcpServerId,
       description: "",
-      icon: Wrench,
+      identity: mcpIdentity({}),
       available_tools: [] as McpAvailableTool[],
     };
   };
@@ -848,25 +839,28 @@ const ToolConfig = ({
                       ? (res.server?.name ?? null)
                       : null;
                   }}
-                  extractIconSrc={(item) =>
-                    item.kind === "mcp"
-                      ? instanceIconSrc(item.instance)
-                      : undefined
-                  }
                   renderAvatar={(item) =>
                     item.kind === "openapi" ? (
                       <OpenAPIConnectionMark
                         connection={item.connection}
                         className="h-8 w-8 rounded-[9px] text-[10px]"
                       />
-                    ) : undefined
+                    ) : (
+                      <EntityMark
+                        identity={mcpRefIdentity(
+                          item.id,
+                          activeInstances,
+                          mcpServers
+                        )}
+                        className="h-8 w-8 shrink-0 rounded-[9px]"
+                      />
+                    )
                   }
                   renderExpanded={(item) =>
                     item.kind === "openapi"
                       ? renderOpenapiOperations(item.id)
                       : null
                   }
-                  serverIconSrc={serverIconSrc}
                   // Each kind loads on its own: one failing still lists the
                   // other, with the failure said inline.
                   loading={
@@ -1002,16 +996,9 @@ const ToolConfig = ({
                   open={openTools.includes(key)}
                   onOpenChange={() => toggleTool(key)}
                   avatar={
-                    <EntityAvatar
-                      // A server's own logo sits on a neutral plate; a glyph takes a hue.
-                      {...(trigger.iconSrc
-                        ? { variant: "soft" as const }
-                        : { hue: deterministicHue(item.mcp_server_id) })}
-                      size={24}
-                      iconScale={trigger.iconSrc ? 0.68 : 0.45}
-                      src={trigger.iconSrc}
-                      icon={<Wrench strokeWidth={1.85} />}
-                      aria-hidden
+                    <EntityMark
+                      identity={trigger.identity}
+                      className="h-6 w-6 shrink-0 rounded-md"
                     />
                   }
                   title={trigger.name}

@@ -6772,6 +6772,12 @@ export type OpenApiConnectionResponse = {
      */
     description?: string | null;
     /**
+     * Icon Url
+     *
+     * Logo of the catalog item the connection was made from; null for one made by hand.
+     */
+    icon_url?: string | null;
+    /**
      * Id
      */
     id: string;

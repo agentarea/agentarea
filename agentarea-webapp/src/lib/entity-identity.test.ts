@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   domainInitials,
   faviconSources,
-  getMCPConnectionIconSrc,
+  mcpIdentity,
   nameInitials,
+  openApiIdentity,
 } from "./entity-identity";
 
 describe("faviconSources", () => {
@@ -33,6 +34,11 @@ describe("faviconSources", () => {
     ]);
   });
 
+  it("asks nobody about an address inside a network", () => {
+    expect(faviconSources("http://10.0.0.7/mcp")).toEqual([]);
+    expect(faviconSources("http://gw.default.svc.cluster.local")).toEqual([]);
+  });
+
   it("has nothing to offer for a missing or unusable URL", () => {
     expect(faviconSources(null)).toEqual([]);
     expect(faviconSources("not a url")).toEqual([]);
@@ -50,25 +56,46 @@ describe("domainInitials", () => {
   });
 });
 
-describe("getMCPConnectionIconSrc", () => {
-  it("prefers the instance's own icon, then the server spec's, then nothing", () => {
-    const spec = { json_spec: { icons: [{ src: "https://cdn/spec.png" }] } };
-    expect(
-      getMCPConnectionIconSrc(
-        { json_spec: { icons: [{ src: "https://cdn/instance.png" }] } },
-        spec
-      )
-    ).toBe("https://cdn/instance.png");
-    expect(getMCPConnectionIconSrc({ json_spec: {} }, spec)).toBe(
-      "https://cdn/spec.png"
+describe("mcpIdentity", () => {
+  it("tries every logo it can find, the connection's own first", () => {
+    const { sources } = mcpIdentity(
+      { json_spec: { icons: [{ src: "https://cdn/instance.png" }] } },
+      {
+        remote_url: "https://mcp.acme.example/sse",
+        json_spec: {
+          icons: [{ mimeType: "png" }, { src: "https://cdn/spec.png" }],
+          repository: { url: "https://github.com/acme/mcp" },
+        },
+      }
     );
-    expect(getMCPConnectionIconSrc({}, null)).toBeUndefined();
+    expect(sources).toEqual([
+      "https://cdn/instance.png",
+      "https://cdn/spec.png",
+      "https://mcp.acme.example/favicon.ico",
+      "https://acme.example/favicon.ico",
+      "https://github.com/acme.png?size=128",
+    ]);
   });
 
-  it("ignores an icons entry that carries no usable src", () => {
-    expect(
-      getMCPConnectionIconSrc({ json_spec: { icons: [{ mimeType: "png" }] } })
-    ).toBeUndefined();
+  it("has nothing for a server that names no logo, site or repository", () => {
+    const json_spec = {
+      icons: [{ src: "javascript:alert(1)" }],
+      endpoint_url: "http://10.0.0.7:8080/mcp",
+    };
+    expect(mcpIdentity({ json_spec }, null).sources).toEqual([]);
+  });
+});
+
+describe("openApiIdentity", () => {
+  it("wears its catalog item's logo before the API host's favicon", () => {
+    const { sources } = openApiIdentity({
+      icon_url: "https://cdn/youtube.png",
+      base_url: "https://youtube.googleapis.com",
+    });
+    expect(sources).toEqual([
+      "https://cdn/youtube.png",
+      "https://youtube.googleapis.com/favicon.ico",
+    ]);
   });
 });
 

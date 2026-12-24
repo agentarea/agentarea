@@ -6,14 +6,13 @@ import { ArrowRight } from "lucide-react";
 import type { McpServerResponse } from "@/api/client/types.gen";
 import type { OpenAPIConnection } from "@/app/w/[workspace]/(main)/connections/types";
 import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
+import EntityMark from "@/components/EntityMark";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
 import { PickerRow } from "@/components/ResourcePicker/PickerRow";
 import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
 import { MenuSectionLabel } from "@/components/ui/menu-row";
-import { ENTITY_ICONS } from "@/lib/entity-icons";
+import { mcpIdentity } from "@/lib/entity-identity";
 import type { McpInstance } from "@/lib/mcp/resolveMcpRef";
-
-const McpIcon = ENTITY_ICONS.mcp;
 
 /** A connection the agent can be given, of either kind (ADR-0071). */
 export type ToolConnection =
@@ -24,19 +23,6 @@ export type ToolConnection =
       name: string;
       connection: OpenAPIConnection;
     };
-
-/** A server's logo on the row tile, or the MCP glyph when it has none. */
-function mcpTile(src: string | null | undefined) {
-  return {
-    iconScale: src ? 0.62 : 0.45,
-    icon: src ? (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={src} alt="" className="h-full w-full object-contain" />
-    ) : (
-      <McpIcon strokeWidth={1.85} />
-    ),
-  };
-}
 
 /**
  * The connections tab of the agent's tools sheet: the workspace's connections
@@ -53,10 +39,8 @@ export function ConnectionsToolsTab({
   onRemove,
   onConfigure,
   extractSubtitle,
-  extractIconSrc,
   renderAvatar,
   renderExpanded,
-  serverIconSrc,
   loading,
   failed,
   onRefresh,
@@ -70,10 +54,8 @@ export function ConnectionsToolsTab({
   onRemove: (connection: ToolConnection) => void;
   onConfigure: (server: McpServerResponse) => void;
   extractSubtitle: (connection: ToolConnection) => ReactNode;
-  extractIconSrc: (connection: ToolConnection) => string | undefined;
   renderAvatar: (connection: ToolConnection) => ReactNode;
   renderExpanded: (connection: ToolConnection) => ReactNode;
-  serverIconSrc: (server: McpServerResponse) => string | undefined;
   loading: boolean;
   failed: boolean;
   onRefresh: () => void;
@@ -102,8 +84,6 @@ export function ConnectionsToolsTab({
         onRemove={onRemove}
         extractTitle={(connection) => connection.name || connection.id}
         extractSubtitle={extractSubtitle}
-        extractIcon={() => <McpIcon strokeWidth={1.85} />}
-        extractIconSrc={extractIconSrc}
         renderAvatar={renderAvatar}
         extractBadge={(connection) => (
           <ConnectionKindBadge kind={connection.kind} />
@@ -129,7 +109,12 @@ export function ConnectionsToolsTab({
           {catalog.map((server) => (
             <PickerRow
               key={server.id}
-              {...mcpTile(serverIconSrc(server))}
+              avatar={
+                <EntityMark
+                  identity={mcpIdentity(server)}
+                  className="h-8 w-8 shrink-0 rounded-[9px]"
+                />
+              }
               title={server.name}
               subtitle={server.description}
               selected={false}

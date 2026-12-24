@@ -191,8 +191,10 @@ func (m *Module) providers() Toolsets {
 func (m *Module) build() {
 	d := m.d
 	var items service.CatalogItems
+	var icons service.ItemIcons
 	if d.APIItems != nil {
 		items = catalogItems{items: d.APIItems}
+		icons = d.APIItems.ItemIcons
 	}
 	m.svc = service.New(service.Deps{
 		DB: d.DB, Auth: store.Auth{}, Links: store.Links{}, Connections: store.OpenAPI{}, OpenAPIWrites: store.OpenAPI{},
@@ -210,6 +212,7 @@ func (m *Module) build() {
 		Machines:     d.Machines,
 		OAuthStore:   store.OAuthConnect{},
 		CatalogItems: items,
+		ItemIcons:    icons,
 	})
 }
 

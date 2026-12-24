@@ -185,7 +185,12 @@ export default function ProjectAttachments({
             removeConnectionFromProjectAction(projectId, item.id)
           }
           onChanged={onChanged}
-          pickerIconSrc={(item) => identityOf(item).sources[0]}
+          renderAvatar={(item) => (
+            <EntityMark
+              identity={identityOf(item)}
+              className="h-8 w-8 shrink-0 rounded-[9px]"
+            />
+          )}
           renderTile={(item) => (
             <EntityMark
               identity={identityOf(item)}

@@ -1,9 +1,8 @@
-import type { McpServerInstanceResponse, McpServerResponse } from "@/api/client/types.gen";
-import {
-  getMCPConnectionIconSrc,
-  mcpIdentity,
-  type EntityIdentity,
-} from "@/lib/entity-identity";
+import type {
+  McpServerInstanceResponse,
+  McpServerResponse,
+} from "@/api/client/types.gen";
+import { mcpIdentity, type EntityIdentity } from "@/lib/entity-identity";
 
 /**
  * Resolves an agent's MCP tool reference to a concrete instance/server.
@@ -34,7 +33,7 @@ export type McpRefResolution =
       instance: McpInstance;
       server?: McpServer;
       displayName: string;
-      iconSrc?: string;
+      identity: EntityIdentity;
       availableTools: McpAvailableTool[];
     }
   | {
@@ -42,7 +41,7 @@ export type McpRefResolution =
       ref: string;
       server: McpServer;
       displayName: string;
-      iconSrc?: string;
+      identity: EntityIdentity;
       availableTools: McpAvailableTool[];
     }
   | { status: "unresolved"; ref: string; displayName: string };
@@ -102,7 +101,7 @@ export function resolveMcpRef(
       instance,
       server,
       displayName: instance.name || ref,
-      iconSrc: getMCPConnectionIconSrc(instance, server),
+      identity: mcpIdentity(instance, server),
       availableTools: instanceTools(instance),
     };
   }
@@ -117,7 +116,7 @@ export function resolveMcpRef(
       ref,
       server,
       displayName: server.name || ref,
-      iconSrc: getMCPConnectionIconSrc(server),
+      identity: mcpIdentity(server),
       availableTools: [],
     };
   }
@@ -132,9 +131,5 @@ export function mcpRefIdentity(
   servers: readonly McpServer[]
 ): EntityIdentity {
   const resolved = resolveMcpRef(ref, instances, servers);
-  if (resolved.status === "instance") {
-    return mcpIdentity(resolved.instance, resolved.server);
-  }
-  if (resolved.status === "server") return mcpIdentity(resolved.server);
-  return mcpIdentity({});
+  return resolved.status === "unresolved" ? mcpIdentity({}) : resolved.identity;
 }

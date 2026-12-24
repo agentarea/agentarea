@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"encoding/json"
 	"net/url"
 	"slices"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
+	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 )
 
 func sortBy[T any](s []T, cmp func(a, b T) int) { slices.SortStableFunc(s, cmp) }
@@ -105,6 +107,7 @@ type GraphOpenAPI struct {
 	ID, Name, Status     string
 	Description, BaseURL *string
 	ToolCount            int
+	IconURL              string
 }
 
 // GraphTrigger is a trigger.
@@ -135,19 +138,6 @@ func put(o *wirejson.Object, key string, v any) {
 		v = *x
 	}
 	*o = append(*o, wirejson.Member{Key: key, Value: v})
-}
-
-// FirstIconSrc is the first icons[].src a server JSON declares.
-func FirstIconSrc(spec map[string]any) *string {
-	icons, _ := spec["icons"].([]any)
-	for _, i := range icons {
-		if m, ok := i.(map[string]any); ok {
-			if s, ok := m["src"].(string); ok && s != "" {
-				return &s
-			}
-		}
-	}
-	return nil
 }
 
 // EndpointHost is the host of json_spec.endpoint_url, never the URL: its path may carry a token.
@@ -330,11 +320,9 @@ func BuildTopology(in GraphInput) Topology {
 	for _, i := range in.Instances {
 		md := wirejson.Object{{Key: "tool_count", Value: i.ToolCount}}
 		put(&md, "network_scope", i.NetworkScope)
-		icon := FirstIconSrc(i.JSONSpec)
-		if icon == nil {
-			icon = FirstIconSrc(i.SpecJSON)
+		if icon := cmp.Or(connectionsapi.FirstIconSrc(i.JSONSpec), connectionsapi.FirstIconSrc(i.SpecJSON)); icon != "" {
+			put(&md, "icon_url", icon)
 		}
-		put(&md, "icon_url", icon)
 		put(&md, "endpoint_host", EndpointHost(i.JSONSpec))
 		label := i.Name
 		if label == "" {
@@ -344,6 +332,9 @@ func BuildTopology(in GraphInput) Topology {
 	}
 	for _, c := range in.OpenAPI {
 		var md wirejson.Object
+		if c.IconURL != "" {
+			put(&md, "icon_url", c.IconURL)
+		}
 		put(&md, "base_url", c.BaseURL)
 		put(&md, "description", c.Description)
 		md = append(md, wirejson.Member{Key: "tool_count", Value: c.ToolCount}, wirejson.Member{Key: "network_scope", Value: ScopeEgress})

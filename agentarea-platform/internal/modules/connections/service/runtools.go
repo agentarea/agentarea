@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -507,6 +508,29 @@ func (s *Service) connectionTools(ctx context.Context, ws scope.Workspace, agent
 	return s.mcpTools(ctx, ws, r, c)
 }
 
+// instanceIcon is the logo a run shows beside the server's calls: its own, its
+// spec's, or the site's a remote one runs on; "" for none.
+func (s *Service) instanceIcon(ctx context.Context, ws scope.Workspace, inst domain.Instance) string {
+	if icon := api.FirstIconSrc(inst.JSONSpec); icon != "" {
+		return icon
+	}
+	spec, ok, err := s.serverSpec(ctx, ws, inst)
+	if err != nil {
+		s.d.Log.WarnContext(ctx, "could not read an MCP server's logo", "instance_id", inst.ID, "error", err)
+	}
+	if !ok || err != nil {
+		return ""
+	}
+	if icon := api.FirstIconSrc(spec.JSONSpec); icon != "" || inst.Transport != domain.TransportURL {
+		return icon
+	}
+	endpoint, _ := inst.JSONSpec["endpoint_url"].(string)
+	if endpoint == "" && spec.RemoteURL != nil {
+		endpoint = *spec.RemoteURL
+	}
+	return api.SiteIcon(endpoint)
+}
+
 func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools, c runsapi.ToolConfig) error {
 	id, err := uuid.Parse(c.Name)
 	if err != nil {
@@ -531,6 +555,7 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 		r.out.Withheld = append(r.out.Withheld, runsapi.WithheldConnection{ID: inst.ID, Name: inst.Name, Reason: why})
 		return nil
 	}
+	icon := s.instanceIcon(ctx, ws, inst)
 	label := r.claimLabel(inst.ID, inst.Name)
 	desc := "MCP server " + inst.Name
 	if inst.Description != nil && *inst.Description != "" {
@@ -562,7 +587,7 @@ func (s *Service) mcpTools(ctx context.Context, ws scope.Workspace, r *runTools,
 		b := runsapi.ToolBinding{Source: "mcp", PolicyNames: policy,
 			RestrictingNames: []string{toolname.ToolTarget(inst.Name, raw), raw},
 			MCP: &runsapi.MCPBinding{InstanceID: inst.ID, InstanceName: inst.Name, AttachmentRef: c.Name, RawName: raw,
-				ServerName: inst.Name, OpensApp: opensApp(t, raw)}}
+				ServerName: inst.Name, ServerIcon: icon, OpensApp: opensApp(t, raw)}}
 		if inst.AuthConfigID != nil {
 			b.MCP.AuthConfigID = *inst.AuthConfigID
 		}
@@ -617,6 +642,11 @@ func (s *Service) openAPITools(ctx context.Context, ws scope.Workspace, agent ru
 		r.out.OpenAPIOperationTools[c.Name] = []string{}
 		return nil
 	}
+	icons, err := connectionIcons(ctx, s.d.ItemIcons, ws, []domain.Connection{conn})
+	if err != nil {
+		return err
+	}
+	icon := cmp.Or(icons[conn.ID], api.SiteIcon(conn.BaseURL))
 	desc := "OpenAPI connection " + conn.Name
 	if conn.Description != nil && *conn.Description != "" {
 		desc = *conn.Description
@@ -634,7 +664,7 @@ func (s *Service) openAPITools(ctx context.Context, ws scope.Workspace, agent ru
 		def := runsapi.ToolDefinition{Name: op.Name, Description: description, Parameters: op.InputSchema}
 		_, identity := OpenAPIToolNames(conn.ID, conn.Name, op.Operation)
 		b := runsapi.ToolBinding{Source: "openapi", PolicyNames: identity.Aliases, RestrictingNames: identity.Restricting,
-			OpenAPI: &runsapi.OpenAPIBinding{ConnectionID: conn.ID, ConnectionName: conn.Name, OperationID: op.Operation, BaseURL: conn.BaseURL}}
+			OpenAPI: &runsapi.OpenAPIBinding{ConnectionID: conn.ID, ConnectionName: conn.Name, ConnectionIcon: icon, OperationID: op.Operation, BaseURL: conn.BaseURL}}
 		if conn.AuthConfigID != nil {
 			b.OpenAPI.AuthConfigID = *conn.AuthConfigID
 		}

@@ -35,4 +35,6 @@ type APIItems interface {
 	// mcp_servers registry, ErrNotAPIItem unless it is an openapi item of an
 	// active one.
 	APIItem(ctx context.Context, ws scope.Workspace, id string) (APIItem, error)
+	// ItemIcons is the logo URL of each item of ids that has one, by item id.
+	ItemIcons(ctx context.Context, ws scope.Workspace, ids []string) (map[string]string, error)
 }

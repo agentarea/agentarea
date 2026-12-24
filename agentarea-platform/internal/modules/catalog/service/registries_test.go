@@ -46,6 +46,10 @@ func (f *fakeRegistries) Get(_ context.Context, _ db.Session, id string) (domain
 	return r, ok, nil
 }
 
+func (f *fakeRegistries) ItemIcons(context.Context, db.Session, []string) (map[string]string, error) {
+	return nil, nil
+}
+
 func (f *fakeRegistries) GetItem(_ context.Context, _ db.Session, id string) (domain.Item, bool, error) {
 	i, ok := f.items[id]
 	return i, ok, nil

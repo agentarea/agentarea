@@ -12,6 +12,7 @@ import type { EntityKind } from "@/lib/entity-icons";
 import {
   domainInitials,
   faviconSources,
+  repositoryAvatar,
   type EntityIdentity,
 } from "@/lib/entity-identity";
 
@@ -314,6 +315,7 @@ function iconSources(
     rawMeta?.["agentarea:logo_source_url"],
     type === "skills" ? githubOwnerAvatar(spec) : null,
     ...faviconSources(endpoint),
+    type === "connections" ? repositoryAvatar(raw) : null,
   ];
 
   const seen: string[] = [];

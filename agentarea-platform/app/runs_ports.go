@@ -85,7 +85,8 @@ func (c openAPICaller) Call(ctx context.Context, inv runsservice.ToolInvocation)
 	}
 	r := c.t.CallOpenAPI(ctx, ws, connectionsapi.OpenAPICall{UserID: inv.Principal.UserID, AgentID: inv.Principal.AgentID, ConnectionID: b.ConnectionID,
 		Operation: op, Args: inv.Args, ToolCallID: inv.ToolCallID, Paid: paidCall(inv), OpenFile: callFile(inv), Retried: inv.Retried})
-	out := runsservice.ToolOutput{Success: r.Success, Result: r.Result, Error: r.Error, Source: "openapi", MeteredBody: r.Body}
+	out := runsservice.ToolOutput{Success: r.Success, Result: r.Result, Error: r.Error, Source: "openapi", MeteredBody: r.Body,
+		ServerName: b.ConnectionName, ServerIcon: b.ConnectionIcon}
 	out.Payments, out.ServiceCost = toolPayments(r.Payments)
 	return out, nil
 }

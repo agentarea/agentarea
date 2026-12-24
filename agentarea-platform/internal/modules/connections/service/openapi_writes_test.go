@@ -912,3 +912,37 @@ func TestDiscoverToolsFollowsTheCatalogItem(t *testing.T) {
 		t.Fatal("an unreachable catalog spec was passed over")
 	}
 }
+
+func TestAConnectionWearsTheLogoOfItsCatalogItem(t *testing.T) {
+	f := newWritesFixture(t, true, governanceapi.Policy{})
+	item := uuid.New()
+	f.svc.d.ItemIcons = func(_ context.Context, _ scope.Workspace, ids []string) (map[string]string, error) {
+		if len(ids) != 1 || ids[0] != item.String() {
+			t.Errorf("asked for %v", ids)
+		}
+		return map[string]string{item.String(): "https://cdn.test/pets.png"}, nil
+	}
+	in := ConnectionCreate{Name: "pets", BaseURL: "https://api.example.com", SpecContent: writesSpecOf(t, writesPetSpec)}
+	made, err := f.svc.CreateConnection(context.Background(), f.caller, in, &item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	in.Name = "own"
+	own, err := f.svc.CreateConnection(context.Background(), f.caller, in, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := f.svc.ListConnections(context.Background(), f.caller, ConnectionFilter{}, 10, 0)
+	if err != nil || len(listed) != 2 {
+		t.Fatalf("listed %d, %v", len(listed), err)
+	}
+	for _, v := range append(listed, made, own) {
+		want := ""
+		if v.Connection.ID == made.Connection.ID {
+			want = "https://cdn.test/pets.png"
+		}
+		if v.IconURL != want {
+			t.Errorf("%s wears %q, want %q", v.Connection.Name, v.IconURL, want)
+		}
+	}
+}

@@ -2,10 +2,10 @@
 
 import { createElement, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import Image from "next/image";
 import { Globe, Plug, Wrench, type LucideIcon } from "lucide-react";
 import { getBuiltinToolIcon } from "@/app/w/[workspace]/(main)/agents/create/utils/builtinToolUtils";
 import { AgentAreaMark } from "@/components/AgentAreaMark";
+import EntityMark from "@/components/EntityMark";
 import { Hint } from "@/components/ui/hint";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { cn } from "@/lib/utils";
@@ -20,9 +20,6 @@ type AgentToolIconsProps = {
 
 const CIRCLE =
   "flex h-6 w-6 items-center justify-center overflow-hidden rounded-full border border-border bg-card";
-
-const INITIALS_MARK =
-  "grid h-full w-full place-items-center bg-foreground text-[8px] font-semibold leading-none text-background";
 
 /** A ref that resolved to nothing — the runtime skips it, so say so. */
 function isUnresolved(tool: AgentToolIcon): boolean {
@@ -65,26 +62,10 @@ function chipBody(tool: AgentToolIcon) {
     return <PlatformChip icon={getBuiltinToolIcon(tool.toolName)} />;
   }
 
-  if (tool.kind === "mcp" && tool.src) {
+  if ("identity" in tool && tool.identity) {
     return (
       <div className={CIRCLE}>
-        <Image
-          src={tool.src}
-          alt={tool.label}
-          width={24}
-          height={24}
-          className="h-full w-full object-contain"
-        />
-      </div>
-    );
-  }
-
-  // OpenAPI connections carry no logo, so the domain initials are their mark —
-  // the same identity the /connections page shows.
-  if (tool.kind === "openapi" && tool.initials) {
-    return (
-      <div className={CIRCLE}>
-        <span className={INITIALS_MARK}>{tool.initials}</span>
+        <EntityMark identity={tool.identity} className="h-full w-full" />
       </div>
     );
   }
@@ -113,27 +94,12 @@ function ToolGlyph({ tool }: { tool: AgentToolIcon }) {
       className: "h-3.5 w-3.5 shrink-0 text-muted-foreground",
     });
   }
-  if (tool.kind === "mcp" && tool.src) {
+  if ("identity" in tool && tool.identity) {
     return (
-      <Image
-        src={tool.src}
-        alt={tool.label}
-        width={14}
-        height={14}
-        className="h-3.5 w-3.5 shrink-0 rounded-sm object-contain"
+      <EntityMark
+        identity={tool.identity}
+        className="h-3.5 w-3.5 shrink-0 rounded-sm text-[7px]"
       />
-    );
-  }
-  if (tool.kind === "openapi" && tool.initials) {
-    return (
-      <span
-        className={cn(
-          INITIALS_MARK,
-          "h-3.5 w-3.5 shrink-0 rounded-sm text-[7px]"
-        )}
-      >
-        {tool.initials}
-      </span>
     );
   }
   return createElement(fallbackIcon(tool), {
@@ -146,23 +112,13 @@ function ToolGlyph({ tool }: { tool: AgentToolIcon }) {
 
 /** A tool's mark sized for the dark tooltip. */
 function HintGlyph({ tool }: { tool: AgentToolIcon }) {
-  if (tool.kind === "mcp" && tool.src) {
+  if ("identity" in tool && tool.identity) {
     return (
       <span className="grid h-4 w-4 shrink-0 place-items-center overflow-hidden rounded-sm bg-white">
-        <Image
-          src={tool.src}
-          alt=""
-          width={16}
-          height={16}
-          className="h-full w-full object-contain"
+        <EntityMark
+          identity={tool.identity}
+          className="h-full w-full text-[7px]"
         />
-      </span>
-    );
-  }
-  if (tool.kind === "openapi" && tool.initials) {
-    return (
-      <span className="grid h-4 w-4 shrink-0 place-items-center rounded-sm bg-background text-[7px] font-semibold leading-none text-foreground">
-        {tool.initials}
       </span>
     );
   }
@@ -299,7 +255,9 @@ export function AgentConnections({
           label={
             <ToolListHint
               title={t("platformTools")}
-              mark={<AgentAreaMark className="h-2.5 w-2.5 text-background/70" />}
+              mark={
+                <AgentAreaMark className="h-2.5 w-2.5 text-background/70" />
+              }
               tools={builtin}
             />
           }

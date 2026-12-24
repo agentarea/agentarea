@@ -168,8 +168,8 @@ export default function ClientToolsView({
               removeConnectionFromClientAction(client.id, item.id)
             }
             onChanged={refresh}
-            pickerIconSrc={(item) =>
-              connectionIdentity(item, allMcp, mcpServers).sources[0]
+            renderAvatar={(item) =>
+              connectionMark(item, "h-8 w-8 shrink-0 rounded-[9px]")
             }
             renderTile={(item) =>
               connectionMark(item, "h-6 w-6 shrink-0 rounded-[7px]")

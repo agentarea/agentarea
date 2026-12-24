@@ -52,6 +52,8 @@ type Deps struct {
 	// one-click API items (nil: catalog-item sign-ins answer 503).
 	OAuthStore   OAuthStore
 	CatalogItems CatalogItems
+	// ItemIcons is catalog's logos of the items connections are made from; nil shows none.
+	ItemIcons ItemIcons
 	// ClientBundles is agents' read of a client's attachments (/mcp/clients);
 	// Audit governance's audit trail of the client endpoint's tool calls
 	// (nil: calls run unaudited, logged).

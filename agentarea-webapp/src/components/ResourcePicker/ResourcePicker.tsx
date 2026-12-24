@@ -23,8 +23,6 @@ type ResourcePickerListProps<T extends { id: string }> = {
   extractSubtitle?: (item: T) => ReactNode;
   /** The glyph on a row's tile. */
   extractIcon?: (item: T) => ReactNode;
-  /** A logo for the tile, shown in place of the glyph when there is one. */
-  extractIconSrc?: (item: T) => string | null | undefined;
   /** The entity's own avatar, in place of the tile. */
   renderAvatar?: (item: T) => ReactNode;
   /** A short label after a row's title, e.g. a connection's kind. */
@@ -62,7 +60,6 @@ export function ResourcePickerList<T extends { id: string }>({
   extractTitle,
   extractSubtitle,
   extractIcon,
-  extractIconSrc,
   renderAvatar,
   extractBadge,
   loading,
@@ -150,7 +147,6 @@ export function ResourcePickerList<T extends { id: string }>({
         </div>
         {visible.map((item) => {
           const selected = selectedIds.includes(item.id);
-          const iconSrc = extractIconSrc?.(item);
           const expanded = selected ? renderExpanded?.(item) : null;
           return (
             <Fragment key={item.id}>
@@ -158,19 +154,8 @@ export function ResourcePickerList<T extends { id: string }>({
                 selected={selected}
                 onToggle={() => (selected ? onRemove(item) : onAdd(item))}
                 avatar={renderAvatar?.(item)}
-                iconScale={iconSrc ? 0.62 : 0.45}
-                icon={
-                  iconSrc ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={iconSrc}
-                      alt=""
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    extractIcon?.(item)
-                  )
-                }
+                iconScale={0.45}
+                icon={extractIcon?.(item)}
                 title={extractTitle(item)}
                 badge={extractBadge?.(item)}
                 subtitle={extractSubtitle?.(item)}

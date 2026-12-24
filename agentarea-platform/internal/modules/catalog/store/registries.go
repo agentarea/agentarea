@@ -233,6 +233,25 @@ func (Registries) GetItem(ctx context.Context, s db.Session, id string) (domain.
 	return item(r), true, nil
 }
 
+// ItemIcons is the logo of each item of ids that has one, by item id.
+func (Registries) ItemIcons(ctx context.Context, s db.Session, ids []string) (map[string]string, error) {
+	uids := make([]uuid.UUID, 0, len(ids))
+	for _, id := range ids {
+		if u, ok := parseID(id); ok {
+			uids = append(uids, u)
+		}
+	}
+	rows, err := New(s.Q()).ItemIcons(ctx, uids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string, len(rows))
+	for _, r := range rows {
+		out[r.ID.String()] = r.Icon
+	}
+	return out, nil
+}
+
 // ItemByExternalID is the registry's item with this external id.
 func (Registries) ItemByExternalID(ctx context.Context, s db.Session, registryID, externalID string) (domain.Item, bool, error) {
 	u, _ := parseID(registryID)
