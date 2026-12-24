@@ -49,6 +49,8 @@ type Connection struct {
 	// SpecContent keeps the stored key order (wirejson objects); nil is NULL.
 	SpecContent        any
 	AllowedAuthOrigins []string
+	// Accounts says whose accounts calls go through: AccountsWorkspace or AccountsEndUser.
+	Accounts string
 }
 
 // PlatformManaged is a connection the platform runs, for every workspace.

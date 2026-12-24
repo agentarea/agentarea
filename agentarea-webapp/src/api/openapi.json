@@ -12546,6 +12546,16 @@
               }
             ],
             "title": "Url Variables"
+          },
+          "accounts": {
+            "default": "workspace",
+            "description": "Whose accounts calls go through: the workspace's one, or each end user's own.",
+            "enum": [
+              "workspace",
+              "end_user"
+            ],
+            "title": "Accounts",
+            "type": "string"
           }
         },
         "required": [
@@ -16102,6 +16112,23 @@
               }
             ],
             "description": "POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it."
+          },
+          "connection_accounts": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the end user's connected accounts the task works through, where they connected several. Needs end_user_id; only API keys and service clients may set it.",
+            "title": "Connection Accounts"
           }
         },
         "required": [
@@ -19348,6 +19375,23 @@
               }
             ],
             "description": "POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it."
+          },
+          "connection_accounts": {
+            "anyOf": [
+              {
+                "items": {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                "maxItems": 20,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which of the end user's connected accounts the task works through, where they connected several. Needs end_user_id; only API keys and service clients may set it.",
+            "title": "Connection Accounts"
           }
         },
         "required": [
@@ -25396,6 +25440,361 @@
           "settings"
         ],
         "title": "TaskToolConfig",
+        "type": "object"
+      },
+      "ConnectionAccountsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "accounts": {
+            "enum": [
+              "workspace",
+              "end_user"
+            ],
+            "title": "Accounts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accounts"
+        ],
+        "title": "ConnectionAccountsRequest",
+        "type": "object"
+      },
+      "ConnectionAccountsModeResponse": {
+        "properties": {
+          "accounts": {
+            "enum": [
+              "workspace",
+              "end_user"
+            ],
+            "title": "Accounts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "accounts"
+        ],
+        "title": "ConnectionAccountsModeResponse",
+        "type": "object"
+      },
+      "ConnectionAccountResponse": {
+        "description": "An end user's own account behind a connection.",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "connection_id": {
+            "format": "uuid",
+            "title": "Connection Id",
+            "type": "string"
+          },
+          "end_user_id": {
+            "title": "End User Id",
+            "type": "string"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's name at the service; null when it could not be read.",
+            "title": "Label"
+          },
+          "status": {
+            "description": "pending: signed in, not confirmed yet, nothing calls through it. reauth_required: the service no longer accepts the sign-in.",
+            "enum": [
+              "pending",
+              "active",
+              "reauth_required"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "connection_id",
+          "end_user_id",
+          "label",
+          "status",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConnectionAccountResponse",
+        "type": "object"
+      },
+      "ConnectionAccountListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectionAccountResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "ConnectionAccountListResponse",
+        "type": "object"
+      },
+      "ConnectionAccountConfirmRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "end_user_id": {
+            "description": "Who your own session says came back.",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "End User Id",
+            "type": "string"
+          },
+          "connect_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The code the browser returned with. An API key needs it; a signed-in member may confirm without one.",
+            "title": "Connect Code"
+          }
+        },
+        "required": [
+          "end_user_id"
+        ],
+        "title": "ConnectionAccountConfirmRequest",
+        "type": "object"
+      },
+      "ConnectSessionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "end_user_id": {
+            "description": "Your own id for the person who will connect their account.",
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "End User Id",
+            "type": "string"
+          },
+          "app_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The name the page shows; the workspace's when omitted.",
+            "title": "App Name"
+          },
+          "return_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An https address the browser returns to with account_id and connect_code.",
+            "title": "Return Url"
+          },
+          "expires_in": {
+            "anyOf": [
+              {
+                "maximum": 604800,
+                "minimum": 60,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Seconds the link lives; 900 when omitted.",
+            "title": "Expires In"
+          }
+        },
+        "required": [
+          "end_user_id"
+        ],
+        "title": "ConnectSessionRequest",
+        "type": "object"
+      },
+      "ConnectSessionResponse": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "expires_at"
+        ],
+        "title": "ConnectSessionResponse",
+        "type": "object"
+      },
+      "ConnectPageResponse": {
+        "properties": {
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "connection_name": {
+            "title": "Connection Name",
+            "type": "string"
+          },
+          "icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The service's logo.",
+            "title": "Icon Url"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "app_name",
+          "connection_name",
+          "icon_url",
+          "scopes"
+        ],
+        "title": "ConnectPageResponse",
+        "type": "object"
+      },
+      "ConnectStartResponse": {
+        "properties": {
+          "authorize_url": {
+            "title": "Authorize Url",
+            "type": "string"
+          },
+          "browser_secret": {
+            "description": "Kept by the browser that started; the finish needs it.",
+            "title": "Browser Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorize_url",
+          "browser_secret"
+        ],
+        "title": "ConnectStartResponse",
+        "type": "object"
+      },
+      "ConnectFinishRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string"
+          },
+          "browser_secret": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Browser Secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "browser_secret"
+        ],
+        "title": "ConnectFinishRequest",
+        "type": "object"
+      },
+      "ConnectFinishResponse": {
+        "properties": {
+          "app_name": {
+            "title": "App Name",
+            "type": "string"
+          },
+          "connection_name": {
+            "title": "Connection Name",
+            "type": "string"
+          },
+          "icon_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The service's logo.",
+            "title": "Icon Url"
+          },
+          "scopes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Scopes",
+            "type": "array"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the app wants the browser back; null when the link named nowhere.",
+            "title": "Location"
+          }
+        },
+        "required": [
+          "app_name",
+          "connection_name",
+          "icon_url",
+          "scopes",
+          "location"
+        ],
+        "title": "ConnectFinishResponse",
         "type": "object"
       }
     },
@@ -51248,6 +51647,517 @@
           "v1",
           "protected",
           "clients"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/accounts": {
+      "get": {
+        "description": "The accounts end users connected behind a connection, newest first.",
+        "operationId": "list_connection_accounts_v1_connections__connection_id__accounts_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "end_user_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "End User Id"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionAccountListResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Connection Accounts",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      },
+      "put": {
+        "description": "Work through one account of the workspace, or through each end user's own. Turning to end users drops the workspace's sign-in and keeps the OAuth app.",
+        "operationId": "set_connection_accounts_v1_connections__connection_id__accounts_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionAccountsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionAccountsModeResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Connection Accounts",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/accounts/{account_id}": {
+      "delete": {
+        "description": "Disconnect an end user's account and delete its tokens.",
+        "operationId": "delete_connection_account_v1_connections__connection_id__accounts__account_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Connection Account",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/accounts/{account_id}/confirm": {
+      "post": {
+        "description": "Say a signed-in account is your end user's; tasks for them may use it from then on.",
+        "operationId": "confirm_connection_account_v1_connections__connection_id__accounts__account_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Account Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionAccountConfirmRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionAccountResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Confirm Connection Account",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/connections/{connection_id}/connect-sessions": {
+      "post": {
+        "description": "A link one end user connects their own account through.",
+        "operationId": "create_connect_session_v1_connections__connection_id__connect_sessions_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connection_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Connection Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectSessionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectSessionResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Connect Session",
+        "tags": [
+          "v1",
+          "protected",
+          "connections"
+        ]
+      }
+    },
+    "/v1/connect/{token}": {
+      "get": {
+        "description": "What a connect link's page shows. Reading it does not use the link up.",
+        "operationId": "connect_page_v1_connect__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectPageResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Page",
+        "tags": [
+          "v1",
+          "public",
+          "oauth-connect"
+        ]
+      }
+    },
+    "/v1/connect/{token}/start": {
+      "post": {
+        "description": "Start the sign-in at the service.",
+        "operationId": "connect_start_v1_connect__token__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectStartResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Start",
+        "tags": [
+          "v1",
+          "public",
+          "oauth-connect"
+        ]
+      }
+    },
+    "/v1/connect/finish": {
+      "post": {
+        "description": "Finish the sign-in in the browser that started it.",
+        "operationId": "connect_finish_v1_connect_finish_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectFinishRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectFinishResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Connect Finish",
+        "tags": [
+          "v1",
+          "public",
+          "oauth-connect"
         ]
       }
     }

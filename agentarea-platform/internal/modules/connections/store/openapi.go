@@ -65,7 +65,7 @@ func connFrom(r GetOpenAPIConnectionRow) (domain.Connection, error) {
 		ID: r.ID.String(), WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Name: r.Name,
 		Description: fromText(r.Description), SpecURL: fromText(r.SpecUrl), BaseURL: r.BaseUrl,
 		AuthConfigID: fromNullUUID(r.AuthConfigID), RegistryItemID: fromNullUUID(r.RegistryItemID),
-		URLVariables: vars, Status: r.Status, LastDispatch: last, Cost: cost, ManagedBy: fromText(r.ManagedBy),
+		URLVariables: vars, Status: r.Status, LastDispatch: last, Cost: cost, ManagedBy: fromText(r.ManagedBy), Accounts: r.Accounts,
 		CreatedAt: fromTimestamp(r.CreatedAt), UpdatedAt: fromTimestamp(r.UpdatedAt),
 	}
 	for _, h := range headers {

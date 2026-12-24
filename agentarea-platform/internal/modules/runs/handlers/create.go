@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -23,6 +24,8 @@ import (
 
 // taskMetadataMaxBytes is TASK_METADATA_MAX_BYTES.
 const taskMetadataMaxBytes = 4096
+
+const maxConnectionAccounts = 20
 
 // reservedParameters are RESERVED_TASK_PARAMETERS, in sorted order.
 func reservedParameters() []string { return runsapi.ReservedTaskParameters() }
@@ -237,6 +240,7 @@ func taskCreate(o wirejson.Object, loc []any, errs *[]httpx.FieldError) service.
 		}
 	}
 	req.EndUserID, _ = str(o, "end_user_id", 1, 256, true, loc, errs)
+	req.ConnectionAccounts = connectionAccounts(o, loc, errs)
 	if v, present := o.Get("webhook"); present && v != nil {
 		l := at(loc, "webhook")
 		if wo, ok := model(v, l, errs); ok {
@@ -247,6 +251,39 @@ func taskCreate(o wirejson.Object, loc []any, errs *[]httpx.FieldError) service.
 		}
 	}
 	return req
+}
+
+// connectionAccounts is the ids of the end user's accounts the task works through.
+func connectionAccounts(o wirejson.Object, loc []any, errs *[]httpx.FieldError) []string {
+	v, present := o.Get("connection_accounts")
+	if !present || v == nil {
+		return nil
+	}
+	l := at(loc, "connection_accounts")
+	list, isList := v.([]any)
+	switch {
+	case !isList:
+		*errs = append(*errs, httpx.ListType(l...))
+		return nil
+	case len(list) > maxConnectionAccounts:
+		*errs = append(*errs, httpx.ValueError(fmt.Sprintf("connection_accounts names at most %d accounts", maxConnectionAccounts), l...))
+		return nil
+	}
+	out := make([]string, 0, len(list))
+	for i, item := range list {
+		s, isStr := item.(string)
+		if !isStr {
+			*errs = append(*errs, httpx.StringType(at(l, i)...))
+			continue
+		}
+		id, fe := httpx.ValidateUUID(s, at(l, i)...)
+		if fe != nil {
+			*errs = append(*errs, *fe)
+			continue
+		}
+		out = append(out, id)
+	}
+	return out
 }
 
 // webhookEvents is TaskWebhook.events: the event types the webhook subscribes to, nil when it

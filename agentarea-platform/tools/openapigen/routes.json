@@ -1494,5 +1494,37 @@
  {
   "operation_id": "delete_dataplane_registry_credential_v1_dataplanes_registry_credentials__credential_id__delete",
   "router_file": "dataplanes"
+ },
+ {
+  "operation_id": "list_connection_accounts_v1_connections__connection_id__accounts_get",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "set_connection_accounts_v1_connections__connection_id__accounts_put",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "delete_connection_account_v1_connections__connection_id__accounts__account_id__delete",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "confirm_connection_account_v1_connections__connection_id__accounts__account_id__confirm_post",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "create_connect_session_v1_connections__connection_id__connect_sessions_post",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "connect_page_v1_connect__token__get",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "connect_start_v1_connect__token__start_post",
+  "router_file": "oauth_connect"
+ },
+ {
+  "operation_id": "connect_finish_v1_connect_finish_post",
+  "router_file": "oauth_connect"
  }
 ]

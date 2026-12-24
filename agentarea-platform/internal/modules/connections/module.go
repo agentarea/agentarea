@@ -197,7 +197,7 @@ func (m *Module) build() {
 		icons = d.APIItems.ItemIcons
 	}
 	m.svc = service.New(service.Deps{
-		DB: d.DB, Auth: store.Auth{}, Links: store.Links{}, Connections: store.OpenAPI{}, OpenAPIWrites: store.OpenAPI{},
+		DB: d.DB, Auth: store.Auth{}, Links: store.Links{}, Connections: store.OpenAPI{}, OpenAPIWrites: store.OpenAPI{}, Accounts: store.Accounts{},
 		Instances: store.Instances{}, Secrets: d.Secrets, Catalog: d.Catalog, Graph: d.Graph,
 		Specs: d.Specs, Runtime: d.Runtime, Agents: d.Agents, Policies: d.Policies, Approvals: d.Approvals, RuleRefs: d.RuleRefs, Out: d.Out, KV: d.KV,
 		Config: d.Config, Stamps: m.stamps, Verdicts: m.verdicts, Admin: d.Admin, APIURL: d.APIURL, AppURL: d.AppURL, Log: d.Log, Now: d.Now,

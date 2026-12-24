@@ -4,7 +4,7 @@
 -- name: ListOpenAPIConnections :many
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at
 FROM connections c JOIN openapi_connections o ON o.id = c.id
 WHERE (c.workspace_id = @workspace_id OR c.managed_by = 'platform')
   AND (sqlc.narg('status')::text IS NULL OR o.status = sqlc.narg('status')::text)
@@ -17,7 +17,7 @@ LIMIT @page_limit::int OFFSET @page_offset::int;
 -- name: GetOpenAPIConnection :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at
 FROM connections c JOIN openapi_connections o ON o.id = c.id
 WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform');
 

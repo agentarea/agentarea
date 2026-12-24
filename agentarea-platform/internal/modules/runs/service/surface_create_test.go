@@ -372,6 +372,10 @@ func TestCreateRefusals(t *testing.T) {
 	if !errors.As(err, &he) || he.Status != http.StatusForbidden {
 		t.Fatalf("session caller with end_user_id: %v", err)
 	}
+	_, err = s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "go", ConnectionAccounts: []string{uuid.NewString()}})
+	if !errors.As(err, &he) || he.Status != http.StatusForbidden {
+		t.Fatalf("session caller with connection_accounts: %v", err)
+	}
 
 	l.fail = errors.New("temporal down")
 	_, err = s.Create(ctx, CreateRequest{AgentID: p.AgentID, Description: "go"})

@@ -344,7 +344,12 @@ func optStrDefault(o wirejson.Object, key string, def *string, errs *[]httpx.Fie
 
 // optDays is expires_in_days: an optional int from 1 to 3650.
 func optDays(o wirejson.Object, errs *[]httpx.FieldError) (*int, bool) {
-	v, ok := o.Get("expires_in_days")
+	return optInt(o, "expires_in_days", 1, 3650, errs)
+}
+
+// optInt is an optional int from lo to hi.
+func optInt(o wirejson.Object, key string, lo, hi int64, errs *[]httpx.FieldError) (*int, bool) {
+	v, ok := o.Get(key)
 	if !ok || v == nil {
 		return nil, true
 	}
@@ -353,26 +358,26 @@ func optDays(o wirejson.Object, errs *[]httpx.FieldError) (*int, bool) {
 	case json.Number:
 		i, err := t.Int64()
 		if err != nil {
-			*errs = append(*errs, httpx.IntType("body", "expires_in_days"))
+			*errs = append(*errs, httpx.IntType("body", key))
 			return nil, false
 		}
 		n = i
 	case wirejson.Float:
 		if float64(t) != float64(int64(t)) {
-			*errs = append(*errs, httpx.IntFromFloat("body", "expires_in_days"))
+			*errs = append(*errs, httpx.IntFromFloat("body", key))
 			return nil, false
 		}
 		n = int64(t)
 	default:
-		*errs = append(*errs, httpx.IntType("body", "expires_in_days"))
+		*errs = append(*errs, httpx.IntType("body", key))
 		return nil, false
 	}
-	if n < 1 {
-		*errs = append(*errs, httpx.GreaterThanEqual(1, "body", "expires_in_days"))
+	if n < lo {
+		*errs = append(*errs, httpx.GreaterThanEqual(lo, "body", key))
 		return nil, false
 	}
-	if n > 3650 {
-		*errs = append(*errs, httpx.LessThanEqual(3650, "body", "expires_in_days"))
+	if n > hi {
+		*errs = append(*errs, httpx.LessThanEqual(hi, "body", key))
 		return nil, false
 	}
 	d := int(n)

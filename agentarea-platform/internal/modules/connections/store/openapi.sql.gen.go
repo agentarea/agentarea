@@ -32,7 +32,7 @@ func (q *Queries) DeleteOpenAPIConnection(ctx context.Context, arg DeleteOpenAPI
 const getOpenAPIConnection = `-- name: GetOpenAPIConnection :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at
 FROM connections c JOIN openapi_connections o ON o.id = c.id
 WHERE c.id = $1 AND (c.workspace_id = $2 OR c.managed_by = 'platform')
 `
@@ -60,6 +60,7 @@ type GetOpenAPIConnectionRow struct {
 	LastDispatch      []byte
 	ManagedBy         pgtype.Text
 	Cost              []byte
+	Accounts          string
 	CreatedAt         pgtype.Timestamp
 	UpdatedAt         pgtype.Timestamp
 }
@@ -85,6 +86,7 @@ func (q *Queries) GetOpenAPIConnection(ctx context.Context, arg GetOpenAPIConnec
 		&i.LastDispatch,
 		&i.ManagedBy,
 		&i.Cost,
+		&i.Accounts,
 		&i.CreatedAt,
 		&i.UpdatedAt,
 	)
@@ -95,7 +97,7 @@ const listOpenAPIConnections = `-- name: ListOpenAPIConnections :many
 
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at
 FROM connections c JOIN openapi_connections o ON o.id = c.id
 WHERE (c.workspace_id = $1 OR c.managed_by = 'platform')
   AND ($2::text IS NULL OR o.status = $2::text)
@@ -132,6 +134,7 @@ type ListOpenAPIConnectionsRow struct {
 	LastDispatch      []byte
 	ManagedBy         pgtype.Text
 	Cost              []byte
+	Accounts          string
 	CreatedAt         pgtype.Timestamp
 	UpdatedAt         pgtype.Timestamp
 }
@@ -171,6 +174,7 @@ func (q *Queries) ListOpenAPIConnections(ctx context.Context, arg ListOpenAPICon
 			&i.LastDispatch,
 			&i.ManagedBy,
 			&i.Cost,
+			&i.Accounts,
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {

@@ -50,6 +50,19 @@ func (s *Service) connectionSecretValues(ctx context.Context, ws scope.Workspace
 // values, then the linked auth config's headers, which win. The result
 // carries credentials.
 func (s *Service) connectionHeaders(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection) (map[string]string, error) {
+	return s.headersThrough(ctx, ws, userID, conn, "")
+}
+
+// headersThrough is connectionHeaders with accountAuth, the auth config of the
+// end user's account the call goes through. A connection of end users' accounts
+// is refused without one: its own auth config is only the OAuth client.
+func (s *Service) headersThrough(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection, accountAuth string) (map[string]string, error) {
+	switch {
+	case accountAuth != "":
+		conn.AuthConfigID = &accountAuth
+	case conn.Accounts == domain.AccountsEndUser:
+		return nil, errNoEndUser()
+	}
 	var names []string
 	for _, h := range conn.CustomHeaders {
 		if h.Secret {

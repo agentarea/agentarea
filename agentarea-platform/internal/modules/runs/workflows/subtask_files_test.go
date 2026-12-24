@@ -86,7 +86,8 @@ func TestASubtasksToolCallsCarryItsParentsEndUserAndAppMetadata(t *testing.T) {
 		text("Drew outputs/x.png."),
 	)
 	req := request(nil)
-	req.WorkflowMetadata = map[string]any{"end_user_id": "user-42", "app_metadata": map[string]any{"chatId": "c-9"}}
+	req.WorkflowMetadata = map[string]any{"end_user_id": "user-42", "app_metadata": map[string]any{"chatId": "c-9"},
+		"connection_accounts": []any{"acc-1"}}
 	env := newEnv(t, f)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
 
@@ -101,7 +102,8 @@ func TestASubtasksToolCallsCarryItsParentsEndUserAndAppMetadata(t *testing.T) {
 		t.Fatalf("child tool calls = %+v", f.toolCalls)
 	}
 	app, _ := childCall.RunMetadata["app_metadata"].(map[string]any)
-	if childCall.RunMetadata["end_user_id"] != "user-42" || app["chatId"] != "c-9" {
+	accounts, _ := childCall.RunMetadata["connection_accounts"].([]any)
+	if childCall.RunMetadata["end_user_id"] != "user-42" || app["chatId"] != "c-9" || len(accounts) != 1 || accounts[0] != "acc-1" {
 		t.Fatalf("the subtask's tool call went out without its parent's end user and chat: %+v", childCall.RunMetadata)
 	}
 }

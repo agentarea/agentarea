@@ -90,3 +90,15 @@ type dataplane
   relations
     define workspace: [Workspace]
     define can_manage: dataplanes_manage from workspace
+
+# A person an app on this platform serves (ADR-0084): known by the app's own id
+# for them, never a member and never signed in here.
+type EndUser
+
+# An end user's own account behind a connection. A run made for that end user
+# may call through it, and no other.
+type connection_account
+  relations
+    define connection: [resource]
+    define owner: [EndUser]
+    define can_use: owner

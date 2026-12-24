@@ -2529,6 +2529,54 @@
            }
           },
           "type": "dataplane"
+         },
+         {
+          "metadata": {
+           "module": "agentarea",
+           "source_info": {
+            "file": "model.fga"
+           }
+          },
+          "type": "EndUser"
+         },
+         {
+          "metadata": {
+           "module": "agentarea",
+           "relations": {
+            "can_use": {},
+            "connection": {
+             "directly_related_user_types": [
+              {
+               "type": "resource"
+              }
+             ]
+            },
+            "owner": {
+             "directly_related_user_types": [
+              {
+               "type": "EndUser"
+              }
+             ]
+            }
+           },
+           "source_info": {
+            "file": "model.fga"
+           }
+          },
+          "relations": {
+           "can_use": {
+            "computedUserset": {
+             "relation": "owner"
+            }
+           },
+           "connection": {
+            "this": {}
+           },
+           "owner": {
+            "this": {}
+           }
+          },
+          "type": "connection_account"
          }
         ]
        }

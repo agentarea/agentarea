@@ -27,7 +27,7 @@ const versionRunnerAcceptanceCheck = "runner-acceptance-check"
 const versionCustomerAcceptance = "acceptance-of-customer-follow-ups"
 
 // endUserKey names, in task metadata, the app's end user the task was started for.
-const endUserKey = "end_user_id"
+const endUserKey = api.MetaEndUserID
 
 const defaultAcceptanceRepairs = 2
 

@@ -86,6 +86,7 @@ func Mount(r chi.Router, errs *httpx.Errors, e Edge, s *Server, ports Ports) {
 	}
 	mountConnections(g)
 	mountConnectionOps(g)
+	mountAccounts(g)
 }
 
 // requires is route_authz.requires(permission, id_param=param): it runs before
