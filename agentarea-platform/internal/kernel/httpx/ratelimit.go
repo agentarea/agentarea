@@ -8,7 +8,6 @@ import (
 	"net"
 	"net/http"
 	"strconv"
-	"strings"
 )
 
 // Rate-limit settings of api/rate_limit.py.
@@ -111,13 +110,8 @@ func PeerIdentity(r *http.Request) string {
 // X-Forwarded-For; otherwise the peer itself, so a direct caller cannot pick
 // its own bucket.
 func ClientIdentity(r *http.Request) string {
-	host, _, err := net.SplitHostPort(r.RemoteAddr)
-	peer := net.ParseIP(host)
-	if err == nil && peer != nil && (peer.IsPrivate() || peer.IsLoopback()) {
-		hops := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
-		if last := net.ParseIP(strings.TrimSpace(hops[len(hops)-1])); last != nil {
-			return "ip:" + last.String()
-		}
+	if ip := ClientIP(r); net.ParseIP(ip) != nil {
+		return "ip:" + ip
 	}
 	return PeerIdentity(r)
 }

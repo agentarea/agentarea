@@ -46,6 +46,7 @@ func (e *edge) Workspace(next http.Handler) http.Handler {
 			e.errs.Write(w, r, err)
 			return
 		}
+		httpx.NoteActor(ctx, httpx.Actor{WorkspaceID: c.Workspace.ID()})
 		ctx = authn.WithCaller(authn.WithPrincipal(ctx, c.Principal), c)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})

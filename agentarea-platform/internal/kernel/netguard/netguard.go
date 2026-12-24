@@ -205,6 +205,25 @@ func (p *AddressPolicy) CheckAddr(host string, addr netip.Addr) error {
 type Guard struct {
 	Policy   *AddressPolicy
 	Resolver Resolver
+	// OnRefused is told of every host refused as inside a network; nil tells nobody.
+	OnRefused func(ctx context.Context, host string, err error)
+}
+
+// InsideName reports a name only a private network resolves: one label, or a
+// suffix no public name has. Nobody mistypes one.
+func InsideName(host string) bool {
+	host = strings.TrimSuffix(strings.ToLower(host), ".")
+	if _, err := netip.ParseAddr(host); err == nil || host == "" {
+		return false
+	}
+	return !strings.Contains(host, ".") || strings.HasSuffix(host, ".local") || strings.HasSuffix(host, ".internal") || strings.HasSuffix(host, ".localhost")
+}
+
+func (g *Guard) refused(ctx context.Context, host string, err error) error {
+	if g.OnRefused != nil {
+		g.OnRefused(ctx, host, err)
+	}
+	return err
 }
 
 // CheckURL is validate_outbound_url with a policy: an http(s) URL with a
@@ -256,12 +275,15 @@ func (g *Guard) Addresses(ctx context.Context, host string) ([]netip.Addr, error
 func (g *Guard) Vet(ctx context.Context, host string, connect bool) ([]netip.Addr, error) {
 	addrs, err := g.Addresses(ctx, host)
 	if err != nil {
+		if InsideName(host) {
+			return nil, g.refused(ctx, host, err)
+		}
 		return nil, err
 	}
 	for _, a := range addrs {
 		if !g.Policy.Permits(host, a) {
 			reason, _ := Blocked(a)
-			return nil, &BlockedError{Host: host, Addr: a, Reason: reason, Connect: connect}
+			return nil, g.refused(ctx, host, &BlockedError{Host: host, Addr: a, Reason: reason, Connect: connect})
 		}
 	}
 	return addrs, nil

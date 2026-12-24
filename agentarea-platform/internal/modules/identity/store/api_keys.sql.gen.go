@@ -27,6 +27,23 @@ func (q *Queries) DeactivateAPIKey(ctx context.Context, arg DeactivateAPIKeyPara
 	return err
 }
 
+const deactivateEveryAPIKeyOf = `-- name: DeactivateEveryAPIKeyOf :execrows
+UPDATE api_keys SET is_active = false, updated_at = $1 WHERE created_by = $2 AND is_active
+`
+
+type DeactivateEveryAPIKeyOfParams struct {
+	Now       pgtype.Timestamp
+	CreatedBy string
+}
+
+func (q *Queries) DeactivateEveryAPIKeyOf(ctx context.Context, arg DeactivateEveryAPIKeyOfParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deactivateEveryAPIKeyOf, arg.Now, arg.CreatedBy)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deactivateUserAPIKeys = `-- name: DeactivateUserAPIKeys :exec
 UPDATE api_keys SET is_active = false, updated_at = $1 WHERE workspace_id = $2 AND created_by = $3
 `

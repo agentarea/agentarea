@@ -8,6 +8,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	kobs "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/obs"
 )
 
@@ -32,6 +33,7 @@ func routeLabel(next http.Handler) http.Handler {
 		if pattern == "" {
 			return
 		}
+		httpx.NoteRoute(r.Context(), pattern)
 		route := attribute.String(kobs.AttrHTTPRoute, pattern)
 		span := trace.SpanFromContext(r.Context())
 		span.SetName(r.Method + " " + pattern)

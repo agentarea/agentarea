@@ -306,3 +306,9 @@ func (Store) PendingInvitationsSharing(ctx context.Context, s db.Session) ([]dom
 	}
 	return out, nil
 }
+
+// DeactivateEveryAPIKeyOf turns off the keys userID made in every workspace,
+// and says how many were on.
+func (Store) DeactivateEveryAPIKeyOf(ctx context.Context, q db.Querier, userID string, now time.Time) (int64, error) {
+	return New(q).DeactivateEveryAPIKeyOf(ctx, DeactivateEveryAPIKeyOfParams{Now: naive(now), CreatedBy: userID})
+}

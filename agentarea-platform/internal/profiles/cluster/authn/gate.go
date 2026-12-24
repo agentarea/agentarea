@@ -21,6 +21,7 @@ import (
 
 	port "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 )
 
@@ -182,8 +183,24 @@ func (g *Gate) insufficientScope(scope string) *port.Error {
 	return &port.Error{Status: http.StatusForbidden, Detail: port.DetailInsufficientScope, WWWAuthenticate: challenge}
 }
 
-// Verify is _verify_token.
+// Verify is _verify_token, its outcome named in the request's log line.
 func (g *Gate) Verify(ctx context.Context, token string) (port.Principal, error) {
+	p, err := g.verify(ctx, token)
+	var refused *port.Error
+	switch {
+	case err == nil:
+		by := httpx.Actor{UserID: p.UserID, WorkspaceID: p.BoundWorkspaceID, ClientID: p.ClientID}
+		if p.Credential != nil {
+			by.CredentialKind, by.KeyID = string(p.Credential.Kind), p.Credential.KeyID
+		}
+		httpx.NoteActor(ctx, by)
+	case errors.As(err, &refused):
+		httpx.NoteRefused(ctx, refused.Detail)
+	}
+	return p, err
+}
+
+func (g *Gate) verify(ctx context.Context, token string) (port.Principal, error) {
 	if isTurnToken(token) {
 		p, ok, err := g.verifyTurn(ctx, token)
 		if err != nil {

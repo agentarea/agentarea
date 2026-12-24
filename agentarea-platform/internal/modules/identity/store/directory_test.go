@@ -3,8 +3,10 @@ package store
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -206,5 +208,38 @@ func TestRecordFromTraitsPicture(t *testing.T) {
 				t.Fatalf("picture = %v, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestBlockEndsSignInAndSessions(t *testing.T) {
+	var asked []string
+	status := map[string]int{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		asked = append(asked, r.Method+" "+r.URL.Path+" "+string(body))
+		if c := status[r.Method]; c != 0 {
+			w.WriteHeader(c)
+		}
+	}))
+	defer srv.Close()
+	k, err := NewKratos(srv.URL, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status[http.MethodDelete] = http.StatusNotFound // nobody signed in
+	if err := k.Block(context.Background(), "u1"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{`PATCH /admin/identities/u1 [{"op":"replace","path":"/state","value":"inactive"}]`, "DELETE /admin/identities/u1/sessions "}
+	if !slices.Equal(asked, want) {
+		t.Fatalf("asked %q", asked)
+	}
+	status[http.MethodPatch] = http.StatusNotFound
+	if err := k.Block(context.Background(), "nobody"); !errors.Is(err, domain.ErrNoIdentity) {
+		t.Fatalf("nobody: %v", err)
+	}
+	status[http.MethodPatch] = http.StatusBadGateway
+	if err := k.Block(context.Background(), "u1"); !errors.Is(err, ErrDirectoryUnavailable) {
+		t.Fatalf("Kratos down: %v", err)
 	}
 }

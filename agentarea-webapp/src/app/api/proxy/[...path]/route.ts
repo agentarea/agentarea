@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { env } from "@/env";
+import { clientOriginHeaders } from "@/lib/client-origin";
 import { getAuthToken } from "@/lib/getAuthToken";
 import { resolveRequestWorkspaceSlug } from "@/lib/workspace-request";
 import { fillWorkspace } from "@/lib/workspace-url";
@@ -60,7 +61,7 @@ async function handleRequest(
     const fullUrl = queryString ? `${backendUrl}?${queryString}` : backendUrl;
 
     // Prepare headers
-    const headers = new Headers();
+    const headers = new Headers(clientOriginHeaders(request.headers));
     headers.set("Content-Type", "application/json");
     headers.set("Accept", "application/json");
 

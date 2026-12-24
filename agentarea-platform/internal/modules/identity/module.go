@@ -187,3 +187,8 @@ func (m *Module) Serve() serve.Module {
 		},
 	}
 }
+
+// BlockUser shuts a person out of the deployment (service.BlockUser).
+func (m *Module) BlockUser(ctx context.Context, userID string) (keys int64, err error) {
+	return m.svc.BlockUser(ctx, userID)
+}

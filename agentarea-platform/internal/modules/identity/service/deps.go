@@ -22,6 +22,7 @@ import (
 
 // Store is the identity repository (store.Store).
 type Store interface {
+	DeactivateEveryAPIKeyOf(ctx context.Context, q db.Querier, userID string, now time.Time) (int64, error)
 	SlugTaken(ctx context.Context, q db.Querier, slug string) (bool, error)
 	InsertWorkspace(ctx context.Context, q db.Querier, w domain.Workspace) (domain.Workspace, error)
 	OwnedWorkspaceIDs(ctx context.Context, q db.Querier, userID string) ([]string, error)

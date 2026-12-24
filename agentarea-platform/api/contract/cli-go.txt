@@ -9,6 +9,7 @@ init-buckets = python -m agentarea_common.artifacts.bucket_init
 events = - the process of the Go agentarea-event-service
 mcp = - the process of the Go agentarea-mcp-manager, with its sandbox control API and the sandbox queue
 all = - serve, worker, events and the MCP runtime in one process
+block-user = - an operator shuts a person out in one audited step; no Python counterpart
 kratos-jwks = - the inline python3 script of the chart's kratos-jwks-init job
 check-migrations = agentarea-api check-migrations
 status = agentarea-api status, agentarea-worker status

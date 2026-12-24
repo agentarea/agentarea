@@ -94,7 +94,33 @@ a fixed attribute allowlist enforced by the SDK.
     library that adds a handler afterwards is unprotected until it is called again.
   </Step>
 
-  <Step title="Set the log level">
+  <Step title="Watch for an intruder">
+The API writes three messages worth an alert. Their text is stable.
+
+| Message | Written when | Worth an alert |
+|---|---|---|
+| `http request` | A request was served | Many `status` 401 with `refused` from one `source_ip`; many 403 or 404 for one `user_id` |
+| `outbound destination refused` | Somebody pointed a connection, webhook or spec at an address inside a network | Three from one `workspace_id` in ten minutes |
+| `audit event` | An audit event was stored | A burst of `mcp_instance.create` by one `user_id` |
+
+They carry `user_id`, `workspace_id`, `credential_kind`, `key_id`, `source_ip`,
+`user_agent` and `request_id` where known. A request's query is never logged,
+only the names of its parameters, and the path of a public route is left out:
+a webhook's path is its secret.
+
+`source_ip` is the last hop your proxy appended to `X-Forwarded-For`. If it is
+always an address of the cluster, the load balancer in front of the proxy
+replaces the client's address; set `externalTrafficPolicy: Local` or turn on the
+PROXY protocol.
+
+To shut a person out:
+
+```bash
+kubectl exec deploy/<release>-backend -- agentarea block-user <user id> --reason "why"
+```
+</Step>
+
+<Step title="Set the log level">
     | Service | Variable | Default |
     |---|---|---|
     | Backend | `AGENTAREA_LOG_LEVEL` | `info` (chart), `info` (Compose) |

@@ -101,6 +101,19 @@ func (sv *Service) recordSwallowed(ctx context.Context, s db.Session, c authn.Ca
 }
 
 func (sv *Service) forward(ctx context.Context, e domain.AuditEvent) {
+	attrs := []any{"action", e.Action, "resource_type", e.ResourceType, "actor_type", e.ActorType, "user_id", e.ActorID, "workspace_id", e.WorkspaceID, "event_id", e.ID}
+	for _, f := range []struct {
+		name  string
+		value *string
+	}{{"resource_id", e.ResourceID}, {"source_ip", e.SourceIP}, {"user_agent", e.UserAgent}, {"request_id", e.RequestID}} {
+		if f.value != nil {
+			attrs = append(attrs, f.name, *f.value)
+		}
+	}
+	if key, _ := e.Metadata["api_key_id"].(string); key != "" {
+		attrs = append(attrs, "key_id", key)
+	}
+	sv.d.Log.InfoContext(ctx, httpx.LogAudit, attrs...)
 	if sv.d.Sink == nil {
 		return
 	}
