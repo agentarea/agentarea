@@ -18,6 +18,13 @@ describe("trigger task parameters", () => {
     }
   });
 
+  it("keeps the tools a connection is narrowed to", () => {
+    const connections = [{ id: "c1", allowed_tools: ["list"] }, { id: "c2" }];
+    expect(
+      composeTaskParameters(normalizeTaskParameters({ connections }))
+    ).toEqual({ connections });
+  });
+
   it("prefers connections over an older name", () => {
     const parsed = normalizeTaskParameters({
       connections: [{ id: "new" }],

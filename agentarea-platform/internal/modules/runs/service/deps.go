@@ -67,7 +67,9 @@ type ToolsRequest struct {
 	TaskID        string
 	Agent         api.AgentSpec
 	ConnectionIDs []string
-	Policy        api.Policy
+	// ConnectionTools narrows a selected connection, by id, to the tools it lists.
+	ConnectionTools map[string][]string
+	Policy          api.Policy
 }
 
 // ToolSet is every tool a run may call, with its binding; PolicyNames and

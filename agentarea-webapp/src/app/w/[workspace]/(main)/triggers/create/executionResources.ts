@@ -92,6 +92,18 @@ export function buildExecutionResources({
       if (!inherited && !existing.taskRefIds.includes(ref.id)) {
         existing.taskRefIds.push(ref.id);
       }
+      if (ref.allowedTools) {
+        // The task narrows what the agent has; it never widens it.
+        existing.restricted = true;
+        existing.tools = ref.allowedTools.map(
+          (name) =>
+            existing.tools.find((tool) => tool.name === name) ?? {
+              name,
+              approval: false,
+              unavailable: true,
+            }
+        );
+      }
       return;
     }
 
@@ -134,7 +146,19 @@ export function buildExecutionResources({
     if (tool.type === "connection")
       addConnection({ id: tool.name }, true, tool.settings ?? null, tool.kind);
   }
-  selectedConnections.forEach((ref) => addConnection(ref, false));
+  selectedConnections.forEach((ref) =>
+    addConnection(
+      ref,
+      false,
+      ref.allowedTools
+        ? {
+            allowed_tools: ref.allowedTools.map((name) => ({
+              tool_name: name,
+            })),
+          }
+        : null
+    )
+  );
 
   const inheritedSkills: TaskParameterRef[] = (agent?.skills ?? []).flatMap(
     (skill) =>

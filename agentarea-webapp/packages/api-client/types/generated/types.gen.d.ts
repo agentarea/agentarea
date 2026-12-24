@@ -2351,6 +2351,14 @@ export type BundleTask = {
      */
     key: string;
     /**
+     * Connections
+     *
+     * Connections of the bundle, of either kind, the task may use beside its agent's own: a key, or a mapping of one key to the tools or operations it may call.
+     */
+    connections?: Array<string | {
+        [key: string]: Array<string>;
+    }>;
+    /**
      * Name
      */
     name: string;
@@ -8812,7 +8820,7 @@ export type ScheduledRun = {
  * ``model`` counts only the lines of the model of that name. ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
  * ``run`` sums the run's own lines; absent, the calendar month's. ``own_agent``
  * narrows it further to the calling agent's lines: the rule was bound to that
- * agent. ``currency`` is the cap's currency, the billing currency when absent; it
+ * agent; ``own_user`` to those of the person the run runs as. ``currency`` is the cap's currency, the billing currency when absent; it
  * sums only lines in it. Absent fields are left out of the snapshot, so a cap
  * that sets none serializes as it did before they existed.
  */
@@ -8846,6 +8854,10 @@ export type ScopedSpendCapInput = {
      */
     own_agent?: boolean;
     /**
+     * Own User
+     */
+    own_user?: boolean;
+    /**
      * Period
      */
     period?: 'run' | null;
@@ -8862,7 +8874,7 @@ export type ScopedSpendCapInput = {
  * ``model`` counts only the lines of the model of that name. ``category`` counts only model (``llm``) or tool (``tools``) lines. ``period``
  * ``run`` sums the run's own lines; absent, the calendar month's. ``own_agent``
  * narrows it further to the calling agent's lines: the rule was bound to that
- * agent. ``currency`` is the cap's currency, the billing currency when absent; it
+ * agent; ``own_user`` to those of the person the run runs as. ``currency`` is the cap's currency, the billing currency when absent; it
  * sums only lines in it. Absent fields are left out of the snapshot, so a cap
  * that sets none serializes as it did before they existed.
  */
@@ -8895,6 +8907,10 @@ export type ScopedSpendCapOutput = {
      * Own Agent
      */
     own_agent?: boolean;
+    /**
+     * Own User
+     */
+    own_user?: boolean;
     /**
      * Period
      */

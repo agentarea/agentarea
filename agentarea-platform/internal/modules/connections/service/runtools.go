@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -27,6 +28,32 @@ type runTools struct {
 	labels map[string]string
 	// selected are the API connections the run's starter selected for it.
 	selected map[string]bool
+}
+
+// requireListed refuses a run whose task lists a tool its connection does not offer. A connection
+// withheld from the run is told to the agent as such instead.
+func (r *runTools) requireListed(tools map[string][]string) error {
+	offered := map[string]bool{}
+	for _, b := range r.out.Bindings {
+		switch {
+		case b.MCP != nil:
+			offered[toolname.ToolTarget(b.MCP.InstanceID, b.MCP.RawName)] = true
+		case b.OpenAPI != nil:
+			offered[toolname.ToolTarget(b.OpenAPI.ConnectionID, b.OpenAPI.OperationID)] = true
+		}
+	}
+	for _, raw := range slices.Sorted(maps.Keys(tools)) {
+		id := uuid.MustParse(raw).String()
+		if slices.ContainsFunc(r.out.Withheld, func(w runsapi.WithheldConnection) bool { return w.ID == id }) {
+			continue
+		}
+		for _, t := range tools[raw] {
+			if !offered[toolname.ToolTarget(id, t)] {
+				return fmt.Errorf("%w: The task lists %q of connection %s, which offers no such tool", api.ErrToolsRefused, t, id)
+			}
+		}
+	}
+	return nil
 }
 
 func (r *runTools) bind(name string, def runsapi.ToolDefinition, b runsapi.ToolBinding) error {
@@ -81,7 +108,7 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 	if err := s.requireUsable(ctx, ws, req.Agent, configs, kinds); err != nil {
 		return api.RunToolSet{}, err
 	}
-	configs, selected, err := s.withSelected(ctx, ws, req.UserID, configs, req.ConnectionIDs, kinds)
+	configs, selected, err := s.withSelected(ctx, ws, req.UserID, configs, req.ConnectionIDs, req.ConnectionTools, kinds)
 	if err != nil {
 		return api.RunToolSet{}, err
 	}
@@ -107,6 +134,9 @@ func (s *Service) RunTools(ctx context.Context, req api.RunToolsRequest) (api.Ru
 		if err != nil {
 			return api.RunToolSet{}, err
 		}
+	}
+	if err := r.requireListed(req.ConnectionTools); err != nil {
+		return api.RunToolSet{}, err
 	}
 	return r.out, nil
 }
@@ -217,10 +247,13 @@ func (s *Service) readWS(ctx context.Context, ws scope.Workspace, fn func(db.Ses
 // it (by id, or by name, which binds it) keeps its restriction. It records
 // each one's kind in kinds and answers the API connections it added, which
 // the starter's right lets the run call through in place of the agent's.
+// tools narrows a connection to those it lists; a config's own restriction
+// stands, and a tool outside it refuses the run.
 func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter string, configs []runsapi.ToolConfig,
-	ids []string, kinds map[string]string) ([]runsapi.ToolConfig, map[string]bool, error) {
+	ids []string, tools map[string][]string, kinds map[string]string) ([]runsapi.ToolConfig, map[string]bool, error) {
 	var parsed []uuid.UUID
 	seen := map[uuid.UUID]bool{}
+	only := map[uuid.UUID][]string{}
 	for _, raw := range ids {
 		id, err := uuid.Parse(raw)
 		if err != nil {
@@ -229,6 +262,9 @@ func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter 
 		if !seen[id] {
 			seen[id] = true
 			parsed = append(parsed, id)
+			if list, ok := tools[raw]; ok {
+				only[id] = list
+			}
 		}
 	}
 	selected := map[string]bool{}
@@ -262,7 +298,11 @@ func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter 
 		if found[id] == "openapi" {
 			selected[ref.id] = true
 		}
-		inherited := false
+		list, narrowed := only[id]
+		if narrowed && len(list) == 0 {
+			return nil, nil, fmt.Errorf("%w: The task narrows the connection %q to no tool at all", api.ErrToolsRefused, ref.name)
+		}
+		inherited := -1
 		for i, c := range configs {
 			if c.Type != "connection" {
 				continue
@@ -271,17 +311,29 @@ func (s *Service) withSelected(ctx context.Context, ws scope.Workspace, starter 
 			// configKinds reads it), never an API connection of that name.
 			if found[id] == "mcp" && c.Name == ref.name {
 				configs[i].Name = ref.id
-				inherited = true
+				inherited = i
 				break
 			}
 			if cid, err := uuid.Parse(c.Name); err == nil && cid.String() == ref.id {
-				inherited = true
+				inherited = i
 				break
 			}
 		}
-		if !inherited {
+		if inherited < 0 {
 			configs = append(configs, runsapi.ToolConfig{Type: "connection", Name: ref.id})
+			inherited = len(configs) - 1
 		}
+		if !narrowed {
+			continue
+		}
+		if own := configs[inherited].Settings.AllowedTools; own != nil {
+			for _, t := range list {
+				if !slices.Contains(own, t) {
+					return nil, nil, fmt.Errorf("%w: The task lists %q of the connection %q, which its agent may not call", api.ErrToolsRefused, t, ref.name)
+				}
+			}
+		}
+		configs[inherited].Settings.AllowedTools = list
 	}
 	return configs, selected, nil
 }

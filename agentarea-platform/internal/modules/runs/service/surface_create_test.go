@@ -42,6 +42,13 @@ func TestSelectionKeyComparesCapabilityIdentities(t *testing.T) {
 	if c, _ := selectionKey(map[string]any{"connections": []any{map[string]any{"id": id}}, "files": []any{"a/b"}}); c != a {
 		t.Fatalf("connections %q != mcps %q", c, a)
 	}
+	narrow := func(tools ...any) string {
+		k, _ := selectionKey(map[string]any{"connections": []any{map[string]any{"id": id, "allowed_tools": tools}}, "files": []any{"a/b"}})
+		return k
+	}
+	if narrow("x", "y") == a || narrow("x", "y") != narrow("y", "x") || narrow("x") == narrow("y") {
+		t.Fatal("a run joins one that may call other tools of the same connection")
+	}
 	if _, ok := selectionKey(map[string]any{"skills": []any{"not-a-uuid"}}); ok {
 		t.Fatal("a malformed skill id must refuse routing")
 	}

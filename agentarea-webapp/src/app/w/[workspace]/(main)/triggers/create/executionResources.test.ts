@@ -114,6 +114,34 @@ describe("automation execution resources", () => {
     ]);
   });
 
+  it("narrows a connection to the task's tools, the agent's own or added", () => {
+    const narrowed = (id: string, allowedTools: string[]) => ({
+      id,
+      allowedTools,
+    });
+    const result = buildExecutionResources({
+      ...base,
+      availableOpenApi: [crm],
+      agent: {
+        ...agent,
+        tools: [{ type: "connection", name: mcp.id, kind: "mcp" }],
+      },
+      selectedConnections: [
+        narrowed(mcp.id, ["list_issues"]),
+        narrowed(crm.id, ["list_contacts"]),
+      ],
+    });
+    expect(
+      result.connections.map(({ restricted, tools }) => ({
+        restricted,
+        tools: tools.map((tool) => tool.name),
+      }))
+    ).toEqual([
+      { restricted: true, tools: ["list_issues"] },
+      { restricted: true, tools: ["list_contacts"] },
+    ]);
+  });
+
   it("treats an empty tool selection as no tools, not all tools", () => {
     const result = buildExecutionResources({
       ...base,

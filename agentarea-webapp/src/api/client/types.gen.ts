@@ -2443,6 +2443,17 @@ export type BundleTask = {
    */
   key: string;
   /**
+   * Connections
+   *
+   * Connections of the bundle, of either kind, the task may use beside its agent's own: a key, or a mapping of one key to the tools or operations it may call.
+   */
+  connections?: Array<
+    | string
+    | {
+        [key: string]: Array<string>;
+      }
+  >;
+  /**
    * Name
    */
   name: string;

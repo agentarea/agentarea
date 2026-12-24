@@ -236,7 +236,7 @@ func (a *Activities) ValidateArtifacts(ctx context.Context, req ArtifactValidati
 func (a *Activities) ResolveRunConfig(ctx context.Context, req ResolveRunConfigRequest) (api.RunConfig, error) {
 	s := req.Selections
 	return a.svc.ResolveRunConfig(ctx, principal(req.Principal), service.ResolveInput{
-		TaskID: req.TaskID, ConnectionIDs: s.ConnectionIDs, SkillIDs: s.SkillIDs, FileIDs: s.FileIDs,
+		TaskID: req.TaskID, ConnectionIDs: s.ConnectionIDs, ConnectionTools: s.ConnectionTools, SkillIDs: s.SkillIDs, FileIDs: s.FileIDs,
 		ModelOverride: s.ModelOverride, ProjectID: s.ProjectID, TriggerEvent: s.TriggerEvent,
 		TriggerEventFileName: s.TriggerEventFileName, Policy: req.Policy, Governance: req.Governance,
 	})

@@ -115,6 +115,8 @@ type BundleOpenAPI struct {
 type BundleTask struct {
 	Key, Name, Agent, Prompt string
 	Parameters               wirejson.Object
+	// Connections are what the task may use beside its agent's own.
+	Connections []BundleTaskConnection
 	// Acceptance is the check of each run's result; nil for none.
 	Acceptance *BundleAcceptance
 	// Steps are done in place of Agent; nil for a task Agent does.
@@ -128,6 +130,7 @@ type BundleTask struct {
 type BundleStep struct {
 	Key, Task, Agent, Prompt string
 	Parameters               wirejson.Object
+	Connections              []BundleTaskConnection
 	Acceptance               *BundleAcceptance
 	After                    []string
 }
@@ -1288,6 +1291,7 @@ func bundleTaskFrom(c *checker, v any, loc []any) (BundleTask, bool) {
 	if v, ok := f.get("parameters"); ok && v != nil {
 		out.Parameters, _ = c.anyDict(v, f.at("parameters"))
 	}
+	out.Connections = c.taskConnections(f, out.Parameters)
 	if v, ok := f.get("acceptance"); ok && v != nil {
 		out.Acceptance = c.acceptance(v, f.at("acceptance"))
 	}
@@ -1295,11 +1299,11 @@ func bundleTaskFrom(c *checker, v any, loc []any) (BundleTask, bool) {
 		out.Steps = c.steps(v, f.at("steps"))
 	}
 	out.RenamedFrom = c.renamedFrom(f)
-	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "acceptance", "steps", "renamed_from"}, loc)
+	c.extra(o, []string{"key", "name", "agent", "prompt", "parameters", "connections", "acceptance", "steps", "renamed_from"}, loc)
 	return out, c.count() == before
 }
 
-// steps reads a list of {task, key, after} and {key, agent, prompt, parameters, acceptance, after};
+// steps reads a list of {task, key, after} and {key, agent, prompt, parameters, connections, acceptance, after};
 // an item that is only a string is its task.
 func (c *checker) steps(v any, loc []any) []BundleStep {
 	list, ok := v.([]any)
@@ -1327,7 +1331,7 @@ func (c *checker) steps(v any, loc []any) []BundleStep {
 				s.Key, _ = c.str(kv, 1, 0, f.at("key"))
 			}
 		} else {
-			known = []string{"key", "agent", "prompt", "parameters", "acceptance", "after"}
+			known = []string{"key", "agent", "prompt", "parameters", "connections", "acceptance", "after"}
 			s.Key, s.Agent, s.Prompt = c.requiredStr(f, "key", 1, 0), c.requiredStr(f, "agent", 1, 0), c.requiredStr(f, "prompt", 1, 0)
 			if s.Prompt != "" && pyStrip(s.Prompt) == "" {
 				c.valueError("must not be blank", f.at("prompt"))
@@ -1335,6 +1339,7 @@ func (c *checker) steps(v any, loc []any) []BundleStep {
 			if pv, ok := f.get("parameters"); ok && pv != nil {
 				s.Parameters, _ = c.anyDict(pv, f.at("parameters"))
 			}
+			s.Connections = c.taskConnections(f, s.Parameters)
 			if av, ok := f.get("acceptance"); ok && av != nil {
 				s.Acceptance = c.acceptance(av, f.at("acceptance"))
 			}
@@ -1834,6 +1839,9 @@ func (s BundleStep) dump() wirejson.Object {
 	if len(s.Parameters) > 0 {
 		out = append(out, wirejson.Member{Key: "parameters", Value: s.Parameters})
 	}
+	if len(s.Connections) > 0 {
+		out = append(out, wirejson.Member{Key: "connections", Value: dumpTaskConnections(s.Connections)})
+	}
 	if s.Acceptance != nil {
 		out = append(out, wirejson.Member{Key: "acceptance", Value: s.Acceptance.dump()})
 	}
@@ -1844,6 +1852,9 @@ func (t BundleTask) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "key", Value: t.Key}, {Key: "name", Value: t.Name}, {Key: "agent", Value: t.Agent},
 		{Key: "prompt", Value: t.Prompt}, {Key: "parameters", Value: nonNilObject(t.Parameters)}}
 	// Written only when set, so a task without one keeps its fingerprint.
+	if len(t.Connections) > 0 {
+		out = append(out, wirejson.Member{Key: "connections", Value: dumpTaskConnections(t.Connections)})
+	}
 	if t.Acceptance != nil {
 		out = append(out, wirejson.Member{Key: "acceptance", Value: t.Acceptance.dump()})
 	}

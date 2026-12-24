@@ -400,6 +400,9 @@ func checkTaskParameters(p map[string]any) string {
 	if len(names) > 0 {
 		return strings.Join(names, ", ") + " is set by the trigger that received the event and cannot be supplied"
 	}
+	if msg := runsapi.ConnectionToolsProblem(p); msg != "" {
+		return msg
+	}
 	if v, ok := p["model_override"]; ok && v != nil && v != "" {
 		s, isStr := v.(string)
 		if !isStr {

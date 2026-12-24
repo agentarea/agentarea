@@ -577,6 +577,17 @@ error. The deploy saves the task; it does not run it. A schedule can run it
 with [`task`](#steps). See
 [save a task and run it again](/guides/triggers/save-a-task).
 
+`connections` is optional: connections of the bundle, by key, that the agent has
+in runs of this task only, beside its own. Write the key alone, or with the tools
+of an MCP server or the operations of an API connection it may call. A step with
+an `agent` and a `prompt` takes the same field.
+
+```yaml
+connections:
+  - billing
+  - telegram: [send_message]
+```
+
 `acceptance` is optional and names an agent of the bundle, by key, that checks
 the result of every run of the task. `repairs` (0 to 5, 2 when left out) says
 how many times the result may go back to be fixed.

@@ -152,7 +152,7 @@ workflow is dispatched, with `status` set to `running`.
     | Field | Use it to |
     |---|---|
     | `parameters` | Pass free-form caller or agent-specific input. The legacy `max_iterations` key remains accepted for compatibility, but is converted into persisted governance rather than used as a runtime default. |
-    | `parameters.connections` | Give this run connections the agent does not carry: a list of connection ids, MCP servers or API connections, each as an id or `{"id": ...}`. You must be allowed to use each one; one you may not use, or one that does not exist, fails the run. `mcps`, `mcp` and `mcp_servers` are read as older names for it. |
+    | `parameters.connections` | Give this run connections the agent does not carry: a list of connection ids, MCP servers or API connections, each as an id or `{"id": ...}`. You must be allowed to use each one; one you may not use, or one that does not exist, fails the run. `mcps`, `mcp` and `mcp_servers` are read as older names for it. `{"id": ..., "allowed_tools": ["send_message"]}` gives only the tools (MCP) or operations (API) it lists, and narrows a connection the agent carries for this run. It never opens what the agent itself may not call: that, and a tool the connection does not have, fails the task at its start. A step, a saved task and a trigger take the same parameter. |
     | `execution.max_model_turns` | Request a typed model-turn ceiling. Governance may tighten it, never widen it. |
     | `requires_human_approval` | Gate the run on an approval before tool calls proceed. |
     | `task_policy` | Tighten governance for this run only. It may only narrow the workspace and agent policy, never widen it. |

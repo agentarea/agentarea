@@ -3,7 +3,10 @@
 import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { ArrowUpRight } from "lucide-react";
-import { connectionIdentity } from "@/app/w/[workspace]/(main)/connections/connection-item";
+import {
+  connectionIdentity,
+  readOpenApiConnection,
+} from "@/app/w/[workspace]/(main)/connections/connection-item";
 import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
 import EntityMark from "@/components/EntityMark";
 import ConnectionsScene from "@/components/illustrations/ConnectionsScene";
@@ -24,6 +27,7 @@ import {
 } from "@/hooks/use-attachable-resources";
 import { useWorkspacePath } from "@/hooks/useWorkspaceNavigation";
 import { resolveMcpRef } from "@/lib/mcp/resolveMcpRef";
+import { ConnectionToolsPicker } from "./ConnectionToolsPicker";
 import { PickerEmptyState, PickerRow, PickerRowsSkeleton } from "./PickerRow";
 import { SkillPickerPanel, useSkillSearch } from "./SkillPickerPanel";
 import type { TaskResourceRef } from "./TaskResourceAttach";
@@ -40,6 +44,9 @@ type Row = {
   searchText: string;
   selected: boolean;
   toggle: () => void;
+  tools: { name: string; description?: string }[];
+  allowed: string[] | null;
+  narrow: (allowed: string[] | null) => void;
 };
 
 type TaskResourcePanelProps = {
@@ -99,7 +106,8 @@ export function TaskResourcePanelView({
         ? resolveMcpRef(item.id, resources.mcpInstances, resources.mcpServers)
         : null;
     const baseUrl = item.openapi?.base_url;
-    const selected = connections.some((ref) => ref.id === item.id);
+    const attached = connections.find((ref) => ref.id === item.id);
+    const selected = Boolean(attached);
     return {
       id: item.id,
       kind: item.kind,
@@ -118,6 +126,22 @@ export function TaskResourcePanelView({
       ),
       searchText: [item.name, item.description].filter(Boolean).join(" "),
       selected,
+      tools:
+        resolved?.status === "instance"
+          ? resolved.availableTools
+          : (readOpenApiConnection(item)?.available_tools ?? []).map(
+              ({ name, description }) => ({
+                name,
+                description: description ?? undefined,
+              })
+            ),
+      allowed: attached?.allowedTools ?? null,
+      narrow: (allowedTools) =>
+        onConnectionsChange(
+          connections.map((ref) =>
+            ref.id === item.id ? { ...ref, allowedTools } : ref
+          )
+        ),
       toggle: () =>
         onConnectionsChange(
           selected
@@ -205,15 +229,28 @@ export function TaskResourcePanelView({
           </MenuSectionLabel>
         </div>
         {visible.map((row) => (
-          <PickerRow
-            key={row.id}
-            selected={row.selected}
-            onToggle={row.toggle}
-            avatar={row.mark}
-            title={row.title}
-            badge={<ConnectionKindBadge kind={row.kind} />}
-            subtitle={row.subtitle}
-          />
+          <div key={row.id}>
+            <PickerRow
+              selected={row.selected}
+              onToggle={row.toggle}
+              avatar={row.mark}
+              title={row.title}
+              badge={<ConnectionKindBadge kind={row.kind} />}
+              subtitle={row.subtitle}
+            />
+            {row.selected && row.tools.length > 0 && (
+              // Under the title, past the tile (20px pad + 32px + 12px gap).
+              <div className="pb-3 pl-16 pr-5">
+                <ConnectionToolsPicker
+                  id={`task-connection-${row.id}`}
+                  tools={row.tools}
+                  allowed={row.allowed}
+                  onChange={row.narrow}
+                  onDetach={row.toggle}
+                />
+              </div>
+            )}
+          </div>
         ))}
       </>
     );

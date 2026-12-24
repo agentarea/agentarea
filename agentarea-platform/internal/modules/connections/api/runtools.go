@@ -18,6 +18,8 @@ type RunToolsRequest struct {
 	TaskID        string
 	Agent         runsapi.AgentSpec
 	ConnectionIDs []string
+	// ConnectionTools narrows a selected connection, by id as written, to the tools it lists.
+	ConnectionTools map[string][]string
 }
 
 // RunToolSet is every tool a run may call (discover_available_tools_split,

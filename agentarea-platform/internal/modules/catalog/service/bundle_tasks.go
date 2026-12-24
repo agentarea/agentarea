@@ -23,9 +23,9 @@ func taskDetail(t BundleTask) string {
 	return fmt.Sprintf("runs %s for agent '%s'", counted(len(t.Steps), "step"), t.Agent)
 }
 
-// taskDeps are what t needs: the agent that runs it, the one that checks its result, and the tasks
-// and agents of its steps.
-func taskDeps(t BundleTask) []entityRef {
+// taskDeps are what t of b needs: the agent that runs it, the one that checks its result, the tasks
+// and agents of its steps, and the connections they list.
+func taskDeps(b *Bundle, t BundleTask) []entityRef {
 	deps := []entityRef{{KindAgent, t.Agent}}
 	if t.Acceptance != nil {
 		deps = append(deps, entityRef{KindAgent, t.Acceptance.Agent})
@@ -40,7 +40,7 @@ func taskDeps(t BundleTask) []entityRef {
 			deps = append(deps, entityRef{KindAgent, s.Acceptance.Agent})
 		}
 	}
-	return deps
+	return append(deps, b.connectionDeps(t.allConnections())...)
 }
 
 // stepsFirst is the bundle's tasks in the order they can be written. Tasks without steps come first,
@@ -200,10 +200,15 @@ func (a *bundleAnalyzer) analyzeTasks(ctx context.Context, b *Bundle, agentKeys 
 		if t.Acceptance != nil && !agentKeys[t.Acceptance.Agent] {
 			*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' names unknown acceptance agent '%s'", t.Key, t.Acceptance.Agent)))
 		}
+		for _, k := range t.allConnections() {
+			if _, ok := b.connectionKind(k); !ok {
+				*issues = append(*issues, blockIssue(t.Key, fmt.Sprintf("task '%s' references unknown connection '%s'", t.Key, k)))
+			}
+		}
 		if msg := stepsProblem(t, b.Tasks, agentKeys); msg != "" {
 			*issues = append(*issues, blockIssue(t.Key, msg))
 		}
-		status, err := a.plan(ctx, KindTask, t, taskDeps(t), nil)
+		status, err := a.plan(ctx, KindTask, t, taskDeps(b, t), nil)
 		if err != nil {
 			return err
 		}
@@ -248,12 +253,10 @@ func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys ma
 
 // taskMissing is why t cannot be written: what it runs that this deploy did not create; "" when it can.
 func (in *bundleInstaller) taskMissing(t BundleTask) string {
-	for _, d := range taskDeps(t) {
-		ids := in.agentIDs
-		if d.kind == KindTask {
-			ids = in.taskIDs
-		}
-		if ids[d.key] == "" {
+	for _, d := range taskDeps(in.pkg, t) {
+		id := map[EntityKind]string{KindAgent: in.agentIDs[d.key], KindTask: in.taskIDs[d.key],
+			KindMCP: in.mcpIDs[d.key], KindOpenAPI: in.openapiIDs[d.key]}[d.kind]
+		if id == "" {
 			return fmt.Sprintf("%s '%s' was not created", d.kind, d.key)
 		}
 	}
@@ -269,14 +272,14 @@ func (in *bundleInstaller) taskAcceptance(a *BundleAcceptance) *catalogapi.Bundl
 
 func (in *bundleInstaller) taskSpec(t BundleTask) catalogapi.BundleTaskSpec {
 	spec := catalogapi.BundleTaskSpec{Name: t.Name, Prompt: resolvePlaceholders(t.Prompt, in.values), AgentID: in.agentIDs[t.Agent],
-		Parameters: plainObject(t.Parameters), Acceptance: in.taskAcceptance(t.Acceptance)}
+		Parameters: in.taskParameters(t.Parameters, t.Connections), Acceptance: in.taskAcceptance(t.Acceptance)}
 	for _, s := range t.Steps {
 		step := catalogapi.BundleTaskStep{Key: s.Key, After: s.After}
 		if s.Task != "" {
 			step.TaskID = in.taskIDs[s.Task]
 		} else {
 			step.AgentID, step.Prompt = in.agentIDs[s.Agent], resolvePlaceholders(s.Prompt, in.values)
-			step.Parameters, step.Acceptance = plainObject(s.Parameters), in.taskAcceptance(s.Acceptance)
+			step.Parameters, step.Acceptance = in.taskParameters(s.Parameters, s.Connections), in.taskAcceptance(s.Acceptance)
 		}
 		spec.Steps = append(spec.Steps, step)
 	}
@@ -304,7 +307,7 @@ func (in *bundleInstaller) installTasks(ctx context.Context) error {
 			return err
 		}
 		if id != nil {
-			update, err := in.needsUpdate(KindTask, t, taskDeps(t))
+			update, err := in.needsUpdate(KindTask, t, taskDeps(in.pkg, t))
 			if err != nil {
 				return err
 			}

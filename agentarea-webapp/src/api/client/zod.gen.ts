@@ -642,6 +642,9 @@ export const zBundleStream = z.object({
 export const zBundleTask = z.object({
   agent: z.string().min(1),
   key: z.string().min(1),
+  connections: z
+    .array(z.union([z.string(), z.record(z.string(), z.array(z.string()))]))
+    .optional(),
   name: z.string().min(1).max(255),
   parameters: z.record(z.string(), z.unknown()).optional(),
   prompt: z.string().min(1),

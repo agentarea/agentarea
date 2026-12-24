@@ -27,6 +27,8 @@ export type TaskResourceRef = {
    * id, and a logo URL has no business in the run's parameters.
    */
   iconUrl?: string | null;
+  /** The tools or operations the task may call; null for all of them. */
+  allowedTools?: string[] | null;
 };
 
 type TaskResourceAttachProps = {
@@ -45,8 +47,8 @@ type TaskResourceAttachProps = {
  * run, on top of whatever the agent already carries.
  *
  * The agent owns its capabilities; this is the one-off addition for a task
- * being written right now, which is why it is additive and unconfigurable —
- * restricting a connection's tools is a property of the agent, not of one run.
+ * being written right now. A connection may be narrowed to some of its tools
+ * for the task, as it may be for an agent.
  */
 export function TaskResourceAttach({
   connections,

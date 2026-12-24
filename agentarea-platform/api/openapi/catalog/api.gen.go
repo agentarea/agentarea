@@ -1307,8 +1307,11 @@ type BundleStreamSourceKind string
 type BundleTask struct {
 	// Agent BundleAgent key.
 	Agent string `json:"agent"`
-	Key   string `json:"key"`
-	Name  string `json:"name"`
+
+	// Connections Connections of the bundle, of either kind, the task may use beside its agent's own: a key, or a mapping of one key to the tools or operations it may call.
+	Connections *[]BundleTask_Connections_Item `json:"connections,omitempty"`
+	Key         string                         `json:"key"`
+	Name        string                         `json:"name"`
 
 	// Parameters Default parameters of a run.
 	Parameters *map[string]interface{} `json:"parameters,omitempty"`
@@ -1316,6 +1319,17 @@ type BundleTask struct {
 
 	// RenamedFrom The key an earlier install of this bundle knew the object by; the redeploy updates that object in place under the new key.
 	RenamedFrom *string `json:"renamed_from"`
+}
+
+// BundleTaskConnections0 defines model for BundleTask.Connections.0.
+type BundleTaskConnections0 = string
+
+// BundleTaskConnections1 defines model for BundleTask.Connections.1.
+type BundleTaskConnections1 map[string][]string
+
+// BundleTask_Connections_Item defines model for BundleTask.connections.Item.
+type BundleTask_Connections_Item struct {
+	union json.RawMessage
 }
 
 // BundleToolset A built-in toolset with its settings. agentarea/media needs image_model or video_model; agentarea/llm needs models.
@@ -2675,6 +2689,68 @@ func (t BundlePolicyInput_Subject) MarshalJSON() ([]byte, error) {
 }
 
 func (t *BundlePolicyInput_Subject) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsBundleTaskConnections0 returns the union data inside the BundleTask_Connections_Item as a BundleTaskConnections0
+func (t BundleTask_Connections_Item) AsBundleTaskConnections0() (BundleTaskConnections0, error) {
+	var body BundleTaskConnections0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleTaskConnections0 overwrites any union data inside the BundleTask_Connections_Item as the provided BundleTaskConnections0
+func (t *BundleTask_Connections_Item) FromBundleTaskConnections0(v BundleTaskConnections0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBundleTaskConnections0 performs a merge with any union data inside the BundleTask_Connections_Item, using the provided BundleTaskConnections0
+func (t *BundleTask_Connections_Item) MergeBundleTaskConnections0(v BundleTaskConnections0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBundleTaskConnections1 returns the union data inside the BundleTask_Connections_Item as a BundleTaskConnections1
+func (t BundleTask_Connections_Item) AsBundleTaskConnections1() (BundleTaskConnections1, error) {
+	var body BundleTaskConnections1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleTaskConnections1 overwrites any union data inside the BundleTask_Connections_Item as the provided BundleTaskConnections1
+func (t *BundleTask_Connections_Item) FromBundleTaskConnections1(v BundleTaskConnections1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBundleTaskConnections1 performs a merge with any union data inside the BundleTask_Connections_Item, using the provided BundleTaskConnections1
+func (t *BundleTask_Connections_Item) MergeBundleTaskConnections1(v BundleTaskConnections1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BundleTask_Connections_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BundleTask_Connections_Item) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

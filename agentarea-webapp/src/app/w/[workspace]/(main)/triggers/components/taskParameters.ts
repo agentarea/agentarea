@@ -2,6 +2,8 @@ export type TaskParameterRef = {
   id: string;
   name?: string | null;
   description?: string | null;
+  /** The tools or operations the task narrows a connection to; null leaves it whole. */
+  allowedTools?: string[] | null;
 };
 
 export type NormalizedTaskParameters = {
@@ -38,6 +40,9 @@ function normalizeRef(value: unknown): TaskParameterRef | null {
     name: typeof record.name === "string" ? record.name : null,
     description:
       typeof record.description === "string" ? record.description : null,
+    ...(Array.isArray(record.allowed_tools)
+      ? { allowedTools: record.allowed_tools.map(String) }
+      : {}),
   };
 }
 
@@ -115,11 +120,14 @@ export function composeTaskParameters({
   }
 
   if (connections.length > 0) {
-    next.connections = connections.map(({ id, name, description }) => ({
-      id,
-      ...(name ? { name } : {}),
-      ...(description ? { description } : {}),
-    }));
+    next.connections = connections.map(
+      ({ id, name, description, allowedTools }) => ({
+        id,
+        ...(name ? { name } : {}),
+        ...(description ? { description } : {}),
+        ...(allowedTools ? { allowed_tools: allowedTools } : {}),
+      })
+    );
   } else {
     delete next.connections;
   }

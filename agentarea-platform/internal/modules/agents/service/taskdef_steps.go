@@ -156,11 +156,7 @@ func ownStepProblem(s api.TaskStep) (string, error) {
 	if !ok {
 		return "parameters must be an object", nil
 	}
-	keys := make([]string, len(params))
-	for i, m := range params {
-		keys[i] = m.Key
-	}
-	return domain.TaskDefCheckParameters(keys, params.Get), nil
+	return TaskParametersProblem(params), nil
 }
 
 // checkedSteps are steps the caller may save or start now, each with what it runs.

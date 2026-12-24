@@ -4264,6 +4264,27 @@
             "title": "Key",
             "type": "string"
           },
+          "connections": {
+            "description": "Connections of the bundle, of either kind, the task may use beside its agent's own: a key, or a mapping of one key to the tools or operations it may call.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "additionalProperties": {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  "type": "object"
+                }
+              ]
+            },
+            "title": "Connections",
+            "type": "array"
+          },
           "name": {
             "maxLength": 255,
             "minLength": 1,

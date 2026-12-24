@@ -399,7 +399,7 @@ func TestAStepsResultIsCheckedBeforeTheStepsAfterItStart(t *testing.T) {
 
 func TestAStepRunsWithItsOwnParameters(t *testing.T) {
 	s := step("only")
-	s.Parameters = map[string]any{api.ParamConnections: []any{"conn-1"}, api.ParamModelOverride: "model-9", "topic": "x"}
+	s.Parameters = map[string]any{api.ParamConnections: []any{map[string]any{"id": "conn-1", "allowed_tools": []any{"list"}}}, api.ParamModelOverride: "model-9", "topic": "x"}
 	f, req := steppedRun(t, s)
 	env := newEnv(t, f)
 	env.ExecuteWorkflow(AgentExecutionWorkflow, req)
@@ -407,7 +407,7 @@ func TestAStepRunsWithItsOwnParameters(t *testing.T) {
 	result(t, env)
 	for _, r := range f.resolves {
 		own := r.TaskID == stepTask("only")
-		if own != slices.Equal(r.Selections.ConnectionIDs, []string{"conn-1"}) || own != (r.Selections.ModelOverride == "model-9") {
+		if own != slices.Equal(r.Selections.ConnectionTools["conn-1"], []string{"list"}) || own != slices.Equal(r.Selections.ConnectionIDs, []string{"conn-1"}) || own != (r.Selections.ModelOverride == "model-9") {
 			t.Fatalf("%s resolved %+v", r.TaskID, r.Selections)
 		}
 	}

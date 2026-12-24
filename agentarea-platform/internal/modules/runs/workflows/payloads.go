@@ -21,10 +21,12 @@ type RunSelections struct {
 	// ConnectionIDs are the connections of either kind selected for the run;
 	// the key keeps its MCP-era name so a run already in history replays.
 	ConnectionIDs []string `json:"mcp_instance_ids"`
-	SkillIDs      []string `json:"skill_ids"`
-	FileIDs       []string `json:"file_ids"`
-	ModelOverride string   `json:"model_override"`
-	ProjectID     string   `json:"project_id"`
+	// ConnectionTools narrows a selected connection, by id, to the tools it lists.
+	ConnectionTools map[string][]string `json:"connection_tools,omitempty"`
+	SkillIDs        []string            `json:"skill_ids"`
+	FileIDs         []string            `json:"file_ids"`
+	ModelOverride   string              `json:"model_override"`
+	ProjectID       string              `json:"project_id"`
 	// TriggerEvent is the event a trigger started the run with; too large to
 	// quote, it is written to TriggerEventFileName instead.
 	TriggerEvent         map[string]any `json:"trigger_event"`
