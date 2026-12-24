@@ -5,6 +5,7 @@ import {
   notableWeekChange,
   summarizeWorkspace,
   totalByDay,
+  totalTasksByDay,
   type WorkspaceSummary,
 } from "./portfolio";
 
@@ -206,6 +207,27 @@ describe("totalByDay", () => {
       { date: "2026-12-18", usd: 4 },
       { date: "2026-12-19", usd: 1 },
       { date: "2026-12-20", usd: 5 },
+    ]);
+  });
+});
+
+describe("totalTasksByDay", () => {
+  it("adds up done and failed apart, day by day in order", () => {
+    expect(
+      totalTasksByDay([
+        [
+          { date: "2026-12-19", done: 2, failed: 1 },
+          { date: "2026-12-20", done: 0, failed: 0 },
+        ],
+        [
+          { date: "2026-12-20", done: 4, failed: 2 },
+          { date: "2026-12-18", done: 1, failed: 0 },
+        ],
+      ])
+    ).toEqual([
+      { date: "2026-12-18", done: 1, failed: 0 },
+      { date: "2026-12-19", done: 2, failed: 1 },
+      { date: "2026-12-20", done: 4, failed: 2 },
     ]);
   });
 });

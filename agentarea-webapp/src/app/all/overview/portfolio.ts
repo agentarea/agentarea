@@ -29,9 +29,12 @@ export type WorkspaceSummary = {
   projectedEom: number | null;
   /** Spend of each of the last 30 days, today last. */
   daily: DaySpend[];
+  /** Runs that ended on each of the last 30 days, today last. */
+  tasks: DayTasks[];
 };
 
 export type DaySpend = { date: string; usd: number };
+export type DayTasks = { date: string; done: number; failed: number };
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -86,6 +89,11 @@ export function summarizeWorkspace(
       date,
       usd: Number(usd),
     })),
+    tasks: dashboard.daily_tasks.map(({ date, completed, failed }) => ({
+      date,
+      done: completed,
+      failed,
+    })),
   };
 }
 
@@ -110,6 +118,20 @@ export function totalByDay(series: DaySpend[][]): DaySpend[] {
   return [...total]
     .map(([date, usd]) => ({ date, usd }))
     .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/** Every business's ended runs added up day by day, oldest first. */
+export function totalTasksByDay(series: DayTasks[][]): DayTasks[] {
+  const total = new Map<string, DayTasks>();
+  for (const { date, done, failed } of series.flat()) {
+    const day = total.get(date) ?? { date, done: 0, failed: 0 };
+    total.set(date, {
+      date,
+      done: day.done + done,
+      failed: day.failed + failed,
+    });
+  }
+  return [...total.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 const WEEK_DAYS = 7;
