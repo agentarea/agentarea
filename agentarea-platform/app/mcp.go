@@ -231,6 +231,12 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 		if err != nil {
 			return fmt.Errorf("authorization graph: %w", err)
 		}
+		blocks, closeBlocks, err := cluster.OpenBlocks(ctx, dbCfg)
+		if err != nil {
+			return fmt.Errorf("block list: %w", err)
+		}
+		defer closeBlocks()
+		dpDeps.Blocks = blocks
 		dpDeps.Graph, dpDeps.Redis, dpDeps.Limiter = graph, stores.Redis, clusterhttpx.NewRateLimiter(stores.Redis)
 		dpDeps.Forward = rb.outbound.Transport(knetguard.Internal)
 	}

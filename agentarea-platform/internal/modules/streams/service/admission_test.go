@@ -478,17 +478,40 @@ func TestAForgedSlackDMRunsAsNobody(t *testing.T) {
 	}
 }
 
-// A chat message carries no credential the gate could refuse.
+// A chat message carries no credential the gate could refuse, and a source may admit its sender by
+// the account's id alone.
 func TestABlockedPersonRunsNothingThroughTheirLinkedAccount(t *testing.T) {
-	d := newDoor(t, domain.SendersMembers)
-	d.links.holders["7"] = "owner"
-	if a, refused := d.admit(t, 7, "private", "hi"); refused != "" || a.UserID != "owner" {
-		t.Fatalf("before the block: %+v %q", a, refused)
-	}
-	d.blocks["owner"] = true
-	for _, chat := range []string{"private", "group"} {
-		if a, refused := d.admit(t, 7, chat, "@bot hi"); refused == "" {
-			t.Errorf("%s: a blocked person was admitted: %+v", chat, a)
+	for _, allow := range []string{domain.SendersMembers, domain.SendersOwner, domain.SendersAnyone} {
+		d := newDoor(t, allow)
+		d.links.holders["7"] = "owner"
+		if a, refused := d.admit(t, 7, "private", "hi"); refused != "" || a.UserID != "owner" {
+			t.Fatalf("%s before the block: %+v %q", allow, a, refused)
 		}
+		d.blocks["owner"] = true
+		for _, chat := range []string{"private", "group"} {
+			if a, refused := d.admit(t, 7, chat, "@bot hi"); refused == "" {
+				t.Errorf("%s, %s: a blocked person was admitted: %+v", allow, chat, a)
+			}
+		}
+	}
+}
+
+func TestABlockedPersonOnASourcesListIsNotAnsweredAndABlockedOwnerAnswersForNobody(t *testing.T) {
+	d := newDoorOf(t, "slack", "xoxb-TOKEN", domain.SendersIDs)
+	ctx, _ := storetest.Caller(context.Background(), d.ws, "owner")
+	if _, err := d.svc.SetSourceSenders(ctx, d.src.StreamID, d.src.ID, domain.Senders{Allow: domain.SendersIDs, IDs: []string{"T1:U1"}}); err != nil {
+		t.Fatal(err)
+	}
+	d.links.holders["T1:U1"] = "u1"
+	d.blocks["u1"] = true
+	for _, dm := range []bool{true, false} {
+		if a, refused := d.slackSays(t, "U1", "D1", dm, false); refused == "" {
+			t.Errorf("dm %t: a blocked person was admitted: %+v", dm, a)
+		}
+	}
+	delete(d.blocks, "u1")
+	d.blocks["owner"] = true
+	if a, refused := d.slackSays(t, "U1", "D1", true, false); refused == "" {
+		t.Errorf("a run started as a blocked owner: %+v", a)
 	}
 }

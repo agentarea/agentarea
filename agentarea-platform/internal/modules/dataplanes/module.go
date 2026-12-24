@@ -93,8 +93,8 @@ func New(d Deps) (*Module, error) {
 		m.svc = service.New(sd)
 		return m, nil
 	}
-	if d.Graph == nil || d.Redis == nil || d.Limiter == nil {
-		return nil, errors.New("data planes need the graph, Redis and a rate limiter")
+	if d.Graph == nil || d.Blocks == nil || d.Redis == nil || d.Limiter == nil {
+		return nil, errors.New("data planes need the graph, the block list, Redis and a rate limiter")
 	}
 	reg, err := tunnel.NewRegistry(tunnel.RegistryConfig{
 		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Config.TunnelSecret, Forward: d.Forward,

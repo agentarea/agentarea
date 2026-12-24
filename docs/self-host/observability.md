@@ -121,7 +121,9 @@ kubectl exec deploy/<release>-backend -- agentarea block-user <user id> --reason
 ```
 
 Every session, API key and token the person holds is refused from the next
-request on, and so is what they write to a bot from a linked chat account. What
+request on, and so is what they write to a bot from a linked chat account. An
+account they never linked is unknown to the platform: take it off the sender
+list of your sources yourself. What
 they started keeps going: the command lists the runs, triggers, stream sources
 and connected machines they have left in each workspace, for you to stop. A stream
 already open stays open until it ends. `--undo` lets the person back in; their
