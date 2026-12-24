@@ -6,10 +6,13 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/go-chi/chi/v5"
 )
 
 // Log messages alerts are written against: renaming one silences its alert.
@@ -35,6 +38,7 @@ type access struct {
 	actor   Actor
 	refused string
 	route   string
+	path    string
 }
 
 type accessKey struct{}
@@ -64,9 +68,62 @@ func NoteRefused(ctx context.Context, why string) {
 	noteAccess(ctx, func(a *access) { a.refused = why })
 }
 
-// NoteRoute names the route pattern ctx's request matched.
-func NoteRoute(ctx context.Context, pattern string) {
-	noteAccess(ctx, func(a *access) { a.route = pattern })
+// NoteRoute names the route r matched, once the router has routed it.
+func NoteRoute(r *http.Request, pattern string) {
+	path := LoggedPath(r)
+	noteAccess(r.Context(), func(a *access) { a.route, a.path = pattern, path })
+}
+
+// LoggedPath is r's path as a log may hold it, since a path may itself be the
+// secret (a webhook's, a folder link's). With a route it is the route's
+// pattern, and an admitted caller's names the objects it asked for; without
+// one it is the first segment, enough to tell a scan.
+func LoggedPath(r *http.Request) string {
+	pattern := ""
+	rc := chi.RouteContext(r.Context())
+	if rc != nil {
+		pattern = rc.RoutePattern()
+	}
+	if pattern == "" {
+		first, rest, more := strings.Cut(strings.TrimPrefix(r.URL.Path, "/"), "/")
+		if more && rest != "" {
+			first += "/..."
+		}
+		return "/" + clip(first, maxLoggedValue)
+	}
+	admitted := false
+	noteAccess(r.Context(), func(a *access) { admitted = a.actor.UserID != "" })
+	if !admitted {
+		return pattern
+	}
+	for i, name := range rc.URLParams.Keys {
+		switch {
+		case i >= len(rc.URLParams.Values) || !namesObject(name):
+		case name == "*":
+			if head, ok := strings.CutSuffix(pattern, "*"); ok {
+				pattern = head + rc.URLParams.Values[i]
+			}
+		default:
+			pattern = strings.Replace(pattern, "{"+name+"}", rc.URLParams.Values[i], 1)
+		}
+	}
+	return clip(pattern, maxLoggedValue)
+}
+
+// namesObject reports a path parameter that says which object was asked for
+// and opens nothing by itself. A name not known here stays a placeholder.
+func namesObject(param string) bool {
+	return param == WorkspaceParam || param == "id" || param == "*" || strings.HasSuffix(param, "_id") && param != "webhook_id"
+}
+
+// maxLoggedValue bounds, in bytes, one value a sender chose.
+const maxLoggedValue = 300
+
+func clip(s string, limit int) string {
+	if len(s) <= limit {
+		return s
+	}
+	return strings.ToValidUTF8(s[:limit], "") + "..."
 }
 
 // WithActor is ctx for work by that outlives or has no request, so what it
@@ -99,15 +156,11 @@ func ActorAttrs(ctx context.Context) []any {
 }
 
 // probePaths are asked every few seconds by the cluster itself.
-func probePaths() []string { return []string{"/health", "/healthz", "/ready", "/metrics"} }
+func probePaths() []string { return []string{"/health", "/livez", "/readyz"} }
 
-// maxLoggedPath bounds the path of a request that matched no route.
-const maxLoggedPath = 200
-
-// AccessLog writes a line per request once it is served: who, from where, what
-// and how much. The path is written only for an admitted caller or when no
-// route matched, since the path of a public route may itself be the secret (a
-// webhook's); the query never is, only its parameters' names.
+// AccessLog writes a line per request once it is served, a stream's when it
+// ends: who, from where, what and how much. The path is LoggedPath; the query
+// is never written, only its parameters' names.
 func AccessLog(log *slog.Logger, next http.Handler) http.Handler {
 	if log == nil {
 		return next
@@ -130,17 +183,13 @@ func AccessLog(log *slog.Logger, next http.Handler) http.Handler {
 				return
 			}
 			a.mu.Lock()
-			route, refused, admitted := a.route, a.refused, a.actor.UserID != ""
+			route, path, refused := a.route, a.path, a.refused
 			a.mu.Unlock()
-			attrs := []any{"method", r.Method, "route", route, "status", status, "duration_ms", time.Since(started).Milliseconds(),
-				"bytes_in", r.ContentLength, "bytes_out", cw.bytes}
-			if admitted || route == "" {
-				path := r.URL.Path
-				if route == "" && len(path) > maxLoggedPath {
-					path = strings.ToValidUTF8(path[:maxLoggedPath], "") + "..."
-				}
-				attrs = append(attrs, "path", path)
+			if route == "" {
+				path = LoggedPath(r)
 			}
+			attrs := []any{"method", clip(r.Method, 20), "route", route, "path", path, "status", status, "duration_ms", time.Since(started).Milliseconds(),
+				"bytes_in", r.ContentLength, "bytes_out", cw.bytes}
 			if names := queryNames(r); names != "" {
 				attrs = append(attrs, "query_names", names)
 			}
@@ -157,16 +206,23 @@ func AccessLog(log *slog.Logger, next http.Handler) http.Handler {
 // maxQueryNames bounds the parameters one line names.
 const maxQueryNames = 20
 
+var queryName = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_.\[\]-]{0,39}$`)
+
+// queryNames passes over what does not look like a parameter's name: a bare
+// "?token" is a value.
 func queryNames(r *http.Request) string {
-	if r.URL.RawQuery == "" {
-		return ""
-	}
 	var names []string
-	for name := range r.URL.Query() {
-		names = append(names, name)
+	for pair := range strings.SplitSeq(r.URL.RawQuery, "&") {
+		name, _, given := strings.Cut(pair, "=")
+		if given && queryName.MatchString(name) && !slices.Contains(names, name) {
+			names = append(names, name)
+		}
+		if len(names) == maxQueryNames {
+			break
+		}
 	}
 	slices.Sort(names)
-	return strings.Join(names[:min(len(names), maxQueryNames)], ",")
+	return strings.Join(names, ",")
 }
 
 type countingWriter struct {

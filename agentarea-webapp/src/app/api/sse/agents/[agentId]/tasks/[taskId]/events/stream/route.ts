@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { env } from "@/env";
 import { formatApiError } from "@/lib/api-errors";
+import { clientOriginHeaders } from "@/lib/client-origin";
 import { getAuthToken } from "@/lib/getAuthToken";
 import { resolveRequestWorkspaceSlug } from "@/lib/workspace-request";
 import { fillWorkspace } from "@/lib/workspace-url";
@@ -25,6 +26,7 @@ export async function GET(
     );
 
     const headers: Record<string, string> = {
+      ...clientOriginHeaders(request.headers),
       Accept: "text/event-stream",
     };
 

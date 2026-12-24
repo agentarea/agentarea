@@ -1159,3 +1159,29 @@ func TestRootCheckFailureFailsTheRequest(t *testing.T) {
 		t.Fatal("a root check that could not be answered admitted the caller")
 	}
 }
+
+// A session token stays valid by its signature after its owner is shut out, and
+// with it they could make themselves a new API key.
+func TestABlockedPersonIsRefusedWhateverTheyHold(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	session, key := w.session(t, "u1"), w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true})
+	for name, token := range map[string]string{"session": session, "api key": key} {
+		if _, err := w.gate.Verify(ctx, token); err != nil {
+			t.Fatalf("%s before the block: %v", name, err)
+		}
+	}
+	w.store.blocked = map[string]bool{"u1": true}
+	for name, token := range map[string]string{"session": session, "api key": key} {
+		p, err := w.gate.Verify(ctx, token)
+		wantRefusal(t, err, http.StatusUnauthorized, port.DetailBlocked)
+		if p.UserID != "" {
+			t.Errorf("%s: a refused caller is named to the code after the gate", name)
+		}
+	}
+	w.store.blocked, w.store.dbErr = nil, errors.New("db down")
+	_, err := w.gate.Verify(ctx, session)
+	if _, refused := asRefusal(err); err == nil || refused {
+		t.Fatalf("an unreadable block list: %v", err)
+	}
+}

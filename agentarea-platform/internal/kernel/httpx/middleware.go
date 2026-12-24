@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -311,12 +312,15 @@ func AuditFrom(ctx context.Context) (Audit, bool) {
 	return a, ok
 }
 
+var requestID = regexp.MustCompile(`^[A-Za-z0-9._:/+=@-]{1,128}$`)
+
 // AuditContext is the address the request came from (ClientIP), the user
-// agent, and X-Request-Id else a new uuid4.
+// agent, and X-Request-Id else a new uuid4. An id the audit trail could not
+// store is replaced: its insert would fail, and hide what the caller did.
 func AuditContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		a := Audit{SourceIP: ClientIP(r), UserAgent: r.Header.Get("User-Agent"), RequestID: r.Header.Get("X-Request-Id")}
-		if _, ok := r.Header["X-Request-Id"]; !ok {
+		a := Audit{SourceIP: ClientIP(r), UserAgent: clip(strings.ToValidUTF8(r.Header.Get("User-Agent"), ""), maxLoggedValue), RequestID: r.Header.Get("X-Request-Id")}
+		if !requestID.MatchString(a.RequestID) {
 			a.RequestID = uuid.NewString()
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), auditKey{}, a)))

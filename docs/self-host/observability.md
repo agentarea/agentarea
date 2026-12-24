@@ -101,12 +101,13 @@ The API writes three messages worth an alert. Their text is stable.
 |---|---|---|
 | `http request` | A request was served | Many `status` 401 with `refused` from one `source_ip`; many 403 or 404 for one `user_id` |
 | `outbound destination refused` | Somebody pointed a connection, webhook or spec at an address inside a network | Three from one `workspace_id` in ten minutes |
-| `audit event` | An audit event was stored | A burst of `mcp_instance.create` by one `user_id` |
+| `audit event` | An audit event was written; a change that fails afterwards takes the event out of the database, and the line stays | A burst of `mcp_instance.create` by one `user_id` |
 
 They carry `user_id`, `workspace_id`, `credential_kind`, `key_id`, `source_ip`,
 `user_agent` and `request_id` where known. A request's query is never logged,
-only the names of its parameters, and the path of a public route is left out:
-a webhook's path is its secret.
+only the names of its parameters. `path` names the objects a signed-in caller
+asked for; a value that is itself a secret, such as a webhook's address, shows as
+its placeholder. A stream's line is written when the stream ends.
 
 `source_ip` is the last hop your proxy appended to `X-Forwarded-For`. If it is
 always an address of the cluster, the load balancer in front of the proxy
@@ -118,6 +119,12 @@ To shut a person out:
 ```bash
 kubectl exec deploy/<release>-backend -- agentarea block-user <user id> --reason "why"
 ```
+
+Every session, API key and token the person holds is refused from the next
+request on. What they started keeps going: the command lists the runs, triggers
+and stream sources they have left in each workspace, for you to stop. A stream
+already open stays open until it ends. `--undo` lets the person back in; their
+API keys stay off.
 </Step>
 
 <Step title="Set the log level">

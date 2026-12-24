@@ -32,15 +32,14 @@ func served(t *testing.T, h http.HandlerFunc, target string) map[string]any {
 	return line
 }
 
-func TestAccessLogNamesWhoReadWhat(t *testing.T) {
+func TestAccessLogNamesWhoAndHowMuch(t *testing.T) {
 	line := served(t, func(w http.ResponseWriter, r *http.Request) {
-		NoteRoute(r.Context(), "/v1/workspaces/{workspace}/secrets/{id}")
 		NoteActor(r.Context(), Actor{UserID: "u1", CredentialKind: "api_key", KeyID: "k1"})
 		NoteActor(r.Context(), Actor{WorkspaceID: "w1"})
 		_, _ = io.WriteString(w, "12345")
-	}, "/v1/workspaces/acme/secrets/s1?token=SECRET&limit=2")
+	}, "/v1/x?token=SECRET&limit=2&limit=3&SECRETBARE&SECRET-SECRET-SECRET-SECRET-SECRET-SECRET=1")
 	for k, want := range map[string]any{
-		"msg": LogRequest, "status": 200.0, "bytes_out": 5.0, "path": "/v1/workspaces/acme/secrets/s1", "query_names": "limit,token",
+		"msg": LogRequest, "status": 200.0, "bytes_out": 5.0, "query_names": "limit,token",
 		"user_id": "u1", "workspace_id": "w1", "credential_kind": "api_key", "key_id": "k1", "source_ip": "203.0.113.7",
 	} {
 		if line[k] != want {
@@ -52,24 +51,33 @@ func TestAccessLogNamesWhoReadWhat(t *testing.T) {
 	}
 }
 
-func TestAccessLogOfWhoeverIsNotAdmitted(t *testing.T) {
-	line := served(t, func(w http.ResponseWriter, r *http.Request) {
-		NoteRoute(r.Context(), "/webhooks/{token}")
-		NoteRefused(r.Context(), "Invalid or expired API key")
-		w.WriteHeader(http.StatusUnauthorized)
-	}, "/webhooks/SECRET")
-	if line["status"] != 401.0 || line["refused"] != "Invalid or expired API key" || line["path"] != nil || line["route"] != "/webhooks/{token}" {
-		t.Errorf("refused: %v", line)
+func TestAccessLogSkipsOnlyHealthyProbes(t *testing.T) {
+	for _, path := range probePaths() {
+		if line := served(t, func(http.ResponseWriter, *http.Request) {}, path); line != nil {
+			t.Errorf("a healthy probe is logged: %v", line)
+		}
+		if line := served(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusServiceUnavailable) }, path); line["status"] != 503.0 {
+			t.Errorf("a failing probe is not logged: %v", line)
+		}
 	}
-	line = served(t, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNotFound) }, "/.env"+strings.Repeat("a", 500))
-	if path, _ := line["path"].(string); !strings.HasPrefix(path, "/.env") || len(path) > maxLoggedPath+3 {
-		t.Errorf("a scan's path: %v", line["path"])
-	}
-	if line = served(t, func(http.ResponseWriter, *http.Request) { panic("boom") }, "/v1/x"); line["status"] != 500.0 {
+	if line := served(t, func(http.ResponseWriter, *http.Request) { panic("boom") }, "/v1/x"); line["status"] != 500.0 {
 		t.Errorf("a panic: %v", line)
 	}
-	if line = served(t, func(http.ResponseWriter, *http.Request) {}, "/health"); line != nil {
-		t.Errorf("a healthy probe is logged: %v", line)
+}
+
+// audit_events.request_id holds 255 characters: a longer one failed the insert,
+// and with it hid what its sender did.
+func TestAuditContextKeepsNothingTheTrailCannotStore(t *testing.T) {
+	for given, kept := range map[string]bool{"abc-123": true, strings.Repeat("a", 300): false, "a b": false, "": false} {
+		r := httptest.NewRequest(http.MethodGet, "/", nil)
+		r.Header.Set("X-Request-Id", given)
+		r.Header.Set("User-Agent", strings.Repeat("я", 5000))
+		AuditContext(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+			a, _ := AuditFrom(r.Context())
+			if (a.RequestID == given) != kept || a.RequestID == "" || len(a.UserAgent) > maxLoggedValue+3 {
+				t.Errorf("%.20q: kept %.20q, a user agent of %d bytes", given, a.RequestID, len(a.UserAgent))
+			}
+		})).ServeHTTP(httptest.NewRecorder(), r)
 	}
 }
 

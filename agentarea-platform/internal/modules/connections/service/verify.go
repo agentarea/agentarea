@@ -533,7 +533,8 @@ func (s *Service) RediscoverInBackground(ctx context.Context, ws scope.Workspace
 		return &domain.Forbidden{Msg: inst.Name + " is managed by the platform"}
 	}
 	go func() {
-		if _, err := s.verifyInstance(context.Background(), ws, inst, true); err != nil {
+		ctx := httpx.WithActor(context.Background(), httpx.Actor{WorkspaceID: ws.ID()})
+		if _, err := s.verifyInstance(ctx, ws, inst, true); err != nil {
 			s.d.Log.Error("background re-discovery failed", "instance_id", id, "error", err)
 		}
 	}()

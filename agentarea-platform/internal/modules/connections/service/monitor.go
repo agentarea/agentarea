@@ -10,6 +10,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/store"
@@ -115,6 +116,7 @@ func (s *Service) sweepVerify(ctx context.Context, p store.Pending) error {
 	if err != nil {
 		return err
 	}
+	ctx = httpx.WithActor(ctx, httpx.Actor{WorkspaceID: ws.ID()})
 	var extra http.Header
 	if p.ManagedBy != nil && *p.ManagedBy == domain.ManagedByPlatform {
 		inst, err := s.instanceIn(ctx, ws, p.ID)

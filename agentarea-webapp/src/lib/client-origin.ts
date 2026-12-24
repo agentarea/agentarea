@@ -13,3 +13,16 @@ export function clientOriginHeaders(
   }
   return out;
 }
+
+/** The same, of the request this server code runs for. */
+export async function requestOriginHeaders(): Promise<Record<string, string>> {
+  try {
+    // Imported lazily: the generated client is also in the browser bundle.
+    const { headers } = await import("next/headers");
+    return clientOriginHeaders(await headers());
+  } catch (error) {
+    // Only the API's log loses by it, so the call goes out all the same.
+    console.warn("[client-origin] No request to name the caller of:", error);
+    return {};
+  }
+}

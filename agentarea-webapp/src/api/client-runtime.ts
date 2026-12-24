@@ -1,6 +1,6 @@
 import { env } from "@/env";
 import { unreachableApiResponse } from "@/lib/api-errors";
-import { clientOriginHeaders } from "@/lib/client-origin";
+import { requestOriginHeaders } from "@/lib/client-origin";
 import { getAuthToken } from "@/lib/getAuthToken";
 import { AGENTAREA_API_TIMEOUT } from "@/lib/server-timeouts";
 import { fillWorkspace, isWorkspaceScoped } from "@/lib/workspace-url";
@@ -18,19 +18,6 @@ async function fillRequestWorkspace(url: string): Promise<string> {
   // there.
   const { getRequestWorkspaceSlug } = await import("@/lib/workspace-context");
   return fillWorkspace(url, await getRequestWorkspaceSlug());
-}
-
-async function addClientOrigin(request: Request) {
-  try {
-    const { headers } = await import("next/headers");
-    const origin = clientOriginHeaders(await headers());
-    for (const [name, value] of Object.entries(origin)) {
-      request.headers.set(name, value);
-    }
-  } catch (error) {
-    // Only the API's log loses by it, so the call goes out all the same.
-    console.warn("[Server Client] No request to name the caller of:", error);
-  }
 }
 
 async function addAuthToken(request: Request) {
@@ -66,7 +53,10 @@ export const createClientConfig: CreateClientConfig = (config) => ({
       signal: init?.signal ?? AbortSignal.timeout(AGENTAREA_API_TIMEOUT),
     });
 
-    await addClientOrigin(request);
+    const origin = await requestOriginHeaders();
+    for (const [name, value] of Object.entries(origin)) {
+      request.headers.set(name, value);
+    }
     await addAuthToken(request);
 
     let response: Response;

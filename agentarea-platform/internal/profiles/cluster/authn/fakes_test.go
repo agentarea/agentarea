@@ -25,6 +25,11 @@ type fakeStore struct {
 	stamps     map[string]time.Time
 	writeErr   error
 	dbErr      error
+	blocked    map[string]bool
+}
+
+func (s *fakeStore) Blocked(_ context.Context, userID string) (bool, error) {
+	return s.blocked[userID], s.dbErr
 }
 
 func newFakeStore() *fakeStore {

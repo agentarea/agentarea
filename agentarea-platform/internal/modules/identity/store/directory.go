@@ -191,13 +191,28 @@ func quoteSegment(s string) string {
 // Block stops userID signing in and ends the sessions it has; ErrNoIdentity
 // when Kratos has no such person.
 func (k *Kratos) Block(ctx context.Context, userID string) error {
-	target := k.adminURL + "/admin/identities/" + quoteSegment(userID)
-	if err := k.change(ctx, http.MethodPatch, target, `[{"op":"replace","path":"/state","value":"inactive"}]`); err != nil {
-		return fmt.Errorf("deactivate the identity: %w", err)
+	if err := k.setState(ctx, userID, "inactive"); err != nil {
+		return err
 	}
 	// 404 here is a person with no session.
-	if err := k.change(ctx, http.MethodDelete, target+"/sessions", ""); err != nil && !errors.Is(err, domain.ErrNoIdentity) {
+	if err := k.change(ctx, http.MethodDelete, k.identity(userID)+"/sessions", ""); err != nil && !errors.Is(err, domain.ErrNoIdentity) {
 		return fmt.Errorf("end its sessions: %w", err)
+	}
+	return nil
+}
+
+// Unblock lets userID sign in again; ErrNoIdentity when Kratos has no such person.
+func (k *Kratos) Unblock(ctx context.Context, userID string) error {
+	return k.setState(ctx, userID, "active")
+}
+
+func (k *Kratos) identity(userID string) string {
+	return k.adminURL + "/admin/identities/" + quoteSegment(userID)
+}
+
+func (k *Kratos) setState(ctx context.Context, userID, state string) error {
+	if err := k.change(ctx, http.MethodPatch, k.identity(userID), `[{"op":"replace","path":"/state","value":"`+state+`"}]`); err != nil {
+		return fmt.Errorf("make the identity %s: %w", state, err)
 	}
 	return nil
 }

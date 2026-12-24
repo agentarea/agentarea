@@ -52,6 +52,8 @@ type Store interface {
 	APIKeyByHash(ctx context.Context, tokenHash string) (APIKey, bool, error)
 	// RecordAPIKeyUse adds uses to access_count and stamps last_accessed_at.
 	RecordAPIKeyUse(ctx context.Context, keyID string, uses int, at time.Time) error
+	// Blocked reports a person an operator shut out.
+	Blocked(ctx context.Context, userID string) (bool, error)
 	WorkspaceByID(ctx context.Context, id string) (Workspace, bool, error)
 	WorkspaceBySlug(ctx context.Context, slug string) (Workspace, bool, error)
 	// OwnedOrNamed is the workspaces userID owns plus the one slug or id
@@ -186,18 +188,34 @@ func (g *Gate) insufficientScope(scope string) *port.Error {
 // Verify is _verify_token, its outcome named in the request's log line.
 func (g *Gate) Verify(ctx context.Context, token string) (port.Principal, error) {
 	p, err := g.verify(ctx, token)
-	var refused *port.Error
-	switch {
-	case err == nil:
+	if err == nil {
 		by := httpx.Actor{UserID: p.UserID, WorkspaceID: p.BoundWorkspaceID, ClientID: p.ClientID}
 		if p.Credential != nil {
 			by.CredentialKind, by.KeyID = string(p.Credential.Kind), p.Credential.KeyID
 		}
 		httpx.NoteActor(ctx, by)
-	case errors.As(err, &refused):
-		httpx.NoteRefused(ctx, refused.Detail)
+		err = g.refuseBlocked(ctx, p.UserID)
 	}
-	return p, err
+	if err != nil {
+		if refused, ok := errors.AsType[*port.Error](err); ok {
+			httpx.NoteRefused(ctx, refused.Detail)
+		}
+		return port.Principal{}, err
+	}
+	return p, nil
+}
+
+// refuseBlocked asks on every request: a session or OAuth token is valid by
+// its signature alone until it expires, whatever became of its owner.
+func (g *Gate) refuseBlocked(ctx context.Context, userID string) error {
+	blocked, err := g.store.Blocked(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("is the caller blocked: %w", err)
+	}
+	if blocked {
+		return g.unauthorized(port.DetailBlocked)
+	}
+	return nil
 }
 
 func (g *Gate) verify(ctx context.Context, token string) (port.Principal, error) {

@@ -9,6 +9,7 @@ import (
 	"go.temporal.io/sdk/activity"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -443,6 +444,7 @@ func (a *Activities) ExecuteTool(ctx context.Context, req ToolCallRequest) (Tool
 	defer heartbeating(ctx)()
 	info := activity.GetInfo(ctx)
 	started := time.Now()
+	ctx = httpx.WithActor(ctx, httpx.Actor{UserID: req.Principal.UserID, WorkspaceID: req.Principal.WorkspaceID})
 	res, err := a.svc.ExecuteTool(ctx, principal(req.Principal), service.ToolCall{
 		TaskID: req.TaskID, ExecutionID: req.ExecutionID, ToolCallID: req.ToolCallID, ToolName: req.ToolName,
 		Args: req.Args, Binding: req.Binding, Policy: req.Policy, RunMetadata: req.RunMetadata,

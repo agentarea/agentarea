@@ -24,22 +24,26 @@ func instrumented(h http.Handler) http.Handler {
 // "GET /v1/agents/{agent_id}", never the raw path.
 func routeLabel(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer label(r)
 		next.ServeHTTP(w, r)
-		rc := chi.RouteContext(r.Context())
-		if rc == nil {
-			return
-		}
-		pattern := rc.RoutePattern()
-		if pattern == "" {
-			return
-		}
-		httpx.NoteRoute(r.Context(), pattern)
-		route := attribute.String(kobs.AttrHTTPRoute, pattern)
-		span := trace.SpanFromContext(r.Context())
-		span.SetName(r.Method + " " + pattern)
-		span.SetAttributes(route)
-		if l, ok := otelhttp.LabelerFromContext(r.Context()); ok {
-			l.Add(route)
-		}
 	})
+}
+
+func label(r *http.Request) {
+	rc := chi.RouteContext(r.Context())
+	if rc == nil {
+		return
+	}
+	pattern := rc.RoutePattern()
+	if pattern == "" {
+		return
+	}
+	httpx.NoteRoute(r, pattern)
+	route := attribute.String(kobs.AttrHTTPRoute, pattern)
+	span := trace.SpanFromContext(r.Context())
+	span.SetName(r.Method + " " + pattern)
+	span.SetAttributes(route)
+	if l, ok := otelhttp.LabelerFromContext(r.Context()); ok {
+		l.Add(route)
+	}
 }

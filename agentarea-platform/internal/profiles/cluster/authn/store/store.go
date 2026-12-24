@@ -131,3 +131,10 @@ func (s *Store) OwnedOrNamed(ctx context.Context, userID, slug, id string) ([]au
 }
 
 func nullable(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
+
+// Blocked reads blocked_users, which the identity module writes.
+func (s *Store) Blocked(ctx context.Context, userID string) (bool, error) {
+	var blocked bool
+	err := s.q.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM blocked_users WHERE user_id = $1)", userID).Scan(&blocked)
+	return blocked, err
+}

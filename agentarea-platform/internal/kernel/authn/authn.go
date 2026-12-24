@@ -264,6 +264,7 @@ const (
 	DetailMissingCredentials = "Missing authentication credentials"
 	DetailTurnEnded          = "The turn this token was issued for has ended"
 	DetailInvalidAPIKey      = "Invalid or expired API key"
+	DetailBlocked            = "This account is blocked"
 	DetailInvalidToken       = "Invalid authentication token"
 	DetailAuthInternal       = "Internal server error during authentication"
 	DetailAgentKeyRefused    = "This key reaches only its agent, over A2A"

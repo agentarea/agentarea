@@ -37,7 +37,7 @@ func commands() []command {
 			run: (*Build).runStatus},
 		{name: "validate", summary: "load the configuration, reach the database and report whether migrations are at head",
 			run: (*Build).runValidate},
-		{name: "block-user", summary: "shut a person out: sign-in, sessions, API keys and OAuth grants: block-user <user id> --reason <why>",
+		{name: "block-user", summary: "shut a person out: sign-in, sessions, API keys and OAuth grants: block-user <user id> --reason <why> [--undo]",
 			run: (*Build).runBlockUser},
 		{name: "skills", summary: "skill package maintenance: skills <move-bodies-to-packages|move-own-copies-to-packages|delete-moved-own-copies|repin-catalog-installs|refresh-stub-installs> [--dry-run] [--min-age-hours n]",
 			run: (*Build).runSkills},
