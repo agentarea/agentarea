@@ -99,6 +99,21 @@ func TestANoisySourceSpendsItsOwnDayNotItsWorkspaces(t *testing.T) {
 	}
 }
 
+func TestARefundedEventLeavesItsRoomEvenWhenTheSenderHungUp(t *testing.T) {
+	q := newQuota(t)
+	ws, source, l := uuid.NewString(), uuid.NewString(), domain.DailyLimits{Source: 1, Workspace: 1}
+	for i := range 3 {
+		ctx, hangUp := context.WithCancel(context.Background())
+		if u, err := q.AdmitDaily(ctx, ws, source, l); err != nil || u.Refused() {
+			t.Fatalf("%d: %+v %v", i, u, err)
+		}
+		hangUp()
+		if err := q.RefundDaily(ctx, ws, source, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestWithoutADailyLimitNothingIsRefused(t *testing.T) {
 	q := newQuota(t)
 	for range 5 {

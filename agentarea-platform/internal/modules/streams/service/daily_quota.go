@@ -34,18 +34,20 @@ type quotaNotice struct {
 }
 
 // admitDaily counts an event a source brought against the daily limits: ErrQuotaExceeded past
-// one. A repeat of an event already taken is not counted.
-func (s *Service) admitDaily(ctx context.Context, in intake, eventID string) error {
-	limits := s.d.Settings.Daily
-	if s.d.Quota == nil || limits == (domain.DailyLimits{}) {
-		return nil
+// one. refund gives the count back and is for an event that was not recorded after all. Not
+// counted: a repeat of an event already taken, and a gap, which the platform writes itself and
+// which must not take the room its source's items wait for.
+func (s *Service) admitDaily(ctx context.Context, in intake, eventID string) (refund func(), err error) {
+	limits, none := s.d.Settings.Daily, func() {}
+	if s.d.Quota == nil || limits == (domain.DailyLimits{}) || in.kindOverride == domain.GapKind {
+		return none, nil
 	}
 	if seen, err := s.d.Dedup.Contains(ctx, eventID); err != nil || seen {
-		return err
+		return none, err
 	}
 	use, err := s.d.Quota.AdmitDaily(ctx, in.src.WorkspaceID, in.src.ID, limits)
 	if err != nil {
-		return err
+		return none, err
 	}
 	for _, n := range []quotaNotice{
 		{kind: quotaStage(use.Source, use.SourceOver, limits.Source), scope: "source", id: in.src.ID, used: use.Source, limit: limits.Source, in: in},
@@ -57,11 +59,15 @@ func (s *Service) admitDaily(ctx context.Context, in intake, eventID string) err
 	}
 	switch {
 	case use.SourceOver:
-		return domain.Fail(domain.ErrQuotaExceeded, fmt.Sprintf("Source %s exceeded %d events in 24 hours", in.src.ID, limits.Source))
+		return none, domain.Fail(domain.ErrQuotaExceeded, fmt.Sprintf("Source %s exceeded %d events in 24 hours", in.src.ID, limits.Source))
 	case use.WorkspaceOver:
-		return domain.Fail(domain.ErrQuotaExceeded, fmt.Sprintf("The sources of workspace %s exceeded %d events in 24 hours", in.src.WorkspaceID, limits.Workspace))
+		return none, domain.Fail(domain.ErrQuotaExceeded, fmt.Sprintf("The sources of workspace %s exceeded %d events in 24 hours", in.src.WorkspaceID, limits.Workspace))
 	}
-	return nil
+	return func() {
+		if err := s.d.Quota.RefundDaily(ctx, in.src.WorkspaceID, in.src.ID, limits); err != nil {
+			s.log.ErrorContext(ctx, "An event that was not recorded stays counted against the daily limits", "source_id", in.src.ID, "error", err)
+		}
+	}, nil
 }
 
 func quotaStage(used int, over bool, limit int) string {

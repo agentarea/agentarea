@@ -8,8 +8,10 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -45,6 +47,11 @@ func newSources(t *testing.T, quota int) sourceFixture {
 
 func newSourcesLimited(t *testing.T, quota int, daily domain.DailyLimits) sourceFixture {
 	t.Helper()
+	return newSourcesQuota(t, quota, daily, &storetest.Quota{})
+}
+
+func newSourcesQuota(t *testing.T, quota int, daily domain.DailyLimits, counts *storetest.Quota) sourceFixture {
+	t.Helper()
 	pool := storetest.Pool(t)
 	ws := storetest.Workspace(t, pool)
 	ctx, _ := storetest.Caller(context.Background(), ws, "u1")
@@ -57,7 +64,7 @@ func newSourcesLimited(t *testing.T, quota int, daily domain.DailyLimits) source
 		SourceTypes:   storetest.ShippedSourceTypes(t, catalogapi.SourceTypeRow{Slug: "ender", Spec: json.RawMessage(enderType)}),
 		Secrets:       secrets,
 		SecretCatalog: secrets.Catalog,
-		Blob:          f.blob, Bus: f.bus, Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{}, QuotaNotices: &storetest.Dedup{},
+		Blob:          f.blob, Bus: f.bus, Dedup: &storetest.Dedup{}, Quota: counts, QuotaNotices: &storetest.Dedup{},
 		APIURL: "https://api.example.test", Settings: settings,
 	})
 	st, err := f.svc.CreateStream(ctx, "inbox-"+uuid.NewString()[:8], "")
@@ -310,6 +317,28 @@ func TestASourcePastItsDayIsRefusedAloneAndItsPeopleAreToldOnce(t *testing.T) {
 	}
 	if got[events.SourceQuotaNear] != 1 || got[events.SourceQuotaReached] != 1 {
 		t.Fatalf("announced %v", got)
+	}
+}
+
+func TestABurstPastTheMinuteDoesNotSpendTheDay(t *testing.T) {
+	quota := &storetest.Quota{}
+	f := newSourcesQuota(t, 2, domain.DailyLimits{Source: 5}, quota)
+	src := f.github(t)
+	for i := range 20 {
+		body := `{"action":"opened"}`
+		f.deliver(t, src, map[string]string{"x-hub-signature-256": signed("s3cret", []byte(body)), "x-github-event": "issues",
+			"x-github-delivery": strconv.Itoa(i)}, body)
+	}
+	if n := quota.Taken["day:"+src.ID]; n != 2 {
+		t.Fatalf("%d counted against the day, 2 were recorded", n)
+	}
+	for range 3 {
+		if err := f.svc.IngestGap(f.ctx, src.ID, "renumbered", "c1", time.Now()); err != nil && !errors.Is(err, domain.ErrQuotaExceeded) {
+			t.Fatal(err)
+		}
+	}
+	if n := quota.Taken["day:"+src.ID]; n != 2 {
+		t.Fatalf("a gap took the room of events: %d", n)
 	}
 }
 

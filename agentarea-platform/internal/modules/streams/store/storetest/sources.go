@@ -283,6 +283,15 @@ func (q *Quota) AdmitDaily(_ context.Context, ws, source string, l domain.DailyL
 	return u, nil
 }
 
+// RefundDaily takes one off both.
+func (q *Quota) RefundDaily(_ context.Context, ws, source string, _ domain.DailyLimits) error {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.Taken["day:"+source]--
+	q.Taken["day:"+ws]--
+	return nil
+}
+
 // Blob is an in-memory object store answering Put, Stat and Get.
 type Blob struct {
 	kblob.Store

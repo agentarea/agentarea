@@ -254,7 +254,7 @@ stays in the body, where an agent reads it or a filter matches it as `body.*`.
 - **An event without a key is never a repeat.** When neither the request nor
   the entry names a delivery id, each retry from the sender is a new event and
   can start a new task.
-- **Intake recognizes a repeat for 24 hours.** A repeat that arrives later is
+- **Intake recognizes a repeat for 72 hours.** A repeat that arrives later is
   recorded in the feed a second time. A subscription that already reacted to
   the event does not react again.
 - **Retention is not per stream.** A stream that needs a longer history needs a

@@ -191,6 +191,8 @@ type WriteQuota interface {
 	// AdmitDaily takes one event a source brought from its and its workspace's daily limits;
 	// it is not counted when either refuses it.
 	AdmitDaily(ctx context.Context, workspaceID, sourceID string, l domain.DailyLimits) (domain.DailyUse, error)
+	// RefundDaily gives back an event AdmitDaily counted that was not recorded.
+	RefundDaily(ctx context.Context, workspaceID, sourceID string, l domain.DailyLimits) error
 }
 
 // Settings are the stream and trigger settings (config/streams.py, config/triggers.py).

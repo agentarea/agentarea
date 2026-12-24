@@ -343,9 +343,16 @@ func (s *Service) ingest(ctx context.Context, sess db.Session, in intake) (Recei
 		key = "recv:" + uuid.NewString()
 	}
 	eventID := domain.EventIDFor(in.src.StreamID, key)
-	if err := s.admitDaily(ctx, in, eventID); err != nil {
+	refund, err := s.admitDaily(ctx, in, eventID)
+	if err != nil {
 		return Receipt{}, err
 	}
+	recorded := false
+	defer func() {
+		if !recorded {
+			refund()
+		}
+	}()
 	body, attachments, err := s.storeAttachments(ctx, in, eventID)
 	if err != nil {
 		return Receipt{}, err
@@ -401,6 +408,7 @@ func (s *Service) ingest(ctx context.Context, sess db.Session, in intake) (Recei
 	if err != nil {
 		return Receipt{}, err
 	}
+	recorded = ok
 	return Receipt{EventID: eventID, Appended: ok}, nil
 }
 
@@ -530,11 +538,17 @@ func (s *Service) IngestPolled(ctx context.Context, sourceID string, item json.R
 	return s.ingestPolled(ctx, sourceID, body, receivedAt, "", "")
 }
 
-// IngestGap records that a poll source may have missed events: a source.gap event keyed by the
-// time it was noticed, body {"reason": reason}.
-func (s *Service) IngestGap(ctx context.Context, sourceID, reason string, receivedAt time.Time) error {
+// IngestGap records that a poll source may have missed events: a source.gap event, body
+// {"reason": reason}. It is keyed by the cursor it was noticed at, so a poll retried from there
+// reports it once; without a cursor, by the time it was noticed.
+func (s *Service) IngestGap(ctx context.Context, sourceID, reason, cursor string, receivedAt time.Time) error {
 	s.log.WarnContext(ctx, "Source reported a gap", "source_id", sourceID, "reason", reason)
-	return s.ingestPolled(ctx, sourceID, map[string]any{"reason": reason}, receivedAt, domain.GapKind, "gap:"+events.PyISO(receivedAt))
+	key := "gap:" + events.PyISO(receivedAt)
+	if cursor != "" {
+		sum := sha256.Sum256([]byte(cursor))
+		key = "gap:cursor:" + hex.EncodeToString(sum[:])
+	}
+	return s.ingestPolled(ctx, sourceID, map[string]any{"reason": reason}, receivedAt, domain.GapKind, key)
 }
 
 func (s *Service) ingestPolled(ctx context.Context, sourceID string, body any, receivedAt time.Time, kind, key string) error {

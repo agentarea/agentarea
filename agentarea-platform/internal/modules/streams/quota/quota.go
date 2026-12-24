@@ -19,6 +19,8 @@ const (
 	day    = 24 * 60 * minute
 )
 
+const uncountTimeout = 2 * time.Second
+
 // WriteQuota counts this window's events plus the previous window's, weighted by how much of it
 // the sliding window still covers.
 type WriteQuota struct {
@@ -64,6 +66,44 @@ func (q *WriteQuota) AdmitDaily(ctx context.Context, workspaceID, sourceID strin
 	}, nil
 }
 
+// RefundDaily gives back what AdmitDaily counted for an event that was not recorded after all.
+func (q *WriteQuota) RefundDaily(ctx context.Context, workspaceID, sourceID string, l domain.DailyLimits) error {
+	var counted []*counter
+	for _, c := range []*counter{{key: "source-day:" + sourceID, limit: l.Source}, {key: "workspace-day:" + workspaceID, limit: l.Workspace}} {
+		if c.limit > 0 {
+			c.window = day
+			counted = append(counted, c)
+		}
+	}
+	if len(counted) == 0 {
+		return nil
+	}
+	now := q.now().Unix()
+	keys := make([]string, len(counted))
+	for i, c := range counted {
+		keys[i] = q.windowKey(c, now/c.window)
+	}
+	return q.uncount(ctx, keys)
+}
+
+// uncount takes one off each key. It outlives the request: a sender that hung up would otherwise
+// leave an event counted that was never recorded.
+func (q *WriteQuota) uncount(ctx context.Context, keys []string) error {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), uncountTimeout)
+	defer cancel()
+	_, err := q.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
+		for _, k := range keys {
+			p.Decr(ctx, k)
+		}
+		return nil
+	})
+	return err
+}
+
+func (q *WriteQuota) windowKey(c *counter, n int64) string {
+	return q.prefix + c.key + ":" + strconv.FormatInt(n, 10)
+}
+
 type counter struct {
 	key    string
 	window int64
@@ -84,10 +124,10 @@ func (q *WriteQuota) take(ctx context.Context, counters ...*counter) error {
 	_, err := q.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
 		for i, c := range counters {
 			n := int64(math.Floor(secs)) / c.window
-			keys[i] = q.prefix + c.key + ":" + strconv.FormatInt(n, 10)
+			keys[i] = q.windowKey(c, n)
 			incr[i] = p.Incr(ctx, keys[i])
 			p.Expire(ctx, keys[i], time.Duration(2*c.window)*time.Second)
-			prev[i] = p.Get(ctx, q.prefix+c.key+":"+strconv.FormatInt(n-1, 10))
+			prev[i] = p.Get(ctx, q.windowKey(c, n-1))
 		}
 		return nil
 	})
@@ -109,11 +149,5 @@ func (q *WriteQuota) take(ctx context.Context, counters ...*counter) error {
 	if !refused {
 		return nil
 	}
-	_, err = q.rdb.TxPipelined(ctx, func(p redis.Pipeliner) error {
-		for _, k := range keys {
-			p.Decr(ctx, k)
-		}
-		return nil
-	})
-	return err
+	return q.uncount(ctx, keys)
 }

@@ -130,7 +130,7 @@ func (f *fakePublisher) IngestPolled(_ context.Context, id string, raw json.RawM
 	return nil
 }
 
-func (f *fakePublisher) IngestGap(_ context.Context, id, reason string, _ time.Time) error {
+func (f *fakePublisher) IngestGap(_ context.Context, id, reason, _ string, _ time.Time) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.got = append(f.got, published{sourceID: id, gap: reason})
