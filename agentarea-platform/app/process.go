@@ -182,7 +182,7 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	}
 
 	d := coreDeps{
-		DB: profile.DB, Graph: profile.Graph, APIURL: cfg.Edge.APIURL, AppURL: cfg.AppURL, Log: log, Lookup: b.lookup, Connections: connectionsCfg,
+		DB: profile.DB, Graph: profile.Graph, Blocks: profile.Blocks, APIURL: cfg.Edge.APIURL, AppURL: cfg.AppURL, Log: log, Lookup: b.lookup, Connections: connectionsCfg,
 		Broker: profile.Broker, Redis: profile.Redis, Blob: profile.Blob, Secrets: profile.Secrets,
 		Durable: dur, Extensions: exts, Directory: directory, Mailer: mailer, Counter: &analytics.Handle{}, Sandbox: sandboxCfg, Outbound: outbound, Agents: agentsCfg, Insights: insightsCfg,
 		LiveTurns: profile.LiveTurns, TurnTokens: profile.TurnTokens, RunSettings: runSettings, Telemetry: telemetry, ToolMetrics: toolMetrics,
@@ -194,7 +194,7 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	}
 	e := newEdge(profile.Gate, authz.Admins{})
 	if callsTools {
-		if d.Dataplanes, err = dataplanes.New(dataplanes.Deps{DB: profile.DB, Graph: profile.Graph, Redis: profile.Redis,
+		if d.Dataplanes, err = dataplanes.New(dataplanes.Deps{DB: profile.DB, Graph: profile.Graph, Blocks: profile.Blocks, Redis: profile.Redis,
 			Limiter: clusterhttpx.NewRateLimiter(profile.Redis), Config: dpCfg,
 			Forward: outbound.Transport(knetguard.Internal), Workspace: e.Workspace,
 			Secrets: func(ws kscope.Workspace, actor ksecrets.Actor) dataplanes.SecretUse {

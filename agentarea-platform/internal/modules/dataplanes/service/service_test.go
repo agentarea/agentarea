@@ -333,7 +333,7 @@ func (t *fakeTurns) StopClientTurns(_ context.Context, ws scope.Workspace, clien
 func newFixture() *fixture {
 	f := &fixture{store: &fakeStore{}, graph: newGraph(), links: &fakeLinks{up: map[string]bool{}}, clients: &fakeClients{}, turns: &fakeTurns{},
 		now: time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)}
-	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Links: f.links, Clients: f.clients, Turns: f.turns, MaxMachines: maxMachines, Reconnect: reconnect, CapacityFresh: capacityFresh,
+	f.svc = New(Deps{DB: fakeDB{reads: &f.reads}, Store: f.store, Graph: f.graph, Blocks: blocks{}, Links: f.links, Clients: f.clients, Turns: f.turns, MaxMachines: maxMachines, Reconnect: reconnect, CapacityFresh: capacityFresh,
 		Now: func() time.Time { return f.now },
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return f
@@ -776,5 +776,22 @@ func TestMachinesAreFoundByNameAndNamedByID(t *testing.T) {
 	ws2scope, _ := scope.NewWorkspace(ws2, ws2)
 	if _, ok, err := f.svc.Name(ctx, ws2scope, a.ID); err != nil || ok {
 		t.Fatalf("another workspace read the machine's name: %v %v", ok, err)
+	}
+}
+
+type blocks map[string]bool
+
+func (b blocks) Blocked(_ context.Context, userID string) (bool, error) { return b[userID], nil }
+
+func TestTheJoinTokenOfABlockedPersonAdmitsNothing(t *testing.T) {
+	f := newFixture()
+	ctx := context.Background()
+	_, secret, err := f.svc.CreateJoinToken(ctx, caller(t, admin, ws1), domain.NewJoinToken{Name: "fleet"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.d.Blocks = blocks{admin: true}
+	if _, err := f.svc.Join(ctx, domain.JoinRequest{Token: secret, Name: "box"}); !errors.Is(err, domain.ErrJoinRefused) {
+		t.Fatalf("a blocked person's token: %v", err)
 	}
 }

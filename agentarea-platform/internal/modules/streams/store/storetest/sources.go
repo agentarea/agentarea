@@ -311,3 +311,9 @@ func (b *Blob) Keys() []string {
 	}
 	return out
 }
+
+// Blocks are the people an operator shut out.
+type Blocks map[string]bool
+
+// Blocked implements authn.Blocks.
+func (b Blocks) Blocked(_ context.Context, userID string) (bool, error) { return b[userID], nil }

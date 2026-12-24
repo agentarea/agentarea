@@ -62,7 +62,7 @@ func dbService(t *testing.T, p *db.Pools, maxMachines int) (*Service, string) {
 	ws := uuid.NewString()
 	g := newGraph()
 	g.admins[admin] = ws
-	svc := New(Deps{DB: p, Store: store.Store{}, Graph: g, Links: &fakeLinks{up: map[string]bool{}}, MaxMachines: maxMachines,
+	svc := New(Deps{DB: p, Store: store.Store{}, Graph: g, Blocks: blocks{}, Links: &fakeLinks{up: map[string]bool{}}, MaxMachines: maxMachines,
 		Reconnect: reconnect, CapacityFresh: capacityFresh, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	return svc, ws
 }
@@ -148,5 +148,40 @@ func TestOnlyMachinesSeenLatelyCountTowardTheCap(t *testing.T) {
 	}
 	if _, err := svc.Join(ctx, domain.JoinRequest{Token: token, Name: "fifth"}); !errors.Is(err, domain.ErrMachineLimit) {
 		t.Fatalf("past the cap again: %v", err)
+	}
+}
+
+// What is left connected after a person is blocked: their live machines, nobody else's.
+func TestMachinesJoinedByNamesTheTokensMaker(t *testing.T) {
+	p := testPools(t)
+	svc, ws := dbService(t, p, 3)
+	ctx := context.Background()
+	maker := "maker-" + ws
+	token := dbToken(t, svc, ws)
+	j, err := svc.Join(ctx, domain.JoinRequest{Token: token, Name: "box"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	of := func(userID string) (ids []string) {
+		t.Helper()
+		err := p.Global().Write(ctx, func(ctx context.Context, q db.Querier) error {
+			machines, err := store.Store{}.MachinesJoinedBy(ctx, q, userID)
+			for _, m := range machines {
+				if m.WorkspaceID == ws {
+					ids = append(ids, m.ID)
+				}
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ids
+	}
+	if got := of(admin); len(got) != 1 || got[0] != j.ID {
+		t.Fatalf("machines %v, want %s", got, j.ID)
+	}
+	if got := of(maker); len(got) != 0 {
+		t.Fatalf("somebody else's machines: %v", got)
 	}
 }

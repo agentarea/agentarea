@@ -91,3 +91,9 @@ FROM dataplane_registry_credentials WHERE workspace_id = @workspace_id AND regis
 
 -- name: DeleteRegistryCredential :execrows
 DELETE FROM dataplane_registry_credentials WHERE workspace_id = @workspace_id AND id = @id;
+
+-- name: MachinesJoinedBy :many
+SELECT d.id, d.workspace_id, d.name FROM dataplanes d
+JOIN dataplane_join_tokens t ON t.id = d.join_token_id
+WHERE t.created_by = @created_by AND d.revoked_at IS NULL
+ORDER BY d.workspace_id, d.created_at;

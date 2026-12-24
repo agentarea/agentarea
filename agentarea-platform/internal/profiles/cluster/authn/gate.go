@@ -52,8 +52,7 @@ type Store interface {
 	APIKeyByHash(ctx context.Context, tokenHash string) (APIKey, bool, error)
 	// RecordAPIKeyUse adds uses to access_count and stamps last_accessed_at.
 	RecordAPIKeyUse(ctx context.Context, keyID string, uses int, at time.Time) error
-	// Blocked reports a person an operator shut out.
-	Blocked(ctx context.Context, userID string) (bool, error)
+	port.Blocks
 	WorkspaceByID(ctx context.Context, id string) (Workspace, bool, error)
 	WorkspaceBySlug(ctx context.Context, slug string) (Workspace, bool, error)
 	// OwnedOrNamed is the workspaces userID owns plus the one slug or id

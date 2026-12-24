@@ -100,7 +100,7 @@ func New(cfg kernel.Config, trust *Trust, log *slog.Logger, opts Options) (*Outb
 	}
 	refused := func(ctx context.Context, host string, err error) {
 		if log != nil {
-			log.WarnContext(ctx, httpx.LogDestinationRefused, append([]any{"host", host, "error", err.Error()}, httpx.ActorAttrs(ctx)...)...)
+			log.WarnContext(ctx, httpx.LogDestinationRefused, append([]any{"host", httpx.LogValue(host), "error", httpx.LogValue(err.Error())}, httpx.ActorAttrs(ctx)...)...)
 		}
 	}
 	o := &Outbound{

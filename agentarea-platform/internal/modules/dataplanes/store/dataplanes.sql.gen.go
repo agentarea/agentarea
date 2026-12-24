@@ -518,6 +518,39 @@ func (q *Queries) LockedDataplaneByID(ctx context.Context, arg LockedDataplaneBy
 	return i, err
 }
 
+const machinesJoinedBy = `-- name: MachinesJoinedBy :many
+SELECT d.id, d.workspace_id, d.name FROM dataplanes d
+JOIN dataplane_join_tokens t ON t.id = d.join_token_id
+WHERE t.created_by = $1 AND d.revoked_at IS NULL
+ORDER BY d.workspace_id, d.created_at
+`
+
+type MachinesJoinedByRow struct {
+	ID          uuid.UUID
+	WorkspaceID string
+	Name        string
+}
+
+func (q *Queries) MachinesJoinedBy(ctx context.Context, createdBy string) ([]MachinesJoinedByRow, error) {
+	rows, err := q.db.Query(ctx, machinesJoinedBy, createdBy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MachinesJoinedByRow
+	for rows.Next() {
+		var i MachinesJoinedByRow
+		if err := rows.Scan(&i.ID, &i.WorkspaceID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const registryCredentialFor = `-- name: RegistryCredentialFor :one
 SELECT id, workspace_id, registry, username, secret_id, created_by, created_at
 FROM dataplane_registry_credentials WHERE workspace_id = $1 AND registry = $2

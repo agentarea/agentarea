@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -125,6 +126,9 @@ type Deps struct {
 	// Links is identity's messenger link handshake; with Owners and Notices it admits the senders
 	// of a source type with an admission. Nil refuses every such event.
 	Links identityapi.MessengerLinks
+	// Blocks refuses a sender whose linked account an operator shut out: a chat message shows no
+	// credential for the gate to refuse.
+	Blocks authn.Blocks
 	// Owners reads who owns a workspace (may_run).
 	Owners identityapi.WorkspaceOwners
 	// Members reads who belongs to a workspace: the check on a trigger's creator before it fires

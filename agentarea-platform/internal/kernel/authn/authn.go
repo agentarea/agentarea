@@ -523,3 +523,9 @@ func CallerFrom(ctx context.Context) (Caller, bool) {
 	c, ok := ctx.Value(callerKey{}).(Caller)
 	return c, ok
 }
+
+// Blocks knows the people an operator shut out. The gate asks it of every
+// caller; what lets a person act without a credential of theirs asks it itself.
+type Blocks interface {
+	Blocked(ctx context.Context, userID string) (bool, error)
+}

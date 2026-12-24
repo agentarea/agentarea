@@ -121,8 +121,9 @@ kubectl exec deploy/<release>-backend -- agentarea block-user <user id> --reason
 ```
 
 Every session, API key and token the person holds is refused from the next
-request on. What they started keeps going: the command lists the runs, triggers
-and stream sources they have left in each workspace, for you to stop. A stream
+request on, and so is what they write to a bot from a linked chat account. What
+they started keeps going: the command lists the runs, triggers, stream sources
+and connected machines they have left in each workspace, for you to stop. A stream
 already open stays open until it ends. `--undo` lets the person back in; their
 API keys stay off.
 </Step>

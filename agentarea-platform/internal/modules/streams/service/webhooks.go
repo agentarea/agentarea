@@ -115,11 +115,11 @@ func (s *Service) HandleWebhook(ctx context.Context, d WebhookDelivery) (Webhook
 		return WebhookAnswer{}, err
 	}
 	if !found {
-		s.log.ErrorContext(ctx, "Webhook source type is not in the catalog", "webhook_id", d.WebhookID, "slug", slug)
+		s.log.ErrorContext(ctx, "Webhook source type is not in the catalog", "source_id", src.ID, "slug", slug)
 		return answerError(http.StatusBadRequest, fmt.Sprintf("Source type %s is not in the catalog", domain.PyRepr(slug))), nil
 	}
 	if entry.Verification == nil {
-		s.log.ErrorContext(ctx, "Webhook source type verifies no webhook", "webhook_id", d.WebhookID, "slug", slug)
+		s.log.ErrorContext(ctx, "Webhook source type verifies no webhook", "source_id", src.ID, "slug", slug)
 		return answerError(http.StatusBadRequest, fmt.Sprintf("Source type %s does not take webhooks", domain.PyRepr(slug))), nil
 	}
 	if src.CredentialKey == nil {
@@ -149,7 +149,7 @@ func (s *Service) deliver(ctx context.Context, sess db.Session, d WebhookDeliver
 	}
 	signal, err := domain.SignalOf(entry, d.Headers, body)
 	if err != nil {
-		s.log.WarnContext(ctx, "Webhook refused", "webhook_id", d.WebhookID, "error", err.Error())
+		s.log.WarnContext(ctx, "Webhook refused", "source_id", src.ID, "error", err.Error())
 		return answerError(http.StatusBadRequest, err.Error()), nil
 	}
 	if signal != nil && signal.Signal == "ended" {
@@ -163,7 +163,7 @@ func (s *Service) deliver(ctx context.Context, sess db.Session, d WebhookDeliver
 		if err != nil {
 			return WebhookAnswer{}, err
 		}
-		s.log.WarnContext(ctx, "Webhook source subscription ended", "webhook_id", d.WebhookID, "reason", signal.Reason)
+		s.log.WarnContext(ctx, "Webhook source subscription ended", "source_id", src.ID, "reason", signal.Reason)
 		return WebhookAnswer{Status: http.StatusOK, Body: map[string]any{"status": "ended"}}, nil
 	}
 	in := intake{src: src, entry: entry, body: body, headers: d.Headers, receivedAt: receivedAt}
@@ -181,7 +181,7 @@ func (s *Service) deliver(ctx context.Context, sess db.Session, d WebhookDeliver
 	case errors.As(err, &se):
 		return answerError(http.StatusBadRequest, err.Error()), nil
 	default:
-		s.log.ErrorContext(ctx, "Webhook could not be recorded", "webhook_id", d.WebhookID, "stream_id", src.StreamID, "error", err.Error())
+		s.log.ErrorContext(ctx, "Webhook could not be recorded", "source_id", src.ID, "stream_id", src.StreamID, "error", err.Error())
 		return answerError(http.StatusServiceUnavailable, "The webhook could not be recorded; retry the delivery"), nil
 	}
 	status := "accepted"
@@ -203,12 +203,12 @@ func derefAnswer(a *WebhookAnswer) WebhookAnswer {
 func (s *Service) verifyDelivery(ctx context.Context, sess db.Session, d WebhookDelivery, src domain.Source, entry domain.SourceTypeEntry,
 ) (any, *WebhookAnswer, error) {
 	unreachable := func(err error) (any, *WebhookAnswer, error) {
-		s.log.ErrorContext(ctx, "Webhook could not be verified now", "webhook_id", d.WebhookID, "error", err.Error())
+		s.log.ErrorContext(ctx, "Webhook could not be verified now", "source_id", src.ID, "error", err.Error())
 		a := answerError(http.StatusServiceUnavailable, "The webhook could not be verified now; retry the delivery")
 		return nil, &a, nil
 	}
 	refused := func(err error) (any, *WebhookAnswer, error) {
-		s.log.WarnContext(ctx, "Webhook refused", "webhook_id", d.WebhookID, "error", err.Error())
+		s.log.WarnContext(ctx, "Webhook refused", "source_id", src.ID, "error", err.Error())
 		a := answerError(http.StatusUnauthorized, "Verification failed")
 		return nil, &a, nil
 	}

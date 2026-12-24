@@ -163,6 +163,7 @@ type owners struct{ owner string }
 func (o owners) Owner(context.Context, string) (string, bool, error) { return o.owner, true, nil }
 
 type door struct {
+	blocks  storetest.Blocks
 	svc     *service.Service
 	ws      scope.Workspace
 	src     domain.Source
@@ -183,14 +184,14 @@ func newDoorOf(t *testing.T, slug, token, allow string) door {
 	ws := storetest.Workspace(t, pool)
 	ctx, _ := storetest.Caller(context.Background(), ws, "owner")
 	secrets := storetest.NewSecrets()
-	d := door{ws: ws, bot: &botAPI{}, graph: &storetest.Graph{}, notices: &storetest.Dedup{},
+	d := door{ws: ws, blocks: storetest.Blocks{}, bot: &botAPI{}, graph: &storetest.Graph{}, notices: &storetest.Dedup{},
 		links: &links{holders: map[string]string{}, codes: map[string]string{"CODE": "owner"}, pending: map[string]string{}, live: map[string]bool{}}}
 	d.graph.AllowAll = true
 	d.svc = service.New(service.Deps{
 		DB: storetest.DB{Pool: pool}, Graph: d.graph, SourceTypes: storetest.ShippedSourceTypes(t),
 		Secrets: secrets, SecretCatalog: secrets.Catalog, Blob: &storetest.Blob{}, Bus: &storetest.Bus{},
 		Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{}, Out: d.bot, APIURL: "https://api.example.test",
-		Links: d.links, Owners: owners{owner: "owner"}, Notices: d.notices, AppURL: "https://app.example.test/",
+		Links: d.links, Blocks: d.blocks, Owners: owners{owner: "owner"}, Notices: d.notices, AppURL: "https://app.example.test/",
 	})
 	st, err := d.svc.CreateStream(ctx, slug+"-"+uuid.NewString()[:8], "")
 	if err != nil {
@@ -474,5 +475,20 @@ func TestAForgedSlackDMRunsAsNobody(t *testing.T) {
 	}
 	if sent := d.bot.take(); len(sent) != 0 {
 		t.Fatalf("answered a forged sender: %q", sent)
+	}
+}
+
+// A chat message carries no credential the gate could refuse.
+func TestABlockedPersonRunsNothingThroughTheirLinkedAccount(t *testing.T) {
+	d := newDoor(t, domain.SendersMembers)
+	d.links.holders["7"] = "owner"
+	if a, refused := d.admit(t, 7, "private", "hi"); refused != "" || a.UserID != "owner" {
+		t.Fatalf("before the block: %+v %q", a, refused)
+	}
+	d.blocks["owner"] = true
+	for _, chat := range []string{"private", "group"} {
+		if a, refused := d.admit(t, 7, chat, "@bot hi"); refused == "" {
+			t.Errorf("%s: a blocked person was admitted: %+v", chat, a)
+		}
 	}
 }

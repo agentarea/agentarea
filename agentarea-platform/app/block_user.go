@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 )
 
@@ -74,6 +75,13 @@ func (b *Build) printWorkOf(ctx context.Context, m *moduleSet, userID string) er
 		if work.Runs+work.Triggers+work.StreamSources > 0 {
 			_, _ = fmt.Fprintf(b.stdout, "still going in workspace %s: %d runs, %d triggers, %d stream sources\n", id, work.Runs, work.Triggers, work.StreamSources)
 		}
+	}
+	machines, err := dataplanes.MachinesJoinedBy(ctx, m.db, userID)
+	if err != nil {
+		return fmt.Errorf("list their machines: %w", err)
+	}
+	for _, d := range machines {
+		_, _ = fmt.Fprintf(b.stdout, "still connected to workspace %s: machine %s (%s)\n", d.WorkspaceID, d.ID, d.Name)
 	}
 	return nil
 }

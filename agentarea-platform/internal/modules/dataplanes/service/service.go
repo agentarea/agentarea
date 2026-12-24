@@ -76,6 +76,8 @@ type Deps struct {
 	Store Store
 	Graph Graph
 	Links Links
+	// Blocks refuses the join tokens of a person an operator shut out.
+	Blocks authn.Blocks
 	// Clients unbinds the harness clients of a machine its workspace revokes (agents).
 	Clients agentsapi.MachineClients
 	// Turns fails the turns those clients have in progress (runs).
@@ -329,6 +331,14 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 	now := s.d.Now().UTC()
 	if err := t.Usable(now); err != nil {
 		s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", err.Error())
+		return domain.Joined{}, domain.ErrJoinRefused
+	}
+	blocked, err := s.d.Blocks.Blocked(ctx, t.CreatedBy)
+	if err != nil {
+		return domain.Joined{}, fmt.Errorf("is the token's creator blocked: %w", err)
+	}
+	if blocked {
+		s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "its creator is blocked")
 		return domain.Joined{}, domain.ErrJoinRefused
 	}
 	if err := s.off(t.WorkspaceID); err != nil {

@@ -235,8 +235,12 @@ func (s *Service) ownRunOrAgents(ctx context.Context, t domain.Trigger, from sen
 	return Admitted{UserID: holder}, "", nil
 }
 
-// mayRun is InvokerAuthority.may_run: the workspace's owner or a member, who holds execute on the agent.
+// mayRun is InvokerAuthority.may_run: the workspace's owner or a member, who holds execute on
+// the agent and is not blocked.
 func (s *Service) mayRun(ctx context.Context, userID, workspaceID, agentID string) (bool, error) {
+	if blocked, err := s.d.Blocks.Blocked(ctx, userID); err != nil || blocked {
+		return false, err
+	}
 	owner, ok, err := s.d.Owners.Owner(ctx, workspaceID)
 	if err != nil {
 		return false, err

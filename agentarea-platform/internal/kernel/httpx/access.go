@@ -119,6 +119,9 @@ func namesObject(param string) bool {
 // maxLoggedValue bounds, in bytes, one value a sender chose.
 const maxLoggedValue = 300
 
+// LogValue is s as a log line may hold it, when a sender chose how long it is.
+func LogValue(s string) string { return clip(s, maxLoggedValue) }
+
 func clip(s string, limit int) string {
 	if len(s) <= limit {
 		return s

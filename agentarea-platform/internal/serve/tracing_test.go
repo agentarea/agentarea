@@ -49,6 +49,12 @@ func TestRequestsAreTracedByRoute(t *testing.T) {
 	if sp.Name() != "GET /v1/things/{thing_id}" || sp.Parent().TraceID().String() != "4bf92f3577b34da6a3ce929d0e0e4736" {
 		t.Fatalf("span %q parent %v", sp.Name(), sp.Parent().TraceID())
 	}
+	// The path of a public route may be a secret; nobody was admitted here.
+	for _, kv := range sp.Attributes() {
+		if kv.Key == "url.path" && kv.Value.AsString() != "/v1/things/{thing_id}" {
+			t.Errorf("the span holds the raw path %q", kv.Value.AsString())
+		}
+	}
 	var rm metricdata.ResourceMetrics
 	if err := reader.Collect(context.Background(), &rm); err != nil {
 		t.Fatal(err)
