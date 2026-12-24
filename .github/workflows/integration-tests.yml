@@ -45,6 +45,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       stack: ${{ steps.filter.outputs.stack }}
+      quickstart: ${{ steps.filter.outputs.quickstart }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -63,6 +64,34 @@ jobs:
               - 'scripts/gen-dev-secrets.sh'
               - 'scripts/lib/secrets.sh'
               - '.github/workflows/integration-tests.yml'
+            quickstart:
+              - 'docker-compose.yaml'
+              - 'config/auth/kratos/**'
+              - 'agentarea-platform/temporal-config/**'
+              - 'scripts/install.sh'
+              - 'scripts/lib/secrets.sh'
+              - 'scripts/test-quickstart.sh'
+              - '.github/workflows/integration-tests.yml'
+
+  # The README's `curl | sh` with the released images, up to a signed-up user
+  # calling the API. Nothing else runs install.sh: from v0.1.1 to v0.4.0 it
+  # wrote POSTGRES_* while compose read AGENTAREA_DB_*, and no check noticed.
+  quickstart:
+    name: Quickstart (install.sh)
+    runs-on: ubuntu-latest
+    needs: changes
+    timeout-minutes: 20
+    if: github.event_name != 'pull_request' || needs.changes.outputs.quickstart == 'true' || contains(github.event.pull_request.labels.*.name, 'run-integration-tests')
+    steps:
+      - uses: actions/checkout@v7
+      # Without the workflow-level env, which compose would prefer to the
+      # installer's .env.
+      - name: Install, sign up, call the API
+        run: >-
+          env -u AGENTAREA_DB_HOST -u AGENTAREA_DB_PORT -u AGENTAREA_DB_USER
+          -u AGENTAREA_DB_PASSWORD -u AGENTAREA_DB_NAME -u AGENTAREA_REDIS_URL
+          -u TEMPORAL_ADDRESS -u TEMPORAL_HOST AGENTAREA_ANALYTICS_ENABLED=false
+          scripts/test-quickstart.sh
 
   # OpenAPI contract + stateful CRUD fuzz against the FULL live stack (the PR's
   # API and worker images + Kratos + Postgres + Temporal + OpenFGA, via docker
