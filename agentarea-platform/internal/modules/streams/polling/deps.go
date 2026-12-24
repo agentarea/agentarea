@@ -65,7 +65,7 @@ type Sources interface {
 // request takes, so the catalog entry names and keys it and its event id dedups a repeat.
 type Intake interface {
 	IngestPolled(ctx context.Context, sourceID string, item json.RawMessage, receivedAt time.Time) error
-	IngestGap(ctx context.Context, sourceID, reason string, receivedAt time.Time) error
+	IngestGap(ctx context.Context, sourceID, reason, cursor string, receivedAt time.Time) error
 }
 
 // ErrUnprocessable marks an item no retry can ingest: the poll goes on past it, as the

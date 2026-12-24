@@ -100,13 +100,15 @@ type coreDeps struct {
 // streamsPlumbing is the stream event bus a role opened, its dedup and quota,
 // and whether the role consumes it (the events role's router and views).
 type streamsPlumbing struct {
-	Bus        *kevents.Bus
-	Dedup      *events.Dedup
-	Notices    *events.Dedup
-	Quota      streamsservice.WriteQuota
-	Settings   streamsservice.Settings
-	WebhookURL string
-	Consume    bool
+	Bus     *kevents.Bus
+	Dedup   *events.Dedup
+	Notices *events.Dedup
+	Quota   streamsservice.WriteQuota
+	// QuotaNotices keeps which daily event limits were announced.
+	QuotaNotices *events.Dedup
+	Settings     streamsservice.Settings
+	WebhookURL   string
+	Consume      bool
 }
 
 // moduleSet is every core module, built once per process over one coreDeps;
@@ -349,7 +351,7 @@ func streamsDeps(e *edge, d coreDeps, m *moduleSet) streams.Deps {
 		sd.Turns = replies.Turns{Redis: d.Redis}
 	}
 	if p.Bus != nil {
-		sd.Bus, sd.Dedup, sd.Quota, sd.Notices = p.Bus, p.Dedup, p.Quota, p.Notices
+		sd.Bus, sd.Dedup, sd.Quota, sd.Notices, sd.QuotaNotices = p.Bus, p.Dedup, p.Quota, p.Notices, p.QuotaNotices
 		if p.Consume {
 			sd.Subscriber = p.Bus
 		}

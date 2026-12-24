@@ -105,7 +105,7 @@ func (b Backlog) ingest(ctx context.Context, f map[string]string) error {
 		if err := json.Unmarshal([]byte(f["item"]), &gap); err != nil {
 			return fmt.Errorf("%w: gap: %w", ErrUnprocessable, err)
 		}
-		return b.Intake.IngestGap(ctx, id, gap.Reason, at)
+		return b.Intake.IngestGap(ctx, id, gap.Reason, "", at)
 	default:
 		return fmt.Errorf("%w: kind %q", ErrUnprocessable, f["kind"])
 	}

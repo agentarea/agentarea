@@ -167,6 +167,9 @@ type intake struct {
 	receivedAt   time.Time
 	kindOverride string
 	keyOverride  string
+	// notices collects the daily limits this event found nearly or wholly used, for the caller
+	// to announce once its session has ended.
+	notices *[]quotaNotice
 }
 
 func eventFilePath(streamID, eventID, name string) string {
@@ -340,6 +343,16 @@ func (s *Service) ingest(ctx context.Context, sess db.Session, in intake) (Recei
 		key = "recv:" + uuid.NewString()
 	}
 	eventID := domain.EventIDFor(in.src.StreamID, key)
+	refund, err := s.admitDaily(ctx, in, eventID)
+	if err != nil {
+		return Receipt{}, err
+	}
+	recorded := false
+	defer func() {
+		if !recorded {
+			refund()
+		}
+	}()
 	body, attachments, err := s.storeAttachments(ctx, in, eventID)
 	if err != nil {
 		return Receipt{}, err
@@ -395,6 +408,7 @@ func (s *Service) ingest(ctx context.Context, sess db.Session, in intake) (Recei
 	if err != nil {
 		return Receipt{}, err
 	}
+	recorded = ok
 	return Receipt{EventID: eventID, Appended: ok}, nil
 }
 
@@ -524,11 +538,17 @@ func (s *Service) IngestPolled(ctx context.Context, sourceID string, item json.R
 	return s.ingestPolled(ctx, sourceID, body, receivedAt, "", "")
 }
 
-// IngestGap records that a poll source may have missed events: a source.gap event keyed by the
-// time it was noticed, body {"reason": reason}.
-func (s *Service) IngestGap(ctx context.Context, sourceID, reason string, receivedAt time.Time) error {
+// IngestGap records that a poll source may have missed events: a source.gap event, body
+// {"reason": reason}. It is keyed by the cursor it was noticed at, so a poll retried from there
+// reports it once; without a cursor, by the time it was noticed.
+func (s *Service) IngestGap(ctx context.Context, sourceID, reason, cursor string, receivedAt time.Time) error {
 	s.log.WarnContext(ctx, "Source reported a gap", "source_id", sourceID, "reason", reason)
-	return s.ingestPolled(ctx, sourceID, map[string]any{"reason": reason}, receivedAt, domain.GapKind, "gap:"+events.PyISO(receivedAt))
+	key := "gap:" + events.PyISO(receivedAt)
+	if cursor != "" {
+		sum := sha256.Sum256([]byte(cursor))
+		key = "gap:cursor:" + hex.EncodeToString(sum[:])
+	}
+	return s.ingestPolled(ctx, sourceID, map[string]any{"reason": reason}, receivedAt, domain.GapKind, key)
 }
 
 func (s *Service) ingestPolled(ctx context.Context, sourceID string, body any, receivedAt time.Time, kind, key string) error {
@@ -564,11 +584,13 @@ func (s *Service) ingestPolled(ctx context.Context, sourceID string, body any, r
 		return err
 	}
 	var r Receipt
+	var notices []quotaNotice
 	err = s.read(ctx, ws, func(sess db.Session) error {
 		r, err = s.ingest(ctx, sess, intake{src: src, entry: entry, body: body, headers: map[string]string{},
-			receivedAt: receivedAt.UTC(), kindOverride: kind, keyOverride: key})
+			receivedAt: receivedAt.UTC(), kindOverride: kind, keyOverride: key, notices: &notices})
 		return err
 	})
+	s.announceQuota(ctx, ws, notices)
 	if errors.Is(err, domain.ErrStreamNotFound) {
 		s.log.InfoContext(ctx, "Polled item of a source whose stream is gone dropped", "source_id", src.ID)
 		return nil

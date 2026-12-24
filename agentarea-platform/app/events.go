@@ -6,8 +6,10 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams"
 )
 
-// streamEventDedupTTL is the stream-event dedup cache's TTL (DedupCache's default).
-const streamEventDedupTTL = 24 * time.Hour
+// streamEventDedupTTL is how long intake recognizes a repeat. It outlasts a daily event limit's
+// window, which gives the last of its room back after 48 hours: a poll that waits for room starts
+// its batch over, and what it brought before must still be known.
+const streamEventDedupTTL = 72 * time.Hour
 
 // eventsMissing names the streams ports the router fires through that have no implementation:
 // without them every trigger firing would fail and be dead-lettered.

@@ -8,11 +8,14 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
@@ -26,6 +29,7 @@ type sourceFixture struct {
 	secrets *storetest.Secrets
 	bus     *storetest.Bus
 	blob    *storetest.Blob
+	db      storetest.DB
 	ws      string
 	stream  string
 }
@@ -38,19 +42,29 @@ const enderType = `{"slug":"ender","name":"Ender","delivery":"webhook",
 
 func newSources(t *testing.T, quota int) sourceFixture {
 	t.Helper()
+	return newSourcesLimited(t, quota, domain.DailyLimits{})
+}
+
+func newSourcesLimited(t *testing.T, quota int, daily domain.DailyLimits) sourceFixture {
+	t.Helper()
+	return newSourcesQuota(t, quota, daily, &storetest.Quota{})
+}
+
+func newSourcesQuota(t *testing.T, quota int, daily domain.DailyLimits, counts *storetest.Quota) sourceFixture {
+	t.Helper()
 	pool := storetest.Pool(t)
 	ws := storetest.Workspace(t, pool)
 	ctx, _ := storetest.Caller(context.Background(), ws, "u1")
 	secrets := storetest.NewSecrets()
-	f := sourceFixture{ctx: ctx, secrets: secrets, bus: &storetest.Bus{}, blob: &storetest.Blob{}, ws: ws.ID()}
+	f := sourceFixture{ctx: ctx, secrets: secrets, bus: &storetest.Bus{}, blob: &storetest.Blob{}, db: storetest.DB{Pool: pool}, ws: ws.ID()}
 	settings := service.DefaultSettings()
-	settings.WriteQuota = quota
+	settings.WriteQuota, settings.Daily = quota, daily
 	f.svc = service.New(service.Deps{
 		DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true},
 		SourceTypes:   storetest.ShippedSourceTypes(t, catalogapi.SourceTypeRow{Slug: "ender", Spec: json.RawMessage(enderType)}),
 		Secrets:       secrets,
 		SecretCatalog: secrets.Catalog,
-		Blob:          f.blob, Bus: f.bus, Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{},
+		Blob:          f.blob, Bus: f.bus, Dedup: &storetest.Dedup{}, Quota: counts, QuotaNotices: &storetest.Dedup{},
 		APIURL: "https://api.example.test", Settings: settings,
 	})
 	st, err := f.svc.CreateStream(ctx, "inbox-"+uuid.NewString()[:8], "")
@@ -264,6 +278,67 @@ func TestTheQuotaRefusesWithTooManyRequests(t *testing.T) {
 	}
 	if a := send("q2"); a.Status != http.StatusTooManyRequests {
 		t.Fatalf("%+v", a)
+	}
+}
+
+func TestASourcePastItsDayIsRefusedAloneAndItsPeopleAreToldOnce(t *testing.T) {
+	f := newSourcesLimited(t, 600, domain.DailyLimits{Source: 5, Workspace: 100})
+	noisy, quiet := f.github(t), f.github(t)
+	send := func(src domain.Source, id string) int {
+		body := `{"action":"opened"}`
+		return f.deliver(t, src, map[string]string{"x-hub-signature-256": signed("s3cret", []byte(body)), "x-github-event": "issues",
+			"x-github-delivery": id}, body).Status
+	}
+	for _, id := range []string{"a", "b", "c", "d", "d", "d", "e"} {
+		if st := send(noisy, id); st != http.StatusAccepted {
+			t.Fatalf("%s: %d", id, st)
+		}
+	}
+	for _, id := range []string{"f", "g"} {
+		if st := send(noisy, id); st != http.StatusTooManyRequests {
+			t.Fatalf("%s: %d", id, st)
+		}
+	}
+	if st := send(quiet, "h"); st != http.StatusAccepted {
+		t.Fatalf("a noisy neighbour's limit refused another source: %d", st)
+	}
+	got := map[string]int{}
+	rows, err := f.db.Pool.Query(context.Background(), `SELECT event_type FROM event_outbox WHERE event_type LIKE 'stream_source.%' AND workspace_id = $1`, f.ws)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var kind string
+		if err := rows.Scan(&kind); err != nil {
+			t.Fatal(err)
+		}
+		got[kind]++
+	}
+	if got[events.SourceQuotaNear] != 1 || got[events.SourceQuotaReached] != 1 {
+		t.Fatalf("announced %v", got)
+	}
+}
+
+func TestABurstPastTheMinuteDoesNotSpendTheDay(t *testing.T) {
+	quota := &storetest.Quota{}
+	f := newSourcesQuota(t, 2, domain.DailyLimits{Source: 5}, quota)
+	src := f.github(t)
+	for i := range 20 {
+		body := `{"action":"opened"}`
+		f.deliver(t, src, map[string]string{"x-hub-signature-256": signed("s3cret", []byte(body)), "x-github-event": "issues",
+			"x-github-delivery": strconv.Itoa(i)}, body)
+	}
+	if n := quota.Taken["day:"+src.ID]; n != 2 {
+		t.Fatalf("%d counted against the day, 2 were recorded", n)
+	}
+	for range 3 {
+		if err := f.svc.IngestGap(f.ctx, src.ID, "renumbered", "c1", time.Now()); err != nil && !errors.Is(err, domain.ErrQuotaExceeded) {
+			t.Fatal(err)
+		}
+	}
+	if n := quota.Taken["day:"+src.ID]; n != 2 {
+		t.Fatalf("a gap took the room of events: %d", n)
 	}
 }
 

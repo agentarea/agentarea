@@ -21,8 +21,8 @@ type FailureMailDeps struct {
 }
 
 // FailureMail is the failure-mail group on the triggers' domain events: whoever set a trigger up
-// is mailed when it starts failing and when it is switched off for it. Empty when the deployment
-// has no transactional mail.
+// is mailed when it starts failing and when it is switched off for it; and on the sources' daily
+// limits, nearly used and used up. Empty when the deployment has no transactional mail.
 func (m *Module) FailureMail(p FailureMailDeps) ([]lifecycle.Component, error) {
 	if p.Mail == nil {
 		return nil, nil
@@ -30,8 +30,8 @@ func (m *Module) FailureMail(p FailureMailDeps) ([]lifecycle.Component, error) {
 	switch {
 	case m.d.Subscriber == nil, m.d.Graph == nil, m.d.Slugs == nil:
 		return nil, errors.New("failure mail needs the subscriber, the graph and the workspaces' slugs")
-	case p.Agents == nil, p.Sent == nil:
-		return nil, errors.New("failure mail needs agents' names and the record of what was mailed")
+	case p.Agents == nil, p.Sent == nil, m.d.Owners == nil:
+		return nil, errors.New("failure mail needs agents' names, the workspaces' owners and the record of what was mailed")
 	case m.d.AppURL == "":
 		return nil, errors.New("failure mail needs AGENTAREA_APP_URL to link what failed")
 	}
@@ -40,12 +40,24 @@ func (m *Module) FailureMail(p FailureMailDeps) ([]lifecycle.Component, error) {
 		Triggers: m.svc, Graph: m.d.Graph, Agents: p.Agents, Slugs: m.d.Slugs,
 		Mail: p.Mail, Sent: p.Sent, AppURL: m.d.AppURL, Log: log,
 	}
-	topics := []string{events.DomainEventsTopic(events.TriggerFailing), events.DomainEventsTopic(events.TriggerAutoDisabled)}
+	limits := &notify.SourceLimits{
+		Owners: m.d.Owners, Graph: m.d.Graph, Slugs: m.d.Slugs, Mail: p.Mail, Sent: p.Sent, AppURL: m.d.AppURL, Log: log,
+	}
+	topics := []string{
+		events.DomainEventsTopic(events.TriggerFailing), events.DomainEventsTopic(events.TriggerAutoDisabled),
+		events.DomainEventsTopic(events.SourceQuotaNear), events.DomainEventsTopic(events.SourceQuotaReached),
+	}
+	handle := func(ctx context.Context, e events.IntegrationEvent) error {
+		if e.Type == events.SourceQuotaNear || e.Type == events.SourceQuotaReached {
+			return limits.Handle(ctx, e)
+		}
+		return h.Handle(ctx, e)
+	}
 	return []lifecycle.Component{
-		eventGroup("triggers-failure-mail", m.d.Subscriber, topics, events.FailureMailGroup, h.Handle,
+		eventGroup("triggers-failure-mail", m.d.Subscriber, topics, events.FailureMailGroup, handle,
 			func(ctx context.Context, e events.IntegrationEvent) error {
-				log.ErrorContext(ctx, "A failing trigger was not mailed after the delivery limit; dead-lettered",
-					"event_id", e.ID, "type", e.Type, "trigger_id", e.Subject)
+				log.ErrorContext(ctx, "A failure was not mailed after the delivery limit; dead-lettered",
+					"event_id", e.ID, "type", e.Type, "subject", e.Subject)
 				return nil
 			}),
 	}, nil

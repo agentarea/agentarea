@@ -273,7 +273,7 @@ func (m *Manager) subscribe(ctx context.Context, src Source) {
 		return
 	}
 	if grant.Truncated && cursor != nil {
-		if err := m.intake.IngestGap(ctx, src.ID, "the MCP server resumed delivery after the stored cursor (truncated)", m.now()); err != nil {
+		if err := m.intake.IngestGap(ctx, src.ID, "the MCP server resumed delivery after the stored cursor (truncated)", "", m.now()); err != nil {
 			m.log.ErrorContext(ctx, "failed to publish a subscription gap", "source_id", src.ID, "error", err)
 		}
 	}
@@ -642,7 +642,7 @@ func (m *Manager) pollOnce(ctx context.Context, src Source, tr Transport, cursor
 	step = stepPublish
 	receivedAt := m.now()
 	if result.Gap != "" {
-		if err := m.intake.IngestGap(ctx, src.ID, result.Gap, receivedAt); err != nil {
+		if err := m.intake.IngestGap(ctx, src.ID, result.Gap, cursor, receivedAt); err != nil {
 			return cursor, 0, fmt.Errorf("gap: %w", err)
 		}
 		m.log.WarnContext(ctx, "source reported a gap", "source_id", src.ID, "reason", result.Gap)

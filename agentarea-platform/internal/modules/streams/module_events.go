@@ -103,8 +103,8 @@ func (i intake) IngestPolled(ctx context.Context, sourceID string, item json.Raw
 	return unprocessable(i.svc.IngestPolled(ctx, sourceID, item, receivedAt))
 }
 
-func (i intake) IngestGap(ctx context.Context, sourceID, reason string, receivedAt time.Time) error {
-	return unprocessable(i.svc.IngestGap(ctx, sourceID, reason, receivedAt))
+func (i intake) IngestGap(ctx context.Context, sourceID, reason, cursor string, receivedAt time.Time) error {
+	return unprocessable(i.svc.IngestGap(ctx, sourceID, reason, cursor, receivedAt))
 }
 
 func unprocessable(err error) error {

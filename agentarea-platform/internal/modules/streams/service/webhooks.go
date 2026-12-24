@@ -130,15 +130,17 @@ func (s *Service) HandleWebhook(ctx context.Context, d WebhookDelivery) (Webhook
 		return WebhookAnswer{}, err
 	}
 	var answer WebhookAnswer
+	var notices []quotaNotice
 	err = s.read(ctx, ws, func(sess db.Session) error {
-		answer, err = s.deliver(ctx, sess, d, src, entry, receivedAt)
+		answer, err = s.deliver(ctx, sess, d, src, entry, receivedAt, &notices)
 		return err
 	})
+	s.announceQuota(ctx, ws, notices)
 	return answer, err
 }
 
 func (s *Service) deliver(ctx context.Context, sess db.Session, d WebhookDelivery, src domain.Source, entry domain.SourceTypeEntry,
-	receivedAt time.Time,
+	receivedAt time.Time, notices *[]quotaNotice,
 ) (WebhookAnswer, error) {
 	body, refused, err := s.verifyDelivery(ctx, sess, d, src, entry)
 	if refused != nil || err != nil {
@@ -166,7 +168,7 @@ func (s *Service) deliver(ctx context.Context, sess db.Session, d WebhookDeliver
 		s.log.WarnContext(ctx, "Webhook source subscription ended; the reason is on the subscription", "source_id", src.ID)
 		return WebhookAnswer{Status: http.StatusOK, Body: map[string]any{"status": "ended"}}, nil
 	}
-	in := intake{src: src, entry: entry, body: body, headers: d.Headers, receivedAt: receivedAt}
+	in := intake{src: src, entry: entry, body: body, headers: d.Headers, receivedAt: receivedAt, notices: notices}
 	if signal != nil {
 		in.kindOverride, in.keyOverride = domain.GapKind, signal.Key
 	}

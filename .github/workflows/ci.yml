@@ -559,8 +559,18 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
+      valkey:
+        image: valkey/valkey:9.1.4
+        options: >-
+          --health-cmd "valkey-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
     env:
       AGENTAREA_DB_TEST_URL: postgres://postgres:postgres@localhost:5432/agentarea_test?sslmode=disable
+      AGENTAREA_REDIS_TEST_URL: redis://localhost:6379/0
       AGENTAREA_AUTHZ_TEST_URL: http://localhost:18080
     steps:
       - uses: actions/checkout@v7

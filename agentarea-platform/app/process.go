@@ -89,7 +89,8 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	connectionsCfg := connections.LoadConfig(l)
 	insightsCfg := insights.LoadConfig(l)
 	runSettings := runsservice.LoadRunSettings(l)
-	eventRetention := partitions.LoadConfig(l).Retention
+	eventSettings := streamsservice.LoadSettings(l)
+	eventSettings.Retention = partitions.LoadConfig(l).Retention
 	webhookURL, _ := l.OptionalEnv("AGENTAREA_TELEGRAM_WEBHOOK_URL")
 	callsTools := p.serve || p.worker
 	var health *processHealth
@@ -157,8 +158,8 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	}
 
 	consumer := name
-	settings := streamsservice.DefaultSettings()
-	settings.Partitions, settings.Retention = pcfg.Events.Partitions, eventRetention
+	settings := eventSettings
+	settings.Partitions = pcfg.Events.Partitions
 	busOpts := kevents.BusOptions{Retention: kevents.BusRetention, Consumer: consumer}
 	if p.events {
 		busOpts.Consumer, busOpts.MaxDelivery = "events-"+pollCfg.WorkerID, settings.MaxAttempts
@@ -180,13 +181,17 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	if err != nil {
 		return fmt.Errorf("event write quota: %w", err)
 	}
+	quotaNotices, err := events.NewDedup(profile.Redis, ns, streamsservice.QuotaNoticePrefix, streamsservice.QuotaNoticeWindow)
+	if err != nil {
+		return fmt.Errorf("event limit notices: %w", err)
+	}
 
 	d := coreDeps{
 		DB: profile.DB, Graph: profile.Graph, Blocks: profile.Blocks, APIURL: cfg.Edge.APIURL, AppURL: cfg.AppURL, Log: log, Lookup: b.lookup, Connections: connectionsCfg,
 		Broker: profile.Broker, Redis: profile.Redis, Blob: profile.Blob, Secrets: profile.Secrets,
 		Durable: dur, Extensions: exts, Directory: directory, Mailer: mailer, Counter: &analytics.Handle{}, Sandbox: sandboxCfg, Outbound: outbound, Agents: agentsCfg, Insights: insightsCfg,
 		LiveTurns: profile.LiveTurns, TurnTokens: profile.TurnTokens, RunSettings: runSettings, Telemetry: telemetry, ToolMetrics: toolMetrics,
-		Streams: streamsPlumbing{Bus: bus, Dedup: streamDedup, Notices: senderNotices, Quota: writeQuota, Settings: settings, WebhookURL: webhookURL, Consume: p.events},
+		Streams: streamsPlumbing{Bus: bus, Dedup: streamDedup, Notices: senderNotices, Quota: writeQuota, QuotaNotices: quotaNotices, Settings: settings, WebhookURL: webhookURL, Consume: p.events},
 	}
 	g := rb.group()
 	if health != nil {
@@ -387,12 +392,14 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 		return err
 	}
 	if len(failureMail) == 0 {
-		log.Warn("no transactional mail (SMTP_HOST or SMTP_CONNECTION_URI) or identity directory; nobody is mailed when a trigger fails")
+		log.Warn("no transactional mail (SMTP_HOST or SMTP_CONNECTION_URI) or identity directory; nobody is mailed when a trigger fails or a source reaches its daily limit")
 	}
 	taskReplies = append(taskReplies, failureMail...)
 	name, onRemoval := m.membershipEndedHandlers()
 	relay := kevents.NewRelay(profile.DB, bus, log, kevents.RelayOptions{Handlers: map[string][]kevents.OutboxHandler{name: onRemoval}})
 	g.Add(lifecycle.Loop("outbox relay", relay.Run))
+	trimmer := kevents.Trimmer{Broker: profile.Broker, Routes: kevents.ConfiguredRoutes(pcfg.Events.Partitions), Log: log}
+	g.Add(lifecycle.Loop("bus trimmer", trimmer.Run))
 	for _, c := range m.streams.Consumers() {
 		g.Add(c)
 	}

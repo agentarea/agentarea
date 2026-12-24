@@ -62,6 +62,53 @@ end
 return removed
 `
 
+// trimHandledScript finds, in one step with the trim, the oldest entry some group still needs:
+// its oldest pending one, or else the last it was delivered. Trimming is approximate ("~"), so it
+// only drops whole nodes and stays cheap on a long stream.
+const trimHandledScript = `
+local function parse(id)
+    local ms, seq = string.match(id, '^(%d+)-(%d+)$')
+    return tonumber(ms), tonumber(seq)
+end
+local function older(a, b)
+    local ams, aseq = parse(a)
+    local bms, bseq = parse(b)
+    return ams < bms or (ams == bms and aseq < bseq)
+end
+local groups = redis.pcall('XINFO', 'GROUPS', KEYS[1])
+if type(groups) == 'table' and groups.err then
+    if string.find(groups.err, 'no such key') then
+        return 0
+    end
+    return groups
+end
+local floor = ARGV[1]
+local found = {}
+for _, group in ipairs(groups) do
+    local f = {}
+    for i = 1, #group, 2 do
+        f[group[i]] = group[i + 1]
+    end
+    found[f['name']] = true
+    local needed = f['last-delivered-id']
+    if f['pending'] > 0 then
+        local oldest = redis.call('XPENDING', KEYS[1], f['name'])[2]
+        if oldest and older(oldest, needed) then
+            needed = oldest
+        end
+    end
+    if older(needed, floor) then
+        floor = needed
+    end
+end
+for i = 2, #ARGV do
+    if not found[ARGV[i]] then
+        return 0
+    end
+end
+return redis.call('XTRIM', KEYS[1], 'MINID', '~', floor)
+`
+
 // Broker is kernel/events.Broker over Redis Streams. Callers name streams
 // logically; every key is "<namespace>.<stream>" and messages come back with
 // the logical name. A read or reclaim that finds its group gone (NOGROUP:
@@ -73,6 +120,7 @@ type Broker struct {
 	stopped time.Duration
 	move    *redis.Script
 	prune   *redis.Script
+	trim    *redis.Script
 }
 
 var _ kernel.Broker = (*Broker)(nil)
@@ -99,6 +147,7 @@ func NewBroker(client *redis.Client, namespace string, log *slog.Logger) (*Broke
 	return &Broker{
 		client: client, prefix: namespace + ".", log: log, stopped: stoppedConsumerIdle,
 		move: redis.NewScript(moveScript), prune: redis.NewScript(pruneScript),
+		trim: redis.NewScript(trimHandledScript),
 	}, nil
 }
 
@@ -122,6 +171,18 @@ func (b *Broker) Submit(ctx context.Context, stream string, fields map[string]st
 	return b.client.XAdd(ctx, &redis.XAddArgs{
 		Stream: b.key(stream), MinID: minID(retention), Approx: true, Values: flatten(fields),
 	}).Result()
+}
+
+func (b *Broker) TrimHandled(ctx context.Context, stream string, groups []string, keep time.Duration) (int64, error) {
+	args := []any{minID(keep)}
+	for _, g := range groups {
+		args = append(args, g)
+	}
+	n, err := b.trim.Run(ctx, b.client, []string{b.key(stream)}, args...).Int64()
+	if err != nil {
+		return 0, fmt.Errorf("trim what every group handled on %s: %w", stream, err)
+	}
+	return n, nil
 }
 
 func (b *Broker) EnsureGroup(ctx context.Context, stream, group, start string) error {

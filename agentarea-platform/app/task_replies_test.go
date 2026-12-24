@@ -61,7 +61,7 @@ func TestTaskRepliesOverValkey(t *testing.T) {
 	cfg := replies.DefaultConfig()
 	cfg.Block = 100 * time.Millisecond
 	x, err := replies.New(replies.Deps{
-		Broker: b, Dedup: dd, Consumer: "c1", Config: cfg, Log: log,
+		Broker: b, Dedup: dd, Turns: replies.Turns{Redis: rdb}, Consumer: "c1", Config: cfg, Log: log,
 		Tasks:   replyTasks{task: {ID: task, Owner: "u1", Metadata: map[string]any{"task_webhook": map[string]any{"url": srv.URL, "signed": false}}}},
 		Replies: func(context.Context, string) (*domain.Reply, bool, error) { return nil, false, nil },
 		Senders: map[string]replies.Sender{"task_webhook": replies.TaskWebhook{Client: srv.Client()}},
