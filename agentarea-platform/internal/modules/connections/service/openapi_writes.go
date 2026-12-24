@@ -636,8 +636,38 @@ type Discovery struct {
 	Tools        []openapispec.Tool
 }
 
-// DiscoverTools is discover_tools: the stored spec, else the one at its
-// spec_url fetched with the connection's headers, parsed into its tools.
+// catalogSpec is the spec conn's catalog item has now, nil for a connection
+// of no item or of one that left the catalog. It is read without the
+// connection's credentials: the catalog's host is not the API's.
+func (s *Service) catalogSpec(ctx context.Context, c authn.Caller, conn domain.Connection) (any, error) {
+	if conn.RegistryItemID == nil || s.d.CatalogItems == nil {
+		return nil, nil
+	}
+	id, err := uuid.Parse(*conn.RegistryItemID)
+	if err != nil {
+		return nil, err
+	}
+	item, err := s.d.CatalogItems.CatalogAPIItem(ctx, c.Workspace, id)
+	var gone *domain.NotFound
+	var retired *domain.Invalid
+	if errors.As(err, &gone) || errors.As(err, &retired) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if content, ok := item.Spec["spec_content"].(map[string]any); ok {
+		return content, nil
+	}
+	if u, _ := item.Spec["spec_url"].(string); u != "" {
+		return s.fetchSpec(ctx, u, nil)
+	}
+	return nil, nil
+}
+
+// DiscoverTools is discover_tools: the spec of the connection's catalog item
+// as it is now, else the stored spec, else the one at its spec_url fetched
+// with the connection's headers, parsed into its tools.
 // A refused spec is *domain.Invalid; any other error is the route's 500.
 func (s *Service) DiscoverTools(ctx context.Context, c authn.Caller, id uuid.UUID) (Discovery, error) {
 	var conn domain.Connection
@@ -655,7 +685,13 @@ func (s *Service) DiscoverTools(ctx context.Context, c authn.Caller, id uuid.UUI
 	if err != nil {
 		return Discovery{}, err
 	}
-	spec := conn.SpecContent
+	spec, err := s.catalogSpec(ctx, c, conn)
+	if err != nil {
+		return Discovery{}, err
+	}
+	if spec == nil {
+		spec = conn.SpecContent
+	}
 	if !openapispec.Truthy(spec) {
 		if conn.SpecURL == nil || *conn.SpecURL == "" {
 			return Discovery{}, &domain.Invalid{Msg: fmt.Sprintf(

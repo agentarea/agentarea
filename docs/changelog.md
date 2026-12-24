@@ -17,7 +17,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
-- **An API connection can send files.** An operation whose spec takes a file (`multipart/related`, `multipart/form-data`, or a binary body) is offered as a tool, and the agent gives the file's path where the API takes its bytes: AgentArea streams the file to the API, for up to 30 minutes. In a task that is one of the task's files. An MCP client uploads its file with the new `tools_upload_url` (sent within a day, by the caller alone, and never among the workspace's files) or names a workspace file it may read. A call that was cut off is not sent again by itself. An existing connection offers such operations after its tools are read again. A task on a connected machine cannot send files yet.
+- **An API connection can send files.** An operation whose spec takes a file (`multipart/related`, `multipart/form-data`, or a binary body) is offered as a tool, and the agent gives the file's path where the API takes its bytes: AgentArea streams the file to the API, for up to 30 minutes. In a task that is one of the task's files. An MCP client uploads its file with the new `tools_upload_url` (sent within a day, by the caller alone, and never among the workspace's files) or names a workspace file it may read. A call that was cut off is not sent again by itself. An existing connection offers such operations after its tools are refreshed. A task on a connected machine cannot send files yet.
 - A provider signed in with ChatGPT shows how much of the plan is left in each usage window and when it resets (`GET .../provider-configs/{config_id}/plan-usage`).
 - MCP OAuth 2.0 authorization server support with per-user token issuance
 - Compound MCP servers: aggregate multiple MCP servers behind a single endpoint
@@ -73,6 +73,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **`agentarea convert`, bundle v1 and the `agent.yaml` layout.** `agentarea convert` is removed. A bundle v1 folder or file (`schema_version: 1` or `0.1.0`, with `mcp:`/`openapi:` sections or `mcps`/`openapi` lists) and a folder with `agent.yaml` and no `agentarea.yaml` are no longer read: the platform and `agentarea deploy` refuse them with the same errors as any other invalid bundle.
 
 ### Fixed
+- **Refreshing an API connection's tools reads the catalog's current spec.** A connection made from the catalog kept the spec of the day it was made, so operations added to the catalog later never reached it. A connection whose item left the catalog keeps its stored spec.
 - A monthly spend cap on a person counts what that person's runs spent. It was compared with the whole workspace's spend.
 - A run waits when its model provider is down, over its rate, or out of the platform's credits, and goes on by itself, for up to `AGENTAREA_TASK_OUTAGE_WAIT_DEADLINE`. It used to fail after a few quick retries.
 - Calls of one task on a ChatGPT sign-in name their conversation (`prompt_cache_key`), so the provider reuses the prompt it cached.
