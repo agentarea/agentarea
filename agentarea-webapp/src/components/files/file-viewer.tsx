@@ -948,7 +948,7 @@ export function FileViewerContent({
             kind === "text" &&
             text !== null &&
             (isPage && !showSource ? (
-              <HtmlPreview html={text} title={fileName} />
+              <HtmlPreview key={text} html={text} title={fileName} />
             ) : (
               <TextPreview path={file.path} text={text} />
             ))}

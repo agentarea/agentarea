@@ -4,7 +4,7 @@ import {
   type McpUiResourceCsp,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
 import { env } from "@/env";
-import { buildSandboxCsp } from "@/lib/apps/csp";
+import { buildConnectionAllowlist, buildSandboxCsp } from "@/lib/apps/csp";
 
 function configuredOrigin(value: string | undefined): string | null {
   if (!value) return null;
@@ -70,6 +70,11 @@ function sandboxHtml(appOrigin: string): string {
         inner.setAttribute("sandbox", "allow-scripts allow-same-origin allow-forms");
         document.body.append(inner);
 
+        // Set for a document that gets an origin of its own: no storage shared
+        // with the other documents shown here, and frames inside it cannot
+        // reach it.
+        let isolated = false;
+
         const resourceReady = "ui/notifications/sandbox-resource-ready";
         const proxyReady = "ui/notifications/sandbox-proxy-ready";
 
@@ -84,6 +89,11 @@ function sandboxHtml(appOrigin: string): string {
               if (!params || typeof params.html !== "string") return;
               if (typeof params.sandbox === "string") {
                 inner.setAttribute("sandbox", params.sandbox);
+                isolated = !params.sandbox.split(" ").includes("allow-same-origin");
+              }
+              if (isolated) {
+                inner.srcdoc = params.html;
+                return;
               }
               const doc = inner.contentDocument;
               if (doc) {
@@ -96,12 +106,12 @@ function sandboxHtml(appOrigin: string): string {
               return;
             }
 
-            inner.contentWindow?.postMessage(message, ownOrigin);
+            inner.contentWindow?.postMessage(message, isolated ? "*" : ownOrigin);
             return;
           }
 
           if (event.source === inner.contentWindow) {
-            if (event.origin !== ownOrigin) return;
+            if (event.origin !== (isolated ? "null" : ownOrigin)) return;
             window.parent.postMessage(event.data, hostOrigin);
           }
         });
@@ -166,6 +176,7 @@ export function GET(request: Request) {
   return new NextResponse(sandboxHtml(appOrigin), {
     headers: {
       "Cache-Control": "no-store",
+      "Connection-Allowlist": buildConnectionAllowlist(csp),
       "Content-Security-Policy": buildSandboxCsp(csp, appOrigin),
       "Content-Type": "text/html; charset=utf-8",
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSandboxCsp } from "./csp";
+import { buildConnectionAllowlist, buildSandboxCsp } from "./csp";
 
 describe("buildSandboxCsp", () => {
   it("uses the restrictive default and pins framing to the host origin", () => {
@@ -37,5 +37,43 @@ describe("buildSandboxCsp", () => {
     expect(header).not.toContain("spaced.example");
     expect(header).not.toContain("line.example");
     expect(header).not.toContain("bad.example");
+  });
+});
+
+describe("buildConnectionAllowlist", () => {
+  it("allows no connection unless a domain is declared", () => {
+    expect(buildConnectionAllowlist(undefined)).toBe("()");
+    expect(
+      buildConnectionAllowlist({ connectDomains: ["blob:", "data:"] })
+    ).toBe("()");
+  });
+
+  it("allows the declared domains, a socket by its http address", () => {
+    expect(
+      buildConnectionAllowlist({
+        resourceDomains: [
+          "https://cdn.example/lib/",
+          "https://*.tiles.example",
+        ],
+        connectDomains: ["wss://live.example:8443", "https://cdn.example"],
+        frameDomains: ["video.example"],
+      })
+    ).toBe(
+      '("https://cdn.example" "https://*.tiles.example" "https://live.example:8443" "https://video.example" "http://video.example");redirects=allow'
+    );
+  });
+
+  it("allows a scheme on every host and port", () => {
+    expect(
+      buildConnectionAllowlist({ connectDomains: ["https:", "wss:", "http:"] })
+    ).toBe('("https://*:*" "http://*:*");redirects=allow');
+  });
+
+  it("drops what could end a pattern and add another", () => {
+    expect(
+      buildConnectionAllowlist({
+        connectDomains: ['https://a.example" "https://*', "https://b.example)"],
+      })
+    ).toBe("()");
   });
 });
