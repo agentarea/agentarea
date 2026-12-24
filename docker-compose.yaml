@@ -235,8 +235,20 @@ services:
       - default
       - auth-network
 
+  # On Linux Docker creates ./data/rustfs owned by root, and rustfs runs as
+  # its own user and exits on it.
+  rustfs-data-owner:
+    image: rustfs/rustfs:1.0.6
+    user: "0"
+    entrypoint: ["chown", "rustfs:rustfs", "/data"]
+    volumes:
+      - ./data/rustfs:/data
+
   rustfs:
     image: rustfs/rustfs:1.0.6
+    depends_on:
+      rustfs-data-owner:
+        condition: service_completed_successfully
     volumes:
       - ./data/rustfs:/data
     environment:
