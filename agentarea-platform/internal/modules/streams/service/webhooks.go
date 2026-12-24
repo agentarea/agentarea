@@ -163,7 +163,7 @@ func (s *Service) deliver(ctx context.Context, sess db.Session, d WebhookDeliver
 		if err != nil {
 			return WebhookAnswer{}, err
 		}
-		s.log.WarnContext(ctx, "Webhook source subscription ended", "source_id", src.ID, "reason", signal.Reason)
+		s.log.WarnContext(ctx, "Webhook source subscription ended; the reason is on the subscription", "source_id", src.ID)
 		return WebhookAnswer{Status: http.StatusOK, Body: map[string]any{"status": "ended"}}, nil
 	}
 	in := intake{src: src, entry: entry, body: body, headers: d.Headers, receivedAt: receivedAt}
