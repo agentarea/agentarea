@@ -1,5 +1,3 @@
-version: "3.8"
-
 # The platform is one image, agentarea/agentarea-platform, run once per role:
 # `agentarea serve` (app), `worker`, `events`, `mcp` (agentarea-mcp-manager),
 # `migrate`, `reconcile` and `init-buckets`.
@@ -14,9 +12,9 @@ x-platform-env: &platform-env
   AGENTAREA_LOG_LEVEL: ${AGENTAREA_LOG_LEVEL:-info}
   AGENTAREA_DB_HOST: db
   AGENTAREA_DB_PORT: "5432"
-  AGENTAREA_DB_USER: ${AGENTAREA_DB_USER}
-  AGENTAREA_DB_PASSWORD: ${AGENTAREA_DB_PASSWORD}
-  AGENTAREA_DB_NAME: ${AGENTAREA_DB_NAME}
+  AGENTAREA_DB_USER: ${AGENTAREA_DB_USER:?AGENTAREA_DB_USER is required; run scripts/install.sh or copy .env.example}
+  AGENTAREA_DB_PASSWORD: ${AGENTAREA_DB_PASSWORD:?AGENTAREA_DB_PASSWORD is required; run scripts/install.sh or copy .env.example}
+  AGENTAREA_DB_NAME: ${AGENTAREA_DB_NAME:?AGENTAREA_DB_NAME is required; run scripts/install.sh or copy .env.example}
   AGENTAREA_DB_SSLMODE: disable
   AGENTAREA_REDIS_URL: redis://valkey:6379
   AGENTAREA_EVENT_NAMESPACE: agentarea
@@ -585,14 +583,15 @@ services:
       SECRETS_COOKIE: ${KRATOS_SECRETS_COOKIE:?KRATOS_SECRETS_COOKIE is required; run scripts/gen-dev-secrets.sh}
       SECRETS_CIPHER: ${KRATOS_SECRETS_CIPHER:?KRATOS_SECRETS_CIPHER is required and must be exactly 32 characters; run scripts/gen-dev-secrets.sh}
       # SMTP Configuration - Override courier settings via environment variables
-      COURIER_SMTP_CONNECTION_URI: "${SMTP_PROTOCOL}://${SMTP_USERNAME}:${SMTP_PASSWORD}@${SMTP_HOST}:${SMTP_PORT}/?skip_ssl_verify=${SMTP_SKIP_SSL_VERIFY}"
+      COURIER_SMTP_CONNECTION_URI: "${SMTP_PROTOCOL}://${SMTP_USERNAME}:${SMTP_PASSWORD}@${SMTP_HOST}:${SMTP_PORT}/?skip_ssl_verify=${SMTP_SKIP_SSL_VERIFY}&disable_starttls=${SMTP_DISABLE_STARTTLS:-false}"
       COURIER_SMTP_FROM_ADDRESS: ${SMTP_FROM_EMAIL}
       COURIER_SMTP_FROM_NAME: ${SMTP_FROM_NAME}
       SELFSERVICE_METHODS_OIDC_CONFIG_PROVIDERS_0_CLIENT_ID: ${OIDC_GOOGLE_CLIENT_ID:-}
       SELFSERVICE_METHODS_OIDC_CONFIG_PROVIDERS_0_CLIENT_SECRET: ${OIDC_GOOGLE_CLIENT_SECRET:-}
       SELFSERVICE_METHODS_OIDC_CONFIG_PROVIDERS_1_CLIENT_ID: ${OIDC_GITHUB_CLIENT_ID:-}
       SELFSERVICE_METHODS_OIDC_CONFIG_PROVIDERS_1_CLIENT_SECRET: ${OIDC_GITHUB_CLIENT_SECRET:-}
-    command: ["serve", "-c", "/etc/config/kratos/kratos.yml"]
+    # Without --watch-courier Kratos queues mail and never sends it.
+    command: ["serve", "-c", "/etc/config/kratos/kratos.yml", "--watch-courier"]
     volumes:
       - ./config/auth/kratos:/etc/config/kratos
     networks:
@@ -602,6 +601,19 @@ services:
         condition: service_healthy
       kratos-migrate:
         condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Catches sign-up and recovery mail until SMTP_* points at a real provider.
+  # Bound to this host only: whoever reads it can take over an account.
+  mailpit:
+    image: axllent/mailpit:v1.31.6
+    ports:
+      - "127.0.0.1:8025:8025"
+    environment:
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    networks:
+      - auth-network
     restart: unless-stopped
 
   # OpenFGA schema migration. Tag matches the Helm chart's openfga.image.tag.
