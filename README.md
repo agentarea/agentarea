@@ -142,6 +142,9 @@ The installer downloads the runtime bundle into `./agentarea`, generates the
 credentials the stack needs, and offers to start it. It does not clone the repository
 or install anything else. From then on it is plain `docker compose` in that directory.
 
+An install sends [anonymous usage analytics](https://docs.agentarea.ai/self-host/analytics);
+`AGENTAREA_ANALYTICS_ENABLED=false` in `.env` turns it off.
+
 Then, at **http://localhost:3000**:
 
 1. Add a model provider key under **Models**.
