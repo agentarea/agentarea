@@ -241,6 +241,21 @@ func (Agents) Skills(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.
 	return out, nil
 }
 
+// SkillsOf names the skills of each of ids by agent id: what a list shows, not
+// what a run mounts.
+func (Agents) SkillsOf(ctx context.Context, s db.Session, ids []uuid.UUID) (map[string][]domain.SkillRef, error) {
+	rows, err := New(s.Q()).SkillsOfAgents(ctx, SkillsOfAgentsParams{Ids: ids, WorkspaceID: s.Workspace().ID()})
+	if err != nil {
+		return nil, err
+	}
+	out := map[string][]domain.SkillRef{}
+	for _, r := range rows {
+		agent := r.AgentID.String()
+		out[agent] = append(out[agent], domain.SkillRef{ID: r.ID.String(), Name: r.Name, Description: fromText(r.Description)})
+	}
+	return out, nil
+}
+
 // SetSkills makes the agent's skill links exactly skills; a link that stays
 // keeps the version it is held at.
 func (Agents) SetSkills(ctx context.Context, s db.Session, id uuid.UUID, skills []uuid.UUID, now time.Time) error {

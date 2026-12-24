@@ -17,6 +17,9 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
+- **A task opens at the side.** Clicking a task in a list, on the dashboard, on a trigger or in a project shows it in a panel next to the page; the arrow keys go through the list, Esc closes it, and the full page is one click away.
+- **An app is connected on its catalog card.** A key, a sign-in and a hosted MCP server are set up in the card in **Explore**, and a sign-in comes back to the same card.
+- **A skill opens on what it does and who has it**, and is given to an agent from there. Its files moved to a tab.
 - **The API logs who did what.** Every request to the API writes one `http request` line: the person or API key, the workspace, the client's address, the route, the status and the bytes sent. Reads are in it, which the audit trail never recorded. Every audit event is copied to the log as `audit event`, and a request to an address inside a network that somebody chose as `outbound destination refused`. See [Observability](/self-host/observability).
 - **`agentarea block-user <user id> --reason <why>`** shuts a person out in one step: every session, API key and token they hold is refused from the next request on, and they cannot sign in. `--undo` lets them back in. Both are recorded in the audit trail.
 - **An API connection can send files.** An operation whose spec takes a file (`multipart/related`, `multipart/form-data`, or a binary body) is offered as a tool, and the agent gives the file's path where the API takes its bytes: AgentArea streams the file to the API, for up to 30 minutes. In a task that is one of the task's files. An MCP client uploads its file with the new `tools_upload_url` (sent within a day, by the caller alone, and never among the workspace's files) or names a workspace file it may read. A call that was cut off is not sent again by itself. An existing connection offers such operations after its tools are refreshed. A task on a connected machine cannot send files yet.
@@ -36,6 +39,9 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **A step of a task can wait for a person's approval.** An `approval` policy on `tool:task:<saved task id>` or `tool:agent:<agent id>` holds the step before it starts, however the task was started. A comment left when approving is added to what the step is asked.
 
 ### Changed
+- **A connection's page starts with what it can do.** Its tools, who uses it, who has access and the error of its last call come first; addresses and ids are folded away.
+- **The overview of all workspaces shows spend by day** and puts the workspaces that need attention first, with the reason in words.
+- A project is created in a dialog with a name and a description.
 - **Policies decide the steps of a task too.** Before, steps started without asking the policy. A `deny` or `approval` rule that names a step's agent, and an `approval` on `*`, now stop or hold that step. Tasks already running keep going as they started.
 - **A Telegram answer no longer ends with "Open in AgentArea".** The link stands where the reader has to go to the task: under a failure and under a question that waits for a person, which had none before.
 - **A chat shows what the agent is doing in its own words.** In Telegram, Slack and Discord one line of progress says what the agent is looking up, in the language of the chat, and the next one replaces it. When the agent says nothing the line is the tool's title. Before, every call added `Using <tool name>...`.

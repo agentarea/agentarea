@@ -7,14 +7,14 @@ export type ProjectFormValues = {
   instructions: string;
 };
 
-/** A saved project as form values; an empty form when there is none yet. */
+/** A saved project as form values. */
 export function toProjectFormValues(
-  project?: ProjectResponse | null
+  project: ProjectResponse
 ): ProjectFormValues {
   return {
-    name: project?.name ?? "",
-    description: project?.description ?? "",
-    instructions: project?.instructions ?? "",
+    name: project.name,
+    description: project.description ?? "",
+    instructions: project.instructions ?? "",
   };
 }
 

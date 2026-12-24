@@ -3,7 +3,7 @@ import { AgentAvatar } from "@/components/AgentAvatar";
 import { CollapsibleGroup } from "@/components/ui/group-header";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import Link from "@/components/WorkspaceLink";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 import type { StatusKind } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +36,7 @@ export function DashboardRow({
   amount?: string | null;
 }) {
   return (
-    <Link href={href} className="block">
+    <PeekLink href={href} className="block">
       <InteractiveListRow
         className="px-10 py-3"
         start={<span className="flex">{status}</span>}
@@ -78,7 +78,7 @@ export function DashboardRow({
           )}
         </div>
       </InteractiveListRow>
-    </Link>
+    </PeekLink>
   );
 }
 

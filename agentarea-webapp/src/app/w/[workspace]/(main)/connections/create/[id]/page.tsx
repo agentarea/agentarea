@@ -13,6 +13,12 @@ export const metadata: Metadata = {
   title: "Create MCP Instance",
 };
 
+/** The vendor's name for the server, not its registry id. */
+function serverTitle(server: MCPServer): string {
+  const title = server.json_spec?.title;
+  return typeof title === "string" && title ? title : server.name;
+}
+
 export default async function CreateMCPInstancePage({
   params,
 }: {
@@ -50,7 +56,7 @@ export default async function CreateMCPInstancePage({
           { label: t("title"), href: "/connections" },
           {
             label: mcpServer
-              ? t("createInstance.breadcrumbWithName", { serverName: mcpServer.name })
+              ? t("createInstance.breadcrumbWithName", { serverName: serverTitle(mcpServer) })
               : t("createInstance.breadcrumb"),
           },
         ],

@@ -683,6 +683,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	cid, sec := "cid", "csec"
 	loc, connID, err := f.svc.OAuthAuthorize(context.Background(), f.caller, AuthorizeRequest{
 		Target: OAuthTarget{CatalogItemID: &item}, Mode: "custom", Custom: CustomOAuthApp{ClientID: &cid, ClientSecret: &sec},
+		ReturnTo: "https://app.example/w/acme/explore",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -713,7 +714,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &st); err != nil || st.TargetKind != kindOpenAPIConnection || st.ConnectionID != connID.String() || !st.Created {
 		t.Fatalf("state %s %v", raw, err)
 	}
-	// The sign-in lands on the new connection saying it was made, not renewed.
+	// The sign-in returns to the catalog card, naming the connection it made.
 	f.svc.d.Out = providerOut // the token exchange reaches the test provider
 	p.token = func(url.Values, *http.Request) (int, map[string]any) {
 		return 200, map[string]any{"access_token": "at", "expires_in": 60}
@@ -727,7 +728,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "https://app.example/w/acme/connections/openapi/" + connID.String() + "/settings?oauth=success&created=1"; done != want {
+	if want := "https://app.example/w/acme/explore?connected=" + connID.String() + "&item=" + item.String() + "&type=connections"; done != want {
 		t.Fatalf("finish = %q, want %q", done, want)
 	}
 	f.svc.d.Out = writesOut
@@ -740,6 +741,33 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	}
 	if again == connID || conns.rows[again].Name != "Acme 2" || conns.rows[connID].Name != "Acme" {
 		t.Fatalf("again %s = %+v, first %+v", again, conns.rows[again], conns.rows[connID])
+	}
+}
+
+// A catalog item's sign-in returns to the page it was started from, when that
+// is one of the item's own; anywhere else it lands on the connection.
+func TestCatalogSignInReturnsToItsPage(t *testing.T) {
+	f := newOAuthFixture(t, nil, Config{})
+	const item, conn = "5a19fe1e-9250-44ef-8199-2a91ed7ca595", "6057b1d9-d753-47e1-b4f2-91241034da1f"
+	for _, c := range []struct{ name, item, returnTo, want string }{
+		{"catalog card", item, "https://app.example/w/acme/explore",
+			"https://app.example/w/acme/explore?connected=" + conn + "&item=" + item + "&type=connections"},
+		{"connect link", item, "https://app.example/w/acme/connect/catalog/" + item,
+			"https://app.example/w/acme/connect/catalog/" + item},
+		{"another item's link", item, "https://app.example/w/acme/connect/catalog/" + conn, ""},
+		{"another workspace", item, "https://app.example/w/other/explore", ""},
+		{"another origin", item, "https://evil.example/w/acme/explore", ""},
+		{"no page", item, "", ""},
+		{"not from the catalog", "", "https://app.example/w/acme/explore", ""},
+		{"an MCP server's card", "", "https://app.example/w/acme/explore?item=" + item,
+			"https://app.example/w/acme/explore?connected=" + conn + "&item=" + item + "&type=connections"},
+		{"a card that is no item", "", "https://app.example/w/acme/explore?item=x%26a=b", ""},
+		{"an MCP connection's own link", "", "https://app.example/w/acme/connect/catalog/" + item + "?item=" + item, ""},
+	} {
+		got := f.svc.catalogReturnURL(oauthState{CatalogItemID: c.item, ConnectionID: conn, ReturnTo: c.returnTo}, "acme")
+		if got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
 	}
 }
 

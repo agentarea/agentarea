@@ -209,7 +209,7 @@ func (s *Server) list(ctx context.Context) (gen.ListAgentsV1AgentsGetResponseObj
 	if err != nil {
 		return nil, err
 	}
-	out, err := s.agentJSONs(ctx, c, false, vs...)
+	out, err := s.agentJSONs(ctx, c, true, vs...)
 	if err != nil {
 		return nil, err
 	}

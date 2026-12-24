@@ -7,9 +7,9 @@ import type { TriggerExecutionResponse } from "@/api/client/types.gen";
 import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { TableRowAction } from "@/components/Table/TableRowAction";
+import { useOpenTask } from "@/components/TaskPeek/TaskPeekContext";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import WorkspaceLink from "@/components/WorkspaceLink";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { eventByIdHref } from "@/lib/eventFeed";
 import { getTriggerExecutionStatusPresentation } from "@/lib/status";
 import { formatTriggerCost } from "../../components/triggerDisplay";
@@ -51,12 +51,12 @@ function CopyIdAction({ id }: { id: string }) {
 
 function OpenTaskAction({ taskId }: { taskId: string }) {
   const t = useTranslations("TriggersPage.detail");
-  const router = useWorkspaceRouter();
+  const openTask = useOpenTask();
   return (
     <TableRowAction
       variant="ghost"
       icon={<ArrowUpRight />}
-      onClick={() => router.push(`/tasks/${taskId}`)}
+      onClick={() => openTask(taskId)}
     >
       {t("openTask")}
     </TableRowAction>

@@ -9,10 +9,10 @@ import FullChat, {
   type ProjectOption,
   type TaskPolicyOption,
 } from "@/components/Chat/FullChat";
+import { useOpenTask } from "@/components/TaskPeek/TaskPeekContext";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/kbd";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage } from "@/lib/api-errors";
 import type { RunOptions } from "@/lib/run-targets";
 import {
@@ -72,7 +72,7 @@ function QuickTaskComposerSkeleton() {
 }
 
 export default function QuickTaskDialog() {
-  const router = useWorkspaceRouter();
+  const openTask = useOpenTask();
   const t = useTranslations("QuickTask");
   const tAdmin = useTranslations("AdminOnly");
 
@@ -184,9 +184,9 @@ export default function QuickTaskDialog() {
   const handleTaskCreated = React.useCallback(
     (taskId: string) => {
       setOpen(false);
-      router.push(`/tasks/${taskId}`);
+      openTask(taskId);
     },
-    [router]
+    [openTask]
   );
 
   // Focus belongs in the composer, never on the close button: Radix would

@@ -124,6 +124,7 @@ type agentStore interface {
 	MoveStatus(ctx context.Context, s db.Session, id uuid.UUID, from, to string, now time.Time) error
 	Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, error)
 	Skills(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.SkillRef, error)
+	SkillsOf(ctx context.Context, s db.Session, ids []uuid.UUID) (map[string][]domain.SkillRef, error)
 	SetSkills(ctx context.Context, s db.Session, id uuid.UUID, skills []uuid.UUID, now time.Time) error
 	Clients(ctx context.Context, s db.Session, ids []uuid.UUID) (map[string]store.ClientSummary, error)
 	ByHarnessClient(ctx context.Context, s db.Session, client uuid.UUID) ([]domain.Agent, error)

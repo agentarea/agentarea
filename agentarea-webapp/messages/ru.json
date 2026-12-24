@@ -1082,6 +1082,22 @@
     "moreConnections": "Ещё подключения"
   },
   "MCPServersPage": {
+    "overview": {
+      "asking": "{count, plural, one {# спрашивает} few {# спрашивают} many {# спрашивают} other {# спрашивают}} разрешение",
+      "denied": "{count, plural, one {# запрещён} few {# запрещены} many {# запрещены} other {# запрещены}}",
+      "allAllowed": "Агенты могут вызывать все инструменты, не спрашивая.",
+      "canDo": "Что умеет",
+      "allTools": "Все инструменты",
+      "toolDenied": "запрещён",
+      "toolAsks": "спрашивает разрешение",
+      "toAgents": "К агентам",
+      "changeAccess": "Изменить",
+      "accessManaged": "Предоставлено платформой: им могут пользоваться все в рабочем пространстве.",
+      "technical": "Адреса и ID",
+      "lastCallFailed": "Последний вызов не удался",
+      "openSettings": "Открыть настройки",
+      "lastCall": "последний вызов {when}"
+    },
     "tryInChat": "Попробовать в чате",
     "title": "Подключения",
     "description": "Подключите MCP-серверы и OpenAPI-сервисы, которые дают вашим агентам инструменты и возможности",
@@ -1114,26 +1130,20 @@
       "category": "Категория"
     },
     "catalogConnect": {
-      "breadcrumb": "Подключение",
-      "breadcrumbWithName": "Подключить {name}",
-      "back": "Назад в каталог",
       "loadFailed": "Не удалось загрузить подключение из каталога",
       "keysTitle": "Добавьте {count, plural, one {ключ} other {ключи}} {provider}",
-      "keysDetail": "{count, plural, one {Его} other {Их}} можно скопировать в личном кабинете {provider}. Каждое подключение создаётся отдельно.",
-      "existingTitle": "Подключено: {count}",
-      "existingDetail": "Вход добавит ещё одно подключение — «{name}». Название можно поменять в его настройках.",
-      "existingOpen": "Открыть"
+      "keysDetail": "{count, plural, one {Его} other {Их}} можно скопировать в личном кабинете {provider}. Каждое подключение создаётся отдельно."
     },
     "createInstance": {
       "breadcrumb": "Создать инстанс",
-      "breadcrumbWithName": "Создать инстанс {serverName}",
+      "breadcrumbWithName": "Подключить {serverName}",
       "back": "Назад к подключениям",
       "actions": {
         "createInstance": "Создать",
         "creating": "Создание...",
         "updateInstance": "Обновить",
         "updating": "Обновление...",
-        "forceCreate": "Создать принудительно"
+        "forceCreate": "Создать без проверки"
       },
       "defaults": {
         "name": "Инстанс {serverName}",
@@ -1246,7 +1256,7 @@
         "checkingDetail": "Спрашиваем сервер, каким способом он авторизует доступ.",
         "unsupportedTitle": "Отсюда авторизовать нельзя",
         "readyTitle": "OAuth доступен",
-        "readyDetail": "Попробуйте войти. Если провайдер отклонит автоматическую регистрацию, потребуется дополнительная настройка.",
+        "readyDetail": "Откроется страница провайдера: выберите аккаунт и разрешите доступ.",
         "authorizedTitle": "Авторизовано",
         "authorizedDetail": "У подключения есть токен доступа. Переподключите, чтобы авторизовать заново.",
         "chooseRepositories": "Выбрать репозитории",
@@ -1398,19 +1408,6 @@
         "github": "GitHub",
         "repository": "Репозиторий",
         "website": "Сайт"
-      },
-      "stats": {
-        "tools": "Инструменты",
-        "toolsSub": "найдено на сервере",
-        "agents": "Агенты",
-        "agentsNone": "пока никто не использует",
-        "agentsUnknown": "не удалось загрузить",
-        "unrestricted": "{count, plural, one {# держит} few {# держат} many {# держат} other {# держат}} все инструменты",
-        "restricted": "у каждого свой набор",
-        "lastCall": "Последний вызов",
-        "callSucceeded": "Успешно",
-        "callFailed": "С ошибкой",
-        "verification": "Проверка"
       },
       "verification": {
         "succeeded": "Пройдена",
@@ -1602,16 +1599,8 @@
       "baseUrlByPlatform": "Предоставлено платформой",
       "headersTitle": "Заголовки (Headers)",
       "queryParamsTitle": "Параметры URL (Query String)",
-      "stats": {
-        "fromSpecUrl": "из спецификации по ссылке",
-        "fromSpecJson": "из вставленной спецификации",
-        "headers": "Заголовки (Headers)",
-        "queryParams": "Параметры URL (Query String)",
-        "secretCount": "{count, plural, =0 {без шифрования} one {# зашифрован} few {# зашифрованы} many {# зашифрованы} other {# зашифрованы}}"
-      },
       "createdTitle": "Создано новое подключение «{name}»",
       "createdDetail": "Вход выполнен, агенты уже могут им пользоваться. Ниже его можно переименовать, чтобы отличать от других аккаунтов.",
-      "createdKeyDetail": "Ключи сохранены, агенты уже могут им пользоваться. Ниже его можно переименовать, чтобы отличать от других аккаунтов.",
       "signedInTitle": "Вход в «{name}» выполнен",
       "signedInDetail": "Подключение снова авторизовано. Входить ещё раз не нужно."
     },
@@ -2070,6 +2059,27 @@
     "agentRunsTitle": "Запуски"
   },
   "SkillsPage": {
+    "tabs": {
+      "label": "Разделы навыка",
+      "overview": "Обзор",
+      "files": "Файлы"
+    },
+    "overview": {
+      "instructions": "Чему учит агента",
+      "noInstructions": "SKILL.md пустой.",
+      "agents": "Кто использует",
+      "noAgents": "Пока ни у одного агента нет этого навыка, поэтому сам по себе он ничего не делает.",
+      "agentsFailed": "Не удалось загрузить агентов",
+      "give": "Дать агенту",
+      "searchAgents": "Поиск агентов…",
+      "allHaveIt": "Он уже есть у всех агентов.",
+      "giveFailed": "Не удалось дать навык агенту {agent}",
+      "showMore": "Показать больше",
+      "showLess": "Свернуть",
+      "updated": "Обновлён {when}",
+      "source": "Источник",
+      "id": "ID навыка"
+    },
     "title": "Навыки",
     "description": "Управление многоразовыми навыками агентов.",
     "rowActions": {
@@ -4082,8 +4092,9 @@
       "description": "Посмотрите результат задачи и одобрите или отклоните действие."
     },
     "detail": {
+      "task": "Задача",
       "review": "Проверка",
-      "openChat": "Открыть чат",
+      "openChat": "Открыть полностью",
       "close": "Закрыть панель",
       "requestedRecently": "Запрошено недавно",
       "outputPending": "Результат появится после выполнения действия.",
@@ -4434,7 +4445,8 @@
     },
     "create": {
       "title": "Новый проект",
-      "submit": "Создать проект"
+      "submit": "Создать проект",
+      "hint": "Агентов, подключения и инструкции можно добавить уже в самом проекте."
     },
     "collapse": "Свернуть {name}",
     "expand": "Развернуть {name}",
@@ -4729,8 +4741,46 @@
         "action": "Импортировать бандл"
       }
     },
+    "facts": {
+      "runsHere": "Работает на AgentArea",
+      "hostedBy": "Хостинг: {host}",
+      "vendor": "вендор",
+      "publisher": "Издатель",
+      "sourceCode": "Исходный код",
+      "website": "Сайт",
+      "category": "Категория",
+      "license": "Лицензия",
+      "notSpecified": "Не указана",
+      "availableIn": "Доступно в",
+      "registryId": "ID в реестре",
+      "how": "Как подключается",
+      "hostedDetail": "Сервер держит {host}. AgentArea обращается к нему, у нас ничего не запускается.",
+      "runsDetail": "Работает на AgentArea: мы запускаем сервер для вашего воркспейса, источник: {source}.",
+      "package": "его пакет",
+      "needs": "Что понадобится",
+      "needsAccount": "Аккаунт {provider}. При подключении нужно войти и разрешить доступ.",
+      "secret": "секрет",
+      "required": "обязательно",
+      "optional": "необязательно"
+    },
+    "setup": {
+      "needs_oauth_app": {
+        "title": "Нужно своё OAuth-приложение",
+        "detail": "Вендор требует собственное OAuth-приложение (client ID и secret). Это делается один раз."
+      },
+      "needs_tenant_config": {
+        "title": "Нужен адрес вашего воркспейса",
+        "detail": "Сервер работает в вашем аккаунте у вендора: приготовьте полный MCP URL."
+      },
+      "unverified": {
+        "title": "Не проверено AgentArea",
+        "detail": "Мы не тестировали это подключение целиком. Некоторым серверам после подключения нужны дополнительные настройки."
+      }
+    },
     "connected": {
       "badge": "Подключено · {count}",
+      "title": "Подключено: «{name}»",
+      "detail": "Агенты уже могут им пользоваться.",
       "open": "Открыть",
       "addAnother": "Добавить ещё",
       "connect": "Подключить"
@@ -5327,6 +5377,23 @@
     }
   },
   "AllWorkspacesPage": {
+    "spend": "Расход",
+    "works": "Работают",
+    "worksOf": "из {count}",
+    "quiet": "Тихо неделю: {names}",
+    "allWork": "Все в деле",
+    "nobodyWaits": "Никто не ждёт",
+    "noFailures": "Сбоев не было",
+    "projected": "≈ {amount} к концу месяца",
+    "dailyTitle": "Расход по дням, все воркспейсы",
+    "trend": "Расход по дням, 30 дней",
+    "shareOfAll": "{share} всех трат",
+    "reasonWaiting": "{count, plural, one {# ждёт вас} few {# ждут вас} many {# ждут вас} other {# ждут вас}}",
+    "reasonFailures": "{count, plural, one {# сбой за сутки} few {# сбоя за сутки} many {# сбоев за сутки} other {# сбоя за сутки}}",
+    "reasonBroken": "{count, plural, one {# сломано} other {# сломано}}",
+    "reasonRunning": "{count, plural, one {# выполняется} few {# выполняются} many {# выполняются} other {# выполняются}}",
+    "weekChange": "{change} к прошлой неделе",
+    "andMore": "{names} и ещё {count}",
     "title": "Все воркспейсы",
     "inbox": "Входящие",
     "tasks": "Задачи",
@@ -5349,12 +5416,9 @@
       "working": "Работает",
       "idle": "Тихо всю неделю"
     },
-    "runningNow": "Сейчас",
     "failures24h": "Сбои за 24 ч",
-    "broken": "Сломано",
     "lastResult": "Последний результат",
     "spendMtd": "Расход за месяц",
-    "projectedEom": "К концу месяца",
     "overviewEmpty": "Воркспейсов пока нет",
     "overviewEmptyDescription": "Создайте воркспейс, и он появится здесь."
   },

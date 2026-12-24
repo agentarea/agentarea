@@ -13,6 +13,8 @@ import { PageNavSectionProvider } from "@/components/MainLayout/PageNavSection";
 import QuickTaskDialog from "@/components/QuickTask/QuickTaskDialog";
 import { SettingsSidebarContent } from "@/components/SettingsLayout/SettingsSidebar";
 import { SidebarPinsProvider } from "@/components/SidebarPins/SidebarPinsProvider";
+import { TaskPeekProvider } from "@/components/TaskPeek/TaskPeekContext";
+import TaskPeekPanel from "@/components/TaskPeek/TaskPeekPanel";
 import { Sidebar, SidebarProvider, SidebarRail } from "@/components/ui/sidebar";
 import {
   useWorkspacePathname,
@@ -109,76 +111,83 @@ export default function ConditionalLayout({
       <SidebarPinsProvider
         workspace={allWorkspaces || access === "selected" ? null : slug}
       >
-        <PageNavSectionProvider>
-          <SkipToContentLink />
-          <div className="flex h-screen w-screen flex-row overflow-hidden bg-layoutBackground py-2 pr-2 pl-2 md:pl-0">
-            <Sidebar collapsible="icon">
-              <div className="relative h-full w-full overflow-hidden">
-                <AnimatePresence mode="popLayout" initial={false}>
-                  <motion.div
-                    key={
-                      isSettings
-                        ? "settings-sidebar"
-                        : isAgentPage
-                          ? "agent-sidebar"
-                          : allWorkspaces
-                            ? "all-workspaces-sidebar"
-                            : "main-sidebar"
-                    }
-                    initial={{ x: -10, opacity: 0 }}
-                    animate={{ x: 0, opacity: 1 }}
-                    exit={{ x: -10, opacity: 0 }}
-                    transition={
-                      shouldReduceMotion
-                        ? { duration: 0 }
-                        : {
-                            type: "spring",
-                            stiffness: 260,
-                            damping: 30,
-                            mass: 1,
-                          }
-                    }
-                    className="absolute inset-0 flex flex-col h-full w-full"
-                  >
-                    {isSettings ? (
-                      <SettingsSidebarContent />
-                    ) : isAgentPage ? (
-                      <PageSidebarContent
-                        backHref="/agents"
-                        backLabel={tAgents("browseAgents")}
-                      />
-                    ) : allWorkspaces ? (
-                      <AllWorkspacesSidebarContent workspaces={workspaces} />
-                    ) : (
-                      <AppSidebarContent
-                        data={navData}
-                        workspaces={workspaces}
-                        access={access}
-                      />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
-              </div>
-              {/* Rail lives outside the overflow-hidden animated wrapper so its
+        {/* The all-workspaces pages list tasks of many workspaces, and a person
+            with selected folders has no task pages: neither opens one beside. */}
+        <TaskPeekProvider enabled={!allWorkspaces && access !== "selected"}>
+          <PageNavSectionProvider>
+            <SkipToContentLink />
+            <div className="flex h-screen w-screen flex-row overflow-hidden bg-layoutBackground py-2 pr-2 pl-2 md:pl-0">
+              <Sidebar collapsible="icon">
+                <div className="relative h-full w-full overflow-hidden">
+                  <AnimatePresence mode="popLayout" initial={false}>
+                    <motion.div
+                      key={
+                        isSettings
+                          ? "settings-sidebar"
+                          : isAgentPage
+                            ? "agent-sidebar"
+                            : allWorkspaces
+                              ? "all-workspaces-sidebar"
+                              : "main-sidebar"
+                      }
+                      initial={{ x: -10, opacity: 0 }}
+                      animate={{ x: 0, opacity: 1 }}
+                      exit={{ x: -10, opacity: 0 }}
+                      transition={
+                        shouldReduceMotion
+                          ? { duration: 0 }
+                          : {
+                              type: "spring",
+                              stiffness: 260,
+                              damping: 30,
+                              mass: 1,
+                            }
+                      }
+                      className="absolute inset-0 flex flex-col h-full w-full"
+                    >
+                      {isSettings ? (
+                        <SettingsSidebarContent />
+                      ) : isAgentPage ? (
+                        <PageSidebarContent
+                          backHref="/agents"
+                          backLabel={tAgents("browseAgents")}
+                        />
+                      ) : allWorkspaces ? (
+                        <AllWorkspacesSidebarContent workspaces={workspaces} />
+                      ) : (
+                        <AppSidebarContent
+                          data={navData}
+                          workspaces={workspaces}
+                          access={access}
+                        />
+                      )}
+                    </motion.div>
+                  </AnimatePresence>
+                </div>
+                {/* Rail lives outside the overflow-hidden animated wrapper so its
               resize handle on the edge is not clipped. */}
-              <SidebarRail />
-            </Sidebar>
-            <main
-              id="workspace-main"
-              tabIndex={-1}
-              className="flex flex-1 flex-col rounded-sm overflow-hidden max-h-screen bg-card h-full border border-sidebar-border relative"
-            >
-              <div className="min-h-0 flex-1">
-                <AuthGuard>{children}</AuthGuard>
-              </div>
-            </main>
-          </div>
-          {/* A quick task starts in the page's workspace; the all-workspaces pages have none. */}
-          {!allWorkspaces && access !== "selected" && <QuickTaskDialog />}
-          <Suspense fallback={null}>
-            <InvitationDialog />
-          </Suspense>
-        </PageNavSectionProvider>
+                <SidebarRail />
+              </Sidebar>
+              <main
+                id="workspace-main"
+                tabIndex={-1}
+                className="flex flex-1 flex-col rounded-sm overflow-hidden max-h-screen bg-card h-full border border-sidebar-border relative"
+              >
+                <div className="flex min-h-0 flex-1">
+                  <div className="h-full min-w-0 flex-1">
+                    <AuthGuard>{children}</AuthGuard>
+                  </div>
+                  <TaskPeekPanel />
+                </div>
+              </main>
+            </div>
+            {/* A quick task starts in the page's workspace; the all-workspaces pages have none. */}
+            {!allWorkspaces && access !== "selected" && <QuickTaskDialog />}
+            <Suspense fallback={null}>
+              <InvitationDialog />
+            </Suspense>
+          </PageNavSectionProvider>
+        </TaskPeekProvider>
       </SidebarPinsProvider>
     </SidebarProvider>
   );

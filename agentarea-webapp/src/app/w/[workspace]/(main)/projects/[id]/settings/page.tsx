@@ -13,7 +13,7 @@ interface Props {
 }
 
 /**
- * Editing a project is the form that created it, filled in, and below it who
+ * The project's own fields, instructions included, and below them who
  * works in the folder and what they may use.
  */
 export default async function ProjectSettingsPage({ params }: Props) {

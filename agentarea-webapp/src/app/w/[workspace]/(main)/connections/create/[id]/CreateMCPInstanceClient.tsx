@@ -45,9 +45,8 @@ import {
 } from "./auth-mode";
 import type { MCPServer } from "../../types";
 import {
-  parseFieldSpecs,
+  credentialFieldsFromSpec,
   remoteHeaderFields,
-  type CredentialFieldSpec,
 } from "../../credential-fields";
 import { createConnectionAction } from "../../actions";
 import { verificationStatusOf } from "../../connection-item";
@@ -281,22 +280,6 @@ interface UrlFormValues {
   fields: string[];
 }
 
-
-// Env vars a spec may declare for manual auth; shown as the credential inputs.
-const CREDENTIAL_ENV_NAMES = new Set(["AUTHORIZATION", "API_KEY", "TOKEN"]);
-
-/** Without a declared one, a single Authorization header to fill in. */
-function credentialFieldsFromSpec(
-  server: MCPServer,
-  defaultPlaceholder: string
-): CredentialFieldSpec[] {
-  const named = parseFieldSpecs(server.env_schema)
-    .filter((field) => CREDENTIAL_ENV_NAMES.has(field.name.toUpperCase()))
-    .map((field) => ({ ...field, isSecret: true }));
-  return named.length > 0
-    ? named
-    : [{ name: "Authorization", isSecret: true, placeholder: defaultPlaceholder }];
-}
 
 /** Server actions return the raw API body on failure; surface its `detail`. */
 function apiErrorText(raw: string | null | undefined, fallback: string): string {

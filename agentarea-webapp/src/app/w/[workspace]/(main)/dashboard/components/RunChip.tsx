@@ -1,6 +1,6 @@
 import type { ScheduledRun } from "@/api/client";
 import { AgentAvatar } from "@/components/AgentAvatar";
-import Link from "@/components/WorkspaceLink";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 
 /** A run is either a cron trigger firing or a task booked for later. */
 export function runHref(run: ScheduledRun) {
@@ -30,7 +30,7 @@ export function RunChip({
 }) {
   const name = runName(run);
   return (
-    <Link
+    <PeekLink
       href={runHref(run)}
       className="flex min-w-0 items-center gap-1.5 rounded-md border border-border bg-background px-1.5 py-0.5 text-caption transition-colors hover:bg-muted"
       title={name}
@@ -48,6 +48,6 @@ export function RunChip({
       <span className="min-w-0 truncate font-medium text-foreground">
         {run.title}
       </span>
-    </Link>
+    </PeekLink>
   );
 }

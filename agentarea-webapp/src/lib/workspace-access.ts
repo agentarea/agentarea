@@ -5,10 +5,7 @@ export type WorkspaceAccess = NonNullable<WorkspaceResponse["access"]>;
 /** Where a person with selected-folder access lands and may go. */
 export const SELECTED_ACCESS_HOME = "/projects";
 
-const FOLDER_ROUTES_CLOSED_TO_SELECTED = new Set(["/projects/create"]);
-
 function isFolderRoute(path: string): boolean {
-  if (FOLDER_ROUTES_CLOSED_TO_SELECTED.has(path)) return false;
   return (
     path === SELECTED_ACCESS_HOME || path.startsWith(`${SELECTED_ACCESS_HOME}/`)
   );

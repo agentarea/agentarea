@@ -113,7 +113,7 @@ export default async function CatalogConnectLinkPage({
           itemId={itemId}
           provider={item.name}
           fields={form.fields ?? []}
-          returnPath={`/connect/catalog/${itemId}`}
+          next={`/connect/catalog/${itemId}`}
         />
       ) : (
         <div className="space-y-4">

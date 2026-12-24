@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 import { TaskStatus, useTaskStatusLabel } from "@/components/TaskStatus";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
-import Link from "@/components/WorkspaceLink";
 
 /**
  * One task as a row of an overview section card: status marker, title, an
@@ -28,7 +28,7 @@ export function OverviewTaskRow({
   const title = task.description || task.id;
 
   return (
-    <Link href={`/tasks/${task.id}`} className="block">
+    <PeekLink href={`/tasks/${task.id}`} className="block">
       <InteractiveListRow
         className="px-[15px] py-[11px]"
         dividerClassName="border-b border-border/60"
@@ -56,6 +56,6 @@ export function OverviewTaskRow({
           )}
         </div>
       </InteractiveListRow>
-    </Link>
+    </PeekLink>
   );
 }

@@ -63,17 +63,12 @@ export default function OpenAPIConnectionSettings({
 
   // A sign-in that just finished: "created" when it made this connection
   // from the catalog, so the page cannot be mistaken for an older one.
-  // An API-key connect lands with created=key: no sign-in happened.
-  const [justConnected] = useState<
-    "created" | "createdKey" | "signedIn" | null
-  >(() =>
+  const [justConnected] = useState<"created" | "signedIn" | null>(() =>
     searchParams.get("created") === "1"
       ? "created"
-      : searchParams.get("created") === "key"
-        ? "createdKey"
-        : searchParams.get("oauth") === "success"
-          ? "signedIn"
-          : null
+      : searchParams.get("oauth") === "success"
+        ? "signedIn"
+        : null
   );
 
   useEffect(() => {

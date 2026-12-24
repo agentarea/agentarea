@@ -21,11 +21,14 @@ interface TaskItemProps {
   task: TaskItemData;
   /** Показывать имя агента (по умолчанию true для общего списка задач) */
   showAgentName?: boolean;
+  /** Open beside the list. */
+  selected?: boolean;
 }
 
 export default function TaskItem({
   task,
   showAgentName = true,
+  selected,
 }: TaskItemProps) {
   const format = useFormatter();
   const isDelegation = task.parameters?.source === "agent_delegation";
@@ -35,6 +38,7 @@ export default function TaskItem({
       href={`/tasks/${task.id}`}
       title={task.description}
       type="view"
+      selected={selected}
       topRight={<TaskStatus status={task.status} caption="never" />}
     >
       <div className="flex flex-col gap-2 text-caption text-muted-foreground">

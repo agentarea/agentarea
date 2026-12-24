@@ -1,62 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useLocale, useNow, useTranslations } from "next-intl";
+import { useTranslations } from "next-intl";
 import {
-  Activity,
   ExternalLink,
   GitBranch,
   Github,
   Globe,
-  Link2,
-  ShieldCheck,
   TriangleAlert,
-  Users,
-  Wrench,
 } from "lucide-react";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
-import { DetailsCard } from "@/components/Overview/DetailsCard";
 import {
   CardField,
-  EmptyRow,
   GlanceRow,
   HeroMeta,
   SectionCard,
   SectionCardHead,
   SoftTile,
-  Stat,
-  StatStrip,
 } from "@/components/Overview/OverviewCard";
 import { OverviewHero } from "@/components/Overview/OverviewHero";
-import SectionLoadError from "@/components/SectionLoadError";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CopyableText } from "@/components/ui/copyable-text";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
-import type { MCPInstanceConsumer } from "@/lib/api";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { mcpIdentity } from "@/lib/entity-identity";
 import { useClientApiUrl } from "@/lib/use-client-api-url";
-import { relativeParts } from "../relative-parts";
 import { getMcpConnectionState } from "../state";
+import type { Tool } from "../tool-facets";
 import { MCPInstance, MCPServer } from "../types";
-import { readLastDispatch } from "../usage";
 import {
-  getEffectiveMCPVerificationStatus,
   getMCPInstanceToolCount,
   TRANSPORT_LABEL,
 } from "../utils";
 import { verifyInstance } from "./actions";
+import ConnectionOverviewBody, {
+  LastCallMeta,
+  type ConnectionUse,
+} from "./ConnectionOverviewBody";
 
 interface Props {
   instance: MCPInstance;
   serverSpec: MCPServer | null;
   memberNames?: Record<string, string>;
-  consumers: MCPInstanceConsumer[] | null;
-  consumersError: string | null;
+  use: ConnectionUse;
   /** Verifying needs edit on the connection; without it there is no button. */
   canEdit: boolean;
 }
@@ -67,22 +57,6 @@ interface McpServerJsonSpec {
   websiteUrl?: string;
 }
 
-const VERIFICATION_KINDS = {
-  succeeded: "active",
-  in_progress: "running",
-  failed: "failed",
-  never_attempted: "draft",
-} as const;
-
-type VerificationKey = keyof typeof VERIFICATION_KINDS;
-
-/** An unknown status reads as "not verified" rather than a missing label. */
-function verificationKey(status: string): VerificationKey {
-  return status in VERIFICATION_KINDS
-    ? (status as VerificationKey)
-    : "never_attempted";
-}
-
 const externalLinkClass =
   "font-medium text-muted-foreground underline-offset-2 hover:underline";
 
@@ -90,14 +64,11 @@ export default function MCPInstanceOverview({
   instance,
   serverSpec,
   memberNames = {},
-  consumers,
-  consumersError,
+  use,
   canEdit,
 }: Props) {
   const t = useTranslations("MCPServersPage.instanceDetail");
   const tState = useTranslations("MCPServersPage.state");
-  const locale = useLocale();
-  const now = useNow({ updateInterval: 60_000 });
   const router = useWorkspaceRouter();
   const apiBaseUrl = useClientApiUrl();
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -111,9 +82,6 @@ export default function MCPInstanceOverview({
       }
     | null
     | undefined;
-  const verificationStatus = verificationKey(
-    getEffectiveMCPVerificationStatus(instance)
-  );
 
   // Stuck detection: in_progress verification older than 30s
   const isStuck =
@@ -185,17 +153,9 @@ export default function MCPInstanceOverview({
     last_dispatch: instance.last_dispatch,
     toolCount,
   });
-  const lastDispatch = readLastDispatch(instance.last_dispatch);
-
-  const unrestrictedCount =
-    consumers?.filter((consumer) => consumer.enabled_tools == null).length ?? 0;
-  const lastCallAt = relativeParts(lastDispatch?.at, now, locale);
-  const verifiedAt = relativeParts(verification?.at, now, locale);
-
-  const consumerTools = (consumer: MCPInstanceConsumer) =>
-    consumer.enabled_tools == null
-      ? t("consumers.allTools")
-      : t("consumers.toolCount", { count: consumer.enabled_tools.length });
+  const tools = (instance.tools ??
+    instance.json_spec?.available_tools ??
+    []) as Tool[];
 
   return (
     <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
@@ -220,6 +180,7 @@ export default function MCPInstanceOverview({
         showLessLabel={t("showLess")}
         meta={
           <>
+            <LastCallMeta lastDispatch={instance.last_dispatch} />
             <HeroMeta icon={<ENTITY_ICONS.mcp />}>
               {TRANSPORT_LABEL[instance.transport]}
             </HeroMeta>
@@ -309,169 +270,67 @@ export default function MCPInstanceOverview({
         </div>
       )}
 
-      <div className="w-full bg-background px-4 pb-11 pt-[18px] md:min-h-0 md:flex-1 md:overflow-y-auto md:overscroll-contain">
-        <StatStrip>
-          <Stat
-            icon={<Wrench />}
-            label={t("stats.tools")}
-            value={toolCount}
-            bar={null}
-            sub={
-              toolCount > 0 ? t("stats.toolsSub") : t("tools.noneDiscovered")
-            }
-          />
-          <Stat
-            icon={<Users />}
-            label={t("stats.agents")}
-            value={consumers ? consumers.length : "—"}
-            bar={null}
-            sub={
-              !consumers
-                ? t("stats.agentsUnknown")
-                : consumers.length === 0
-                  ? t("stats.agentsNone")
-                  : unrestrictedCount > 0
-                    ? t("stats.unrestricted", { count: unrestrictedCount })
-                    : t("stats.restricted")
-            }
-          />
-          <Stat
-            icon={<Activity />}
-            label={t("stats.lastCall")}
-            value={lastCallAt?.value ?? "—"}
-            unit={lastCallAt?.unit}
-            bar={null}
-            sub={
-              lastDispatch ? (
-                <StatusIndicator
-                  kind={
-                    lastDispatch.status === "succeeded" ? "active" : "failed"
-                  }
-                  size="sm"
-                >
-                  {lastDispatch.status === "succeeded"
-                    ? t("stats.callSucceeded")
-                    : t("stats.callFailed")}
-                </StatusIndicator>
-              ) : (
-                tState("neverCalled")
-              )
-            }
-          />
-          <Stat
-            icon={<ShieldCheck />}
-            label={t("stats.verification")}
-            value={verifiedAt?.value ?? "—"}
-            unit={verifiedAt?.unit}
-            bar={null}
-            sub={
-              <StatusIndicator
-                kind={VERIFICATION_KINDS[verificationStatus]}
-                size="sm"
-              >
-                {t(`verification.${verificationStatus}`)}
-              </StatusIndicator>
-            }
-          />
-        </StatStrip>
+      <ConnectionOverviewBody
+        connection={instance}
+        state={connectionState}
+        tools={tools}
+        use={use}
+        technical={
+          <>
+            <CardField label={t("connection.connectUrl")}>
+              <CopyableText text={agentareaProxyUrl} />
+              <p className="note">{t("connection.connectUrlHint")}</p>
+            </CardField>
 
-        <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-col gap-4">
-            <SectionCard>
-              <SectionCardHead icon={<Link2 />} title={t("connection.title")} />
-              <CardField label={t("connection.connectUrl")}>
-                <CopyableText text={agentareaProxyUrl} />
-                <p className="note">{t("connection.connectUrlHint")}</p>
+            {isUrlType && endpointUrl && (
+              <CardField label={t("connection.endpoint")}>
+                <CopyableText text={endpointUrl} />
               </CardField>
-
-              {isUrlType && endpointUrl && (
-                <CardField label={t("connection.endpoint")}>
-                  <CopyableText text={endpointUrl} />
-                </CardField>
-              )}
-
-              {!isCommandType && !isUrlType && containerImage && (
-                <CardField label={t("connection.image")}>
-                  <CopyableText text={containerImage} />
-                </CardField>
-              )}
-              {!isCommandType && !isUrlType && containerPort && (
-                <CardField label={t("container.port")}>
-                  <span className="font-mono text-compact">
-                    {containerPort}
-                  </span>
-                </CardField>
-              )}
-
-              {isCommandType && commandStr && (
-                <CardField label={t("connection.command")}>
-                  <CopyableText
-                    text={`${commandStr} ${commandArgs.join(" ")}`.trim()}
-                  />
-                  <p className="note">{t("command.note")}</p>
-                </CardField>
-              )}
-            </SectionCard>
-
-            {isBundleType && bundleMembers.length > 0 && (
-              <SectionCard className="[&>a:last-child>div]:border-b-0">
-                <SectionCardHead
-                  icon={<ENTITY_ICONS.mcp />}
-                  title={t("bundle.members")}
-                  count={bundleMembers.length}
-                />
-                {bundleMembers.map((memberId) => (
-                  <GlanceRow
-                    key={memberId}
-                    href={`/connections/${memberId}`}
-                    tile={<SoftTile icon={<ENTITY_ICONS.mcp />} />}
-                    title={memberNames[memberId] || memberId}
-                    sub={t("bundle.memberSub")}
-                  />
-                ))}
-              </SectionCard>
             )}
-          </div>
 
-          <div className="flex min-w-0 flex-col gap-4">
-            <SectionCard className="[&>a:last-child>div]:border-b-0">
-              <SectionCardHead
-                icon={<Users />}
-                title={t("consumers.heading")}
-                count={consumers?.length}
-                link={{
-                  label: t("tabs.tools"),
-                  href: `/connections/${instance.id}/tools`,
-                }}
-              />
-              {consumersError ? (
-                <div className="px-[15px] py-3 [&>div]:mb-0">
-                  <SectionLoadError message={consumersError} />
-                </div>
-              ) : !consumers || consumers.length === 0 ? (
-                <EmptyRow text={t("consumers.empty")} />
-              ) : (
-                consumers.map((consumer) => (
-                  <GlanceRow
-                    key={consumer.agent_id}
-                    href={`/agents/${consumer.agent_slug ?? consumer.agent_id}`}
-                    tile={<SoftTile icon={<ENTITY_ICONS.agent />} />}
-                    title={consumer.agent_name}
-                    sub={consumerTools(consumer)}
-                  />
-                ))
-              )}
-            </SectionCard>
+            {!isCommandType && !isUrlType && containerImage && (
+              <CardField label={t("connection.image")}>
+                <CopyableText text={containerImage} />
+              </CardField>
+            )}
+            {!isCommandType && !isUrlType && containerPort && (
+              <CardField label={t("container.port")}>
+                <span className="font-mono text-compact">
+                  {containerPort}
+                </span>
+              </CardField>
+            )}
 
-            <DetailsCard
-              idLabel={t("details.id")}
-              id={instance.id}
-              createdAt={instance.created_at}
-              updatedAt={instance.updated_at}
+            {isCommandType && commandStr && (
+              <CardField label={t("connection.command")}>
+                <CopyableText
+                  text={`${commandStr} ${commandArgs.join(" ")}`.trim()}
+                />
+                <p className="note">{t("command.note")}</p>
+              </CardField>
+            )}
+          </>
+        }
+      >
+        {isBundleType && bundleMembers.length > 0 && (
+          <SectionCard className="[&>a:last-child>div]:border-b-0">
+            <SectionCardHead
+              icon={<ENTITY_ICONS.mcp />}
+              title={t("bundle.members")}
+              count={bundleMembers.length}
             />
-          </div>
-        </div>
-      </div>
+            {bundleMembers.map((memberId) => (
+              <GlanceRow
+                key={memberId}
+                href={`/connections/${memberId}`}
+                tile={<SoftTile icon={<ENTITY_ICONS.mcp />} />}
+                title={memberNames[memberId] || memberId}
+                sub={t("bundle.memberSub")}
+              />
+            ))}
+          </SectionCard>
+        )}
+      </ConnectionOverviewBody>
     </div>
   );
 }

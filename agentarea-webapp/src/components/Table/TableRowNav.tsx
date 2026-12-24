@@ -1,11 +1,14 @@
 "use client";
 
 import type React from "react";
+import { useTaskPeek } from "@/components/TaskPeek/TaskPeekContext";
 import { TableRow } from "@/components/ui/table";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
+import { taskIdFromHref } from "@/lib/task-peek";
 
 /**
- * A table row that navigates when clicked.
+ * A table row that navigates when clicked; a task's row opens it beside the
+ * page, as its link does.
  *
  * The destination crosses the server/client boundary as a string, which is the
  * whole point: an `onClick` closure cannot, so rows rendered from a server
@@ -28,6 +31,12 @@ export function TableRowNav({
   hasNativeLink?: boolean;
 } & React.HTMLAttributes<HTMLTableRowElement>) {
   const router = useWorkspaceRouter();
+  const peek = useTaskPeek();
+  const go = () => {
+    const taskId = taskIdFromHref(href);
+    if (peek && taskId) peek.open(taskId);
+    else router.push(href);
+  };
 
   return (
     <TableRow
@@ -41,7 +50,7 @@ export function TableRowNav({
         ) {
           return;
         }
-        router.push(href);
+        go();
       }}
       onKeyDown={
         hasNativeLink
@@ -49,7 +58,7 @@ export function TableRowNav({
           : (event) => {
               if (event.key === "Enter" || event.key === " ") {
                 event.preventDefault();
-                router.push(href);
+                go();
               }
             }
       }
