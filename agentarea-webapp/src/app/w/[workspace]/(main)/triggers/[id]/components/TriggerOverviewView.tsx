@@ -27,6 +27,7 @@ import {
 import { OverviewHero } from "@/components/Overview/OverviewHero";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
 import { getPricingCurrency } from "@/lib/api-dashboard";
@@ -622,8 +623,8 @@ function ExecutionRow({
   }
 
   return (
-    <Link href={`/tasks/${execution.task_id}`} className="block">
+    <PeekLink href={`/tasks/${execution.task_id}`} className="block">
       {row}
-    </Link>
+    </PeekLink>
   );
 }

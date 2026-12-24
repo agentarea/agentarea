@@ -345,10 +345,25 @@ func (s *Service) List(ctx context.Context, c authn.Caller) ([]View, error) {
 		return nil, err
 	}
 	var shown []domain.Agent
+	var shownIDs []uuid.UUID
 	for _, a := range candidates {
-		if slices.Contains(readable, a.ID) {
-			shown = append(shown, a)
+		if !slices.Contains(readable, a.ID) {
+			continue
 		}
+		id, err := uuid.Parse(a.ID)
+		if err != nil {
+			return nil, err
+		}
+		shown, shownIDs = append(shown, a), append(shownIDs, id)
+	}
+	if err := s.read(ctx, c.Workspace, func(sess db.Session) error {
+		skills, err := s.store.SkillsOf(ctx, sess, shownIDs)
+		for i := range shown {
+			shown[i].Skills = skills[shown[i].ID]
+		}
+		return err
+	}); err != nil {
+		return nil, err
 	}
 	vs, err := s.views(ctx, c.Workspace, shown)
 	if err != nil {

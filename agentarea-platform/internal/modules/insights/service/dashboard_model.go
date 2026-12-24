@@ -326,6 +326,12 @@ type Health struct {
 	Triggers    []BrokenTrigger
 }
 
+// DayOutcomes is the runs that ended on one UTC day: completed, and failed or blocked.
+type DayOutcomes struct {
+	Date              string
+	Completed, Failed int64
+}
+
 // Dashboard is GET /dashboard.
 type Dashboard struct {
 	Spend       SpendCard
@@ -334,6 +340,7 @@ type Dashboard struct {
 	RecentTasks []DashboardTask
 	Schedule    Schedule
 	DailySpend  []DaySpend
+	DailyTasks  []DayOutcomes
 	TopAgents   []AgentSpend
 	Health      Health
 	Usage       *RuntimeUsage

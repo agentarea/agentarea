@@ -1115,6 +1115,17 @@ export const zDailyTaskCounts = z.object({
 });
 
 /**
+ * DailyTaskOutcomes
+ *
+ * Runs that ended on one UTC day: completed, and failed or blocked.
+ */
+export const zDailyTaskOutcomes = z.object({
+  completed: z.int(),
+  date: z.string(),
+  failed: z.int(),
+});
+
+/**
  * DashboardTask
  */
 export const zDashboardTask = z.object({
@@ -4976,6 +4987,7 @@ export const zDashboardResponse = z.object({
   active_tasks: z.array(zDashboardTask),
   blockers: zBlockers,
   daily_spend: z.array(zDailySpendPoint),
+  daily_tasks: z.array(zDailyTaskOutcomes),
   health: zHealth,
   recent_tasks: z.array(zDashboardTask),
   schedule: zSchedule,

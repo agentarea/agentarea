@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { DashboardResponse } from "@/api/client";
-import { summarizeWorkspace } from "./portfolio";
+import {
+  byAttention,
+  notableWeekChange,
+  summarizeWorkspace,
+  totalByDay,
+  type WorkspaceSummary,
+} from "./portfolio";
 
 const NOW = new Date("2026-12-20T12:00:00Z");
 
@@ -15,6 +21,7 @@ function dashboard(over: Partial<DashboardResponse> = {}): DashboardResponse {
       wallet_exhausted: [],
     },
     daily_spend: [],
+    daily_tasks: [],
     health: { connections: [], triggers: [] },
     recent_tasks: [],
     schedule: {} as DashboardResponse["schedule"],
@@ -149,5 +156,83 @@ describe("summarizeWorkspace", () => {
       NOW
     );
     expect(s.lastFinishedAt).toBe("2026-12-19T00:00:00Z");
+  });
+});
+
+describe("byAttention", () => {
+  const row = (
+    state: WorkspaceSummary["state"],
+    spendMtd: number
+  ): WorkspaceSummary => ({
+    ...summarizeWorkspace(dashboard(), NOW),
+    state,
+    spendMtd,
+  });
+
+  it("puts trouble first, then the biggest spender", () => {
+    const rows = [
+      row("idle", 90),
+      row("working", 5),
+      null,
+      row("waiting", 1),
+      row("working", 50),
+      row("failing", 0),
+    ];
+    expect(
+      rows.sort(byAttention).map((r) => r && `${r.state} ${r.spendMtd}`)
+    ).toEqual([
+      "failing 0",
+      "waiting 1",
+      null,
+      "working 50",
+      "working 5",
+      "idle 90",
+    ]);
+  });
+});
+
+describe("totalByDay", () => {
+  it("adds businesses up by date, whatever order they come in", () => {
+    expect(
+      totalByDay([
+        [
+          { date: "2026-12-19", usd: 1 },
+          { date: "2026-12-20", usd: 2 },
+        ],
+        [{ date: "2026-12-20", usd: 3 }],
+        [{ date: "2026-12-18", usd: 4 }],
+      ])
+    ).toEqual([
+      { date: "2026-12-18", usd: 4 },
+      { date: "2026-12-19", usd: 1 },
+      { date: "2026-12-20", usd: 5 },
+    ]);
+  });
+});
+
+describe("notableWeekChange", () => {
+  const days = (...usd: number[]) =>
+    usd.map((v, i) => ({ date: String(i).padStart(2, "0"), usd: v }));
+  const week = (v: number) => Array<number>(7).fill(v);
+
+  it("compares full weeks and leaves today out", () => {
+    const grew = days(...week(1), ...week(3), 0);
+    expect(notableWeekChange(grew, grew)).toBe(3);
+    const fell = days(...week(2), ...week(1), 100);
+    expect(notableWeekChange(fell, fell)).toBe(0.5);
+  });
+
+  it("keeps quiet about small swings, and about cents beside dollars", () => {
+    const steady = days(...week(10), ...week(12), 0);
+    expect(notableWeekChange(steady, steady)).toBeNull();
+    const cents = days(...week(0.01), ...week(0), 0);
+    const everyone = days(...week(3), ...week(3), 0);
+    expect(notableWeekChange(cents, everyone)).toBeNull();
+  });
+
+  it("has nothing to say without an earlier week", () => {
+    const fresh = days(...week(0), ...week(3), 0);
+    expect(notableWeekChange(fresh, fresh)).toBeNull();
+    expect(notableWeekChange(days(1, 2, 3), days(1, 2, 3))).toBeNull();
   });
 });

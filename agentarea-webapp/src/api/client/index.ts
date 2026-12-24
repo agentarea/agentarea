@@ -788,6 +788,7 @@ export type {
   CurrencySpend,
   DailySpendPoint,
   DailyTaskCounts,
+  DailyTaskOutcomes,
   DashboardResponse,
   DashboardTask,
   DataplaneJoinTokenCreate,

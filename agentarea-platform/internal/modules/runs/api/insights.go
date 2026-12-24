@@ -94,9 +94,18 @@ type AgentActivity struct {
 	Days           map[string]DayCounts
 }
 
+// DayOutcomes is how many of a workspace's tasks ended on one day, by outcome.
+type DayOutcomes struct {
+	Completed int64
+	Failed    int64
+}
+
 // TaskBoard is what the dashboard and the agent overview read of tasks.
 type TaskBoard interface {
 	Tasks(ctx context.Context, ws scope.Workspace, q TaskQuery) ([]TaskRow, error)
 	// AgentActivity counts InputStatuses as input required.
 	AgentActivity(ctx context.Context, ws scope.Workspace, agentID string, today, daysSince time.Time, inputStatuses []string) (AgentActivity, error)
+	// TasksEndedByDay counts the tasks completed, and those in failedStatuses,
+	// per UTC day they ended on since an instant, keyed YYYY-MM-DD.
+	TasksEndedByDay(ctx context.Context, ws scope.Workspace, since time.Time, failedStatuses []string) (map[string]DayOutcomes, error)
 }

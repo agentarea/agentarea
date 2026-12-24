@@ -15,7 +15,7 @@ import { MarkdownTextarea } from "@/components/ui/markdown-textarea";
 import { Textarea } from "@/components/ui/textarea";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { createProjectAction, updateProjectAction } from "@/lib/server-actions";
+import { updateProjectAction } from "@/lib/server-actions";
 import {
   toProjectFormValues,
   toProjectPayload,
@@ -38,16 +38,8 @@ function announceSubmitting(
   );
 }
 
-/**
- * Creates a project, or edits one when `project` is given — the same fields
- * either way, empty for a new project and filled in for an existing one. The
- * submit button lives in the page header.
- */
-export default function ProjectForm({
-  project,
-}: {
-  project?: ProjectResponse;
-}) {
+/** Edits a project's own fields; the submit button lives in the page header. */
+export default function ProjectForm({ project }: { project: ProjectResponse }) {
   const t = useTranslations("ProjectsPage.form");
   const tCommon = useTranslations("Common");
   const router = useWorkspaceRouter();
@@ -82,37 +74,24 @@ export default function ProjectForm({
     setFormError(null);
     setSaved(false);
     announceSubmitting(formRef.current, true);
-    let leaving = false;
     try {
-      const payload = toProjectPayload(values);
-      if (project) {
-        const result = await updateProjectAction(project.id, payload);
-        if (result.error) {
-          setFormError(apiErrorMessage(result, t("saveFailed")));
-          return;
-        }
-        setSaved(true);
-        reset(values);
-        // The name in the breadcrumb and the hero comes from the server.
-        router.refresh();
-      } else {
-        const result = await createProjectAction(payload);
-        const createdId = (result.data as { id?: string } | undefined)?.id;
-        if (result.error || !createdId) {
-          setFormError(apiErrorMessage(result, t("createFailed")));
-          return;
-        }
-        // Keep the header button busy until the new project's page opens.
-        leaving = true;
-        router.push(`/projects/${createdId}`);
+      const result = await updateProjectAction(
+        project.id,
+        toProjectPayload(values)
+      );
+      if (result.error) {
+        setFormError(apiErrorMessage(result, t("saveFailed")));
+        return;
       }
+      setSaved(true);
+      reset(values);
+      // The name in the breadcrumb and the hero comes from the server.
+      router.refresh();
     } catch (err) {
       console.error("Failed to save project", err);
-      setFormError(
-        `${project ? t("saveFailed") : t("createFailed")}: ${formatApiError(err)}`
-      );
+      setFormError(`${t("saveFailed")}: ${formatApiError(err)}`);
     } finally {
-      if (!leaving) announceSubmitting(formRef.current, false);
+      announceSubmitting(formRef.current, false);
     }
   };
 
@@ -146,7 +125,6 @@ export default function ProjectForm({
           id="project-name"
           {...register("name")}
           placeholder={t("namePlaceholder")}
-          autoFocus={!project}
           aria-invalid={Boolean(errors.name)}
           aria-describedby={errors.name ? "project-name-error" : undefined}
         />

@@ -3584,6 +3584,26 @@ export type DailyTaskCounts = {
 };
 
 /**
+ * DailyTaskOutcomes
+ *
+ * Runs that ended on one UTC day: completed, and failed or blocked.
+ */
+export type DailyTaskOutcomes = {
+  /**
+   * Completed
+   */
+  completed: number;
+  /**
+   * Date
+   */
+  date: string;
+  /**
+   * Failed
+   */
+  failed: number;
+};
+
+/**
  * DashboardResponse
  */
 export type DashboardResponse = {
@@ -3596,6 +3616,10 @@ export type DashboardResponse = {
    * Daily Spend
    */
   daily_spend: Array<DailySpendPoint>;
+  /**
+   * Daily Tasks
+   */
+  daily_tasks: Array<DailyTaskOutcomes>;
   health: Health;
   /**
    * Recent Tasks

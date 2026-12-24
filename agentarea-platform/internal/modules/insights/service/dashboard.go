@@ -134,6 +134,15 @@ func (s *Service) Dashboard(ctx context.Context, c authn.Caller) (Dashboard, err
 		return out, fmt.Errorf("daily spend: %w", err)
 	}
 	out.DailySpend = DaySeries(since, DailySpendDays, byDay)
+	ended, err := r.Tasks.TasksEndedByDay(ctx, ws, since, slices.Concat(blockedStatuses(), []string{"failed"}))
+	if err != nil {
+		return out, fmt.Errorf("daily tasks: %w", err)
+	}
+	out.DailyTasks = make([]DayOutcomes, DailySpendDays)
+	for i := range out.DailyTasks {
+		d := since.AddDate(0, 0, i).Format(time.DateOnly)
+		out.DailyTasks[i] = DayOutcomes{Date: d, Completed: ended[d].Completed, Failed: ended[d].Failed}
+	}
 	out.Spend.ProjectedEOM = ProjectMonthEnd(mtd, byDay, s.d.Now())
 	return out, nil
 }

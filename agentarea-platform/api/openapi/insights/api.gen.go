@@ -219,17 +219,25 @@ type DailyTaskCounts struct {
 	InputRequired int    `json:"input_required"`
 }
 
+// DailyTaskOutcomes Runs that ended on one UTC day: completed, and failed or blocked.
+type DailyTaskOutcomes struct {
+	Completed int    `json:"completed"`
+	Date      string `json:"date"`
+	Failed    int    `json:"failed"`
+}
+
 // DashboardResponse defines model for DashboardResponse.
 type DashboardResponse struct {
-	ActiveTasks []DashboardTask   `json:"active_tasks"`
-	Blockers    Blockers          `json:"blockers"`
-	DailySpend  []DailySpendPoint `json:"daily_spend"`
-	Health      Health            `json:"health"`
-	RecentTasks []DashboardTask   `json:"recent_tasks"`
-	Schedule    Schedule          `json:"schedule"`
-	Spend       SpendCard         `json:"spend"`
-	TopAgents   []AgentSpend      `json:"top_agents"`
-	Usage       *RuntimeUsage     `json:"usage"`
+	ActiveTasks []DashboardTask     `json:"active_tasks"`
+	Blockers    Blockers            `json:"blockers"`
+	DailySpend  []DailySpendPoint   `json:"daily_spend"`
+	DailyTasks  []DailyTaskOutcomes `json:"daily_tasks"`
+	Health      Health              `json:"health"`
+	RecentTasks []DashboardTask     `json:"recent_tasks"`
+	Schedule    Schedule            `json:"schedule"`
+	Spend       SpendCard           `json:"spend"`
+	TopAgents   []AgentSpend        `json:"top_agents"`
+	Usage       *RuntimeUsage       `json:"usage"`
 }
 
 // DashboardTask defines model for DashboardTask.

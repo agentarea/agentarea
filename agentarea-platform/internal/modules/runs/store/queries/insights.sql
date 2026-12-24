@@ -69,3 +69,13 @@ WHERE workspace_id = @workspace_id AND agent_id = @agent_id
   AND COALESCE(started_at, created_at) >= @since::timestamp
 GROUP BY 1
 ORDER BY 1;
+
+-- name: InsightsTasksEndedByDay :many
+SELECT COALESCE(completed_at, updated_at)::date::text AS day,
+    count(*) FILTER (WHERE status = 'completed')::bigint AS completed,
+    count(*) FILTER (WHERE status = ANY(@failed_statuses::text[]))::bigint AS failed
+FROM tasks
+WHERE workspace_id = @workspace_id
+  AND (status = 'completed' OR status = ANY(@failed_statuses::text[]))
+  AND COALESCE(completed_at, updated_at) >= @since::timestamp
+GROUP BY 1;

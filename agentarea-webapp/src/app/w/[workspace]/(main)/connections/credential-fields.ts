@@ -117,6 +117,28 @@ export function remoteHeaderFields(
   return parseFieldSpecs(server.env_schema);
 }
 
+// Env vars a spec may declare for manual auth; shown as the credential inputs.
+const CREDENTIAL_ENV_NAMES = new Set(["AUTHORIZATION", "API_KEY", "TOKEN"]);
+
+/** What to ask for when signing in by hand to a server that names no header: its declared token, else one Authorization header. */
+export function credentialFieldsFromSpec(
+  server: ServerSpecLike,
+  defaultPlaceholder: string
+): CredentialFieldSpec[] {
+  const named = parseFieldSpecs(server.env_schema)
+    .filter((field) => CREDENTIAL_ENV_NAMES.has(field.name.toUpperCase()))
+    .map((field) => ({ ...field, isSecret: true }));
+  return named.length > 0
+    ? named
+    : [
+        {
+          name: "Authorization",
+          isSecret: true,
+          placeholder: defaultPlaceholder,
+        },
+      ];
+}
+
 /** The fields a connection of this transport is configured through. */
 export function declaredCredentialFields(
   server: ServerSpecLike | null | undefined,

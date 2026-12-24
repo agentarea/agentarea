@@ -9,7 +9,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import Link from "@/components/WorkspaceLink";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 import { cn } from "@/lib/utils";
 import { ColumnHeading } from "./ColumnHeading";
 import { TableRowNav } from "./TableRowNav";
@@ -173,12 +173,12 @@ export default function Table<T>({
                 )}
               >
                 {href && column.rowLink ? (
-                  <Link
+                  <PeekLink
                     href={href}
                     className="block rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring"
                   >
                     {content}
-                  </Link>
+                  </PeekLink>
                 ) : (
                   content
                 )}

@@ -21,6 +21,7 @@ import HeaderTabs from "@/components/HeaderTabs";
 import NotFoundScene from "@/components/illustrations/NotFoundScene";
 import RegistriesScene from "@/components/illustrations/RegistriesScene";
 import LoadMoreSentinel from "@/components/LoadMoreSentinel";
+import NoticeBanner from "@/components/NoticeBanner";
 import { RegistryBadge } from "@/components/RegistryBadge";
 import Table, { type Column } from "@/components/Table/Table";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +58,6 @@ import {
   existingConnectionsHref,
 } from "@/lib/catalog-connections";
 import { getCategoryIcon } from "@/lib/category-icons";
-import type { StatusKind } from "@/lib/status";
 import { getUiView, setUiView } from "@/lib/ui-prefs-client";
 import { cn } from "@/lib/utils";
 import {
@@ -75,6 +75,7 @@ import {
   type WorkspaceModel,
 } from "./actions";
 import { BundlePlan } from "./BundlePlan";
+import { useCatalogConnect } from "./CatalogConnect";
 import {
   ALL,
   arr,
@@ -82,7 +83,6 @@ import {
   DEFAULT_SORT,
   EXPLORE_VIEW_KEY,
   FEATURED_TAG,
-  HOSTING_LABELS,
   isCatalogHosting,
   modelNameMatchesPreferred,
   normalize,
@@ -695,14 +695,9 @@ export default function CatalogGallery({
       {/* Facet sidebar — always reserved on desktop so every catalog type keeps
           the same content width. Types without category facets still render the
           Category group with its All option. Counts come from the server and cover
-          the whole catalog, so they do not drift as more pages load. A detail is
-          full width: the facets belong to the list it came from. */}
-      <aside
-        className={cn(
-          "hidden w-52 shrink-0 self-start lg:sticky lg:top-0 lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain",
-          !itemId && "lg:block"
-        )}
-      >
+          the whole catalog, so they do not drift as more pages load. They stay
+          beside an open item: picking a category returns to the list. */}
+      <aside className="hidden w-52 shrink-0 self-start lg:sticky lg:top-0 lg:block lg:max-h-[calc(100dvh-8rem)] lg:overflow-y-auto lg:overscroll-contain">
         {busy ? (
           <FacetSkeleton />
         ) : (
@@ -714,6 +709,8 @@ export default function CatalogGallery({
               icons={getCategoryIcon}
               selected={category}
               onSelect={(v) => {
+                // Another category is another list: it opens at its top.
+                listScroll.current = null;
                 void setCategory(v === ALL ? null : v);
                 void setItemId(null);
               }}
@@ -725,7 +722,7 @@ export default function CatalogGallery({
       {/* Main */}
       <div className="min-w-0 flex-1 space-y-4">
         {active ? (
-          <DetailView entry={active} />
+          <DetailView key={active.id} entry={active} />
         ) : itemId ? (
           <div className="space-y-6">
             {deepLoading ? (
@@ -1324,6 +1321,7 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
   const tBundle = useTranslations("BundleInstall");
   const tConnected = useTranslations("CatalogPage.connected");
   const tCatalog = useTranslations("CatalogPage");
+  const tFacts = useTranslations("CatalogPage.facts");
   const catalogFetchError = useCatalogFetchError();
   // Bundles open an inline configure-then-install step rather than installing on
   // the first click (pick model, skip connections, tune policies, then commit).
@@ -1354,19 +1352,24 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
   // topical labels — keep them out of the chip row (surfaced elsewhere instead).
   // Bundle capabilities get their own labeled row, so drop them here too.
   const capabilitySet = new Set(bundleCapabilities(spec));
-  const topicalTags = entry.tags.filter(
-    (t) => !t.includes(":") && t !== FEATURED_TAG && !capabilitySet.has(t)
-  );
+  // A connection's are its transport and auth ("remote", "openapi"), which the
+  // facts below say in words.
+  const topicalTags =
+    entry.type === "connections"
+      ? []
+      : entry.tags.filter(
+          (t) => !t.includes(":") && t !== FEATURED_TAG && !capabilitySet.has(t)
+        );
 
-  // Setup runs on a connections page — the catalog never configures inline.
-  // An MCP entry links to its spec, which the API resolves by catalog item id
-  // (ADR-003); an HTTP API entry to its connect form.
-  const connectHref = isCatalogApi
-    ? `/connections/catalog/${entry.id}`
-    : catalogServerSetupHref(entry.id);
+  // An HTTP API and a server the vendor hosts connect right here. One AgentArea
+  // runs has a setup page of its own, which the API resolves by catalog item id
+  // (ADR-003).
+  const connect = useCatalogConnect(entry);
+  const connectsHere = isCatalogApi || hosting === "vendor";
   // Connecting again makes another account, so a connected item opens what
   // exists and offers another one second.
-  const openHref = existingConnectionsHref(entry.id, entry.connections);
+  const connections = connect.connections;
+  const openHref = existingConnectionsHref(entry.id, connections);
 
   useEffect(() => {
     // Reset only when the selected item changes.
@@ -1436,15 +1439,17 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
               )}
               {entry.protocol && <ProtocolBadge protocol={entry.protocol} />}
               {entry.category && <CategoryBadge category={entry.category} />}
-              {entry.connections.length > 0 && (
-                <ConnectedCount count={entry.connections.length} />
+              {connections.length > 0 && (
+                <ConnectedCount count={connections.length} />
               )}
               {entry.pricing && <PricingBadge pricing={entry.pricing} />}
               {hosting && (
                 <Badge variant="light" size="sm">
                   {hosting === "agentarea"
-                    ? HOSTING_LABELS.agentarea
-                    : `Hosted by ${hostOf(str(spec.url)) ?? "vendor"}`}
+                    ? tFacts("runsHere")
+                    : tFacts("hostedBy", {
+                        host: hostOf(str(spec.url)) ?? tFacts("vendor"),
+                      })}
                 </Badge>
               )}
             </div>
@@ -1467,13 +1472,40 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
               <StartAgentButton asChild size="xs">
                 <Link href={openHref}>{tConnected("open")}</Link>
               </StartAgentButton>
-              <Button asChild variant="outline" size="xs">
-                <Link href={connectHref}>{tConnected("addAnother")}</Link>
-              </Button>
+              {connectsHere ? (
+                !connect.connecting && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={connect.start}
+                    isLoading={connect.pending}
+                  >
+                    {tConnected("addAnother")}
+                  </Button>
+                )
+              ) : (
+                <Button asChild variant="outline" size="xs">
+                  <Link href={catalogServerSetupHref(entry.id)}>
+                    {tConnected("addAnother")}
+                  </Link>
+                </Button>
+              )}
             </div>
+          ) : entry.type === "connections" && connectsHere ? (
+            !connect.connecting && (
+              <StartAgentButton
+                size="xs"
+                onClick={connect.start}
+                isLoading={connect.pending}
+              >
+                {tConnected("connect")}
+              </StartAgentButton>
+            )
           ) : entry.type === "connections" ? (
             <StartAgentButton asChild size="xs">
-              <Link href={connectHref}>{tConnected("connect")}</Link>
+              <Link href={catalogServerSetupHref(entry.id)}>
+                {tConnected("connect")}
+              </Link>
             </StartAgentButton>
           ) : isBundle && configuring ? null : (
             <StartAgentButton
@@ -1486,6 +1518,9 @@ function DetailView({ entry }: { entry: CatalogEntry }) {
           )}
         </CatalogActionSlot>
       </div>
+
+      {connect.error && <FormError>{connect.error}</FormError>}
+      {connect.panel}
 
       {/* install feedback */}
       {state.phase === "error" && (
@@ -1685,56 +1720,14 @@ function PreferredModels({ models }: { models: string[] }) {
   );
 }
 
+// A tier that only says "press Connect" says nothing the button does not.
 function ConnectionSetup({ tier }: { tier: SetupTier }) {
-  const COPY: Record<
-    SetupTier,
-    { kind: StatusKind; title: string; detail: string }
-  > = {
-    one_click: {
-      kind: "draft",
-      title: "One-click connect",
-      detail: "Authorize access in the next step — nothing to set up.",
-    },
-    oauth: {
-      kind: "draft",
-      title: "Ready to connect",
-      detail: "Click Connect, then sign in and approve access.",
-    },
-    needs_oauth_app: {
-      kind: "attention",
-      title: "Needs an OAuth app",
-      detail:
-        "This vendor requires a one-time OAuth app (client ID/secret). You can add it now and finish auth on the connection page.",
-    },
-    needs_tenant_config: {
-      kind: "attention",
-      title: "Enter your workspace URL",
-      detail:
-        "This connection is hosted in your own tenant — paste your full MCP URL.",
-    },
-    unverified: {
-      kind: "attention",
-      title: "Not verified by AgentArea",
-      detail:
-        "We haven't tested this connection end to end. Connect tries the standard setup; some servers need extra configuration afterwards.",
-    },
-  };
-  const c = COPY[tier];
+  const t = useTranslations("CatalogPage.setup");
+  if (tier === "one_click" || tier === "oauth") return null;
   return (
-    <div className="space-y-2">
-      <div className="flex items-start gap-2 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5">
-        <StatusIndicator
-          kind={c.kind}
-          size="sm"
-          className="text-body font-medium"
-        >
-          {c.title}
-        </StatusIndicator>
-        <div className="min-w-0">
-          <p className="text-caption text-muted-foreground">{c.detail}</p>
-        </div>
-      </div>
-    </div>
+    <NoticeBanner tone="attention" title={t(`${tier}.title`)}>
+      {t(`${tier}.detail`)}
+    </NoticeBanner>
   );
 }
 
@@ -2400,6 +2393,7 @@ function inputsOf(entry: CatalogEntry): ConnectionInput[] {
 }
 
 function ConnectionFacts({ entry }: { entry: CatalogEntry }) {
+  const t = useTranslations("CatalogPage.facts");
   const spec = entry.spec;
   const raw = (spec.raw_spec as RawSpec | undefined) ?? {};
   const meta = (raw.metadata as RawSpec | undefined) ?? {};
@@ -2424,24 +2418,24 @@ function ConnectionFacts({ entry }: { entry: CatalogEntry }) {
     </a>
   );
   const facts: [string, React.ReactNode][] = [];
-  if (publisher) facts.push(["Publisher", publisher]);
-  if (repo) facts.push(["Source code", link(repo)]);
-  if (website && website !== repo) facts.push(["Website", link(website)]);
-  if (entry.category) facts.push(["Category", entry.category]);
+  if (publisher) facts.push([t("publisher"), publisher]);
+  if (repo) facts.push([t("sourceCode"), link(repo)]);
+  if (website && website !== repo) facts.push([t("website"), link(website)]);
+  if (entry.category) facts.push([t("category"), entry.category]);
   if (license)
     facts.push([
-      "License",
-      license === "NOASSERTION" ? "Not specified" : license,
+      t("license"),
+      license === "NOASSERTION" ? t("notSpecified") : license,
     ]);
   if (audience.length)
     facts.push([
-      "Available in",
+      t("availableIn"),
       [...new Set(audience)].map((a) => a.toUpperCase()).join(", "),
     ]);
   const id = str(raw.name);
   if (id)
     facts.push([
-      "Registry ID",
+      t("registryId"),
       <span key="id" className="font-mono text-caption text-muted-foreground">
         {id}
       </span>,
@@ -2570,6 +2564,7 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function ConnectionHow({ entry }: { entry: CatalogEntry }) {
+  const t = useTranslations("CatalogPage.facts");
   const spec = entry.spec;
   const hosting = connectionHosting(entry);
   if (!hosting) return null;
@@ -2578,10 +2573,9 @@ function ConnectionHow({ entry }: { entry: CatalogEntry }) {
     const url = str(spec.url);
     return (
       <div>
-        <SectionLabel>How it connects</SectionLabel>
+        <SectionLabel>{t("how")}</SectionLabel>
         <p className="text-body">
-          Hosted by {hostOf(url) ?? "the vendor"}. AgentArea calls their
-          endpoint — nothing runs on our side.
+          {t("hostedDetail", { host: hostOf(url) ?? t("vendor") })}
         </p>
         {url && (
           <p className="mt-1 truncate font-mono text-caption text-muted-foreground">
@@ -2600,19 +2594,19 @@ function ConnectionHow({ entry }: { entry: CatalogEntry }) {
     .join(" ");
   return (
     <div>
-      <SectionLabel>How it connects</SectionLabel>
+      <SectionLabel>{t("how")}</SectionLabel>
       <p className="text-body">
-        Runs on AgentArea: we start the server for your workspace from{" "}
-        {registry
-          ? (PACKAGE_REGISTRY_LABELS[registry] ?? registry)
-          : "its package"}
+        {t("runsDetail", {
+          source: registry
+            ? (PACKAGE_REGISTRY_LABELS[registry] ?? registry)
+            : t("package"),
+        })}
         {identifier ? (
           <>
             {" "}
             <span className="font-mono text-caption">{identifier}</span>
           </>
         ) : null}
-        .
       </p>
       {command && (
         <p className="mt-1 truncate font-mono text-caption text-muted-foreground">
@@ -2624,6 +2618,7 @@ function ConnectionHow({ entry }: { entry: CatalogEntry }) {
 }
 
 function ConnectionNeeds({ entry }: { entry: CatalogEntry }) {
+  const t = useTranslations("CatalogPage.facts");
   const inputs = inputsOf(entry);
   const raw = (entry.spec.raw_spec as RawSpec | undefined) ?? {};
   const meta = (raw.metadata as RawSpec | undefined) ?? {};
@@ -2633,12 +2628,11 @@ function ConnectionNeeds({ entry }: { entry: CatalogEntry }) {
   if (inputs.length === 0 && !oauth) return null;
   return (
     <div>
-      <SectionLabel>What you will need</SectionLabel>
+      <SectionLabel>{t("needs")}</SectionLabel>
       <ul className="space-y-1.5">
         {oauth && (
           <li className="rounded bg-muted/50 px-3 py-2 text-body">
-            An account with the vendor — Connect asks you to sign in and approve
-            access.
+            {t("needsAccount", { provider: entry.title })}
           </li>
         )}
         {inputs.map((f) => (
@@ -2650,11 +2644,11 @@ function ConnectionNeeds({ entry }: { entry: CatalogEntry }) {
               <span className="font-mono text-caption font-medium">{f.name}</span>
               {f.secret && (
                 <Badge variant="light" size="sm">
-                  secret
+                  {t("secret")}
                 </Badge>
               )}
               <span className="text-caption text-muted-foreground">
-                {f.required ? "required" : "optional"}
+                {f.required ? t("required") : t("optional")}
               </span>
             </span>
             {f.description && (

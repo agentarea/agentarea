@@ -1081,6 +1081,22 @@
     "moreConnections": "More connections"
   },
   "MCPServersPage": {
+    "overview": {
+      "asking": "{count, plural, one {# asks first} other {# ask first}}",
+      "denied": "{count} forbidden",
+      "allAllowed": "Agents may call all of them without asking.",
+      "canDo": "What it can do",
+      "allTools": "All tools",
+      "toolDenied": "forbidden",
+      "toolAsks": "asks first",
+      "toAgents": "Open agents",
+      "changeAccess": "Change",
+      "accessManaged": "Provided by the platform: everyone in the workspace can use it.",
+      "technical": "Addresses and ID",
+      "lastCallFailed": "The last call failed",
+      "openSettings": "Open settings",
+      "lastCall": "last call {when}"
+    },
     "tryInChat": "Try in chat",
     "title": "Connections",
     "description": "Connect MCP servers and OpenAPI services that provide tools and capabilities to your agents",
@@ -1113,26 +1129,20 @@
       "category": "Category"
     },
     "catalogConnect": {
-      "breadcrumb": "Connect",
-      "breadcrumbWithName": "Connect {name}",
-      "back": "Back to catalog",
       "loadFailed": "Could not load this catalog connection",
       "keysTitle": "Add your {provider} {count, plural, one {key} other {keys}}",
-      "keysDetail": "Copy {count, plural, one {it} other {them}} from your {provider} account. Each time you connect, a separate connection is made.",
-      "existingTitle": "Connected: {count}",
-      "existingDetail": "Signing in adds another connection, “{name}”. You can rename it in its settings.",
-      "existingOpen": "Open"
+      "keysDetail": "Copy {count, plural, one {it} other {them}} from your {provider} account. Each time you connect, a separate connection is made."
     },
     "createInstance": {
       "breadcrumb": "Create instance",
-      "breadcrumbWithName": "Create {serverName} instance",
+      "breadcrumbWithName": "Connect {serverName}",
       "back": "Back to Connections",
       "actions": {
         "createInstance": "Create Instance",
         "creating": "Creating...",
         "updateInstance": "Update Instance",
         "updating": "Updating...",
-        "forceCreate": "Force Create"
+        "forceCreate": "Create without checking"
       },
       "defaults": {
         "name": "{serverName} Instance",
@@ -1245,7 +1255,7 @@
         "checkingDetail": "Asking the server how it wants to be authorized.",
         "unsupportedTitle": "Cannot be authorized from here",
         "readyTitle": "OAuth available",
-        "readyDetail": "Try signing in. If the provider refuses automatic registration, additional setup is required.",
+        "readyDetail": "The provider's page opens: pick an account and allow access.",
         "authorizedTitle": "Authorized",
         "authorizedDetail": "This connection holds an access token. Reconnect to re-authorize it.",
         "chooseRepositories": "Choose repositories",
@@ -1397,19 +1407,6 @@
         "github": "GitHub",
         "repository": "Repository",
         "website": "Website"
-      },
-      "stats": {
-        "tools": "Tools",
-        "toolsSub": "discovered on the server",
-        "agents": "Agents",
-        "agentsNone": "no agent uses it yet",
-        "agentsUnknown": "couldn't load",
-        "unrestricted": "{count, plural, one {# holds} other {# hold}} every tool",
-        "restricted": "each with chosen tools",
-        "lastCall": "Last call",
-        "callSucceeded": "Succeeded",
-        "callFailed": "Failed",
-        "verification": "Verification"
       },
       "verification": {
         "succeeded": "Verified",
@@ -1601,16 +1598,8 @@
       "baseUrlByPlatform": "Provided by the platform",
       "headersTitle": "Headers",
       "queryParamsTitle": "Query string parameters",
-      "stats": {
-        "fromSpecUrl": "from the spec URL",
-        "fromSpecJson": "from the pasted spec",
-        "headers": "Headers",
-        "queryParams": "Query parameters",
-        "secretCount": "{count, plural, =0 {none encrypted} one {# encrypted} other {# encrypted}}"
-      },
       "createdTitle": "Created a new connection, “{name}”",
       "createdDetail": "You're signed in and agents can use it now. Rename it below to tell it apart from your other accounts.",
-      "createdKeyDetail": "Your keys are saved and agents can use it now. Rename it below to tell it apart from your other accounts.",
       "signedInTitle": "Signed in to “{name}”",
       "signedInDetail": "The connection is authorized again. There's no need to sign in again."
     },
@@ -2069,6 +2058,27 @@
     "agentRunsTitle": "Runs"
   },
   "SkillsPage": {
+    "tabs": {
+      "label": "Skill sections",
+      "overview": "Overview",
+      "files": "Files"
+    },
+    "overview": {
+      "instructions": "What it tells the agent",
+      "noInstructions": "SKILL.md is empty.",
+      "agents": "Used by",
+      "noAgents": "No agent uses this skill yet, so it does nothing on its own.",
+      "agentsFailed": "Could not load agents",
+      "give": "Give to an agent",
+      "searchAgents": "Search agents…",
+      "allHaveIt": "Every agent already has it.",
+      "giveFailed": "Could not give the skill to {agent}",
+      "showMore": "Show more",
+      "showLess": "Show less",
+      "updated": "Updated {when}",
+      "source": "Source",
+      "id": "Skill ID"
+    },
     "title": "Skills",
     "description": "Manage reusable skills that can be assigned to agents",
     "rowActions": {
@@ -4081,8 +4091,9 @@
       "description": "Review task output and approve or reject the action."
     },
     "detail": {
+      "task": "Task",
       "review": "Inbox review",
-      "openChat": "Open chat",
+      "openChat": "Open full page",
       "close": "Close details panel",
       "requestedRecently": "Requested recently",
       "outputPending": "Output will be available after the action runs.",
@@ -4433,7 +4444,8 @@
     },
     "create": {
       "title": "New project",
-      "submit": "Create project"
+      "submit": "Create project",
+      "hint": "Agents, connections and instructions are added in the project itself."
     },
     "collapse": "Collapse {name}",
     "expand": "Expand {name}",
@@ -4728,8 +4740,46 @@
         "action": "Import a bundle"
       }
     },
+    "facts": {
+      "runsHere": "Runs on AgentArea",
+      "hostedBy": "Hosted by {host}",
+      "vendor": "the vendor",
+      "publisher": "Publisher",
+      "sourceCode": "Source code",
+      "website": "Website",
+      "category": "Category",
+      "license": "License",
+      "notSpecified": "Not specified",
+      "availableIn": "Available in",
+      "registryId": "Registry ID",
+      "how": "How it connects",
+      "hostedDetail": "Hosted by {host}. AgentArea calls their endpoint; nothing runs on our side.",
+      "runsDetail": "Runs on AgentArea: we start the server for your workspace from {source}.",
+      "package": "its package",
+      "needs": "What you will need",
+      "needsAccount": "A {provider} account. Connecting asks you to sign in and allow access.",
+      "secret": "secret",
+      "required": "required",
+      "optional": "optional"
+    },
+    "setup": {
+      "needs_oauth_app": {
+        "title": "Needs an OAuth app",
+        "detail": "This vendor asks for an OAuth app of your own (client ID and secret), once."
+      },
+      "needs_tenant_config": {
+        "title": "Needs your workspace URL",
+        "detail": "This connection is hosted in your own account at the vendor: have its full MCP URL ready."
+      },
+      "unverified": {
+        "title": "Not verified by AgentArea",
+        "detail": "We have not tested this connection end to end. Some servers need extra settings after connecting."
+      }
+    },
     "connected": {
       "badge": "Connected · {count}",
+      "title": "Connected as “{name}”",
+      "detail": "Agents can use it already.",
       "open": "Open",
       "addAnother": "Add another",
       "connect": "Connect"
@@ -5326,6 +5376,23 @@
     }
   },
   "AllWorkspacesPage": {
+    "spend": "Spend",
+    "works": "Working",
+    "worksOf": "of {count}",
+    "quiet": "Quiet all week: {names}",
+    "allWork": "All of them",
+    "nobodyWaits": "Nothing is waiting",
+    "noFailures": "No failures",
+    "projected": "≈ {amount} by the end of the month",
+    "dailyTitle": "Spend by day, all workspaces",
+    "trend": "Spend by day, 30 days",
+    "shareOfAll": "{share} of all spend",
+    "reasonWaiting": "{count, plural, one {# waits on you} other {# wait on you}}",
+    "reasonFailures": "{count, plural, one {# failure today} other {# failures today}}",
+    "reasonBroken": "{count} broken",
+    "reasonRunning": "{count} running",
+    "weekChange": "{change} vs the week before",
+    "andMore": "{names} and {count} more",
     "title": "All workspaces",
     "inbox": "Inbox",
     "tasks": "Tasks",
@@ -5348,12 +5415,9 @@
       "working": "Working",
       "idle": "Quiet this week"
     },
-    "runningNow": "Running",
     "failures24h": "Failed, 24h",
-    "broken": "Broken",
     "lastResult": "Last result",
     "spendMtd": "Spend this month",
-    "projectedEom": "By month end",
     "overviewEmpty": "No workspaces yet",
     "overviewEmptyDescription": "Create a workspace and it shows up here."
   },

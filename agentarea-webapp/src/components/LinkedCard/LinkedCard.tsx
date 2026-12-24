@@ -1,4 +1,4 @@
-import Link from "@/components/WorkspaceLink";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 import Image from "next/image";
 import { Card } from "@/components/ui/card";
 import { Sparkles } from "lucide-react";
@@ -179,9 +179,9 @@ export default function LinkedCard({
 
   if (href) {
     return (
-      <Link href={href} className="block h-full">
+      <PeekLink href={href} className="block h-full">
         {CardContent}
-      </Link>
+      </PeekLink>
     );
   }
 

@@ -637,6 +637,51 @@ func (q *Queries) MoveAgentStatus(ctx context.Context, arg MoveAgentStatusParams
 	return err
 }
 
+const skillsOfAgents = `-- name: SkillsOfAgents :many
+SELECT a.agent_id, s.id, s.name, s.description
+FROM agent_skills a JOIN skills s ON s.id = a.skill_id
+WHERE a.agent_id = ANY($1::uuid[]) AND s.workspace_id = $2
+ORDER BY s.created_at
+`
+
+type SkillsOfAgentsParams struct {
+	Ids         []uuid.UUID
+	WorkspaceID string
+}
+
+type SkillsOfAgentsRow struct {
+	AgentID     uuid.UUID
+	ID          uuid.UUID
+	Name        string
+	Description pgtype.Text
+}
+
+// SkillsOfAgents names the skills of every agent asked about, in AgentSkillRows' order.
+func (q *Queries) SkillsOfAgents(ctx context.Context, arg SkillsOfAgentsParams) ([]SkillsOfAgentsRow, error) {
+	rows, err := q.db.Query(ctx, skillsOfAgents, arg.Ids, arg.WorkspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []SkillsOfAgentsRow
+	for rows.Next() {
+		var i SkillsOfAgentsRow
+		if err := rows.Scan(
+			&i.AgentID,
+			&i.ID,
+			&i.Name,
+			&i.Description,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const updateAgent = `-- name: UpdateAgent :exec
 UPDATE agents SET name = $1, description = $2, instruction = $3, model_id = $4,
     client_id = $5, tools = $6, planning = $7, a2ui_enabled = $8,

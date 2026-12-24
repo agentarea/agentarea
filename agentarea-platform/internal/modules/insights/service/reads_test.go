@@ -82,6 +82,10 @@ func (w *world) AgentActivity(context.Context, scope.Workspace, string, time.Tim
 	return runsapi.AgentActivity{DoneToday: 2, Days: map[string]runsapi.DayCounts{"2026-11-15": {Completed: 2}}}, w.err
 }
 
+func (w *world) TasksEndedByDay(context.Context, scope.Workspace, time.Time, []string) (map[string]runsapi.DayOutcomes, error) {
+	return map[string]runsapi.DayOutcomes{"2026-11-14": {Completed: 3, Failed: 1}}, w.err
+}
+
 func (w *world) BrokenTriggers(context.Context, scope.Workspace, int) ([]streamsapi.BrokenTrigger, error) {
 	return w.broken, w.err
 }
@@ -252,6 +256,10 @@ func TestDashboardAssemblesEveryCard(t *testing.T) {
 	}
 	if len(d.DailySpend) != DailySpendDays || d.DailySpend[DailySpendDays-2].USD.String() != "7" || d.Usage != nil {
 		t.Fatalf("daily %+v usage %+v", d.DailySpend, d.Usage)
+	}
+	yesterday := DayOutcomes{Date: "2026-11-14", Completed: 3, Failed: 1}
+	if len(d.DailyTasks) != DailySpendDays || d.DailyTasks[DailySpendDays-2] != yesterday || d.DailyTasks[DailySpendDays-1].Completed != 0 {
+		t.Fatalf("daily tasks %+v", d.DailyTasks)
 	}
 }
 

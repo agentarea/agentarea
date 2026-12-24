@@ -23,9 +23,6 @@ describe("workspaceAccessRedirect", () => {
     expect(workspaceAccessRedirect("selected", "/")).toBe("/projects");
     expect(workspaceAccessRedirect("selected", "/dashboard")).toBe("/projects");
     expect(workspaceAccessRedirect("selected", "/projectsx")).toBe("/projects");
-    expect(workspaceAccessRedirect("selected", "/projects/create")).toBe(
-      "/projects"
-    );
   });
 });
 

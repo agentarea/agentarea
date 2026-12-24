@@ -41,7 +41,7 @@ export default function MCPCreateHeaderControls() {
     <div className="flex items-center gap-2 py-1">
       <Button
         size="xs"
-        variant="destructive"
+        variant="outline"
         type="button"
         onClick={handleForceCreate}
         disabled={!forceEnabled || creating}

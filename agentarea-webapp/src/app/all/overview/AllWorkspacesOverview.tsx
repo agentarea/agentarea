@@ -1,6 +1,15 @@
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { Activity, BarChart3, Inbox, TriangleAlert, Wallet } from "lucide-react";
+import { SparkBars } from "@/components/charts/SparkBars";
+import { SpendTrendChart } from "@/components/charts/SpendTrendChart";
 import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
+import {
+  SectionCard,
+  SectionCardHead,
+  Stat,
+  StatStrip,
+} from "@/components/Overview/OverviewCard";
 import Table from "@/components/Table/Table";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { WorkspaceIcon } from "@/components/WorkspaceIcon";
@@ -12,8 +21,11 @@ import { getWorkspaces } from "@/lib/workspace-context";
 import { ALL_WORKSPACES_PATH } from "@/lib/workspace-routes";
 import type { Workspace } from "@/lib/workspaces";
 import {
+  byAttention,
+  notableWeekChange,
   PORTFOLIO_STATE_KIND,
   summarizeWorkspace,
+  totalByDay,
   type WorkspaceSummary,
 } from "./portfolio";
 
@@ -24,16 +36,13 @@ type Row = {
   summary: WorkspaceSummary | null;
 };
 
-function NumberCell({ value, alarm }: { value: number; alarm?: boolean }) {
-  if (value === 0) return <span className="text-muted-foreground">—</span>;
-  return (
-    <span className={alarm ? "text-status-danger" : undefined}>
-      {value}
-    </span>
-  );
-}
+/** Names shown in a tile before "and N more". */
+const NAMES = 2;
 
-/** Every workspace as one row: how it stands, what waits on you, what it costs. */
+/**
+ * Every workspace at a glance: the totals, spend by day, then a row each, the
+ * ones that need a look first.
+ */
 export async function AllWorkspacesOverview() {
   const [t, locale, format, workspaces, pricing] = await Promise.all([
     getTranslations("AllWorkspacesPage"),
@@ -53,7 +62,7 @@ export async function AllWorkspacesOverview() {
   }
 
   const now = new Date();
-  const rows: Row[] = await Promise.all(
+  const loaded: Row[] = await Promise.all(
     workspaces.map(async (workspace) => {
       const res = await getDashboard(workspace.slug).catch((e: unknown) => ({
         data: undefined,
@@ -74,6 +83,7 @@ export async function AllWorkspacesOverview() {
       };
     })
   );
+  const rows = loaded.sort((a, b) => byAttention(a.summary, b.summary));
   if (rows.every((row) => row.summary === null)) {
     return <RetryEmptyState title={t("loadFailed")} />;
   }
@@ -83,13 +93,52 @@ export async function AllWorkspacesOverview() {
   const href = (row: Row, section = "") =>
     `${ALL_WORKSPACES_PATH}/workspaces/${encodeURIComponent(row.workspace.slug)}${section}`;
   const missing = <span className="text-muted-foreground">—</span>;
+  const day = (iso: string) =>
+    format.dateTime(new Date(`${iso}T00:00:00Z`), {
+      day: "numeric",
+      month: "short",
+      timeZone: "UTC",
+    });
+
+  const summaries = rows.flatMap((row) => (row.summary ? [row.summary] : []));
+  const total = (pick: (s: WorkspaceSummary) => number) =>
+    summaries.reduce((all, summary) => all + pick(summary), 0);
+  /** "Constract, AA Docs and 2 more": the workspaces a tile's figure comes from. */
+  const names = (match: (s: WorkspaceSummary) => boolean) => {
+    const found = rows.flatMap((row) =>
+      row.summary && match(row.summary) ? [row.workspace.name] : []
+    );
+    const shown = found.slice(0, NAMES).join(", ");
+    return found.length > NAMES
+      ? t("andMore", { names: shown, count: found.length - NAMES })
+      : shown;
+  };
+  const waiting = total((s) => s.waiting);
+  const failures = total((s) => s.failures);
+  const idle = summaries.filter((s) => s.state === "idle").length;
+  const projected = total((s) => s.projectedEom ?? s.spendMtd);
+  const spent = total((s) => s.spendMtd);
+  const busiestDay = Math.max(
+    ...summaries.flatMap((s) => s.daily.map((d) => d.usd)),
+    0
+  );
+  const percent = (value: number, signDisplay?: "exceptZero") =>
+    // A share that rounds to nothing is "<1%", not zero.
+    !signDisplay && value > 0 && value < 0.01
+      ? `<${format.number(0.01, { style: "percent" })}`
+      : format.number(value, {
+          style: "percent",
+          maximumFractionDigits: 0,
+          signDisplay,
+        });
+  const byDay = totalByDay(summaries.map((s) => s.daily));
 
   const columns = [
     {
       accessor: "workspace",
       header: t("business"),
       rowLink: true,
-      cellClassName: "max-w-[260px]",
+      cellClassName: "max-w-[240px]",
       render: (_: unknown, row?: Row) =>
         row && (
           <span className="flex min-w-0 items-center gap-2.5">
@@ -101,7 +150,6 @@ export async function AllWorkspacesOverview() {
     {
       accessor: "state",
       header: t("state"),
-      cellClassName: "whitespace-nowrap",
       render: (_: unknown, row?: Row) => {
         if (!row?.summary) {
           return (
@@ -111,98 +159,172 @@ export async function AllWorkspacesOverview() {
             </span>
           );
         }
-        const label = t(`stateLabel.${row.summary.state}`);
+        const { state, failures, waiting, broken, running } = row.summary;
+        const reasons = [
+          failures > 0 && (
+            <span key="failures" className="font-medium text-status-danger">
+              {t("reasonFailures", { count: failures })}
+            </span>
+          ),
+          waiting > 0 && (
+            <Link
+              key="waiting"
+              href={href(row, "/inbox")}
+              className="font-medium underline-offset-2 hover:underline"
+            >
+              {t("reasonWaiting", { count: waiting })}
+            </Link>
+          ),
+          broken > 0 && (
+            <span key="broken">{t("reasonBroken", { count: broken })}</span>
+          ),
+          running > 0 && (
+            <span key="running" className="text-muted-foreground">
+              {t("reasonRunning", { count: running })}
+            </span>
+          ),
+        ].filter(Boolean);
         return (
           <span className="inline-flex items-center gap-2">
             <StatusIndicator
-              kind={PORTFOLIO_STATE_KIND[row.summary.state]}
+              kind={PORTFOLIO_STATE_KIND[state]}
               size="sm"
-              aria-hidden
+              aria-label={t(`stateLabel.${state}`)}
+              title={t(`stateLabel.${state}`)}
             />
-            {label}
+            {reasons.length > 0 ? (
+              <span className="flex flex-wrap gap-x-3">{reasons}</span>
+            ) : (
+              <span className="text-muted-foreground">
+                {t(`stateLabel.${state}`)}
+              </span>
+            )}
           </span>
         );
       },
     },
     {
-      accessor: "running",
-      header: t("runningNow"),
-      headerClassName: "text-right",
-      cellClassName: "text-right tabular-nums",
-      render: (_: unknown, row?: Row) =>
-        row?.summary ? <NumberCell value={row.summary.running} /> : missing,
-    },
-    {
-      accessor: "waiting",
-      header: t("needsYou"),
-      headerClassName: "text-right",
-      cellClassName: "text-right tabular-nums",
-      render: (_: unknown, row?: Row) =>
-        row?.summary && row.summary.waiting > 0 ? (
-          <Link
-            href={href(row, "/inbox")}
-            className="font-medium text-foreground underline-offset-2 hover:underline"
-          >
-            {row.summary.waiting}
-          </Link>
-        ) : (
-          missing
-        ),
-    },
-    {
-      accessor: "failures",
-      header: t("failures24h"),
-      headerClassName: "text-right",
-      cellClassName: "text-right tabular-nums",
-      render: (_: unknown, row?: Row) =>
-        row?.summary ? (
-          <NumberCell value={row.summary.failures} alarm />
-        ) : (
-          missing
-        ),
-    },
-    {
-      accessor: "broken",
-      header: t("broken"),
-      headerClassName: "hidden text-right lg:table-cell",
-      cellClassName: "hidden text-right tabular-nums lg:table-cell",
-      render: (_: unknown, row?: Row) =>
-        row?.summary ? <NumberCell value={row.summary.broken} /> : missing,
-    },
-    {
-      accessor: "lastFinishedAt",
-      header: t("lastResult"),
+      accessor: "trend",
+      header: t("trend"),
       headerClassName: "hidden md:table-cell",
-      cellClassName:
-        "hidden whitespace-nowrap text-muted-foreground md:table-cell",
+      cellClassName: "hidden whitespace-nowrap md:table-cell",
       render: (_: unknown, row?: Row) =>
-        row?.summary?.lastFinishedAt
-          ? relativeTime(format, row.summary.lastFinishedAt, now)
-          : missing,
+        row?.summary && row.summary.daily.some((d) => d.usd > 0) ? (
+          <SparkBars
+            label={t("trend")}
+            max={busiestDay}
+            points={row.summary.daily.map(({ date, usd }) => ({
+              value: usd,
+              title: `${day(date)}: ${money(usd)}`,
+            }))}
+          />
+        ) : (
+          missing
+        ),
     },
     {
       accessor: "spendMtd",
       header: t("spendMtd"),
       headerClassName: "text-right",
-      cellClassName: "text-right tabular-nums",
-      render: (_: unknown, row?: Row) =>
-        row?.summary ? money(row.summary.spendMtd) : missing,
+      cellClassName: "whitespace-nowrap text-right tabular-nums",
+      render: (_: unknown, row?: Row) => {
+        if (!row?.summary) return missing;
+        const { spendMtd, daily } = row.summary;
+        if (spendMtd === 0) return missing;
+        const change = notableWeekChange(daily, byDay);
+        return (
+          <>
+            <span className="block">{money(spendMtd)}</span>
+            {summaries.length > 1 && (
+              <span className="block text-meta text-muted-foreground">
+                {t("shareOfAll", { share: percent(spendMtd / spent) })}
+              </span>
+            )}
+            {change !== null && (
+              <span className="block text-meta">
+                {t("weekChange", {
+                  change: percent(change - 1, "exceptZero"),
+                })}
+              </span>
+            )}
+          </>
+        );
+      },
     },
     {
-      accessor: "projectedEom",
-      header: t("projectedEom"),
-      headerClassName: "hidden text-right md:table-cell",
+      accessor: "lastFinishedAt",
+      header: t("lastResult"),
+      headerClassName: "hidden lg:table-cell",
       cellClassName:
-        "hidden text-right tabular-nums text-muted-foreground md:table-cell",
+        "hidden whitespace-nowrap text-muted-foreground lg:table-cell",
       render: (_: unknown, row?: Row) =>
-        row?.summary?.projectedEom != null
-          ? money(row.summary.projectedEom)
+        row?.summary?.lastFinishedAt
+          ? relativeTime(format, row.summary.lastFinishedAt, now)
           : missing,
     },
   ];
 
   return (
-    <div className="px-10 py-6">
+    <div className="px-4 py-6 md:px-10">
+      <StatStrip>
+        <Stat
+          icon={<Inbox />}
+          label={t("needsYou")}
+          value={waiting}
+          sub={
+            waiting > 0 ? (
+              <Link
+                href={`${ALL_WORKSPACES_PATH}/inbox`}
+                className="underline-offset-2 hover:underline"
+              >
+                {names((s) => s.waiting > 0)}
+              </Link>
+            ) : (
+              t("nobodyWaits")
+            )
+          }
+        />
+        <Stat
+          icon={<TriangleAlert />}
+          label={t("failures24h")}
+          value={failures}
+          sub={failures > 0 ? names((s) => s.failures > 0) : t("noFailures")}
+          subTone={failures > 0 ? "down" : "muted"}
+        />
+        <Stat
+          icon={<Activity />}
+          label={t("works")}
+          value={summaries.length - idle}
+          unit={t("worksOf", { count: summaries.length })}
+          sub={
+            idle > 0
+              ? t("quiet", { names: names((s) => s.state === "idle") })
+              : t("allWork")
+          }
+        />
+        <Stat
+          icon={<Wallet />}
+          label={t("spendMtd")}
+          value={money(spent)}
+          sub={t("projected", { amount: money(projected) })}
+        />
+      </StatStrip>
+
+      {byDay.some((d) => d.usd > 0) && (
+        <SectionCard className="mb-4">
+          <SectionCardHead icon={<BarChart3 />} title={t("dailyTitle")} />
+          <div className="py-2 pr-2">
+            <SpendTrendChart
+              data={byDay}
+              height={150}
+              locale={locale}
+              currency={currency}
+              seriesLabel={t("spend")}
+            />
+          </div>
+        </SectionCard>
+      )}
+
       <Table data={rows} columns={columns} rowHref={(row) => href(row)} />
     </div>
   );

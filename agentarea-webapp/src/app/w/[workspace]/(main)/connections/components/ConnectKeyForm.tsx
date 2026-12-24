@@ -31,7 +31,9 @@ export function ConnectKeyForm({
     defaultValues: { fields: fields.map(() => "") },
   });
   const values = useWatch({ control, name: "fields" });
-  const complete = fields.every((_, index) => values?.[index]?.trim());
+  const complete = fields.every(
+    (field, index) => field.isRequired === false || values?.[index]?.trim()
+  );
 
   return (
     <form

@@ -122,6 +122,8 @@ type oauthState struct {
 	// Created: the flow made its connection (a catalog item connected), so
 	// its landing says a new connection exists rather than a sign-in renewed.
 	Created bool `json:"created,omitempty"`
+	// CatalogItemID is the item the flow connects, for the page it returns to.
+	CatalogItemID string `json:"catalog_item_id,omitempty"`
 }
 
 type returnedFlow struct {
@@ -827,6 +829,9 @@ func (s *Service) OAuthAuthorize(ctx context.Context, c authn.Caller, req Author
 		WorkspaceID: c.Workspace.ID(), UserID: c.UserID, CodeVerifier: verifier,
 		ReturnTo: req.ReturnTo, WorkspaceSlug: c.Workspace.Slug(), Created: req.Target.CatalogItemID != nil,
 	}
+	if req.Target.CatalogItemID != nil {
+		st.CatalogItemID = req.Target.CatalogItemID.String()
+	}
 	if own != nil {
 		st.Scopes = slices.Clone(requested)
 	}
@@ -1032,6 +1037,40 @@ func (s *Service) landingURL(f oauthState, slug string) string {
 	return s.frontendBase(f.ReturnTo) + "/w/" + slug + "/connections/openapi/" + f.ConnectionID + "/settings"
 }
 
+// catalogReturnURL is the item's own page a catalog sign-in was started from:
+// its catalog card, told which connection was made, or its connect link. Empty
+// for any other return_to; a failed sign-in never uses it, since the
+// connection it made is where to try again.
+func (s *Service) catalogReturnURL(f oauthState, slug string) string {
+	if f.ReturnTo == "" {
+		return ""
+	}
+	u, err := url.Parse(f.ReturnTo)
+	if err != nil {
+		return ""
+	}
+	// An MCP server's connection is made before its sign-in, so the flow names
+	// no item: the card says which one it is.
+	item := f.CatalogItemID
+	if id, err := uuid.Parse(u.Query().Get("item")); item == "" && err == nil {
+		item = id.String()
+	}
+	if item == "" {
+		return ""
+	}
+	base := s.frontendBase(f.ReturnTo) + "/w/" + slug
+	page := (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path}).String()
+	switch {
+	case page == base+"/explore":
+		return base + "/explore?" + url.Values{
+			"type": {"connections"}, "item": {item}, "connected": {f.ConnectionID},
+		}.Encode()
+	case f.CatalogItemID != "" && page == base+"/connect/catalog/"+f.CatalogItemID:
+		return page
+	}
+	return ""
+}
+
 // OAuthReceive is receive: the provider's redirect back. The code is parked
 // for the person who started the flow; it returns where the browser goes.
 func (s *Service) OAuthReceive(ctx context.Context, state, code, oauthErr, description string) (string, error) {
@@ -1107,7 +1146,8 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		s.d.Log.WarnContext(ctx, "OAuth flow's workspace is gone", "workspace_id", flow.WorkspaceID, "error", err)
 		return s.workspaceGone(flow), nil
 	}
-	landing := s.landingURL(flow, oaFirstNonEmpty(c.Workspace.Slug(), flow.WorkspaceSlug))
+	slug := oaFirstNonEmpty(c.Workspace.Slug(), flow.WorkspaceSlug)
+	landing := s.landingURL(flow, slug)
 	authID, err := uuid.Parse(flow.AuthConfigID)
 	if err != nil {
 		return "", err
@@ -1177,6 +1217,9 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		s.VerifyInBackground(c.Workspace, connID)
 	}
 	s.countOAuth(s.oauthProvider(authConfigIssuer(a.Config)), "succeeded")
+	if page := s.catalogReturnURL(flow, slug); page != "" {
+		return page, nil
+	}
 	done := [][2]string{{"oauth", "success"}}
 	if s.installURL(&a) != "" {
 		done = append(done, [2]string{"install", "1"})

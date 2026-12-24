@@ -1,13 +1,17 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import type {
   AgentResponse,
   AnalyzeRequest,
+  CatalogKeyFieldResponse,
   ImportPreview,
   InstallRequest,
   InstallResult,
   ModelInstanceResponse,
+  OAuthPreflightResponse,
   RegistryItemResponse,
   SkillFileResponse,
 } from "@/api/client/types.gen";
@@ -32,7 +36,9 @@ import {
   analyzeBundle,
   browseCatalog,
   getAgent,
+  getCatalogConnectForm,
   getCatalogItem,
+  getMCPServer,
   getSkillContent,
   getSkillFile,
   getSkillFiles,
@@ -45,6 +51,23 @@ import {
   runTaskDefinition,
   updateAgent,
 } from "@/lib/api";
+import {
+  oauthPreflightAction,
+  validateConnectionAction,
+} from "@/lib/server-actions";
+import { requestWorkspacePath } from "@/lib/workspace-request";
+import {
+  authModeFromValidation,
+  modeFromMethods,
+  withDeclaredFields,
+  type AuthMode,
+  type ValidationOutcome,
+} from "../../connections/create/[id]/auth-mode";
+import {
+  credentialFieldsFromSpec,
+  remoteHeaderFields,
+  type CredentialFieldSpec,
+} from "../../connections/credential-fields";
 import {
   PAGE,
   REGISTRY_TYPE,
@@ -169,6 +192,87 @@ export async function fetchCatalogItemAction(
   );
 }
 
+/** What connecting a catalog item asks for, once the vendor was asked. */
+export type CatalogSetup =
+  /** An HTTP API that takes keys. */
+  | { kind: "api_key"; fields: CatalogKeyFieldResponse[] }
+  /** An HTTP API signed in to. */
+  | { kind: "api_oauth"; preflight: OAuthPreflightResponse }
+  /**
+   * An MCP server the vendor hosts: a sign-in when it offers one, the headers
+   * to fill in by hand, or neither when it is open to anyone.
+   */
+  | {
+      kind: "mcp";
+      serverId: string;
+      endpointUrl: string;
+      preflight: OAuthPreflightResponse | null;
+      fields: CredentialFieldSpec[];
+    };
+
+export async function fetchCatalogMcpSetupAction(
+  itemId: string
+): Promise<ActionResult<CatalogSetup>> {
+  const t = await getTranslations("MCPServersPage.createInstance.connect");
+  const { data: server, error, status } = await getMCPServer(itemId);
+  if (error || !server) return { error, status };
+  const endpointUrl = server.remote_url ?? "";
+
+  const known = server.json_spec?.auth_methods;
+  const methods = Array.isArray(known)
+    ? known.filter((method): method is string => typeof method === "string")
+    : [];
+  const declared = remoteHeaderFields(server);
+  let mode: AuthMode;
+  if (methods.length > 0) {
+    mode = modeFromMethods(methods);
+  } else {
+    const probe = await validateConnectionAction(endpointUrl, {}, server.id);
+    const outcome = probe.data as ValidationOutcome | null;
+    mode = outcome ? authModeFromValidation(outcome) : "error";
+    if (mode === "error" && declared.length === 0) {
+      return { error: { detail: outcome?.errors?.[0] ?? t("probeFailed") } };
+    }
+  }
+  mode = withDeclaredFields(mode, declared.length > 0);
+
+  let preflight: OAuthPreflightResponse | null = null;
+  if (mode === "oauth" || mode === "both") {
+    const signIn = await oauthPreflightAction({ server_id: server.id });
+    if (!signIn.data) return { error: { detail: signIn.error } };
+    preflight = signIn.data;
+  }
+  const fields =
+    declared.length > 0
+      ? declared.map((field) => ({
+          ...field,
+          isRequired: field.isRequired ?? field.required ?? false,
+        }))
+      : credentialFieldsFromSpec(server, t("tokenPlaceholder"));
+  return {
+    data: {
+      kind: "mcp",
+      serverId: server.id,
+      endpointUrl,
+      preflight,
+      fields: mode === "none" ? [] : fields,
+    },
+  };
+}
+
+export async function fetchCatalogApiSetupAction(
+  itemId: string
+): Promise<ActionResult<CatalogSetup>> {
+  const { data: form, error, status } = await getCatalogConnectForm(itemId);
+  if (error || !form) return { error, status };
+  if (form.auth === "api_key") {
+    return { data: { kind: "api_key", fields: form.fields ?? [] }, status };
+  }
+  const preflight = await oauthPreflightAction({ catalog_item_id: itemId });
+  if (!preflight.data) return { error: { detail: preflight.error } };
+  return { data: { kind: "api_oauth", preflight: preflight.data } };
+}
+
 export async function analyzeBundleAction(
   input: AnalyzeRequest
 ): Promise<ActionResult<ImportPreview>> {
@@ -240,8 +344,14 @@ export async function addCatalogSkillToAgentAction(
   const installed = await installCatalogSkillAction(skillId);
   if (!installed.data)
     return { error: installed.error, status: installed.status };
-  const tenantSkillId = installed.data;
+  return addSkillToAgentAction(installed.data, agentId);
+}
 
+/** Give a workspace skill to an agent, beside the ones it has. */
+export async function addSkillToAgentAction(
+  tenantSkillId: string,
+  agentId: string
+): Promise<ActionResult<string>> {
   const agentRes = await getAgent(agentId);
   if (agentRes.error || !agentRes.data) {
     return { error: agentRes.error, status: agentRes.status };
@@ -270,6 +380,7 @@ export async function addCatalogSkillToAgentAction(
     updated.status
   );
   if (!parsed.data) return { error: parsed.error, status: parsed.status };
+  revalidatePath(await requestWorkspacePath(`/skills/${tenantSkillId}`));
   return { data: tenantSkillId, status: updated.status };
 }
 

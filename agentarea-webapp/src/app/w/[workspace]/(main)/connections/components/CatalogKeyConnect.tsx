@@ -2,10 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import type { CatalogKeyFieldResponse } from "@/api/client/types.gen";
+import type {
+  CatalogKeyFieldResponse,
+  ConnectionResponse,
+} from "@/api/client/types.gen";
 import FormError from "@/components/FormError";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
-import { connectionHref } from "@/lib/catalog-connections";
+import { formatApiError } from "@/lib/api-errors";
 import { connectCatalogApiAction } from "@/lib/server-actions";
 import { ConnectKeyForm } from "./ConnectKeyForm";
 
@@ -17,13 +20,13 @@ export function CatalogKeyConnect({
   itemId,
   provider,
   fields,
-  returnPath,
+  next,
 }: {
   itemId: string;
   provider: string;
   fields: CatalogKeyFieldResponse[];
-  /** Where to land once connected, to be told so; without it, the new connection opens. */
-  returnPath?: string;
+  /** Once connected: the page to land on, or what to do with the new connection. */
+  next: string | ((connection: ConnectionResponse) => void);
 }) {
   const t = useTranslations("MCPServersPage.catalogConnect");
   const router = useWorkspaceRouter();
@@ -33,19 +36,23 @@ export function CatalogKeyConnect({
   function save(values: Record<string, string>) {
     setError(null);
     startTransition(async () => {
-      const result = await connectCatalogApiAction(itemId, {
-        credentials: fields.map((field) => ({
-          name: field.name,
-          value: values[field.name] ?? "",
-        })),
-      });
-      if (!result.data) {
-        setError(result.error);
-        return;
+      try {
+        const result = await connectCatalogApiAction(itemId, {
+          credentials: fields.map((field) => ({
+            name: field.name,
+            value: values[field.name] ?? "",
+          })),
+        });
+        if (!result.data) {
+          setError(result.error);
+          return;
+        }
+        if (typeof next === "string") router.replace(next);
+        else next(result.data);
+      } catch (err) {
+        console.error("Failed to connect a catalog API", err);
+        setError(formatApiError(err));
       }
-      router.replace(
-        returnPath ?? `${connectionHref(result.data)}/settings?created=key`
-      );
     });
   }
 

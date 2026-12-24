@@ -60,6 +60,13 @@ FROM agent_skills a JOIN skills s ON s.id = a.skill_id LEFT JOIN skill_versions 
 WHERE a.agent_id = @agent_id AND s.workspace_id = @workspace_id
 ORDER BY s.created_at;
 
+-- SkillsOfAgents names the skills of every agent asked about, in AgentSkillRows' order.
+-- name: SkillsOfAgents :many
+SELECT a.agent_id, s.id, s.name, s.description
+FROM agent_skills a JOIN skills s ON s.id = a.skill_id
+WHERE a.agent_id = ANY(@ids::uuid[]) AND s.workspace_id = @workspace_id
+ORDER BY s.created_at;
+
 -- name: DeleteAgentSkills :exec
 DELETE FROM agent_skills WHERE agent_id = @agent_id AND skill_id <> ALL(@keep::uuid[]);
 
