@@ -41,7 +41,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 
 ### Changed
 - **A connection's page starts with what it can do.** Its tools, who uses it, who has access and the error of its last call come first; addresses and ids are folded away.
-- **The overview of all workspaces shows spend by day** and puts the workspaces that need attention first, with the reason in words.
+- **The overview of all workspaces shows tasks by day, done and failed,** and puts the workspaces that need attention first, with the reason in words.
 - A project is created in a dialog with a name and a description.
 - **Policies decide the steps of a task too.** Before, steps started without asking the policy. A `deny` or `approval` rule that names a step's agent, and an `approval` on `*`, now stop or hold that step. Tasks already running keep going as they started.
 - **A Telegram answer no longer ends with "Open in AgentArea".** The link stands where the reader has to go to the task: under a failure and under a question that waits for a person, which had none before.

@@ -5377,7 +5377,6 @@
     }
   },
   "AllWorkspacesPage": {
-    "spend": "Расход",
     "works": "Работают",
     "worksOf": "из {count}",
     "quiet": "Тихо неделю: {names}",
@@ -5385,8 +5384,11 @@
     "nobodyWaits": "Никто не ждёт",
     "noFailures": "Сбоев не было",
     "projected": "≈ {amount} к концу месяца",
-    "dailyTitle": "Расход по дням, все воркспейсы",
-    "trend": "Расход по дням, 30 дней",
+    "dailyTitle": "Задачи по дням, все воркспейсы, 30 дней",
+    "trend": "Задачи по дням, 30 дней",
+    "tasksDone": "Сделано",
+    "tasksFailed": "Не удалось",
+    "dayTasks": "сделано {done}, не удалось {failed}",
     "shareOfAll": "{share} всех трат",
     "reasonWaiting": "{count, plural, one {# ждёт вас} few {# ждут вас} many {# ждут вас} other {# ждут вас}}",
     "reasonFailures": "{count, plural, one {# сбой за сутки} few {# сбоя за сутки} many {# сбоев за сутки} other {# сбоя за сутки}}",

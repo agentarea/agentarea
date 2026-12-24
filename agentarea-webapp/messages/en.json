@@ -5376,7 +5376,6 @@
     }
   },
   "AllWorkspacesPage": {
-    "spend": "Spend",
     "works": "Working",
     "worksOf": "of {count}",
     "quiet": "Quiet all week: {names}",
@@ -5384,8 +5383,11 @@
     "nobodyWaits": "Nothing is waiting",
     "noFailures": "No failures",
     "projected": "≈ {amount} by the end of the month",
-    "dailyTitle": "Spend by day, all workspaces",
-    "trend": "Spend by day, 30 days",
+    "dailyTitle": "Tasks by day, all workspaces, 30 days",
+    "trend": "Tasks by day, 30 days",
+    "tasksDone": "Done",
+    "tasksFailed": "Failed",
+    "dayTasks": "{done} done, {failed} failed",
     "shareOfAll": "{share} of all spend",
     "reasonWaiting": "{count, plural, one {# waits on you} other {# wait on you}}",
     "reasonFailures": "{count, plural, one {# failure today} other {# failures today}}",

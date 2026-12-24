@@ -1,7 +1,13 @@
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
-import { Activity, BarChart3, Inbox, TriangleAlert, Wallet } from "lucide-react";
+import {
+  Activity,
+  BarChart3,
+  Inbox,
+  TriangleAlert,
+  Wallet,
+} from "lucide-react";
 import { SparkBars } from "@/components/charts/SparkBars";
-import { SpendTrendChart } from "@/components/charts/SpendTrendChart";
+import { TaskOutcomesChart } from "@/components/charts/TaskOutcomesChart";
 import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import {
@@ -26,6 +32,7 @@ import {
   PORTFOLIO_STATE_KIND,
   summarizeWorkspace,
   totalByDay,
+  totalTasksByDay,
   type WorkspaceSummary,
 } from "./portfolio";
 
@@ -40,7 +47,7 @@ type Row = {
 const NAMES = 2;
 
 /**
- * Every workspace at a glance: the totals, spend by day, then a row each, the
+ * Every workspace at a glance: the totals, tasks by day, then a row each, the
  * ones that need a look first.
  */
 export async function AllWorkspacesOverview() {
@@ -119,7 +126,7 @@ export async function AllWorkspacesOverview() {
   const projected = total((s) => s.projectedEom ?? s.spendMtd);
   const spent = total((s) => s.spendMtd);
   const busiestDay = Math.max(
-    ...summaries.flatMap((s) => s.daily.map((d) => d.usd)),
+    ...summaries.flatMap((s) => s.tasks.map((d) => d.done + d.failed)),
     0
   );
   const percent = (value: number, signDisplay?: "exceptZero") =>
@@ -131,7 +138,12 @@ export async function AllWorkspacesOverview() {
           maximumFractionDigits: 0,
           signDisplay,
         });
-  const byDay = totalByDay(summaries.map((s) => s.daily));
+  const spendByDay = totalByDay(summaries.map((s) => s.daily));
+  const tasksByDay = totalTasksByDay(summaries.map((s) => s.tasks));
+  const ended = tasksByDay.reduce(
+    (all, d) => ({ done: all.done + d.done, failed: all.failed + d.failed }),
+    { done: 0, failed: 0 }
+  );
 
   const columns = [
     {
@@ -209,13 +221,14 @@ export async function AllWorkspacesOverview() {
       headerClassName: "hidden md:table-cell",
       cellClassName: "hidden whitespace-nowrap md:table-cell",
       render: (_: unknown, row?: Row) =>
-        row?.summary && row.summary.daily.some((d) => d.usd > 0) ? (
+        row?.summary && row.summary.tasks.some((d) => d.done + d.failed > 0) ? (
           <SparkBars
             label={t("trend")}
             max={busiestDay}
-            points={row.summary.daily.map(({ date, usd }) => ({
-              value: usd,
-              title: `${day(date)}: ${money(usd)}`,
+            points={row.summary.tasks.map(({ date, done, failed }) => ({
+              done,
+              failed,
+              title: `${day(date)}: ${t("dayTasks", { done, failed })}`,
             }))}
           />
         ) : (
@@ -231,7 +244,7 @@ export async function AllWorkspacesOverview() {
         if (!row?.summary) return missing;
         const { spendMtd, daily } = row.summary;
         if (spendMtd === 0) return missing;
-        const change = notableWeekChange(daily, byDay);
+        const change = notableWeekChange(daily, spendByDay);
         return (
           <>
             <span className="block">{money(spendMtd)}</span>
@@ -310,16 +323,31 @@ export async function AllWorkspacesOverview() {
         />
       </StatStrip>
 
-      {byDay.some((d) => d.usd > 0) && (
+      {ended.done + ended.failed > 0 && (
         <SectionCard className="mb-4">
           <SectionCardHead icon={<BarChart3 />} title={t("dailyTitle")} />
+          <div className="flex gap-4 px-[15px] pt-3 text-caption text-muted-foreground">
+            {(
+              [
+                ["tasksDone", ended.done, "bg-chart-1"],
+                ["tasksFailed", ended.failed, "bg-status-danger"],
+              ] as const
+            ).map(([label, count, color]) => (
+              <span key={label} className="flex items-center gap-1.5">
+                <span className={`h-2 w-2 rounded-sm ${color}`} />
+                {t(label)}
+                <span className="tabular-nums text-foreground">
+                  {format.number(count)}
+                </span>
+              </span>
+            ))}
+          </div>
           <div className="py-2 pr-2">
-            <SpendTrendChart
-              data={byDay}
+            <TaskOutcomesChart
+              data={tasksByDay}
               height={150}
               locale={locale}
-              currency={currency}
-              seriesLabel={t("spend")}
+              labels={{ done: t("tasksDone"), failed: t("tasksFailed") }}
             />
           </div>
         </SectionCard>
