@@ -10,10 +10,12 @@ import type {
   TaskResponse as ApiTaskResponse,
   CatalogConnectRequest,
   ClientUpdate,
+  ConnectionAccountsRequest,
   ConnectionConsumer,
   ConnectionCreate,
   ConnectionResponse,
   ConnectionUpdate,
+  ConnectSessionRequest,
   ContinueTaskPayload,
   CreateInvitationBody,
   CreateProjectDirectoryRequest,
@@ -833,6 +835,95 @@ export const setConnectionSharing = async (
       path: { connection_id: connectionId },
       body: { shared },
     });
+  return withStatus(result);
+};
+
+export const setConnectionAccounts = async (
+  connectionId: string,
+  accounts: ConnectionAccountsRequest["accounts"]
+) => {
+  const result =
+    await sdk.setConnectionAccountsV1ConnectionsConnectionIdAccountsPut({
+      client: serverClient,
+      path: { connection_id: connectionId },
+      body: { accounts },
+    });
+  return withStatus(result);
+};
+
+export const listConnectionAccounts = async (connectionId: string) => {
+  const result =
+    await sdk.listConnectionAccountsV1ConnectionsConnectionIdAccountsGet({
+      client: serverClient,
+      path: { connection_id: connectionId },
+    });
+  return withStatus(result);
+};
+
+export const confirmConnectionAccount = async (
+  connectionId: string,
+  accountId: string,
+  endUserId: string
+) => {
+  const result =
+    await sdk.confirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPost(
+      {
+        client: serverClient,
+        path: { connection_id: connectionId, account_id: accountId },
+        body: { end_user_id: endUserId },
+      }
+    );
+  return withStatus(result);
+};
+
+export const deleteConnectionAccount = async (
+  connectionId: string,
+  accountId: string
+) => {
+  const result =
+    await sdk.deleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDelete(
+      {
+        client: serverClient,
+        path: { connection_id: connectionId, account_id: accountId },
+      }
+    );
+  return withStatus(result);
+};
+
+export const createConnectSession = async (
+  connectionId: string,
+  body: ConnectSessionRequest
+) => {
+  const result =
+    await sdk.createConnectSessionV1ConnectionsConnectionIdConnectSessionsPost({
+      client: serverClient,
+      path: { connection_id: connectionId },
+      body,
+    });
+  return withStatus(result);
+};
+
+export const getConnectPage = async (token: string) => {
+  const result = await sdk.connectPageV1ConnectTokenGet({
+    client: serverClient,
+    path: { token },
+  });
+  return withStatus(result);
+};
+
+export const startConnect = async (token: string) => {
+  const result = await sdk.connectStartV1ConnectTokenStartPost({
+    client: serverClient,
+    path: { token },
+  });
+  return withStatus(result);
+};
+
+export const finishConnect = async (token: string, browserSecret: string) => {
+  const result = await sdk.connectFinishV1ConnectFinishPost({
+    client: serverClient,
+    body: { token, browser_secret: browserSecret },
+  });
   return withStatus(result);
 };
 

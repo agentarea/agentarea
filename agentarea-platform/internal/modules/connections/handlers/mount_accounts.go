@@ -212,7 +212,6 @@ func connectPageJSON(p service.ConnectPage) wirejson.Object {
 	}
 	return wirejson.Object{
 		{Key: "app_name", Value: p.AppName}, {Key: "connection_name", Value: p.ConnectionName}, {Key: "icon_url", Value: icon},
-		{Key: "scopes", Value: oauthStrings(p.Scopes)},
 	}
 }
 

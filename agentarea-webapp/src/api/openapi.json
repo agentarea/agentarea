@@ -25685,20 +25685,12 @@
             ],
             "description": "The service's logo.",
             "title": "Icon Url"
-          },
-          "scopes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Scopes",
-            "type": "array"
           }
         },
         "required": [
           "app_name",
           "connection_name",
-          "icon_url",
-          "scopes"
+          "icon_url"
         ],
         "title": "ConnectPageResponse",
         "type": "object"
@@ -25767,13 +25759,6 @@
             "description": "The service's logo.",
             "title": "Icon Url"
           },
-          "scopes": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Scopes",
-            "type": "array"
-          },
           "location": {
             "anyOf": [
               {
@@ -25791,7 +25776,6 @@
           "app_name",
           "connection_name",
           "icon_url",
-          "scopes",
           "location"
         ],
         "title": "ConnectFinishResponse",

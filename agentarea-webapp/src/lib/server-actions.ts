@@ -63,10 +63,12 @@ import {
   cancelAgentTask,
   checkMCPServerInstanceConfiguration,
   completeChatGptSignIn,
+  confirmConnectionAccount,
   connectCatalogApi,
   continueAgentTask,
   createAgentWallet,
   createClient,
+  createConnectSession,
   createMCPAuthConfig,
   createMCPServerInstance,
   createProject,
@@ -76,6 +78,7 @@ import {
   createWorkspaceDirectory,
   deleteAgentWallet,
   deleteClient,
+  deleteConnectionAccount,
   deleteModelInstance,
   deleteProject,
   deleteSkill,
@@ -140,6 +143,7 @@ import {
   resumeAgentTask,
   retryAgentTask,
   sendTaskCommand,
+  setConnectionAccounts,
   setConnectionSharing,
   startChatGptSignIn,
   submitTaskInput,
@@ -341,6 +345,58 @@ export async function setConnectionSharingAction(
     revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
   }
   return result;
+}
+
+async function revalidateConnection(connectionId: string) {
+  revalidatePath(
+    await requestWorkspacePath(`/connections/${connectionId}`),
+    "layout"
+  );
+}
+
+export async function setConnectionAccountsAction(
+  connectionId: string,
+  accounts: "workspace" | "end_user"
+) {
+  const result = await setConnectionAccounts(connectionId, accounts);
+  if (!result.error) await revalidateConnection(connectionId);
+  return result;
+}
+
+export async function confirmConnectionAccountAction(
+  connectionId: string,
+  accountId: string,
+  endUserId: string
+) {
+  const result = await confirmConnectionAccount(
+    connectionId,
+    accountId,
+    endUserId
+  );
+  if (!result.error) await revalidateConnection(connectionId);
+  return result;
+}
+
+export async function deleteConnectionAccountAction(
+  connectionId: string,
+  accountId: string
+) {
+  const result = await deleteConnectionAccount(connectionId, accountId);
+  if (!result.error) await revalidateConnection(connectionId);
+  return result;
+}
+
+/** A link sent by hand has to outlive a night in someone's chat. */
+const HAND_SENT_LINK_SECONDS = 7 * 24 * 60 * 60;
+
+export async function createConnectLinkAction(
+  connectionId: string,
+  endUserId: string
+) {
+  return await createConnectSession(connectionId, {
+    end_user_id: endUserId,
+    expires_in: HAND_SENT_LINK_SECONDS,
+  });
 }
 
 export async function listProviderSpecsAction(params?: {

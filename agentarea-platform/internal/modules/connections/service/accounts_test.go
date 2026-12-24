@@ -331,7 +331,7 @@ func TestOnlyTheBrowserThatStartedFinishes(t *testing.T) {
 	ctx := context.Background()
 	link := f.link(t, "anna", "")
 	for range 3 {
-		if p, err := f.svc.ConnectPage(ctx, link); err != nil || p.AppName != "Channels" || !slices.Equal(p.Scopes, []string{"upload"}) {
+		if p, err := f.svc.ConnectPage(ctx, link); err != nil || p.AppName != "Channels" {
 			t.Fatalf("opening the page: %+v %v", p, err)
 		}
 	}
@@ -469,5 +469,33 @@ func TestConnectSessionRefusals(t *testing.T) {
 	}
 	if _, err := f.svc.CreateConnectSession(ctx, f.caller, f.conn, ConnectSessionNew{EndUserID: "anna", TTL: 8 * 24 * time.Hour}); err == nil {
 		t.Error("a link for eight days")
+	}
+}
+
+func TestACustomersSignInServesNothingElse(t *testing.T) {
+	f := newAccountFixture(t)
+	f.customers(t)
+	ctx := context.Background()
+	a := f.connect(t, "anna", "one")
+	auth := uuid.MustParse(a.AuthConfigID)
+	refused := func(what string, err error) {
+		t.Helper()
+		if err == nil {
+			t.Errorf("%s went through", what)
+		}
+	}
+	_, err := f.svc.CreateConnection(ctx, f.caller, ConnectionCreate{Name: "mine", BaseURL: f.video.srv.URL, AuthConfigID: &auth}, nil)
+	var fb *domain.Forbidden
+	if !errors.As(err, &fb) {
+		t.Errorf("attached to another connection: %v", err)
+	}
+	_, err = f.svc.UpdateAuthConfig(ctx, f.caller, auth, domain.AuthConfigPatch{Config: map[string]any{"token_url": "https://elsewhere.test"}})
+	refused("an edit of the sign-in", err)
+	_, err = f.svc.UpdateConnection(ctx, f.caller, f.conn, ConnectionPatch{BaseURL: "https://elsewhere.test", BaseURLSet: true})
+	refused("pointing the connection elsewhere", err)
+	_, err = f.svc.UpdateConnection(ctx, f.caller, f.conn, ConnectionPatch{AuthConfigSet: true})
+	refused("taking the connection's OAuth app away", err)
+	if r := f.post("anna"); !r.Success {
+		t.Fatalf("anna's own task: %+v", r)
 	}
 }

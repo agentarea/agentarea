@@ -312,6 +312,33 @@ func TestConnectionsPersonalAndShared(t *testing.T) {
 
 // The idempotency rules match the server's own messages for an existing
 // tuple and a missing one.
+func TestAnAccountIsItsEndUsersAlone(t *testing.T) {
+	c, _ := openGraph(t)
+	ctx := context.Background()
+	anna, boris := kauthz.EndUserSubject("ws", "anna@app.test: №1"), kauthz.EndUserSubject("ws", "boris")
+	elsewhere := kauthz.EndUserSubject("other", "anna@app.test: №1")
+	for range 2 {
+		if err := kauthz.GrantAccount(ctx, c, "acc", "conn", anna); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := kauthz.GrantResourceOwner(ctx, c, "conn", "ws", "User:owner", kauthz.OwnerRelations()); err != nil {
+		t.Fatal(err)
+	}
+	assertChecks(t, c, []expect{
+		{anna, kauthz.CanUse, "connection_account:acc", true},
+		{boris, kauthz.CanUse, "connection_account:acc", false},
+		{elsewhere, kauthz.CanUse, "connection_account:acc", false},
+		{anna, kauthz.CanUseConnection, "resource:conn", false},
+	})
+	for range 2 {
+		if err := kauthz.RevokeAccount(ctx, c, "acc", "conn", anna); err != nil {
+			t.Fatal(err)
+		}
+	}
+	assertChecks(t, c, []expect{{anna, kauthz.CanUse, "connection_account:acc", false}})
+}
+
 func TestIdempotencyAgainstServer(t *testing.T) {
 	ctx := context.Background()
 	c, _ := openGraph(t)

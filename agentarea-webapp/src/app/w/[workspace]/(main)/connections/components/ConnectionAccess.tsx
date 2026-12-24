@@ -1,15 +1,18 @@
+import type { ReactNode } from "react";
 import type { ApiResultLike } from "@/lib/api-errors";
 import { ConnectionSharingSection } from "./ConnectionSharing";
 
-/** A connection's Access tab: who may call through it. */
+/** A connection's Access tab: who may call through it, and through whose account. */
 export default function ConnectionAccess({
   personal,
   isOwner,
   onShare,
+  children,
 }: {
   personal: boolean;
   isOwner: boolean;
   onShare: (shared: boolean) => Promise<ApiResultLike>;
+  children?: ReactNode;
 }) {
   return (
     <div className="h-full overflow-y-auto bg-muted/20 px-4 py-5 font-sans">
@@ -19,6 +22,7 @@ export default function ConnectionAccess({
           isOwner={isOwner}
           onShare={onShare}
         />
+        {children}
       </div>
     </div>
   );

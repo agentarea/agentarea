@@ -395,8 +395,7 @@ type ConnectFinishResponse struct {
 	IconUrl *string `json:"icon_url"`
 
 	// Location Where the app wants the browser back; null when the link named nowhere.
-	Location *string  `json:"location"`
-	Scopes   []string `json:"scopes"`
+	Location *string `json:"location"`
 }
 
 // ConnectPageResponse defines model for ConnectPageResponse.
@@ -405,8 +404,7 @@ type ConnectPageResponse struct {
 	ConnectionName string `json:"connection_name"`
 
 	// IconUrl The service's logo.
-	IconUrl *string  `json:"icon_url"`
-	Scopes  []string `json:"scopes"`
+	IconUrl *string `json:"icon_url"`
 }
 
 // ConnectSessionRequest defines model for ConnectSessionRequest.

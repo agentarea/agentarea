@@ -173,7 +173,7 @@ func (s *Service) refreshToken(ctx context.Context, sess db.Session, m secretGet
 		form.Set("grant_type", "refresh_token")
 		form.Set("refresh_token", refresh)
 		form.Set("client_id", clientID)
-	case secret != "" && a.Config[endUserConfig] != true:
+	case secret != "" && !domain.IsEndUserSignIn(a.Config):
 		form.Set("grant_type", "client_credentials")
 		form.Set("client_id", clientID)
 		form.Set("scope", strings.Join(domain.StringList(a.Config["scopes"]), " "))

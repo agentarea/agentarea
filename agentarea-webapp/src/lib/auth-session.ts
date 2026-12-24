@@ -10,7 +10,9 @@
 
 import { AGENTAREA_AUTH_WHOAMI_TIMEOUT } from "./server-timeouts";
 
-const PUBLIC_ROUTE_PREFIXES = ["/auth", "/error", "/404", "/500"];
+// /connect is where an app's customer connects their own account: they have no
+// account here, and the link is what lets them in.
+const PUBLIC_ROUTE_PREFIXES = ["/auth", "/connect", "/error", "/404", "/500"];
 
 /**
  * Paths the Ory proxy forwards to Kratos on our own origin. They start the
@@ -121,7 +123,8 @@ async function fetchWhoami(
     const identityId = data?.identity?.id;
     return {
       tokenized: Boolean(data?.tokenized),
-      identityId: typeof identityId === "string" && identityId ? identityId : null,
+      identityId:
+        typeof identityId === "string" && identityId ? identityId : null,
     };
   } catch (error) {
     console.error(

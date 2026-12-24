@@ -40,9 +40,6 @@ const (
 	ConnectSessionTTL    = 15 * time.Minute
 	MaxConnectSessionTTL = 7 * 24 * time.Hour
 	maxAccountLabel      = 200
-	// endUserConfig marks an auth config as an end user's sign-in: when it lapses
-	// they sign in again, and the app's own client credentials never stand in for them.
-	endUserConfig = "end_user"
 )
 
 // ConnectSessionNew asks for a link one end user signs in through.
@@ -81,7 +78,6 @@ type connectSession struct {
 // ConnectPage is what the visitor of a link is shown.
 type ConnectPage struct {
 	AppName, ConnectionName, IconURL string
-	Scopes                           []string
 }
 
 // ErrConnectLink is a link that is used, expired or made up.
@@ -208,7 +204,7 @@ func (s *Service) ConnectPage(ctx context.Context, token string) (ConnectPage, e
 	if err != nil {
 		return ConnectPage{}, err
 	}
-	return ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL, Scopes: oaNonNil(ses.Scopes)}, nil
+	return ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL}, nil
 }
 
 // StartConnect is the visitor pressing the button: the provider's address, and
@@ -320,7 +316,7 @@ func (s *Service) FinishConnect(ctx context.Context, token, browser string) (Con
 	}
 	s.countOAuth(s.oauthProvider(ses.Profile.Issuer), "succeeded")
 	s.nameAccount(ctx, ws, ses.CreatedBy, conn, account)
-	out := Connected{Page: ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL, Scopes: oaNonNil(ses.Scopes)}}
+	out := Connected{Page: ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL}}
 	if ses.ReturnURL == "" {
 		return out, nil
 	}
@@ -401,7 +397,7 @@ func (s *Service) storeAccount(ctx context.Context, ws scope.Workspace, ses conn
 	id, authID := s.d.NewID(), s.d.NewID()
 	now := s.d.Now()
 	cfg := maps.Clone(template.Config)
-	cfg[endUserConfig] = true
+	cfg[domain.ConfigEndUser] = true
 	err := s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
 		n := domain.AuthConfigNew{Name: "account-" + id.String()[:8], AuthType: "oauth2", Config: cfg}
 		if _, err := s.d.OAuthStore.InsertOwnedAuth(ctx, sess, authID, ses.CreatedBy, n, connID, now); err != nil {

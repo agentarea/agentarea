@@ -1634,6 +1634,24 @@
       "ownerOnly": "Only whoever added it can share it.",
       "saveFailed": "Could not change who can use this connection"
     },
+    "customers": {
+      "title": "Customers' accounts",
+      "toggle": "Each customer connects their own",
+      "off": "Calls go through the account you signed in with.",
+      "on": "Each customer connects their own account. A task works through the account of the customer it is started for.",
+      "saveFailed": "Could not save",
+      "customerId": "Customer id in your app",
+      "createLink": "Create link",
+      "linkFailed": "Could not create the link",
+      "unnamed": "Unnamed account",
+      "confirm": "Confirm",
+      "disconnect": "Disconnect",
+      "status": {
+        "pending": "To confirm",
+        "active": "Connected",
+        "reauth_required": "Needs sign-in"
+      }
+    },
     "delete": {
       "title": "Delete connection?",
       "failed": "Couldn't delete the connection"
@@ -3814,6 +3832,24 @@
     "takenTitle": "Linked to another AgentArea account",
     "takenDetail": "This {messenger} account is already linked to another AgentArea account. Unlink it there first, then write to the bot again.",
     "failed": "Could not link the account"
+  },
+  "CustomerConnect": {
+    "title": "Connect {service} to {app}",
+    "subtitle": "{app} works on AgentArea",
+    "titleUnknown": "Connect an account",
+    "subtitleUnknown": "AgentArea",
+    "connect": "Connect {service}",
+    "privacy": "You sign in at {service} itself. {app} does not see your password.",
+    "goneTitle": "This link has expired or was already used",
+    "goneDetail": "Ask whoever sent it for a new one.",
+    "failedTitle": "Could not open the link",
+    "failedDetail": "Something went wrong on our side. Try again in a minute.",
+    "notConnectedTitle": "The account is not connected yet",
+    "notConnectedDetail": "The sign-in was cancelled. You can try again.",
+    "notFinishedDetail": "Open the link you were sent again, in the same browser.",
+    "doneTitle": "{service} is connected",
+    "connectedTitle": "Done",
+    "connectedDetail": "{app} will confirm the account and start working with it. You can close this page."
   },
   "AuthConsent": {
     "title": "Authorize {clientName}",

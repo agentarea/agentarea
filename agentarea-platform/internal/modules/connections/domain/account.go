@@ -11,6 +11,19 @@ const (
 	AccountsEndUser = "end_user"
 )
 
+// ConfigEndUser marks an auth config as an end user's sign-in: when it lapses
+// they sign in again, the app's own client credentials never stand in for them,
+// and nobody attaches it to anything else.
+const ConfigEndUser = "end_user"
+
+// IsEndUserSignIn reports a config that holds an end user's sign-in.
+func IsEndUserSignIn(config map[string]any) bool { return config[ConfigEndUser] == true }
+
+// ErrEndUserSignIn refuses a member the use or change of an end user's sign-in.
+func ErrEndUserSignIn() error {
+	return &Forbidden{Msg: "This sign-in belongs to a customer of your app; only tasks started for them use it."}
+}
+
 // States of an end user's account.
 const (
 	// AccountPending is signed in and not confirmed by the app; nothing calls through it.

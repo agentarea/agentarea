@@ -79,6 +79,9 @@ func (s *Service) UpdateAuthConfig(ctx context.Context, c authn.Caller, id uuid.
 		if !ok {
 			return &domain.NotFound{Msg: "MCP auth config not found"}
 		}
+		if domain.IsEndUserSignIn(existing.Config) {
+			return domain.ErrEndUserSignIn()
+		}
 		if err := domain.CheckUpdate(existing.Config, p); err != nil {
 			return err
 		}
