@@ -391,3 +391,16 @@ func (Store) DeleteRegistryCredential(ctx context.Context, s db.Session, id stri
 	n, err := New(s.Q()).DeleteRegistryCredential(ctx, DeleteRegistryCredentialParams{WorkspaceID: wsID(s), ID: u})
 	return n == 1, err
 }
+
+// MachinesJoinedBy is every live machine, of any workspace, that joined with a token userID made.
+func (Store) MachinesJoinedBy(ctx context.Context, q db.Querier, userID string) ([]domain.Dataplane, error) {
+	rows, err := New(q).MachinesJoinedBy(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]domain.Dataplane, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, domain.Dataplane{ID: r.ID.String(), WorkspaceID: r.WorkspaceID, Name: r.Name})
+	}
+	return out, nil
+}

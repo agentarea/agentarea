@@ -164,9 +164,22 @@ func (s *Service) admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 			return Admitted{}, "account link confirmation", s.confirm(ctx, bot, from)
 		}
 	}
+	holder, linked, err := s.d.Links.Holder(ctx, from.identity, from.externalID)
+	if err != nil {
+		return Admitted{}, "", err
+	}
+	if linked {
+		blocked, err := s.d.Blocks.Blocked(ctx, holder)
+		if err != nil {
+			return Admitted{}, "", err
+		}
+		if blocked {
+			return Admitted{}, fmt.Sprintf("user %s is blocked", holder), nil
+		}
+	}
 	switch door.Senders.Allow {
 	case domain.SendersAnyone:
-		return s.ownRunOrAgents(ctx, t, from)
+		return s.ownRunOrAgents(ctx, t, from, holder)
 	case domain.SendersIDs:
 		if !contains(door.Senders.IDs, from.externalID) {
 			return Admitted{}, "the sender is not on the source's list", nil
@@ -178,10 +191,6 @@ func (s *Service) admit(ctx context.Context, ws scope.Workspace, t domain.Trigge
 			return Admitted{}, "the source has no owner to answer for its senders", nil
 		}
 		return s.runAs(ctx, t, bot, from, door.OwnerID, Admitted{UserID: door.OwnerID, Sender: from.key()})
-	}
-	holder, linked, err := s.d.Links.Holder(ctx, from.identity, from.externalID)
-	if err != nil {
-		return Admitted{}, "", err
 	}
 	unlinked := fmt.Sprintf("the sender has not linked their %s account", door.Name)
 	if !linked {
@@ -218,15 +227,11 @@ func (s *Service) runAs(ctx context.Context, t domain.Trigger, bot botOf, from s
 }
 
 // ownRunOrAgents is a sender anyone may be: their own run when they wrote in private, linked, and
-// may run the agent; the agent's run otherwise.
-func (s *Service) ownRunOrAgents(ctx context.Context, t domain.Trigger, from sender) (Admitted, string, error) {
+// may run the agent; the agent's run otherwise. holder is empty for one who is not linked.
+func (s *Service) ownRunOrAgents(ctx context.Context, t domain.Trigger, from sender, holder string) (Admitted, string, error) {
 	agents := Admitted{Sender: from.key()}
-	if !from.private || from.isBot {
+	if !from.private || from.isBot || holder == "" {
 		return agents, "", nil
-	}
-	holder, linked, err := s.d.Links.Holder(ctx, from.identity, from.externalID)
-	if err != nil || !linked {
-		return agents, "", err
 	}
 	may, err := s.mayRun(ctx, holder, t.WorkspaceID, t.AgentID)
 	if err != nil || !may {
@@ -235,8 +240,12 @@ func (s *Service) ownRunOrAgents(ctx context.Context, t domain.Trigger, from sen
 	return Admitted{UserID: holder}, "", nil
 }
 
-// mayRun is InvokerAuthority.may_run: the workspace's owner or a member, who holds execute on the agent.
+// mayRun is InvokerAuthority.may_run: the workspace's owner or a member, who holds execute on
+// the agent and is not blocked.
 func (s *Service) mayRun(ctx context.Context, userID, workspaceID, agentID string) (bool, error) {
+	if blocked, err := s.d.Blocks.Blocked(ctx, userID); err != nil || blocked {
+		return false, err
+	}
 	owner, ok, err := s.d.Owners.Owner(ctx, workspaceID)
 	if err != nil {
 		return false, err

@@ -1,5 +1,6 @@
 import { env } from "@/env";
 import { unreachableApiResponse } from "@/lib/api-errors";
+import { requestOriginHeaders } from "@/lib/client-origin";
 import { getAuthToken } from "@/lib/getAuthToken";
 import { AGENTAREA_API_TIMEOUT } from "@/lib/server-timeouts";
 import { fillWorkspace, isWorkspaceScoped } from "@/lib/workspace-url";
@@ -52,6 +53,10 @@ export const createClientConfig: CreateClientConfig = (config) => ({
       signal: init?.signal ?? AbortSignal.timeout(AGENTAREA_API_TIMEOUT),
     });
 
+    const origin = await requestOriginHeaders();
+    for (const [name, value] of Object.entries(origin)) {
+      request.headers.set(name, value);
+    }
     await addAuthToken(request);
 
     let response: Response;

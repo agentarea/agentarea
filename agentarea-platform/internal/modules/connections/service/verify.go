@@ -13,6 +13,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
@@ -532,7 +533,8 @@ func (s *Service) RediscoverInBackground(ctx context.Context, ws scope.Workspace
 		return &domain.Forbidden{Msg: inst.Name + " is managed by the platform"}
 	}
 	go func() {
-		if _, err := s.verifyInstance(context.Background(), ws, inst, true); err != nil {
+		ctx := httpx.WithActor(context.Background(), httpx.Actor{WorkspaceID: ws.ID()})
+		if _, err := s.verifyInstance(ctx, ws, inst, true); err != nil {
 			s.d.Log.Error("background re-discovery failed", "instance_id", id, "error", err)
 		}
 	}()
@@ -544,7 +546,7 @@ func (s *Service) RediscoverInBackground(ctx context.Context, ws scope.Workspace
 // or a stale in_progress for the monitor.
 func (s *Service) VerifyInBackground(ws scope.Workspace, id uuid.UUID) {
 	go func() {
-		ctx := context.Background()
+		ctx := httpx.WithActor(context.Background(), httpx.Actor{WorkspaceID: ws.ID()})
 		inst, err := s.instanceIn(ctx, ws, id)
 		if err == nil {
 			_, err = s.verifyInstance(ctx, ws, inst, false)

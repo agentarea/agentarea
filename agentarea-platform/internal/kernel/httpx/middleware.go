@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -21,12 +22,12 @@ import (
 
 // Chain is the middleware main.py installs, outermost first, as Starlette
 // applies add_middleware in reverse: the catch-all (ServerErrorMiddleware),
-// CORS, body size, NUL refusal, audit request context.
+// the request's audit context and its log line, CORS, body size, NUL refusal.
 func Chain(cfg Config, errs *Errors, log *slog.Logger, h http.Handler) http.Handler {
-	h = AuditContext(h)
 	h = RefuseNUL(h)
 	h = LimitBody(cfg.MaxBody, h)
 	h = CORS(cfg.CORS, h)
+	h = AuditContext(AccessLog(log, h))
 	return Recover(errs, log, h)
 }
 
@@ -311,18 +312,15 @@ func AuditFrom(ctx context.Context) (Audit, bool) {
 	return a, ok
 }
 
-// AuditContext is AuditContextMiddleware: the first X-Forwarded-For hop
-// else the peer address, the user agent, and X-Request-Id else a new uuid4.
+var requestID = regexp.MustCompile(`^[A-Za-z0-9._:/+=@-]{1,128}$`)
+
+// AuditContext is the address the request came from (ClientIP), the user
+// agent, and X-Request-Id else a new uuid4. An id the audit trail could not
+// store is replaced: its insert would fail, and hide what the caller did.
 func AuditContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		a := Audit{UserAgent: r.Header.Get("User-Agent"), RequestID: r.Header.Get("X-Request-Id")}
-		if fwd := r.Header.Get("X-Forwarded-For"); fwd != "" {
-			first, _, _ := strings.Cut(fwd, ",")
-			a.SourceIP = strings.TrimSpace(first)
-		} else if host, _, err := net.SplitHostPort(r.RemoteAddr); err == nil {
-			a.SourceIP = host
-		}
-		if _, ok := r.Header["X-Request-Id"]; !ok {
+		a := Audit{SourceIP: ClientIP(r), UserAgent: clip(strings.ToValidUTF8(r.Header.Get("User-Agent"), ""), maxLoggedValue), RequestID: r.Header.Get("X-Request-Id")}
+		if !requestID.MatchString(a.RequestID) {
 			a.RequestID = uuid.NewString()
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), auditKey{}, a)))

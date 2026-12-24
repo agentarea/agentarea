@@ -187,3 +187,18 @@ func (m *Module) Serve() serve.Module {
 		},
 	}
 }
+
+// BlockUser shuts a person out of the deployment (service.BlockUser).
+func (m *Module) BlockUser(ctx context.Context, userID, reason string) (keys int64, err error) {
+	return m.svc.BlockUser(ctx, userID, reason)
+}
+
+// UnblockUser lets a person back in (service.UnblockUser).
+func (m *Module) UnblockUser(ctx context.Context, userID string) (was bool, err error) {
+	return m.svc.UnblockUser(ctx, userID)
+}
+
+// WorkspaceIDsOf is every workspace a person owns or is a member of.
+func (m *Module) WorkspaceIDsOf(ctx context.Context, userID string) ([]string, error) {
+	return m.svc.WorkspaceIDsOf(ctx, userID)
+}

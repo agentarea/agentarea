@@ -10,6 +10,7 @@ import type {
   WorkspaceSettingsResponse,
 } from "@/api/client";
 import { env } from "@/env";
+import { requestOriginHeaders } from "@/lib/client-origin";
 import type { BalanceState } from "./balance";
 import { getAuthToken } from "./getAuthToken";
 import { getRequestWorkspaceSlug } from "./workspace-context";
@@ -26,7 +27,10 @@ async function authedFetch(
     throw new Error(`[Dashboard Client] ${path} - No auth token available`);
   }
 
-  const headers = new Headers(init?.headers);
+  const headers = new Headers({
+    ...(await requestOriginHeaders()),
+    ...Object.fromEntries(new Headers(init?.headers)),
+  });
   headers.set("Authorization", `Bearer ${token}`);
 
   if (init?.body && !headers.has("Content-Type")) {

@@ -93,7 +93,7 @@ func newGroupChat(t *testing.T) *groupChat {
 	g := newRig(t, nil)
 	c := &groupChat{rig: g, api: &telegramAPI{}}
 	secrets := storetest.NewSecrets()
-	g.svc = service.New(service.Deps{Members: storetest.Members{},
+	g.svc = service.New(service.Deps{Members: storetest.Members{}, Blocks: storetest.Blocks{},
 		DB: g.db, Graph: &storetest.Graph{AllowAll: true}, Agents: storetest.Agents{Known: g.known},
 		SourceTypes: storetest.ShippedSourceTypes(t), Secrets: secrets, SecretCatalog: secrets.Catalog,
 		Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules", Bus: g.bus, Broker: g.broker,

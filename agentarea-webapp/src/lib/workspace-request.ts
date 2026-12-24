@@ -1,3 +1,4 @@
+import { requestOriginHeaders } from "@/lib/client-origin";
 import { getAuthToken } from "@/lib/getAuthToken";
 import { getRequestWorkspaceSlug } from "@/lib/workspace-context";
 import { workspacePath } from "@/lib/workspace-routes";
@@ -47,7 +48,10 @@ export async function workspaceFetch(
   url: string,
   init: RequestInit = {}
 ): Promise<Response> {
-  const headers = new Headers(init.headers);
+  const headers = new Headers({
+    ...(await requestOriginHeaders()),
+    ...Object.fromEntries(new Headers(init.headers)),
+  });
 
   const token = await getAuthToken();
   if (token && !headers.has("Authorization")) {

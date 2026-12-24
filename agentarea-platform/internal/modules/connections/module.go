@@ -403,3 +403,8 @@ func (m *Module) MCPEventSources() api.MCPEventSources { return m.svc }
 
 // Platform is the operator's writes of platform-declared connections.
 func (m *Module) Platform() api.PlatformConnections { return m.svc }
+
+// RevokeUserGrants ends every OAuth grant a person gave (service.RevokeUserGrants).
+func (m *Module) RevokeUserGrants(ctx context.Context, userID string) error {
+	return m.svc.RevokeUserGrants(ctx, userID)
+}

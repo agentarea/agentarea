@@ -17,6 +17,7 @@ alembic_version,kernel
 api_keys,identity
 artifact_events,sandbox
 audit_events,governance
+blocked_users,identity
 client_connections,agents
 client_platform_toolsets,agents
 client_skills,agents

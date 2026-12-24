@@ -57,6 +57,7 @@ import (
 type coreDeps struct {
 	DB     db.Database
 	Graph  authz.Graph
+	Blocks authn.Blocks
 	APIURL string
 	AppURL string
 	Log    *slog.Logger
@@ -129,6 +130,7 @@ type moduleSet struct {
 	streamsDeps streams.Deps
 	toolsets    *connections.Toolsets
 	dataplanes  *dataplanes.Module
+	db          db.Database
 }
 
 func (d coreDeps) secretCatalog(audit ksecrets.Auditor, ws kscope.Workspace, actor ksecrets.Actor) *secrets.Catalog {
@@ -138,7 +140,7 @@ func (d coreDeps) secretCatalog(audit ksecrets.Auditor, ws kscope.Workspace, act
 // buildModules builds every core module once and passes each the others it
 // declared. It wires e's admin authority to identity's owners.
 func buildModules(e *edge, d coreDeps) *moduleSet {
-	m := &moduleSet{edge: e, dataplanes: d.Dataplanes}
+	m := &moduleSet{edge: e, dataplanes: d.Dataplanes, db: d.DB}
 	var artifacts, harness kblob.Store
 	var fileStoreHost string
 	if d.Blob != nil {
@@ -325,7 +327,7 @@ func streamsDeps(e *edge, d coreDeps, m *moduleSet) streams.Deps {
 			return d.secretCatalog(nil, ws, actor)
 		},
 		Out: d.Outbound, APIURL: d.APIURL, WebhookURL: p.WebhookURL, Settings: p.Settings, Processors: processorRunner{p: m.sandbox.Processors()},
-		Links: m.identity.MessengerLinks(), Owners: m.identity.WorkspaceOwners(), Members: m.identity.Memberships(), AppURL: d.AppURL,
+		Links: m.identity.MessengerLinks(), Blocks: d.Blocks, Owners: m.identity.WorkspaceOwners(), Members: m.identity.Memberships(), AppURL: d.AppURL,
 		MCPEventSources: mcpEventSources{s: m.connections.MCPEventSources()}, TaskFiles: m.sandbox.TaskFiles(),
 		Slugs:      m.identity.WorkspaceSlugs(),
 		ModelKinds: m.models.ModelKinds(), Models: lateOneShotModels{m: m}, AgentModels: agentModels{d: m.agents.Definitions()}}

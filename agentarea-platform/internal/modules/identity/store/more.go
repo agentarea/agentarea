@@ -306,3 +306,25 @@ func (Store) PendingInvitationsSharing(ctx context.Context, s db.Session) ([]dom
 	}
 	return out, nil
 }
+
+// DeactivateEveryAPIKeyOf turns off the keys userID made in every workspace,
+// and says how many were on.
+func (Store) DeactivateEveryAPIKeyOf(ctx context.Context, q db.Querier, userID string, now time.Time) (int64, error) {
+	return New(q).DeactivateEveryAPIKeyOf(ctx, DeactivateEveryAPIKeyOfParams{Now: naive(now), CreatedBy: userID})
+}
+
+// RecordBlock keeps the first reason of a person blocked twice.
+func (Store) RecordBlock(ctx context.Context, q db.Querier, userID, reason string, now time.Time) error {
+	return New(q).InsertBlockedUser(ctx, InsertBlockedUserParams{UserID: userID, Reason: reason, Now: naive(now)})
+}
+
+// DropBlock reports whether userID was blocked.
+func (Store) DropBlock(ctx context.Context, q db.Querier, userID string) (bool, error) {
+	n, err := New(q).DeleteBlockedUser(ctx, userID)
+	return n > 0, err
+}
+
+// WorkspaceIDsOf is every workspace userID owns or is a member of.
+func (Store) WorkspaceIDsOf(ctx context.Context, q db.Querier, userID string) ([]string, error) {
+	return New(q).WorkspaceIDsOf(ctx, userID)
+}

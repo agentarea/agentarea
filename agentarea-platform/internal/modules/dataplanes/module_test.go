@@ -11,6 +11,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/tunnel"
@@ -23,6 +24,8 @@ type noGraph struct {
 	authz.BatchChecker
 	authz.Writer
 }
+
+type noBlocks struct{ authn.Blocks }
 
 // refusing throttles every join, so a mounted join answers without the database.
 type refusing struct{}
@@ -61,9 +64,20 @@ func TestWithoutDataPlanesNoMachineRouteIsMounted(t *testing.T) {
 func TestWithDataPlanesMachinesJoin(t *testing.T) {
 	rdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1"})
 	t.Cleanup(func() { _ = rdb.Close() })
-	mux := machineRoutes(t, Deps{Graph: noGraph{}, Redis: rdb, Limiter: refusing{}, Forward: http.DefaultTransport,
+	mux := machineRoutes(t, Deps{Graph: noGraph{}, Blocks: noBlocks{}, Redis: rdb, Limiter: refusing{}, Forward: http.DefaultTransport,
 		Config: Config{TunnelURL: "http://10.0.0.1:8000", TunnelSecret: strings.Repeat("t", 32), MaxMachines: 1}})
 	if code := status(mux, http.MethodPost, tunnel.JoinPath); code != http.StatusTooManyRequests {
 		t.Fatalf("join: %d", code)
+	}
+}
+
+// A role that forgot the block list must not start and then fail every join.
+func TestDataPlanesDoNotStartWithoutTheBlockList(t *testing.T) {
+	rdb := redis.NewClient(&redis.Options{Addr: "127.0.0.1:1"})
+	t.Cleanup(func() { _ = rdb.Close() })
+	_, err := New(Deps{DB: noDB{}, Graph: noGraph{}, Redis: rdb, Limiter: refusing{}, Forward: http.DefaultTransport,
+		Config: Config{TunnelURL: "http://10.0.0.1:8000", TunnelSecret: strings.Repeat("t", 32), MaxMachines: 1}})
+	if err == nil || !strings.Contains(err.Error(), "block list") {
+		t.Fatalf("started: %v", err)
 	}
 }

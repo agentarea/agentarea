@@ -10,6 +10,7 @@ import (
 
 	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -64,6 +65,7 @@ type Deps struct {
 	ModelKinds  service.ModelKinds
 	Models      runsapi.OneShotModels
 	AgentModels service.AgentModels
+	Blocks      authn.Blocks
 	// Links, Owners and Notices admit the senders of messenger sources; AppURL is where they link.
 	Links  identityapi.MessengerLinks
 	Owners identityapi.WorkspaceOwners
@@ -126,7 +128,7 @@ func New(d Deps) *Module {
 		TaskReads: d.TaskReads, FiringTasks: d.FiringTasks, TaskOutcomes: d.TaskOutcomes, Executor: d.Executor,
 		APIURL: d.APIURL, WebhookURL: d.WebhookURL, Settings: d.Settings, Now: d.Now, Log: d.Log,
 		Out: d.Out, MCPEventSources: d.MCPEventSources, ModelKinds: d.ModelKinds, Models: d.Models, AgentModels: d.AgentModels,
-		Links: d.Links, Owners: d.Owners, Members: d.Members, Notices: d.Notices, AppURL: d.AppURL, TaskFiles: d.TaskFiles, Slugs: d.Slugs,
+		Links: d.Links, Blocks: d.Blocks, Owners: d.Owners, Members: d.Members, Notices: d.Notices, AppURL: d.AppURL, TaskFiles: d.TaskFiles, Slugs: d.Slugs,
 	})}
 }
 

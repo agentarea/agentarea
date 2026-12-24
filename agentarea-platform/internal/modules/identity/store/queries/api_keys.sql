@@ -20,3 +20,6 @@ UPDATE api_keys SET is_active = false, updated_at = @now WHERE workspace_id = @w
 
 -- name: DeactivateUserAPIKeys :exec
 UPDATE api_keys SET is_active = false, updated_at = @now WHERE workspace_id = @workspace_id AND created_by = @created_by;
+
+-- name: DeactivateEveryAPIKeyOf :execrows
+UPDATE api_keys SET is_active = false, updated_at = @now WHERE created_by = @created_by AND is_active;

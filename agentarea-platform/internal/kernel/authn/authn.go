@@ -264,6 +264,7 @@ const (
 	DetailMissingCredentials = "Missing authentication credentials"
 	DetailTurnEnded          = "The turn this token was issued for has ended"
 	DetailInvalidAPIKey      = "Invalid or expired API key"
+	DetailBlocked            = "This account is blocked"
 	DetailInvalidToken       = "Invalid authentication token"
 	DetailAuthInternal       = "Internal server error during authentication"
 	DetailAgentKeyRefused    = "This key reaches only its agent, over A2A"
@@ -521,4 +522,10 @@ func WithCaller(ctx context.Context, c Caller) context.Context {
 func CallerFrom(ctx context.Context) (Caller, bool) {
 	c, ok := ctx.Value(callerKey{}).(Caller)
 	return c, ok
+}
+
+// Blocks knows the people an operator shut out. The gate asks it of every
+// caller; what lets a person act without a credential of theirs asks it itself.
+type Blocks interface {
+	Blocked(ctx context.Context, userID string) (bool, error)
 }

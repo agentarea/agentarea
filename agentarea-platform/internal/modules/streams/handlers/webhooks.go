@@ -135,7 +135,7 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request, errs *htt
 		WebhookID: webhookID, Headers: requestHeaders(r), Raw: raw, Body: body,
 	})
 	if err != nil {
-		s.log.ErrorContext(ctx, "Unexpected error handling webhook", "webhook_id", webhookID, "error", err.Error())
+		s.log.ErrorContext(ctx, "Unexpected error handling webhook", "error", err.Error())
 		webhookError(w, http.StatusInternalServerError, "Internal server error processing webhook")
 		return
 	}

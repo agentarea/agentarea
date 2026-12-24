@@ -146,3 +146,9 @@ func (m *Module) EgressExitBinding() api.EgressExitBinding {
 	}
 	return m.svc
 }
+
+// RecordAudit writes one row in a transaction of its own, for an operator's
+// command: it has no request and no transaction to join.
+func (m *Module) RecordAudit(ctx context.Context, ws scope.Workspace, rec api.AuditRecord) error {
+	return m.d.DB.Write(ctx, ws, func(ctx context.Context, tx db.Session) error { return m.svc.RecordOnce(ctx, tx, rec) })
+}

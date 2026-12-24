@@ -269,7 +269,7 @@ func (x *Errors) logError(r *http.Request, err error, status int, withCause bool
 		slog.String("error_type", typ),
 		slog.String("error_message", err.Error()),
 		slog.String("request_method", r.Method),
-		slog.String("request_path", r.URL.Path),
+		slog.String("request_path", LoggedPath(r)),
 	}
 	if e, ok := errors.AsType[*scope.AccessDeniedError](err); ok {
 		attrs = append(attrs, slog.String("resource_type", e.ResourceType), slog.String("resource_id", e.ResourceID))

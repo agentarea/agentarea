@@ -10,6 +10,7 @@ import (
 	"github.com/redis/go-redis/v9"
 	"go.opentelemetry.io/otel/metric"
 
+	kauthn "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	kauthz "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	kblob "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
@@ -58,6 +59,8 @@ type Profile struct {
 	DB    *db.Pools
 	Graph *authz.Client
 	Gate  *authn.Gate
+	// Blocks is what Gate asks, for whoever lets a person act without it.
+	Blocks kauthn.Blocks
 	// LiveTurns and TurnTokens are nil without AGENTAREA_MCP_GATEWAY_SECRET.
 	LiveTurns  *authn.LiveTurns
 	TurnTokens *authn.TurnTokens
@@ -147,7 +150,9 @@ func Open(ctx context.Context, cfg Config, log *slog.Logger) (_ *Profile, err er
 		return nil, fmt.Errorf("event broker: %w", err)
 	}
 	p.Blob = blob.New(cfg.Blob)
-	deps := authn.Deps{Store: authnstore.New(p.primary.Querier()), Graph: p.Graph, Log: log}
+	users := authnstore.New(p.primary.Querier())
+	p.Blocks = users
+	deps := authn.Deps{Store: users, Graph: p.Graph, Log: log}
 	if cfg.Authn.GatewaySecret != "" {
 		p.LiveTurns = authn.NewLiveTurns(p.Redis)
 		deps.LiveTurns = p.LiveTurns
@@ -159,6 +164,16 @@ func Open(ctx context.Context, cfg Config, log *slog.Logger) (_ *Profile, err er
 		return nil, fmt.Errorf("authentication: %w", err)
 	}
 	return p, nil
+}
+
+// OpenBlocks is Profile.Blocks for a process without the profile. It reads the
+// primary: a block just written must not wait for a replica.
+func OpenBlocks(ctx context.Context, cfg db.Config) (kauthn.Blocks, func(), error) {
+	primary, err := store.OpenPrimary(ctx, cfg)
+	if err != nil {
+		return nil, nil, err
+	}
+	return authnstore.New(primary.Querier()), primary.Close, nil
 }
 
 // Checks are the readiness checks of the profile's dependencies.

@@ -15,12 +15,14 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/store"
@@ -31,9 +33,11 @@ import (
 
 // Deps are what dataplanes needs from the kernel and app.
 type Deps struct {
-	DB    db.Database
-	Graph service.Graph
-	Redis redis.Cmdable
+	// Blocks refuses the join tokens of a person an operator shut out.
+	Blocks authn.Blocks
+	DB     db.Database
+	Graph  service.Graph
+	Redis  redis.Cmdable
 	// Clients unbinds the harness clients of a machine its workspace revokes (agents).
 	Clients agentsapi.MachineClients
 	// Limiter counts machines' joins.
@@ -81,7 +85,7 @@ func New(d Deps) (*Module, error) {
 	}
 	d.Log = d.Log.With("module", "dataplanes")
 	m := &Module{d: d}
-	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Clients: d.Clients, MaxMachines: d.Config.MaxMachines, Only: d.Config.Workspaces, Reconnect: LeaseTTL/3 + LeaseTTL, CapacityFresh: LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
+	sd := service.Deps{DB: d.DB, Store: store.Store{}, Graph: d.Graph, Blocks: d.Blocks, Clients: d.Clients, MaxMachines: d.Config.MaxMachines, Only: d.Config.Workspaces, Reconnect: LeaseTTL/3 + LeaseTTL, CapacityFresh: LeaseTTL, Secrets: d.Secrets, SecretValue: d.SecretValue,
 		Now: d.Now, Log: d.Log}
 	if !d.Config.Enabled() {
 		d.Log.Info("data planes are off on this deployment: AGENTAREA_MCP_TUNNEL_SECRET is unset")
@@ -89,8 +93,8 @@ func New(d Deps) (*Module, error) {
 		m.svc = service.New(sd)
 		return m, nil
 	}
-	if d.Graph == nil || d.Redis == nil || d.Limiter == nil {
-		return nil, errors.New("data planes need the graph, Redis and a rate limiter")
+	if d.Graph == nil || d.Blocks == nil || d.Redis == nil || d.Limiter == nil {
+		return nil, errors.New("data planes need the graph, the block list, Redis and a rate limiter")
 	}
 	reg, err := tunnel.NewRegistry(tunnel.RegistryConfig{
 		Leases: tunnel.RedisLeases{RDB: d.Redis}, Self: d.Config.TunnelURL, Secret: d.Config.TunnelSecret, Forward: d.Forward,
@@ -269,4 +273,15 @@ func (m *Module) Serve() serve.Module {
 			return nil
 		},
 	}
+}
+
+// MachinesJoinedBy is every live machine, of any workspace, that joined with a token userID made,
+// for an operator's command, which runs without the module.
+func MachinesJoinedBy(ctx context.Context, d db.Database, userID string) ([]domain.Dataplane, error) {
+	q, done, err := d.Global().Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	return store.Store{}.MachinesJoinedBy(ctx, q, userID)
 }

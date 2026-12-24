@@ -125,6 +125,14 @@ func TestAPIKeysAgainstTheBaselineSchema(t *testing.T) {
 	if _, ok, err := s.APIKeyByHash(ctx, port.HashAPIKey(runnerKey)); ok || err != nil {
 		t.Fatalf("a leftover runner key authenticates: %v %v", ok, err)
 	}
+	if blocked, err := s.Blocked(ctx, owner); blocked || err != nil {
+		t.Fatalf("blocked before the block: %v %v", blocked, err)
+	}
+	exec(`INSERT INTO blocked_users (user_id, reason, blocked_at) VALUES ($1, 'why', now())`, owner)
+	if blocked, err := s.Blocked(ctx, owner); !blocked || err != nil {
+		t.Fatalf("not blocked after the block: %v %v", blocked, err)
+	}
+	exec(`DELETE FROM blocked_users WHERE user_id = $1`, owner)
 	if _, ok, err := s.APIKeyByHash(ctx, "0000"); ok || err != nil {
 		t.Fatalf("unknown hash: %v %v", ok, err)
 	}

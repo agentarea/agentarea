@@ -187,3 +187,54 @@ func quoteSegment(s string) string {
 	}
 	return b.String()
 }
+
+// Block stops userID signing in and ends the sessions it has; ErrNoIdentity
+// when Kratos has no such person.
+func (k *Kratos) Block(ctx context.Context, userID string) error {
+	if err := k.setState(ctx, userID, "inactive"); err != nil {
+		return err
+	}
+	// 404 here is a person with no session.
+	if err := k.change(ctx, http.MethodDelete, k.identity(userID)+"/sessions", ""); err != nil && !errors.Is(err, domain.ErrNoIdentity) {
+		return fmt.Errorf("end its sessions: %w", err)
+	}
+	return nil
+}
+
+// Unblock lets userID sign in again; ErrNoIdentity when Kratos has no such person.
+func (k *Kratos) Unblock(ctx context.Context, userID string) error {
+	return k.setState(ctx, userID, "active")
+}
+
+func (k *Kratos) identity(userID string) string {
+	return k.adminURL + "/admin/identities/" + quoteSegment(userID)
+}
+
+func (k *Kratos) setState(ctx context.Context, userID, state string) error {
+	if err := k.change(ctx, http.MethodPatch, k.identity(userID), `[{"op":"replace","path":"/state","value":"`+state+`"}]`); err != nil {
+		return fmt.Errorf("make the identity %s: %w", state, err)
+	}
+	return nil
+}
+
+func (k *Kratos) change(ctx context.Context, method, target, body string) error {
+	ctx, cancel := context.WithTimeout(ctx, DirectoryTimeout)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, method, target, strings.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := k.client.Do(req)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrDirectoryUnavailable, err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	switch {
+	case resp.StatusCode == http.StatusNotFound:
+		return domain.ErrNoIdentity
+	case resp.StatusCode >= http.StatusBadRequest:
+		return fmt.Errorf("%w: Kratos answered HTTP %d", ErrDirectoryUnavailable, resp.StatusCode)
+	}
+	return nil
+}

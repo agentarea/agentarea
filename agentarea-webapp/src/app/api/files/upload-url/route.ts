@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { env } from "@/env";
 import { formatApiError } from "@/lib/api-errors";
+import { clientOriginHeaders } from "@/lib/client-origin";
 import { getAuthToken } from "@/lib/getAuthToken";
 import { resolveRequestWorkspaceSlug } from "@/lib/workspace-request";
 import { fillWorkspace } from "@/lib/workspace-url";
@@ -13,6 +14,7 @@ export async function POST(request: NextRequest) {
     const token = await getAuthToken();
 
     const backendHeaders: Record<string, string> = {
+      ...clientOriginHeaders(request.headers),
       "Content-Type": "application/json",
     };
     if (token) {

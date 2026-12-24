@@ -24,6 +24,7 @@ import (
 
 	"golang.org/x/net/http/httpproxy"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	kernel "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 )
 
@@ -97,9 +98,14 @@ func New(cfg kernel.Config, trust *Trust, log *slog.Logger, opts Options) (*Outb
 	if err != nil {
 		return nil, err
 	}
+	refused := func(ctx context.Context, host string, err error) {
+		if log != nil {
+			log.WarnContext(ctx, httpx.LogDestinationRefused, append([]any{"host", httpx.LogValue(host), "error", httpx.LogValue(err.Error())}, httpx.ActorAttrs(ctx)...)...)
+		}
+	}
 	o := &Outbound{
-		guard:  &kernel.Guard{Policy: policy, Resolver: opts.Resolver},
-		public: &kernel.Guard{Policy: publicPolicy, Resolver: opts.Resolver},
+		guard:  &kernel.Guard{Policy: policy, Resolver: opts.Resolver, OnRefused: refused},
+		public: &kernel.Guard{Policy: publicPolicy, Resolver: opts.Resolver, OnRefused: refused},
 		trust:  trust, log: log, proxy: opts.Proxy, dial: opts.Dial,
 	}
 	o.vendor = o.transport(func(r *http.Request) (*url.URL, error) { return o.proxy(r.URL) }, opts.Dial)
