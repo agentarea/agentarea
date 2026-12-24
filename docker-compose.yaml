@@ -616,14 +616,12 @@ services:
     restart: unless-stopped
 
   # Catches sign-up and recovery mail until SMTP_* points at a real provider.
-  # Bound to this host only: whoever reads it can take over an account.
+  # Bound to this host only: whoever reads it can take over an account. It offers
+  # no SMTP AUTH: Kratos would then send credentials, and refuses to in plaintext.
   mailpit:
     image: axllent/mailpit:v1.31.6
     ports:
       - "127.0.0.1:8025:8025"
-    environment:
-      MP_SMTP_AUTH_ACCEPT_ANY: "1"
-      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
     networks:
       - auth-network
     restart: unless-stopped
