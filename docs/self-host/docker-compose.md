@@ -9,7 +9,7 @@ related:
   - /self-host/configuration
   - /self-host/secrets-backends
   - /self-host/troubleshooting
-last_updated: 2026-10-03
+last_updated: 2026-12-24
 ---
 
 Use Compose when the whole platform fits on one host and you do not need
@@ -43,7 +43,7 @@ This guide covers `docker-compose.yaml`.
 <Info>
 - Docker Engine 20.10 or later with Compose v2 (`docker compose`, not `docker-compose`)
 - A clone of the repository — the Compose file bind-mounts `./config/auth/kratos` and `./agentarea-platform/temporal-config`, so it does not run standalone
-- Ports 3000, 4433, 7999, 8000 free on the host, plus 5432, 6379, and 9000 if you publish them
+- Ports 3000, 4433, 7999, 8000 and 8025 free on the host, plus 5432, 6379, and 9000 if you publish them
 - See [requirements](/self-host/requirements) for the full list
 </Info>
 
@@ -118,6 +118,11 @@ This guide covers `docker-compose.yaml`.
     | API and OpenAPI docs | http://localhost:8000/docs |
     | MCP Manager | http://localhost:7999 |
     | Kratos public API | http://localhost:4433 |
+    | Mail catcher | http://localhost:8025 (this host only) |
+
+    Sign-up and recovery codes land in the mail catcher until you point
+    `SMTP_*` in `.env` at your provider. For a provider that uses STARTTLS, set
+    `SMTP_DISABLE_STARTTLS=false`.
 
     Compose exposes Kratos directly and does not install a reverse proxy. Before
     exposing the host, place Kratos behind an operator-managed proxy and rate-limit

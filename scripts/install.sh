@@ -20,8 +20,9 @@ fail() {
 
 # `curl | sh` leaves stdin holding the script, so prompts read the terminal
 # directly. A provisioning script or a CI job has no terminal at all.
+# The subshell matters: a failed redirection on `:` ends the whole script in dash.
 has_tty() {
-  [ -r /dev/tty ] && { : < /dev/tty; } 2>/dev/null
+  [ -r /dev/tty ] && ( : < /dev/tty ) 2>/dev/null
 }
 
 ask() {
@@ -75,6 +76,19 @@ download() {
   mv "$tmp" "$target_path"
 }
 
+# An .env written by an installer before v0.4.1 names the database credentials
+# POSTGRES_*, which compose no longer reads. Keep their values: the data
+# directory was created with them.
+rename_db_keys() {
+  env_has_value "$1" AGENTAREA_DB_PASSWORD && return 0
+  sed -e 's/^POSTGRES_USER=/AGENTAREA_DB_USER=/' \
+    -e 's/^POSTGRES_PASSWORD=/AGENTAREA_DB_PASSWORD=/' \
+    -e 's/^POSTGRES_DB=/AGENTAREA_DB_NAME=/' "$1" > "$1.tmp"
+  chmod 600 "$1.tmp"
+  mv "$1.tmp" "$1"
+  say "Renamed the database settings in $1 to AGENTAREA_DB_*"
+}
+
 # Idempotent on purpose. Seeds the non-secret configuration when .env is absent,
 # then adds any managed credential the file does not already supply, leaving
 # every value you have set alone. Re-running the installer over an existing
@@ -85,15 +99,15 @@ ensure_env() {
   jwks_file="$AGENTAREA_HOME/config/auth/kratos/jwks.json"
 
   if [ ! -f "$env_file" ]; then
-    postgres_password=$(random_token 24)
+    db_password=$(random_token 24)
     rustfs_secret_key=$(random_token 32)
     secret_key=$(fernet_key)
 
     cat > "$env_file" <<EOF
 VERSION=latest
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=$postgres_password
-POSTGRES_DB=agentarea
+AGENTAREA_DB_USER=postgres
+AGENTAREA_DB_PASSWORD=$db_password
+AGENTAREA_DB_NAME=agentarea
 TEMPORAL_DB=temporal
 KRATOS_DB=kratos
 
@@ -110,13 +124,14 @@ ORY_BROWSER_URL=http://localhost:4433
 NEXT_PUBLIC_API_URL=http://localhost:8000
 
 SMTP_PROTOCOL=smtp
-SMTP_HOST=host.docker.internal
+SMTP_HOST=mailpit
 SMTP_PORT=1025
 SMTP_USERNAME=user
 SMTP_PASSWORD=pass
 SMTP_FROM_EMAIL=noreply@agentarea.local
 SMTP_FROM_NAME=AgentArea
 SMTP_SKIP_SSL_VERIFY=true
+SMTP_DISABLE_STARTTLS=true
 
 OIDC_GOOGLE_CLIENT_ID=
 OIDC_GOOGLE_CLIENT_SECRET=
@@ -129,6 +144,8 @@ EOF
     chmod 600 "$env_file"
     say "Created $env_file"
   fi
+
+  rename_db_keys "$env_file"
 
   pending=$(pending_secret_keys "$env_file" "$jwks_file")
   if [ -z "$pending" ]; then
@@ -177,6 +194,7 @@ AgentArea URLs:
   API docs:      http://localhost:8000/docs
   MCP manager:   http://localhost:7999
   Kratos public: http://localhost:4433
+  Mail catcher:  http://localhost:8025  (sign-up codes arrive here)
 EOF
 }
 
