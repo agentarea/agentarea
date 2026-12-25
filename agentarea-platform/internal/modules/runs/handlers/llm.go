@@ -26,6 +26,7 @@ import (
 // AppModels calls the workspace's models for apps.
 type AppModels interface {
 	AppModels(ctx context.Context, ws scope.Workspace) ([]modelsapi.InstanceName, error)
+	AppModel(ctx context.Context, ws scope.Workspace, ref string) (modelsapi.InstanceName, error)
 	CallModel(ctx context.Context, ws scope.Workspace, who api.ModelCallFor, in service.AppCall) (modelsapi.Reply, error)
 }
 
@@ -105,7 +106,12 @@ func (h *LLM) chat(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	answer := chatAnswer{id: "chatcmpl-" + strings.ReplaceAll(uuid.NewString(), "-", ""), created: h.now().Unix(), model: req.call.Model}
+	model, err := h.models.AppModel(ctx, c.Workspace, req.call.Model)
+	if err != nil {
+		return callProblem(err)
+	}
+	req.call.Model = model.ID
+	answer := chatAnswer{id: "chatcmpl-" + strings.ReplaceAll(uuid.NewString(), "-", ""), created: h.now().Unix(), model: model.ModelName}
 	who := api.ModelCallFor{UserID: c.UserID, APIKeyID: key}
 	if !req.stream {
 		reply, err := h.models.CallModel(ctx, c.Workspace, who, req.call)
@@ -130,12 +136,12 @@ func (h *LLM) chat(w http.ResponseWriter, r *http.Request) error {
 	reply, err := h.models.CallModel(ctx, c.Workspace, who, req.call)
 	if err != nil {
 		quiet()
-		problem := callProblem(err)
 		if !out.started() {
-			return problem
+			return callProblem(err)
 		}
-		h.log.WarnContext(ctx, "an app's model call failed after its answer began", "error", err)
-		_, body := openAIError(asProblem(problem))
+		problem := asProblem(callProblem(err))
+		h.log.WarnContext(ctx, "an app's model call failed after its answer began", "code", problem.Code, "status", problem.Status)
+		_, body := openAIError(problem)
 		out.send(map[string]any{"error": body})
 		return nil
 	}

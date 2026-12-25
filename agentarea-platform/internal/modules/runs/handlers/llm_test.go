@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -33,6 +34,13 @@ type fakeAppModels struct {
 
 func (f *fakeAppModels) AppModels(context.Context, scope.Workspace) ([]modelsapi.InstanceName, error) {
 	return []modelsapi.InstanceName{{ID: "i1", Name: "Kimi", ModelName: "kimi-k2.6"}}, nil
+}
+
+func (f *fakeAppModels) AppModel(_ context.Context, _ scope.Workspace, ref string) (modelsapi.InstanceName, error) {
+	if errors.Is(f.err, modelsapi.ErrNotFound) {
+		return modelsapi.InstanceName{}, f.err
+	}
+	return modelsapi.InstanceName{ID: "id of " + ref, ModelName: "kimi-k2.6"}, nil
 }
 
 func (f *fakeAppModels) CallModel(_ context.Context, _ scope.Workspace, who api.ModelCallFor, in service.AppCall) (modelsapi.Reply, error) {
@@ -97,7 +105,7 @@ func TestAnAppsChatCallCarriesTheWholeRequest(t *testing.T) {
 	if m.who.UserID != "u1" || m.who.APIKeyID != "k1" { // pragma: allowlist secret
 		t.Fatalf("%+v", m.who)
 	}
-	if g.Model != "kimi-k2.6" || g.Temperature == nil || *g.Temperature != 0 || *g.MaxTokens != 50 ||
+	if g.Model != "id of kimi-k2.6" || g.Temperature == nil || *g.Temperature != 0 || *g.MaxTokens != 50 ||
 		len(g.Messages) != 4 || g.Messages[0].Role != "system" || g.Messages[0].Content != "be brief" || g.Messages[1].Parts[1].ImageURL != "data:image/png;base64,AA" ||
 		g.Messages[2].ToolCalls[0].Name != "find" || g.Messages[3].ToolCallID != "c0" || g.Tools[0].Name != "find" || g.ResponseSchema["type"] != "object" || !g.ResponseStrict {
 		t.Fatalf("%+v", g)

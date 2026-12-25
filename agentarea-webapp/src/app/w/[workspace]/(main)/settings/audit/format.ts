@@ -7,7 +7,7 @@ const VERB_TONES: Record<string, string> = {
   approved: "hsl(var(--status-success))",
   update: "hsl(var(--status-info))",
   rotate: "hsl(var(--status-info))",
-  signing_secret_rotate: "hsl(var(--status-info))",
+  signing_secret_rotate: "hsl(var(--status-info))", // pragma: allowlist secret
   set_enabled: "hsl(var(--status-info))",
   delete: "hsl(var(--status-danger))",
   remove: "hsl(var(--status-danger))",

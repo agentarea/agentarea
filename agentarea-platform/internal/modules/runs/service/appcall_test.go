@@ -53,9 +53,9 @@ func TestAnAppsModelIsFoundByIDOrNameAndTheFirstAddedWins(t *testing.T) {
 	}}})
 	ws, _ := scope.NewWorkspace("ws", "")
 	for ref, want := range map[string]string{"new": "new", "Kimi EU": "new", "kimi": "old", "plan": "", "gpt": "", "nope": ""} {
-		got, err := s.appModel(context.Background(), ws, ref)
-		if got != want || (want == "") != errors.Is(err, modelsapi.ErrNotFound) {
-			t.Errorf("%s: %q %v", ref, got, err)
+		got, err := s.AppModel(context.Background(), ws, ref)
+		if got.ID != want || (want == "") != errors.Is(err, modelsapi.ErrNotFound) {
+			t.Errorf("%s: %+v %v", ref, got, err)
 		}
 	}
 }
@@ -74,7 +74,7 @@ func TestAnAppsCallIsHeldChargedCappedAndLedgeredToItsKey(t *testing.T) {
 	key := uuid.NewString()
 	who := api.ModelCallFor{UserID: p.UserID, APIKeyID: key}
 	asked := 5000
-	in := AppCall{Model: "gpt", Messages: []modelsapi.Message{{Role: "user", Content: "hi"}}, MaxTokens: &asked}
+	in := AppCall{Model: "chat", Messages: []modelsapi.Message{{Role: "user", Content: "hi"}}, MaxTokens: &asked}
 
 	// A caller that left does not stop the call: what the provider bills is still charged.
 	gone, cancel := context.WithCancel(context.Background())

@@ -16,8 +16,8 @@ import (
 
 const appCallPurpose = "app"
 
-// AppCall is a chat call an app makes over the API with one of the workspace's
-// models, named by its instance's id or name or by the model's name.
+// AppCall is a chat call an app makes over the API. Model is the id of an
+// instance AppModel found.
 type AppCall struct {
 	Model           string
 	Messages        []modelsapi.Message
@@ -50,26 +50,26 @@ func (s *Service) AppModels(ctx context.Context, ws scope.Workspace) ([]modelsap
 	return out, nil
 }
 
-// appModel is the instance ref names. Of several with one name it is the one added
+// AppModel is the model ref names by its instance's id or name or by its own name. Of several with one name it is the one added
 // first, so a model added later never changes what a running app calls.
-func (s *Service) appModel(ctx context.Context, ws scope.Workspace, ref string) (string, error) {
+func (s *Service) AppModel(ctx context.Context, ws scope.Workspace, ref string) (modelsapi.InstanceName, error) {
 	models, err := s.AppModels(ctx, ws)
 	if err != nil {
-		return "", err
+		return modelsapi.InstanceName{}, err
 	}
-	found := ""
+	var found modelsapi.InstanceName
 	for _, m := range models {
 		if m.ID == ref {
-			return m.ID, nil
+			return m, nil
 		}
 		if m.Name == ref || m.ModelName == ref {
-			found = m.ID
+			found = m
 		}
 	}
-	if found != "" {
-		return found, nil
+	if found.ID == "" {
+		return modelsapi.InstanceName{}, modelsapi.ErrNotFound
 	}
-	return "", modelsapi.ErrNotFound
+	return found, nil
 }
 
 // ErrNoUsage: the provider ended the answer without saying what it used.
@@ -115,11 +115,7 @@ func (s *Service) CallModel(ctx context.Context, ws scope.Workspace, who api.Mod
 	who.Purpose = appCallPurpose
 	ctx = context.WithoutCancel(ctx)
 	p := Principal{WorkspaceID: ws.ID(), UserID: who.UserID}
-	id, err := s.appModel(ctx, ws, in.Model)
-	if err != nil {
-		return modelsapi.Reply{}, err
-	}
-	model, err := s.d.Resolver.Model(ctx, modelsapi.Principal(p), id)
+	model, err := s.d.Resolver.Model(ctx, modelsapi.Principal(p), in.Model)
 	if err != nil {
 		return modelsapi.Reply{}, err
 	}
@@ -157,7 +153,6 @@ func (s *Service) CallModel(ctx context.Context, ws scope.Workspace, who api.Mod
 		err = ErrNoUsage
 	}
 	if err != nil {
-		s.d.Log.ErrorContext(ctx, "an app's model call failed", "model", model.ModelID, "api_key_id", who.APIKeyID, "error", err)
 		reportPlatformRefusal(ctx, s.d.Log, p, model, "", err)
 		s.releaseHold(ctx, f, "the app's model call did not complete")
 		return modelsapi.Reply{}, err
