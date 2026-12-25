@@ -24414,13 +24414,14 @@
         "properties": {
           "kind": {
             "enum": [
-              "app"
+              "app",
+              "page"
             ],
             "title": "Kind",
             "type": "string"
           },
           "ref": {
-            "description": "For an app: <MCP connection id>/<tool name>.",
+            "description": "For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.",
             "maxLength": 512,
             "title": "Ref",
             "type": "string"

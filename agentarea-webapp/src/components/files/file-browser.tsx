@@ -119,6 +119,7 @@ export function FileBrowser({
   rootLabel,
   folderLabels,
   className,
+  pageActions,
 }: {
   files: BrowsedFile[];
   directories?: string[];
@@ -151,6 +152,8 @@ export function FileBrowser({
   onSave?: SaveFileFn;
   /** Lets the name in a file's header rename it. */
   onRename?: RenameFileFn;
+  /** What else can be done with an HTML file, shown above it. */
+  pageActions?: (path: string) => ReactNode;
   onBrowseFiles?: () => void;
   onBrowseFolder?: () => void;
   /** What the files are, above the tree; the workspace by default. */
@@ -524,6 +527,7 @@ export function FileBrowser({
                           onDelete={onDelete}
                           onSave={onSave}
                           onRename={onRename}
+                          pageActions={pageActions}
                         />
                       </TaskFileLinkContext.Provider>
                     </TaskFileOpenContext.Provider>

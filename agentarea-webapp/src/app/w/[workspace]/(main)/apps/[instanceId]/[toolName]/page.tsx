@@ -4,7 +4,7 @@ import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod
 import ContentBlock from "@/components/ContentBlock";
 import EntityMark from "@/components/EntityMark";
 import { McpAppWorkspace } from "@/components/McpAppFrame";
-import { PinAppButton } from "@/components/SidebarPins/PinAppButton";
+import { PinButton } from "@/components/SidebarPins/PinButton";
 import { Button } from "@/components/ui/button";
 import WorkspaceLink from "@/components/WorkspaceLink";
 import { getMCPServer, getMCPServerInstance } from "@/lib/api";
@@ -16,6 +16,7 @@ import {
 } from "@/lib/apps/mcp/tools";
 import { mcpIdentity } from "@/lib/entity-identity";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
+import { appPin } from "@/lib/sidebarPins";
 import { getMCPConnectionTitle } from "../../../connections/utils";
 
 interface Props {
@@ -93,13 +94,7 @@ export default async function McpAppPage({ params }: Props) {
                 {t("connection")}
               </WorkspaceLink>
             </Button>
-            <PinAppButton
-              app={{
-                instanceId: app.instanceId,
-                toolName: app.toolName,
-                title: displayTitle,
-              }}
-            />
+            <PinButton pin={appPin(app)} />
           </div>
         ),
       }}

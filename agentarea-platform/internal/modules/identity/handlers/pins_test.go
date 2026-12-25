@@ -43,6 +43,10 @@ func TestAPersonPinsAppsToTheirSidebar(t *testing.T) {
 	if got := st.pins["me"]; len(got) != 1 || got[0].Ref != app {
 		t.Fatalf("stored for the caller: %v", st.pins)
 	}
+	page := `{"pins":[{"kind":"page","ref":"Пульт.html"}]}`
+	if code, body := do(t, s, http.MethodPut, path, "application/json", strings.NewReader(page)); code != http.StatusOK || body != page {
+		t.Fatalf("pin a page: %d %s", code, body)
+	}
 	if code, body := do(t, s, http.MethodPut, path, "application/json", strings.NewReader(`{"pins":[{"kind":"agent","ref":"x"}]}`)); code != http.StatusUnprocessableEntity {
 		t.Fatalf("unknown kind: %d %s", code, body)
 	}

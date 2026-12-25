@@ -25,6 +25,7 @@ import {
   NewFolderDialog,
   pathTaken,
 } from "@/components/files/new-folder-dialog";
+import { PageActions } from "@/components/files/page-actions";
 import { openTab, renameTab } from "@/components/files/tab-state";
 import { useFileTabs } from "@/components/files/use-file-tabs";
 import FormError from "@/components/FormError";
@@ -379,6 +380,7 @@ export default function WorkspaceFilesClient({
         onNewFile={() => void newFile()}
         onSave={saveFile}
         onRename={renameFile}
+        pageActions={(path) => <PageActions path={path} />}
         busy={uploading || moving}
         folderLabels={folderLabels}
       />

@@ -440,13 +440,16 @@ func (e ResolveRequestResourceKind) Valid() bool {
 
 // Defines values for SidebarPinKind.
 const (
-	App SidebarPinKind = "app"
+	App  SidebarPinKind = "app"
+	Page SidebarPinKind = "page"
 )
 
 // Valid indicates whether the value is a known member of the SidebarPinKind enum.
 func (e SidebarPinKind) Valid() bool {
 	switch e {
 	case App:
+		return true
+	case Page:
 		return true
 	default:
 		return false
@@ -980,7 +983,7 @@ type ResolveResponse struct {
 type SidebarPin struct {
 	Kind SidebarPinKind `json:"kind"`
 
-	// Ref For an app: <MCP connection id>/<tool name>.
+	// Ref For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
 	Ref string `json:"ref"`
 }
 

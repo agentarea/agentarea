@@ -9,18 +9,14 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import {
-  appPinRef,
-  togglePin,
-  type PinnableApp,
-  type PinnedApp,
-} from "@/lib/sidebarPins";
+import type { SidebarPin } from "@/api/client/types.gen";
+import { samePin, togglePin, type PinnedItem } from "@/lib/sidebarPins";
 import { getSidebarPinsAction, setSidebarPinsAction } from "./actions";
 
 type SidebarPins = {
-  pins: PinnedApp[];
-  isPinned: (app: PinnableApp) => boolean;
-  toggle: (app: PinnableApp) => Promise<void>;
+  pins: PinnedItem[];
+  isPinned: (pin: SidebarPin) => boolean;
+  toggle: (pin: SidebarPin) => Promise<void>;
 };
 
 const SidebarPinsContext = createContext<SidebarPins | null>(null);
@@ -36,7 +32,7 @@ export function SidebarPinsProvider({
   workspace: string | null;
   children: ReactNode;
 }) {
-  const [pins, setPins] = useState<PinnedApp[]>([]);
+  const [pins, setPins] = useState<PinnedItem[]>([]);
 
   const load = useCallback(async () => {
     const result = await getSidebarPinsAction();
@@ -53,12 +49,8 @@ export function SidebarPinsProvider({
   }, [workspace, load]);
 
   const toggle = useCallback(
-    async (app: PinnableApp) => {
-      const refs = togglePin(
-        pins.map((p) => p.ref),
-        appPinRef(app)
-      );
-      const { error } = await setSidebarPinsAction(refs);
+    async (pin: SidebarPin) => {
+      const { error } = await setSidebarPinsAction(togglePin(pins, pin));
       if (error) {
         console.error("Failed to save sidebar pins", error);
         return;
@@ -71,7 +63,7 @@ export function SidebarPinsProvider({
   const value = useMemo<SidebarPins>(
     () => ({
       pins,
-      isPinned: (app) => pins.some((p) => p.ref === appPinRef(app)),
+      isPinned: (pin) => pins.some((p) => samePin(p, pin)),
       toggle,
     }),
     [pins, toggle]
