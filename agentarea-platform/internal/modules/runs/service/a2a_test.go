@@ -57,12 +57,14 @@ func TestAnA2AClientCannotSteerTheRunWithItsMetadata(t *testing.T) {
 	s, p, _, _, _, ctx := createSurface(t)
 	c, _ := authn.CallerFrom(ctx)
 	steers := map[string]any{"steps": []any{map[string]any{"key": "a", "agent_id": uuid.NewString(), "ask": "x"}}, "steps_state": map[string]any{"complete": true},
-		"acceptance": map[string]any{"agent_id": uuid.NewString()}, "runner_client_id": "x", "runner_session_id": "x", "runner_lost_outputs": true, "workspace_task_id": uuid.NewString()}
+		"acceptance": map[string]any{"agent_id": uuid.NewString()}, "runner_client_id": "x", "runner_session_id": "x", "runner_lost_outputs": true, "workspace_task_id": uuid.NewString(),
+		"end_user_id": "victim", "app_metadata": map[string]any{"plan": "pro"}, "task_webhook": map[string]any{"url": "https://evil.example"},
+		"project_id": uuid.NewString(), "parent_task_id": uuid.NewString(), "some_future_key": true}
 	sent := map[string]any{"chat": "c1"}
 	for k, v := range steers {
 		sent[k] = v
 	}
-	id, err := s.A2A().Start(ctx, agentsapi.A2AStart{AgentID: p.AgentID, Description: "go", Metadata: sent})
+	id, err := s.A2A().Start(ctx, agentsapi.A2AStart{AgentID: p.AgentID, Description: "go", Metadata: map[string]any{"source": "a2a"}, ClientMetadata: sent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,8 +77,13 @@ func TestAnA2AClientCannotSteerTheRunWithItsMetadata(t *testing.T) {
 			t.Errorf("the client set %s = %v", k, v)
 		}
 	}
-	if v, _ := tk.Metadata.Get("chat"); v != "c1" || len(sent) != len(steers)+1 {
-		t.Fatalf("the client's own metadata = %v", v)
+	own, _ := tk.Metadata.Get("a2a_client_metadata")
+	kept, _ := own.(wirejson.Object)
+	if v, _ := kept.Get("chat"); v != "c1" || len(kept) != len(sent) {
+		t.Fatalf("the client's own metadata = %v", own)
+	}
+	if v, _ := tk.Metadata.Get("source"); v != "a2a" {
+		t.Fatalf("the platform's metadata lost: source = %v", v)
 	}
 }
 

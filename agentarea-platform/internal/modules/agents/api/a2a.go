@@ -32,7 +32,10 @@ type A2ATask struct {
 // A2AStart is a run an A2A message starts for the caller in ctx.
 type A2AStart struct {
 	AgentID, Description string
-	Metadata             map[string]any
+	// Metadata is the platform's: the run and its tools trust it.
+	Metadata map[string]any
+	// ClientMetadata is what the client sent; the task keeps it apart from Metadata.
+	ClientMetadata map[string]any
 	// Source is the provenance origin id and source identity.
 	Source                string
 	RequiresHumanApproval bool

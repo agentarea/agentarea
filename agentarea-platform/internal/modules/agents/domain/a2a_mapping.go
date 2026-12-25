@@ -286,6 +286,8 @@ type A2ANewTask struct {
 	Query       string
 	Status      string
 	Metadata    A2AJSON
+	// RequiresHumanApproval is the client asking for approvals; it can only add them.
+	RequiresHumanApproval bool
 }
 
 // A2AISOTime is datetime.isoformat() of an aware UTC time.
@@ -298,8 +300,8 @@ func A2AISOTime(t time.Time) string {
 	return out + "+00:00"
 }
 
-// A2ABuildTask is build_agent_task: client metadata first, so it cannot
-// overwrite the provenance and security context recorded after it.
+// A2ABuildTask is build_agent_task. The run and its tools trust the task's
+// metadata, so none of the client's own is in it.
 func A2ABuildTask(in A2AMessageIn) A2ANewTask {
 	text := A2AMessageText(in.Parts)
 	now := A2AISOTime(in.Now)
@@ -307,7 +309,7 @@ func A2ABuildTask(in A2AMessageIn) A2ANewTask {
 	for i, p := range in.Auth.Permissions {
 		permissions[i] = p
 	}
-	md := append(A2AJSON{}, in.ClientMetadata...)
+	md := A2AJSON{}
 	md.Set("source", "a2a")
 	md.Set("a2a_method", in.Method)
 	md.Set("a2a_request_id", in.RequestID)
@@ -328,7 +330,6 @@ func A2ABuildTask(in A2AMessageIn) A2ANewTask {
 		{Key: "is_streaming", Value: in.Method == "SendStreamingMessage"},
 		{Key: "agent_target", Value: in.AgentID},
 	})
-	md.Delete(A2AAgentKeyMetadata)
 	if in.Auth.AgentKeyID != "" {
 		md.Set(A2AAgentKeyMetadata, in.Auth.AgentKeyID)
 	}
@@ -355,7 +356,9 @@ func A2ABuildTask(in A2AMessageIn) A2ANewTask {
 		}
 		description = stripped
 	}
-	return A2ANewTask{Title: title, Description: description, Query: text, Status: "submitted", Metadata: md}
+	approval, _ := in.ClientMetadata.Get("requires_human_approval")
+	return A2ANewTask{Title: title, Description: description, Query: text, Status: "submitted", Metadata: md,
+		RequiresHumanApproval: approval == true}
 }
 
 func a2aPayload(data A2AJSON) A2AJSON {

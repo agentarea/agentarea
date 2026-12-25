@@ -241,12 +241,12 @@ func TestA2ABuildTask(t *testing.T) {
 			Metadata: A2AJSON{{Key: "user_agent", Value: "curl"}, {Key: "client_ip", Value: nil}, {Key: "agent_name", Value: "Helper"}}},
 		UserID: "u1", WorkspaceID: "w1", Method: "SendMessage", RequestID: "r1", Now: now,
 	})
-	if got.Title != "Hello" || got.Description != "Hello\nworld" || got.Query != "  Hello\nworld " || got.Status != "submitted" {
+	if got.Title != "Hello" || got.Description != "Hello\nworld" || got.Query != "  Hello\nworld " || got.Status != "submitted" || !got.RequiresHumanApproval {
 		t.Errorf("%+v", got)
 	}
 	md := a2aRender(t, got.Metadata)
 	for _, want := range []string{
-		`{"source":"a2a","requires_human_approval":true,"a2a_method":"SendMessage","a2a_request_id":"r1"`,
+		`{"source":"a2a","a2a_method":"SendMessage","a2a_request_id":"r1"`,
 		`"created_timestamp":"2026-01-02T03:04:05+00:00"`,
 		`"monitoring":{"task_source":"a2a_protocol","protocol_version":"1.0","message_length":14,"has_message_parts":true,"message_parts_count":2,"is_streaming":false,"agent_target":"a1"}`,
 		`"a2a_agent_key_id":"k1","a2a_context_id":"ctx","target_agent_name":"Helper","client_metadata":{"user_agent":"curl"}}`,
@@ -256,8 +256,20 @@ func TestA2ABuildTask(t *testing.T) {
 		}
 	}
 	empty := A2ABuildTask(A2AMessageIn{Now: now})
-	if empty.Title != "A2A Message Task" || empty.Description != "Task created from A2A message" {
+	if empty.RequiresHumanApproval || empty.Title != "A2A Message Task" || empty.Description != "Task created from A2A message" {
 		t.Errorf("%+v", empty)
+	}
+}
+
+// The run and the tools it calls trust the task's metadata: who a task is for, its project, where
+// it reports. Whatever a client names its keys, none of them is among the platform's.
+func TestA2ABuildTaskLeavesClientMetadataOut(t *testing.T) {
+	build := func(in string) string {
+		return a2aRender(t, A2ABuildTask(A2AMessageIn{ClientMetadata: a2aDecode(t, in).(A2AJSON), Now: time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)}).Metadata)
+	}
+	got := build(`{"end_user_id":"victim","project_id":"p","created_via":"agent_delegation","a2a_agent_key_id":"forged","some_future_key":1}`)
+	if want := build(`{}`); got != want {
+		t.Errorf("the client changed the platform's metadata:\n%s\nwithout it:\n%s", got, want)
 	}
 }
 
