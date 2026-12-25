@@ -1443,6 +1443,7 @@ export const createAPIKey = async (body: {
   name: string;
   expires_in_days?: number;
   agent_id?: string;
+  models_only?: boolean;
 }) => {
   const { data, error } = await sdk.createApiKeyV1ApiKeysPost({
     client: serverClient,

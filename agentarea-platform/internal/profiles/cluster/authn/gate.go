@@ -35,6 +35,7 @@ type APIKey struct {
 	ExpiresAt      *time.Time
 	LastAccessedAt *time.Time
 	AgentID        string
+	ModelsOnly     bool
 }
 
 // Workspace is the workspaces row authentication reads.
@@ -340,6 +341,7 @@ func (g *Gate) verifyAPIKey(ctx context.Context, token string) (port.Principal, 
 		UserID:           key.CreatedBy,
 		BoundWorkspaceID: key.WorkspaceID,
 		BoundAgentID:     key.AgentID,
+		ModelsOnly:       key.ModelsOnly,
 		Credential:       &port.Credential{Kind: port.KindAPIKey, KeyID: key.ID, Surface: port.SurfaceAPI},
 	}, true, nil
 }
@@ -567,6 +569,8 @@ func refuseBound(p port.Principal) error {
 		return forbidden(port.DetailAgentKeyRefused)
 	case p.BoundTaskID != "":
 		return forbidden(port.DetailTurnTokenRefused)
+	case p.ModelsOnly:
+		return forbidden(port.DetailModelsKeyRefused)
 	}
 	return nil
 }
@@ -611,6 +615,9 @@ func (g *Gate) Caller(ctx context.Context, p port.Principal, route port.Route) (
 	}
 	if p.BoundTaskID != "" && (!route.AdmitsTurnToken || route.TaskID != p.BoundTaskID) {
 		return port.Caller{}, forbidden(port.DetailTurnTokenRefused)
+	}
+	if p.ModelsOnly && !route.Models {
+		return port.Caller{}, forbidden(port.DetailModelsKeyRefused)
 	}
 	var workspaceID, workspaceSlug string
 	if route.HasWorkspaceRef {
@@ -680,6 +687,10 @@ func (g *Gate) Optional(ctx context.Context, token string, on port.Surface, admi
 	}
 	if p.BoundTaskID != "" && !admitTurn {
 		g.log.Info("Refused the token of a turn here", "task_id", p.BoundTaskID)
+		return nil, nil
+	}
+	if p.ModelsOnly {
+		g.log.Info("Refused a models-only key here", "workspace_id", p.BoundWorkspaceID)
 		return nil, nil
 	}
 	if _, err := g.resolveAccess(ctx, &p, "", ""); err != nil {

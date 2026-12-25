@@ -118,6 +118,7 @@ type Request struct {
 	ReasoningEffort    string
 	ReasoningMaxTokens *int
 	ResponseSchema     map[string]any
+	ResponseStrict     bool
 	CacheKey           string
 }
 
@@ -487,8 +488,11 @@ func (m Model) streamOpenAI(ctx context.Context, r Request, yield func(Delta) er
 		payload["max_tokens"] = r.MaxTokens
 	}
 	if r.ResponseSchema != nil {
-		payload["response_format"] = map[string]any{"type": "json_schema",
-			"json_schema": map[string]any{"name": responseSchemaName, "schema": r.ResponseSchema}}
+		schema := map[string]any{"name": responseSchemaName, "schema": r.ResponseSchema}
+		if r.ResponseStrict {
+			schema["strict"] = true
+		}
+		payload["response_format"] = map[string]any{"type": "json_schema", "json_schema": schema}
 	}
 	fields, err := m.Profile.ReasoningFields(r.ReasoningEffort, r.ReasoningMaxTokens)
 	if err != nil {

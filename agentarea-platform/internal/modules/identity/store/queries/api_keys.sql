@@ -1,14 +1,14 @@
 -- name: InsertAPIKey :one
-INSERT INTO api_keys (id, workspace_id, created_by, name, token_hash, token_prefix, expires_at, agent_id, created_at, updated_at)
-VALUES (@id, @workspace_id, @created_by, @name, @token_hash, @token_prefix, @expires_at, @agent_id, @now, @now)
-RETURNING id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id;
+INSERT INTO api_keys (id, workspace_id, created_by, name, token_hash, token_prefix, expires_at, agent_id, models_only, created_at, updated_at)
+VALUES (@id, @workspace_id, @created_by, @name, @token_hash, @token_prefix, @expires_at, @agent_id, @models_only, @now, @now)
+RETURNING id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, models_only;
 
 -- name: GetAPIKey :one
-SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by
+SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by, models_only
 FROM api_keys WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: ListAPIKeys :many
-SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by
+SELECT id, name, token_prefix, is_active, expires_at, access_count, last_accessed_at, created_at, agent_id, created_by, models_only
 FROM api_keys
 WHERE workspace_id = @workspace_id
   AND (sqlc.narg(created_by)::text IS NULL OR created_by = sqlc.narg(created_by)::text)

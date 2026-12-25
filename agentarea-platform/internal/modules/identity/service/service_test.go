@@ -367,11 +367,11 @@ func TestCreateAPIKey(t *testing.T) {
 	g.allowed = true
 	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
 	c := authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws}
-	if _, err := svc.CreateAPIKey(context.Background(), c, "k", nil, ptr(uuid.NewString())); !errors.Is(err, domain.ErrAgentNotFound) {
+	if _, err := svc.CreateAPIKey(context.Background(), c, NewKey{Name: "k", AgentID: ptr(uuid.NewString())}); !errors.Is(err, domain.ErrAgentNotFound) {
 		t.Fatalf("unknown agent: %v", err)
 	}
 	days := 30
-	k, err := svc.CreateAPIKey(context.Background(), c, "k", &days, &agent)
+	k, err := svc.CreateAPIKey(context.Background(), c, NewKey{Name: "k", ExpiresInDays: &days, AgentID: &agent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -391,13 +391,13 @@ func TestCreateAPIKeyForAnAgentNeedsInvoke(t *testing.T) {
 	svc, st, _ := setup(agent)
 	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
 	c := authn.Caller{Principal: authn.Principal{UserID: "member"}, Workspace: ws}
-	if _, err := svc.CreateAPIKey(context.Background(), c, "k", nil, &agent); !errors.Is(err, authz.ErrDenied) {
+	if _, err := svc.CreateAPIKey(context.Background(), c, NewKey{Name: "k", AgentID: &agent}); !errors.Is(err, authz.ErrDenied) {
 		t.Fatalf("issued without invoke: %v", err)
 	}
 	if len(st.keys) != 0 {
 		t.Fatalf("stored %+v", st.keys)
 	}
-	if _, err := svc.CreateAPIKey(context.Background(), c, "plain", nil, nil); err != nil {
+	if _, err := svc.CreateAPIKey(context.Background(), c, NewKey{Name: "plain"}); err != nil {
 		t.Fatalf("a key bound to no agent needs no invoke: %v", err)
 	}
 }
@@ -408,7 +408,7 @@ func TestCreateAPIKeyGraphDownRefuses(t *testing.T) {
 	g.checkFail = errors.New("fga down")
 	ws, _ := scope.NewWorkspace(uuid.NewString(), "acme")
 	c := authn.Caller{Principal: authn.Principal{UserID: "owner"}, Workspace: ws}
-	if _, err := svc.CreateAPIKey(context.Background(), c, "k", nil, &agent); !errors.Is(err, g.checkFail) || len(st.keys) != 0 {
+	if _, err := svc.CreateAPIKey(context.Background(), c, NewKey{Name: "k", AgentID: &agent}); !errors.Is(err, g.checkFail) || len(st.keys) != 0 {
 		t.Fatalf("got %v, stored %+v", err, st.keys)
 	}
 }

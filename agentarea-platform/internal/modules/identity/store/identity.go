@@ -235,6 +235,7 @@ type NewAPIKey struct {
 	TokenPrefix string
 	ExpiresAt   *time.Time
 	AgentID     *uuid.UUID
+	ModelsOnly  bool
 }
 
 // InsertAPIKey adds a key to the session's workspace.
@@ -245,10 +246,10 @@ func (Store) InsertAPIKey(ctx context.Context, s db.Session, k NewAPIKey, now ti
 	}
 	r, err := New(s.Q()).InsertAPIKey(ctx, InsertAPIKeyParams{
 		ID: k.ID, WorkspaceID: s.Workspace().ID(), CreatedBy: k.CreatedBy, Name: k.Name,
-		TokenHash: k.TokenHash, TokenPrefix: k.TokenPrefix, ExpiresAt: nullable(k.ExpiresAt), AgentID: agent, Now: naive(now),
+		TokenHash: k.TokenHash, TokenPrefix: k.TokenPrefix, ExpiresAt: nullable(k.ExpiresAt), AgentID: agent, ModelsOnly: k.ModelsOnly, Now: naive(now),
 	})
 	if err != nil {
 		return domain.APIKey{}, err
 	}
-	return apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, k.CreatedBy), nil
+	return apiKey(r.ID, r.Name, r.TokenPrefix, r.IsActive, r.ExpiresAt, r.AccessCount, r.LastAccessedAt, r.CreatedAt, r.AgentID, k.CreatedBy, r.ModelsOnly), nil
 }

@@ -353,6 +353,8 @@ type Deps struct {
 	Decider   modelsapi.Decider
 	// ModelNames names the models the agentarea/llm toolset may call.
 	ModelNames modelsapi.InstanceNames
+	// Directory lists the models an app may call (AppModels).
+	Directory modelsapi.Directory
 	// Media and VideoJobs serve the agentarea/media toolset.
 	Media     modelsapi.Media
 	VideoJobs modelsapi.VideoJobs

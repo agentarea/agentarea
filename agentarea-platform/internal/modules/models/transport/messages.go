@@ -59,6 +59,9 @@ func openAITools(ts []api.ToolDefinition) []any {
 		} else {
 			fn["parameters"] = map[string]any{}
 		}
+		if t.Strict {
+			fn["strict"] = true
+		}
 		out[i] = map[string]any{"type": "function", "function": fn}
 	}
 	return out

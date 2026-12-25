@@ -20,6 +20,7 @@ export const zA2UiActionPayload = z.object({
 export const zApiKeyCreateRequest = z.object({
   agent_id: z.uuid().nullish(),
   expires_in_days: z.int().gte(1).lte(3650).nullish(),
+  models_only: z.boolean().optional().default(false),
   name: z.string().min(1).max(255),
 });
 
@@ -36,6 +37,7 @@ export const zApiKeyCreateResponse = z.object({
   id: z.uuid(),
   is_active: z.boolean(),
   last_accessed_at: z.iso.datetime().nullable(),
+  models_only: z.boolean(),
   name: z.string(),
   token: z.string(),
   token_prefix: z.string(),
@@ -52,6 +54,7 @@ export const zApiKeyResponse = z.object({
   id: z.uuid(),
   is_active: z.boolean(),
   last_accessed_at: z.iso.datetime().nullable(),
+  models_only: z.boolean(),
   name: z.string(),
   token_prefix: z.string(),
 });

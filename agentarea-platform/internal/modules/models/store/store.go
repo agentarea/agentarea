@@ -234,12 +234,17 @@ type InstanceFilter struct {
 	IsActive                      *bool
 	IDs                           []uuid.UUID
 	ByIDs                         bool
+	// Every lifts the limit of 100.
+	Every bool
 }
 
-// Instances is list_instances: the newest 100 visible, newest first.
+// Instances is list_instances: the newest 100 visible (all of them with Every), newest first.
 func (Store) Instances(ctx context.Context, s db.Session, f InstanceFilter) ([]domain.Instance, error) {
 	q := New(s.Q())
 	p := ListInstanceIDsParams{WorkspaceID: s.Workspace().ID(), ByIds: f.ByIDs, Ids: f.IDs}
+	if !f.Every {
+		p.Lim = pgtype.Int8{Int64: 100, Valid: true}
+	}
 	if p.Ids == nil {
 		p.Ids = []uuid.UUID{}
 	}

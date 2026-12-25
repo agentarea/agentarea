@@ -7,6 +7,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -217,6 +218,14 @@ func (x *Errors) Resolve(err error) (*Error, bool) {
 	return NewError(http.StatusInternalServerError, CodeInternal, "Internal Server Error").Wrap(err), true
 }
 
+type errorShapeKey struct{}
+
+// WithErrorShape makes Write add shape's member to every problem the request ends
+// in, for a route whose clients read errors in another format than problem+json.
+func WithErrorShape(ctx context.Context, shape func(*Error) (string, any)) context.Context {
+	return context.WithValue(ctx, errorShapeKey{}, shape)
+}
+
 // Write renders err on w. The catch-all 500 is written as Starlette's
 // ServerErrorMiddleware writes it, outside CORS: it carries no CORS headers.
 func (x *Errors) Write(w http.ResponseWriter, r *http.Request, err error) {
@@ -224,6 +233,11 @@ func (x *Errors) Write(w http.ResponseWriter, r *http.Request, err error) {
 		err = v
 	}
 	e, unhandled := x.Resolve(err)
+	if shape, ok := r.Context().Value(errorShapeKey{}).(func(*Error) (string, any)); ok {
+		shaped := *e
+		shaped.Extensions = slices.Clone(e.Extensions)
+		e = shaped.With(shape(e))
+	}
 	x.logError(r, err, e.Status, e.Status >= http.StatusInternalServerError)
 	header := e.Header.Clone()
 	if e.Status == http.StatusUnauthorized && !e.plain && header.Get("WWW-Authenticate") == "" {

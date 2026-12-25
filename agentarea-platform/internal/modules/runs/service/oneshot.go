@@ -146,6 +146,9 @@ func (s *Service) recordOneShot(ctx context.Context, ws scope.Workspace, who api
 	if who.TriggerID != "" {
 		evidence["trigger_id"] = who.TriggerID
 	}
+	if who.APIKeyID != "" {
+		evidence["api_key_id"] = who.APIKeyID
+	}
 	if c.HoldID != "" {
 		evidence["hold_id"] = c.HoldID
 	}

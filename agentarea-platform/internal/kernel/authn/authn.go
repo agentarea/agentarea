@@ -140,6 +140,8 @@ type Principal struct {
 	GrantedWorkspaceIDs []string
 	// BoundAgentID: an agent's key reaches that one agent over A2A and no workspace.
 	BoundAgentID string
+	// ModelsOnly: a key that calls its workspace's models and reaches nothing else.
+	ModelsOnly bool
 	// BoundTaskID: a turn's token reaches its client's MCP bundle and its own task's files.
 	BoundTaskID string
 	// TurnClientID: the client whose runner holds the turn.
@@ -269,6 +271,7 @@ const (
 	DetailAuthInternal       = "Internal server error during authentication"
 	DetailAgentKeyRefused    = "This key reaches only its agent, over A2A"
 	DetailTurnTokenRefused   = "This token reaches only its client's tools and task files"
+	DetailModelsKeyRefused   = "This key only calls the workspace's models"
 	DetailNotAMember         = "User is not a member of the requested workspace"
 	DetailMalformedWorkspace = "Malformed workspace reference in the path"
 	DetailInsufficientScope  = "This OAuth token was not granted access to this API"
@@ -325,6 +328,9 @@ func trimPythonSpace(s string) string {
 const (
 	APIKeyPrefix       = "sk_aa_" // pragma: allowlist secret
 	LegacyAPIKeyPrefix = "aat_"
+	// ModelsKeyPrefix starts a models-only key. A release that does not know such
+	// keys takes it for no key at all, never for its creator's full one.
+	ModelsKeyPrefix = "sk_aam_" // pragma: allowlist secret
 )
 
 const (
@@ -363,19 +369,24 @@ func latin1ToUTF8(s string) string {
 
 // NewAPIKey mints a key: the prefix, 32 random bytes in base62 and a base62
 // CRC32 of them, with its stored prefix and its hash.
-func NewAPIKey() (token, prefix, hash string, err error) {
+func NewAPIKey() (token, prefix, hash string, err error) { return mintKey(APIKeyPrefix) }
+
+// NewModelsKey mints a models-only key.
+func NewModelsKey() (token, prefix, hash string, err error) { return mintKey(ModelsKeyPrefix) }
+
+func mintKey(start string) (token, prefix, hash string, err error) {
 	raw := make([]byte, 32)
 	if _, err = rand.Read(raw); err != nil {
 		return "", "", "", err
 	}
 	body := toBase62(new(big.Int).SetBytes(raw), apiKeyBodyLength)
-	token = APIKeyPrefix + body + apiKeyChecksum(body)
+	token = start + body + apiKeyChecksum(body)
 	return token, token[:APIKeyPrefixLength], HashAPIKey(token), nil
 }
 
 // IsAPIKey is true for a bearer token shaped as an API key, minted now or before.
 func IsAPIKey(token string) bool {
-	return strings.HasPrefix(token, APIKeyPrefix) || strings.HasPrefix(token, LegacyAPIKeyPrefix)
+	return strings.HasPrefix(token, APIKeyPrefix) || strings.HasPrefix(token, ModelsKeyPrefix) || strings.HasPrefix(token, LegacyAPIKeyPrefix)
 }
 
 // WellFormedAPIKey refuses a key whose checksum does not match, so a typo or a
@@ -385,6 +396,9 @@ func WellFormedAPIKey(token string) bool {
 		return true
 	}
 	rest, ok := strings.CutPrefix(token, APIKeyPrefix)
+	if !ok {
+		rest, ok = strings.CutPrefix(token, ModelsKeyPrefix)
+	}
 	if !ok || len(rest) != apiKeyBodyLength+apiKeyChecksumLength {
 		return false
 	}
@@ -442,6 +456,9 @@ type Route struct {
 	// PerObject marks a route that checks access to each object it reads, so
 	// a person who reaches the workspace by folders only may call it.
 	PerObject bool
+	// Models marks a route that calls the workspace's models, the only ones a
+	// models-only key reaches.
+	Models bool
 }
 
 // Gate authenticates and admits callers (auth/dependencies.py). Every method

@@ -48,13 +48,13 @@ func (s *Service) refuseCall(code, reason string) error {
 }
 
 // estimateVendorCost is the most a call can cost: its prompt, roughly, and every output token; nil when unpriced.
-func estimateVendorCost(messages []domain.ModelMessage, maxTokens int, prices api.ModelPrices) *money.Decimal {
+func estimateVendorCost(prompt any, maxTokens int, prices api.ModelPrices) *money.Decimal {
 	if prices.Input == nil || prices.Output == nil {
 		return nil
 	}
-	b, _ := json.Marshal(messages)
-	prompt := money.FromInt(int64(len(b) / 4))
-	v := prompt.Mul(*prices.Input).Add(money.FromInt(int64(maxTokens)).Mul(*prices.Output))
+	b, _ := json.Marshal(prompt)
+	tokens := money.FromInt(int64(len(b) / 4))
+	v := tokens.Mul(*prices.Input).Add(money.FromInt(int64(maxTokens)).Mul(*prices.Output))
 	return &v
 }
 

@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useFormatter, useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Clock, Key, Loader2 } from "lucide-react";
-import { useForm } from "react-hook-form";
+import { Brain, Clock, Key, Loader2 } from "lucide-react";
+import { Controller, useForm } from "react-hook-form";
 import type {
   ApiKeyCreateRequest,
   ApiKeyCreateResponse,
@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { formatDate } from "@/lib/dates";
 import { createAPIKeyAction } from "../actions";
@@ -48,6 +49,7 @@ export default function CreateAPIKeyDialog({
   const [submitError, setSubmitError] = useState<string | null>(null);
 
   const {
+    control,
     register,
     handleSubmit,
     reset,
@@ -57,6 +59,7 @@ export default function CreateAPIKeyDialog({
     defaultValues: {
       name: "",
       expires_in_days: undefined,
+      models_only: false,
     },
   });
 
@@ -174,6 +177,28 @@ export default function CreateAPIKeyDialog({
                   {errors.expires_in_days.message}
                 </p>
               )}
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-4">
+                <FormLabel htmlFor="api-key-models-only" icon={Brain}>
+                  {t("create.modelsOnly")}
+                </FormLabel>
+                <Controller
+                  control={control}
+                  name="models_only"
+                  render={({ field }) => (
+                    <Switch
+                      id="api-key-models-only"
+                      checked={field.value ?? false}
+                      onCheckedChange={field.onChange}
+                      disabled={isSubmitting}
+                    />
+                  )}
+                />
+              </div>
+              <p className="text-caption text-muted-foreground">
+                {t("create.modelsOnlyHint")}
+              </p>
             </div>
             {submitError && (
               <p className="form-error" role="alert">

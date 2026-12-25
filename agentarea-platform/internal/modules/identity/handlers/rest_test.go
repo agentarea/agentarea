@@ -259,7 +259,7 @@ func TestAPIKeyListShowsAMemberOnlyTheirOwn(t *testing.T) {
 		{ID: uuid.NewString(), Name: "theirs", CreatedBy: "them"},
 	}}
 	status, body := jsonDo(t, rest(t, authn.KindSession, false, service.Deps{Store: st}), "GET", "/v1/workspaces/acme/api-keys/", "")
-	want := `[{"id":"` + st.keys[0].ID + `","name":"mine","token_prefix":"aat_1","is_active":true,"expires_at":null,"access_count":0,"last_accessed_at":null,"created_at":"2026-01-02T03:04:05.600000Z","agent_id":"` + agent + `"}]`
+	want := `[{"id":"` + st.keys[0].ID + `","name":"mine","token_prefix":"aat_1","is_active":true,"expires_at":null,"access_count":0,"last_accessed_at":null,"created_at":"2026-01-02T03:04:05.600000Z","agent_id":"` + agent + `","models_only":false}]`
 	if status != 200 || body != want {
 		t.Fatalf("%d %s", status, body)
 	}
