@@ -157,6 +157,17 @@ func (s *Service) fetchSpec(ctx context.Context, u string, headers map[string]st
 	return spec, invalid(err)
 }
 
+// publicHeaders are the headers that hold no secret.
+func publicHeaders(headers []domain.Header) map[string]string {
+	plain := map[string]string{}
+	for _, h := range headers {
+		if !h.Secret && h.Value != nil && *h.Value != "" {
+			plain[h.Name] = *h.Value
+		}
+	}
+	return plain
+}
+
 func configuredQuery(ps []domain.QueryParam) map[string]bool {
 	out := map[string]bool{}
 	for _, p := range ps {
@@ -355,14 +366,8 @@ func (s *Service) CreateConnection(ctx context.Context, c authn.Caller, in Conne
 	}
 	spec := in.SpecContent
 	if spec == nil && in.SpecURL != nil && *in.SpecURL != "" {
-		plain := map[string]string{}
-		for _, h := range headers {
-			if !h.Secret && h.Value != nil && *h.Value != "" {
-				plain[h.Name] = *h.Value
-			}
-		}
 		var err error
-		if spec, err = s.fetchSpec(ctx, *in.SpecURL, plain); err != nil {
+		if spec, err = s.fetchSpec(ctx, *in.SpecURL, publicHeaders(headers)); err != nil {
 			return ConnectionView{}, err
 		}
 	}
@@ -671,7 +676,8 @@ func (s *Service) catalogSpec(ctx context.Context, c authn.Caller, conn domain.C
 
 // DiscoverTools is discover_tools: the spec of the connection's catalog item
 // as it is now, else the stored spec, else the one at its spec_url fetched
-// with the connection's headers, parsed into its tools.
+// with the connection's headers, parsed into its tools. A spec on another host
+// than the API is fetched without the credentials.
 // A refused spec is *domain.Invalid; any other error is the route's 500.
 func (s *Service) DiscoverTools(ctx context.Context, c authn.Caller, id uuid.UUID) (Discovery, error) {
 	var conn domain.Connection
@@ -701,9 +707,11 @@ func (s *Service) DiscoverTools(ctx context.Context, c authn.Caller, id uuid.UUI
 			return Discovery{}, &domain.Invalid{Msg: fmt.Sprintf(
 				"No spec_url or spec_content for connection %s. Provide a spec_url or upload spec_content.", conn.Name)}
 		}
-		headers, err := s.connectionHeaders(ctx, c.Workspace, c.UserID, conn)
-		if err != nil {
-			return Discovery{}, err
+		headers := publicHeaders(conn.CustomHeaders)
+		if openapispec.SameHost(conn.BaseURL, *conn.SpecURL) {
+			if headers, err = s.connectionHeaders(ctx, c.Workspace, c.UserID, conn); err != nil {
+				return Discovery{}, err
+			}
 		}
 		if spec, err = s.fetchSpec(ctx, *conn.SpecURL, headers); err != nil {
 			return Discovery{}, err

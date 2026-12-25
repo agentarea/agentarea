@@ -180,10 +180,9 @@ func (t *a2aTasks) submit(ctx context.Context, call A2ACall) (agentsapi.A2ATask,
 	if c := call.Caller.Credential; c != nil && c.Kind == authn.KindAPIKey && c.KeyID != "" {
 		source = "a2a:" + c.KeyID
 	}
-	approval, _ := nt.Metadata.Get("requires_human_approval")
 	id, err := t.runs().Start(ctx, agentsapi.A2AStart{
-		AgentID: call.AgentID.String(), Description: nt.Description, Metadata: a2aPlainMap(nt.Metadata), Source: source,
-		RequiresHumanApproval: approval == true,
+		AgentID: call.AgentID.String(), Description: nt.Description, Metadata: a2aPlainMap(nt.Metadata), ClientMetadata: a2aPlainMap(req.Metadata), Source: source,
+		RequiresHumanApproval: nt.RequiresHumanApproval,
 	})
 	if err != nil {
 		return agentsapi.A2ATask{}, t.startFailure(ctx, call, err)
