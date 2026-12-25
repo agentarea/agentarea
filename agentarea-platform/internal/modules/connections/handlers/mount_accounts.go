@@ -221,7 +221,7 @@ func connectPageJSON(p service.ConnectPage) wirejson.Object {
 }
 
 func connectPage(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	p, err := svc.ConnectPage(r.Context(), pathToken(r))
+	p, err := svc.ConnectPage(r.Context(), pathToken(r), openedOn(r))
 	if err != nil {
 		return err
 	}
@@ -229,11 +229,17 @@ func connectPage(w http.ResponseWriter, r *http.Request, svc *service.Service) e
 }
 
 func startConnect(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
-	loc, browser, err := svc.StartConnect(r.Context(), pathToken(r))
+	loc, browser, err := svc.StartConnect(r.Context(), pathToken(r), openedOn(r))
 	if err != nil {
 		return err
 	}
 	return ok(w, wirejson.Object{{Key: "authorize_url", Value: loc}, {Key: "browser_secret", Value: browser}})
+}
+
+// openedOn is the address the visitor has the page open on, as the webapp saw it.
+func openedOn(r *http.Request) string {
+	host, _ := last(r.URL.Query(), "host")
+	return host
 }
 
 func pathToken(r *http.Request) string {

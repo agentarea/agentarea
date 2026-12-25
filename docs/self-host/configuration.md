@@ -262,7 +262,9 @@ and nothing else:
 | `/lines.png`, `/lines-dark.png` | webapp |
 
 Keep the rest of the webapp off the host: a sign-in form or the console must not
-answer on another company's address. A malformed value stops the API at startup.
+answer on another company's address. A link opens only on the address it was made
+for. The pages' browser error reports go to `/api/monitoring`, so they are lost
+there. A malformed value stops the API at startup.
 
 ### Worker (group `worker`)
 

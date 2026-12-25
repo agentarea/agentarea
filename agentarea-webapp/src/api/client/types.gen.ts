@@ -27963,7 +27963,14 @@ export type ConnectPageV1ConnectTokenGetData = {
      */
     token: string;
   };
-  query?: never;
+  query?: {
+    /**
+     * Host
+     *
+     * The host the visitor has the page open on. A link opens only on the address it was made for.
+     */
+    host?: string;
+  };
   url: "/v1/connect/{token}";
 };
 
@@ -27995,7 +28002,14 @@ export type ConnectStartV1ConnectTokenStartPostData = {
      */
     token: string;
   };
-  query?: never;
+  query?: {
+    /**
+     * Host
+     *
+     * The host the visitor has the page open on. A link opens only on the address it was made for.
+     */
+    host?: string;
+  };
   url: "/v1/connect/{token}/start";
 };
 

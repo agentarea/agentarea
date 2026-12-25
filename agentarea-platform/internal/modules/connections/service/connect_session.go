@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -226,10 +228,38 @@ func (s *Service) connectSession(ctx context.Context, token string) (connectSess
 	return ses, json.Unmarshal([]byte(raw), &ses)
 }
 
-// ConnectPage is what a link's page shows. Reading it uses nothing up: a
-// messenger that previews the link must not spend it.
-func (s *Service) ConnectPage(ctx context.Context, token string) (ConnectPage, error) {
+// isConnectHost says whether host, as a request names it, is some app's own address.
+func (s *Service) isConnectHost(host string) bool {
+	return host != "" && slices.Contains(slices.Collect(maps.Values(s.d.Config.ConnectHosts)), host)
+}
+
+// hostOnly is a request's host as the setting writes one: lowercase, no port.
+func hostOnly(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.ToLower(host)
+}
+
+// openedSession is the session of a link opened on host. An app's address
+// vouches for the app: a link anyone else made is not one there, nor is the
+// app's own link elsewhere.
+func (s *Service) openedSession(ctx context.Context, token, host string) (connectSession, error) {
 	ses, err := s.connectSession(ctx, token)
+	if err != nil {
+		return ses, err
+	}
+	host = hostOnly(host)
+	if host != ses.ConnectHost && (ses.ConnectHost != "" || s.isConnectHost(host)) {
+		return connectSession{}, ErrConnectLink
+	}
+	return ses, nil
+}
+
+// ConnectPage is what a link's page shows on host. Reading it uses nothing up:
+// a messenger that previews the link must not spend it.
+func (s *Service) ConnectPage(ctx context.Context, token, host string) (ConnectPage, error) {
+	ses, err := s.openedSession(ctx, token, host)
 	if err != nil {
 		return ConnectPage{}, err
 	}
@@ -238,8 +268,8 @@ func (s *Service) ConnectPage(ctx context.Context, token string) (ConnectPage, e
 
 // StartConnect is the visitor pressing the button: the provider's address, and
 // the secret their browser must bring back to finish.
-func (s *Service) StartConnect(ctx context.Context, token string) (location, browser string, err error) {
-	ses, err := s.connectSession(ctx, token)
+func (s *Service) StartConnect(ctx context.Context, token, host string) (location, browser string, err error) {
+	ses, err := s.openedSession(ctx, token, host)
 	if err != nil {
 		return "", "", err
 	}

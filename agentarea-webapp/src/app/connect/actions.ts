@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { startConnect } from "@/lib/api";
 import { CONNECT_COOKIE } from "./cookie";
+import { openedOn } from "./host";
 
 export type StartState = { status: "idle" | "gone" | "failed" };
 
@@ -17,7 +18,7 @@ export async function startConnectAction(
 ): Promise<StartState> {
   const token = form.get("token");
   if (typeof token !== "string") return { status: "gone" };
-  const result = await startConnect(token);
+  const result = await startConnect(token, await openedOn());
   if (!result.data) {
     if (result.status === 404) return { status: "gone" };
     console.error("[connect] start refused:", result.error);

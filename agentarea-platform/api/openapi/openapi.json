@@ -52055,6 +52055,16 @@
               "title": "Token",
               "type": "string"
             }
+          },
+          {
+            "description": "The host the visitor has the page open on. A link opens only on the address it was made for.",
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "title": "Host",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -52098,6 +52108,16 @@
             "required": true,
             "schema": {
               "title": "Token",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The host the visitor has the page open on. A link opens only on the address it was made for.",
+            "in": "query",
+            "name": "host",
+            "required": false,
+            "schema": {
+              "title": "Host",
               "type": "string"
             }
           }

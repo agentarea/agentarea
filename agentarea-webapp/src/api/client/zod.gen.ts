@@ -10168,6 +10168,10 @@ export const zConnectPageV1ConnectTokenGetPath = z.object({
   token: z.string(),
 });
 
+export const zConnectPageV1ConnectTokenGetQuery = z.object({
+  host: z.string().optional(),
+});
+
 /**
  * Successful Response
  */
@@ -10175,6 +10179,10 @@ export const zConnectPageV1ConnectTokenGetResponse = zConnectPageResponse;
 
 export const zConnectStartV1ConnectTokenStartPostPath = z.object({
   token: z.string(),
+});
+
+export const zConnectStartV1ConnectTokenStartPostQuery = z.object({
+  host: z.string().optional(),
 });
 
 /**

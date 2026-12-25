@@ -53,6 +53,7 @@ x-platform-env: &platform-env
   # Workspaces' own machines (data planes); empty: this deployment has none.
   AGENTAREA_MCP_TUNNEL_SECRET: ${AGENTAREA_MCP_TUNNEL_SECRET:-}
   AGENTAREA_MCP_OAUTH_APPS: ${AGENTAREA_MCP_OAUTH_APPS:-[]}
+  AGENTAREA_MCP_CONNECT_HOSTS: ${AGENTAREA_MCP_CONNECT_HOSTS:-}
   # MCP workloads run on this host's Docker daemon, on the segregated MCP
   # network rather than the default one that carries the database and Redis.
   # The api, worker and manager all drive them, so all three mount the socket.

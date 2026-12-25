@@ -1082,8 +1082,9 @@ func (s *Service) catalogReturnURL(f oauthState, slug string) string {
 }
 
 // OAuthReceive is receive: the provider's redirect back. The code is parked
-// for the person who started the flow; it returns where the browser goes.
-func (s *Service) OAuthReceive(ctx context.Context, state, code, oauthErr, description string) (string, error) {
+// for the person who started the flow; it returns where the browser goes. host
+// is the address the provider returned to.
+func (s *Service) OAuthReceive(ctx context.Context, host, state, code, oauthErr, description string) (string, error) {
 	var flow *oauthState
 	if state != "" {
 		raw, ok, err := s.d.KV.GetDel(ctx, "oauth_state:"+state)
@@ -1103,6 +1104,9 @@ func (s *Service) OAuthReceive(ctx context.Context, state, code, oauthErr, descr
 	}
 	if flow == nil {
 		s.countOAuth("unknown", "failed:"+oauthFailure(oauthErr, "invalid_state"))
+		if host = hostOnly(host); s.isConnectHost(host) {
+			return s.connectSite(host).pages + "/connect/finish", nil
+		}
 		if oauthErr != "" {
 			return oaWithQuery(s.frontendBase("")+"/", [2]string{"oauth", "error"}, [2]string{"reason", oaFirstNonEmpty(description, oauthErr)}), nil
 		}

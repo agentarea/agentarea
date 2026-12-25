@@ -226,11 +226,11 @@ func (f *accountFixture) link(t *testing.T, endUser, returnURL string) string {
 func (f *accountFixture) signIn(t *testing.T, link, who string) (token, browser string) {
 	t.Helper()
 	ctx := context.Background()
-	loc, browser, err := f.svc.StartConnect(ctx, link)
+	loc, browser, err := f.svc.StartConnect(ctx, link, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := f.svc.OAuthReceive(ctx, queryOf(t, loc).Get("state"), who, "", "")
+	back, err := f.svc.OAuthReceive(ctx, "", queryOf(t, loc).Get("state"), who, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestOnlyTheBrowserThatStartedFinishes(t *testing.T) {
 	ctx := context.Background()
 	link := f.link(t, "anna", "")
 	for range 3 {
-		if p, err := f.svc.ConnectPage(ctx, link); err != nil || p.AppName != "Channels" {
+		if p, err := f.svc.ConnectPage(ctx, link, ""); err != nil || p.AppName != "Channels" {
 			t.Fatalf("opening the page: %+v %v", p, err)
 		}
 	}
@@ -363,7 +363,7 @@ func TestOnlyTheBrowserThatStartedFinishes(t *testing.T) {
 	if _, err := f.svc.FinishConnect(ctx, again, other); !errors.Is(err, ErrConnectLink) {
 		t.Fatalf("a spent link: %v", err)
 	}
-	if _, _, err := f.svc.StartConnect(ctx, link); !errors.Is(err, ErrConnectLink) {
+	if _, _, err := f.svc.StartConnect(ctx, link, ""); !errors.Is(err, ErrConnectLink) {
 		t.Fatalf("starting a spent link: %v", err)
 	}
 	if len(f.accounts.rows) != 1 {
@@ -376,11 +376,11 @@ func TestARefusalAtTheProviderKeepsTheLink(t *testing.T) {
 	f.customers(t)
 	ctx := context.Background()
 	link := f.link(t, "anna", "")
-	loc, _, err := f.svc.StartConnect(ctx, link)
+	loc, _, err := f.svc.StartConnect(ctx, link, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	back, err := f.svc.OAuthReceive(ctx, queryOf(t, loc).Get("state"), "", "access_denied", "")
+	back, err := f.svc.OAuthReceive(ctx, "", queryOf(t, loc).Get("state"), "", "access_denied", "")
 	if q := queryOf(t, back); err != nil || q.Get("error") == "" || q.Get("link") != link {
 		t.Fatalf("back to %s, %v", back, err)
 	}
@@ -501,24 +501,24 @@ func TestAnAppsOwnAddressHoldsTheWholeSignIn(t *testing.T) {
 	if err != nil || !own {
 		t.Fatalf("link %s, %v", l.URL, err)
 	}
-	if p, err := f.svc.ConnectPage(ctx, link); err != nil || !p.OwnAddress {
+	if p, err := f.svc.ConnectPage(ctx, link, "connect.app.test"); err != nil || !p.OwnAddress {
 		t.Fatalf("page %+v, %v", p, err)
 	}
-	loc, _, err := f.svc.StartConnect(ctx, link)
+	loc, _, err := f.svc.StartConnect(ctx, link, "connect.app.test")
 	if err != nil || queryOf(t, loc).Get("redirect_uri") != site+"/v1/oauth/callback" {
 		t.Fatalf("to the provider at %s, %v", loc, err)
 	}
-	back, err := f.svc.OAuthReceive(ctx, queryOf(t, loc).Get("state"), "", "access_denied", "")
+	back, err := f.svc.OAuthReceive(ctx, "connect.app.test", queryOf(t, loc).Get("state"), "", "access_denied", "")
 	if err != nil || !strings.HasPrefix(back, site+"/connect/finish?") {
 		t.Fatalf("refused, back to %s, %v", back, err)
 	}
 	// The host is the link's: a changed setting does not split a sign-in under way.
-	loc, browser, err := f.svc.StartConnect(ctx, link)
+	loc, browser, err := f.svc.StartConnect(ctx, link, "connect.app.test")
 	if err != nil {
 		t.Fatal(err)
 	}
 	f.svc.d.Config.ConnectHosts = nil
-	back, err = f.svc.OAuthReceive(ctx, queryOf(t, loc).Get("state"), "annas-channel", "", "")
+	back, err = f.svc.OAuthReceive(ctx, "connect.app.test", queryOf(t, loc).Get("state"), "annas-channel", "", "")
 	if err != nil || !strings.HasPrefix(back, site+"/connect/finish?") {
 		t.Fatalf("back to %s, %v", back, err)
 	}
@@ -527,6 +527,51 @@ func TestAnAppsOwnAddressHoldsTheWholeSignIn(t *testing.T) {
 	}
 	if f.video.redirect != site+"/v1/oauth/callback" {
 		t.Fatalf("exchanged with redirect_uri %s", f.video.redirect)
+	}
+}
+
+// Whoever may make a link must not get it shown on another company's address,
+// nor an app's own link on ours.
+func TestALinkOpensOnlyOnItsOwnAddress(t *testing.T) {
+	f := newAccountFixture(t)
+	f.customers(t)
+	ctx := context.Background()
+	hosts := map[string]string{uuid.NewString(): "connect.other.test"}
+	f.svc.d.Config.ConnectHosts = hosts
+	ours := f.link(t, "anna", "")
+	hosts[f.caller.Workspace.ID()] = "connect.app.test"
+	l, err := f.svc.CreateConnectSession(ctx, f.caller, f.conn, ConnectSessionNew{EndUserID: "anna"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	own := strings.TrimPrefix(l.URL, "https://connect.app.test/connect/")
+	for _, c := range []struct {
+		link, host string
+		opens      bool
+	}{
+		{ours, "app.example", true}, {ours, "", true}, {ours, "connect.other.test", false}, {ours, "Connect.Other.Test:443", false},
+		{own, "connect.app.test", true}, {own, "connect.app.test:443", true},
+		{own, "connect.other.test", false}, {own, "app.example", false}, {own, "", false},
+	} {
+		_, pageErr := f.svc.ConnectPage(ctx, c.link, c.host)
+		_, _, startErr := f.svc.StartConnect(ctx, c.link, c.host)
+		for _, err := range []error{pageErr, startErr} {
+			if c.opens && err != nil || !c.opens && !errors.Is(err, ErrConnectLink) {
+				t.Errorf("own link %v on %q: %v", c.link == own, c.host, err)
+			}
+		}
+	}
+}
+
+// A sign-in that outlived its state still ends on the address it is on.
+func TestALateReturnStaysOnTheAppsAddress(t *testing.T) {
+	f := newAccountFixture(t)
+	f.svc.d.Config.ConnectHosts = map[string]string{f.caller.Workspace.ID(): "connect.app.test"}
+	for _, c := range [][2]string{{"code", ""}, {"", "access_denied"}} {
+		back, err := f.svc.OAuthReceive(context.Background(), "connect.app.test", "expired", c[0], c[1], "")
+		if err != nil || back != "https://connect.app.test/connect/finish" {
+			t.Errorf("%v: back to %q, %v", c, back, err)
+		}
 	}
 }
 

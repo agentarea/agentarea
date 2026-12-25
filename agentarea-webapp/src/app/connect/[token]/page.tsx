@@ -4,9 +4,12 @@ import { getTranslations } from "next-intl/server";
 import { FocusStep } from "@/components/FocusCard";
 import { getConnectPage } from "@/lib/api";
 import { ConnectCard, connectMetadata } from "../ConnectCard";
+import { openedOn } from "../host";
 import StartConnect from "./StartConnect";
 
-const connectPage = cache(getConnectPage);
+const connectPage = cache(async (token: string) =>
+  getConnectPage(token, await openedOn())
+);
 
 export async function generateMetadata({
   params,
