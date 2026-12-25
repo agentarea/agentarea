@@ -94,10 +94,13 @@ func TestAnAppsChatCallCarriesTheWholeRequest(t *testing.T) {
 		t.Fatalf("%d %s", resp.StatusCode, body)
 	}
 	g := m.got
-	if m.who.UserID != "u1" || m.who.APIKeyID != "k1" || g.Model != "kimi-k2.6" || g.Temperature == nil || *g.Temperature != 0 || *g.MaxTokens != 50 ||
+	if m.who.UserID != "u1" || m.who.APIKeyID != "k1" { // pragma: allowlist secret
+		t.Fatalf("%+v", m.who)
+	}
+	if g.Model != "kimi-k2.6" || g.Temperature == nil || *g.Temperature != 0 || *g.MaxTokens != 50 ||
 		len(g.Messages) != 4 || g.Messages[0].Role != "system" || g.Messages[0].Content != "be brief" || g.Messages[1].Parts[1].ImageURL != "data:image/png;base64,AA" ||
 		g.Messages[2].ToolCalls[0].Name != "find" || g.Messages[3].ToolCallID != "c0" || g.Tools[0].Name != "find" || g.ResponseSchema["type"] != "object" || !g.ResponseStrict {
-		t.Fatalf("%+v %+v", m.who, g)
+		t.Fatalf("%+v", g)
 	}
 	var out struct {
 		Object  string
