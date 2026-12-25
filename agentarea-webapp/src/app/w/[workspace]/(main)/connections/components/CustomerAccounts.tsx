@@ -3,7 +3,10 @@
 import { useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { UserRoundCheck } from "lucide-react";
-import type { ConnectionAccountResponse } from "@/api/client/types.gen";
+import type {
+  ConnectionAccountListResponse,
+  ConnectionAccountResponse,
+} from "@/api/client/types.gen";
 import FormError from "@/components/FormError";
 import {
   SectionCard,
@@ -37,13 +40,14 @@ const ACCOUNT_STATUS: Record<ConnectionAccountResponse["status"], StatusKind> =
  */
 export function CustomerAccounts({
   connectionId,
-  perCustomer,
-  accounts,
+  connected,
 }: {
   connectionId: string;
-  perCustomer: boolean;
-  accounts: ConnectionAccountResponse[];
+  /** The customers' accounts; null while the connection uses its own. */
+  connected: ConnectionAccountListResponse | null;
 }) {
+  const perCustomer = connected !== null;
+  const accounts = connected?.items ?? [];
   const t = useTranslations("MCPServersPage.customers");
   const [error, setError] = useState<string | null>(null);
   const [saving, startSaving] = useTransition();
@@ -86,6 +90,14 @@ export function CustomerAccounts({
         {error && <FormError>{error}</FormError>}
         {perCustomer && (
           <>
+            {connected.connect_host && (
+              <div className="space-y-2">
+                <p className="text-compact">
+                  {t("ownHost", { host: connected.connect_host })}
+                </p>
+                <CopyableText text={connected.redirect_uri} />
+              </div>
+            )}
             <ConnectLinkForm connectionId={connectionId} />
             {accounts.length > 0 && (
               <ul className="divide-y divide-border/60">

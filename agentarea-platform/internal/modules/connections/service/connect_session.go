@@ -70,6 +70,7 @@ type connectSession struct {
 	EndUserID      string       `json:"end_user_id"`
 	AppName        string       `json:"app_name"`
 	ReturnURL      string       `json:"return_url"`
+	ConnectHost    string       `json:"connect_host"`
 	ClientID       string       `json:"client_id"`
 	Profile        oauthProfile `json:"profile"`
 	Scopes         []string     `json:"scopes"`
@@ -78,6 +79,37 @@ type connectSession struct {
 // ConnectPage is what the visitor of a link is shown.
 type ConnectPage struct {
 	AppName, ConnectionName, IconURL string
+	// OwnAddress says the page is on the app's own host, where it does not name AgentArea.
+	OwnAddress bool
+}
+
+func (ses connectSession) page() ConnectPage {
+	return ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL, OwnAddress: ses.ConnectHost != ""}
+}
+
+// connectSite is where an app's customers sign in: the app's own host, or ours
+// when host is empty.
+type connectSite struct {
+	host string
+	// pages is the base of the connect pages, redirectURI where the provider returns to.
+	pages, redirectURI string
+}
+
+func (s *Service) connectSite(host string) connectSite {
+	if host == "" {
+		return connectSite{pages: strings.TrimRight(s.d.AppURL, "/"), redirectURI: s.OAuthCallbackURI()}
+	}
+	return connectSite{host: host, pages: "https://" + host, redirectURI: "https://" + host + callbackPath}
+}
+
+// siteOf is where the customers of the connection a signs in for go. The app's
+// host takes the app's own OAuth client: a provider sends the browser back only
+// to an address the client is registered with, and ours is not registered there.
+func (s *Service) siteOf(ws scope.Workspace, a domain.AuthConfig) connectSite {
+	if a.Config["credential_mode"] != "custom" {
+		return s.connectSite("")
+	}
+	return s.connectSite(s.d.Config.ConnectHosts[ws.ID()])
 }
 
 // ErrConnectLink is a link that is used, expired or made up.
@@ -150,20 +182,17 @@ func (s *Service) CreateConnectSession(ctx context.Context, c authn.Caller, conn
 	if err != nil {
 		return ConnectLink{}, err
 	}
+	site := s.siteOf(c.Workspace, a)
 	ses := connectSession{
 		WorkspaceID: c.Workspace.ID(), WorkspaceSlug: c.Workspace.Slug(), ConnectionID: conn.ID, ConnectionName: conn.Name,
 		IconURL: icons[conn.ID], CreatedBy: c.UserID, EndUserID: in.EndUserID, AppName: oaFirstNonEmpty(in.AppName, c.Workspace.Slug()),
-		ReturnURL: in.ReturnURL, ClientID: clientID, Profile: p, Scopes: oaConfigScopes(&a),
+		ReturnURL: in.ReturnURL, ConnectHost: site.host, ClientID: clientID, Profile: p, Scopes: oaConfigScopes(&a),
 	}
 	token := oaTokenURLSafe(32)
 	if err := s.putJSON(ctx, sessionKey+token, ses, ttl); err != nil {
 		return ConnectLink{}, err
 	}
-	return ConnectLink{URL: s.connectURL(token), ExpiresAt: s.d.Now().Add(ttl)}, nil
-}
-
-func (s *Service) connectURL(token string) string {
-	return strings.TrimRight(s.d.AppURL, "/") + "/connect/" + token
+	return ConnectLink{URL: site.pages + "/connect/" + token, ExpiresAt: s.d.Now().Add(ttl)}, nil
 }
 
 // checkReturnURL takes an https address, or http on this machine for a
@@ -204,7 +233,7 @@ func (s *Service) ConnectPage(ctx context.Context, token string) (ConnectPage, e
 	if err != nil {
 		return ConnectPage{}, err
 	}
-	return ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL}, nil
+	return ses.page(), nil
 }
 
 // StartConnect is the visitor pressing the button: the provider's address, and
@@ -219,12 +248,12 @@ func (s *Service) StartConnect(ctx context.Context, token string) (location, bro
 	browser = oaTokenURLSafe(32)
 	if err := s.putJSON(ctx, "oauth_state:"+state, oauthState{
 		TargetKind: kindEndUserAccount, ConnectionID: ses.ConnectionID, WorkspaceID: ses.WorkspaceID, WorkspaceSlug: ses.WorkspaceSlug,
-		CodeVerifier: verifier, Session: token, Browser: hashOf(browser),
+		CodeVerifier: verifier, Session: token, Browser: hashOf(browser), ConnectHost: ses.ConnectHost,
 	}, oauthStateTTL); err != nil {
 		return "", "", err
 	}
 	s.countOAuth(s.oauthProvider(ses.Profile.Issuer), "started")
-	return oaAuthorizeURL(ses.Profile, ses.ClientID, s.OAuthCallbackURI(), challenge, state, ses.Scopes), browser, nil
+	return oaAuthorizeURL(ses.Profile, ses.ClientID, s.connectSite(ses.ConnectHost).redirectURI, challenge, state, ses.Scopes), browser, nil
 }
 
 func hashOf(secret string) string {
@@ -235,7 +264,7 @@ func hashOf(secret string) string {
 // receiveAccount is OAuthReceive for an end user: the code waits for the
 // browser that started. A refusal at the provider leaves the link usable.
 func (s *Service) receiveAccount(ctx context.Context, f oauthState, code, oauthErr string) (string, error) {
-	page := strings.TrimRight(s.d.AppURL, "/") + "/connect/finish"
+	page := s.connectSite(f.ConnectHost).pages + "/connect/finish"
 	if oauthErr != "" || code == "" {
 		s.countOAuth("unknown", "failed:"+oauthFailure(oauthErr, "missing_code"))
 		return oaWithQuery(page, [2]string{"link", f.Session}, [2]string{"error", "not_connected"}), nil
@@ -316,7 +345,7 @@ func (s *Service) FinishConnect(ctx context.Context, token, browser string) (Con
 	}
 	s.countOAuth(s.oauthProvider(ses.Profile.Issuer), "succeeded")
 	s.nameAccount(ctx, ws, ses.CreatedBy, conn, account)
-	out := Connected{Page: ConnectPage{AppName: ses.AppName, ConnectionName: ses.ConnectionName, IconURL: ses.IconURL}}
+	out := Connected{Page: ses.page()}
 	if ses.ReturnURL == "" {
 		return out, nil
 	}
@@ -389,7 +418,7 @@ func (s *Service) exchangeForAccount(ctx context.Context, ws scope.Workspace, co
 	if err != nil {
 		return conn, a, nil, err
 	}
-	creds, err := s.exchangeCode(ctx, held, a, r.Code, r.Flow.CodeVerifier)
+	creds, err := s.exchangeCode(ctx, held, a, r.Code, r.Flow.CodeVerifier, s.connectSite(r.Flow.ConnectHost).redirectURI)
 	return conn, a, creds, err
 }
 

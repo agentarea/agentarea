@@ -138,6 +138,7 @@ type video struct {
 	posted   []string
 	revoked  map[string]bool
 	exchange int
+	redirect string
 }
 
 type accountFixture struct {
@@ -161,6 +162,7 @@ func newAccountFixture(t *testing.T) *accountFixture {
 			return
 		}
 		v.exchange++
+		v.redirect = r.PostForm.Get("redirect_uri")
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": who, "refresh_token": "refresh-" + who, "expires_in": 3600})
 	})
 	mux.HandleFunc("/videos", func(w http.ResponseWriter, r *http.Request) {
@@ -483,6 +485,79 @@ func TestConnectSessionRefusals(t *testing.T) {
 	}
 	if _, err := f.svc.CreateConnectSession(ctx, f.caller, f.conn, ConnectSessionNew{EndUserID: "anna", TTL: 8 * 24 * time.Hour}); err == nil {
 		t.Error("a link for eight days")
+	}
+}
+
+// An app with an address of its own keeps its customer on it: the link, the
+// provider's redirect and the finish. The code is exchanged with that redirect.
+func TestAnAppsOwnAddressHoldsTheWholeSignIn(t *testing.T) {
+	const site = "https://connect.app.test"
+	f := newAccountFixture(t)
+	f.svc.d.Config.ConnectHosts = map[string]string{f.caller.Workspace.ID(): "connect.app.test"}
+	f.customers(t)
+	ctx := context.Background()
+	l, err := f.svc.CreateConnectSession(ctx, f.caller, f.conn, ConnectSessionNew{EndUserID: "anna", AppName: "Channels"})
+	link, own := strings.CutPrefix(l.URL, site+"/connect/")
+	if err != nil || !own {
+		t.Fatalf("link %s, %v", l.URL, err)
+	}
+	if p, err := f.svc.ConnectPage(ctx, link); err != nil || !p.OwnAddress {
+		t.Fatalf("page %+v, %v", p, err)
+	}
+	loc, _, err := f.svc.StartConnect(ctx, link)
+	if err != nil || queryOf(t, loc).Get("redirect_uri") != site+"/v1/oauth/callback" {
+		t.Fatalf("to the provider at %s, %v", loc, err)
+	}
+	back, err := f.svc.OAuthReceive(ctx, queryOf(t, loc).Get("state"), "", "access_denied", "")
+	if err != nil || !strings.HasPrefix(back, site+"/connect/finish?") {
+		t.Fatalf("refused, back to %s, %v", back, err)
+	}
+	// The host is the link's: a changed setting does not split a sign-in under way.
+	loc, browser, err := f.svc.StartConnect(ctx, link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.svc.d.Config.ConnectHosts = nil
+	back, err = f.svc.OAuthReceive(ctx, queryOf(t, loc).Get("state"), "annas-channel", "", "")
+	if err != nil || !strings.HasPrefix(back, site+"/connect/finish?") {
+		t.Fatalf("back to %s, %v", back, err)
+	}
+	if done, err := f.svc.FinishConnect(ctx, queryOf(t, back).Get("token"), browser); err != nil || !done.Page.OwnAddress {
+		t.Fatalf("finish %+v, %v", done, err)
+	}
+	if f.video.redirect != site+"/v1/oauth/callback" {
+		t.Fatalf("exchanged with redirect_uri %s", f.video.redirect)
+	}
+}
+
+// Only the app's own OAuth client knows the app's address: any other would
+// answer every customer with a redirect_uri mismatch.
+func TestAnAppsOwnAddressNeedsItsOwnOAuthClient(t *testing.T) {
+	for name, c := range map[string]struct {
+		mode string
+		host map[string]string
+		want string
+	}{
+		"own client":       {"custom", nil, "connect.app.test"},
+		"platform's":       {domain.CredentialModeManaged, nil, ""},
+		"registered by us": {"dynamic", nil, ""},
+		"another's host":   {"custom", map[string]string{uuid.NewString(): "connect.app.test"}, ""},
+	} {
+		f := newAccountFixture(t)
+		f.customers(t)
+		if c.host == nil {
+			c.host = map[string]string{f.caller.Workspace.ID(): "connect.app.test"}
+		}
+		f.svc.d.Config.ConnectHosts = c.host
+		f.auth.rows[f.template].Config["credential_mode"] = c.mode
+		got, err := f.svc.ListAccounts(context.Background(), f.caller, f.conn, nil)
+		wantURI := "https://api.example/v1/oauth/callback"
+		if c.want != "" {
+			wantURI = "https://" + c.want + "/v1/oauth/callback"
+		}
+		if err != nil || got.ConnectHost != c.want || got.RedirectURI != wantURI {
+			t.Errorf("%s: %+v, %v", name, got, err)
+		}
 	}
 }
 

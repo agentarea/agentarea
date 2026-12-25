@@ -6090,6 +6090,8 @@ export const zConnectionAccountResponse = z.object({
  */
 export const zConnectionAccountListResponse = z.object({
   items: z.array(zConnectionAccountResponse),
+  connect_host: z.string().nullable(),
+  redirect_uri: z.string(),
 });
 
 /**
@@ -6125,6 +6127,7 @@ export const zConnectPageResponse = z.object({
   app_name: z.string(),
   connection_name: z.string(),
   icon_url: z.string().nullable(),
+  own_address: z.boolean(),
 });
 
 /**
@@ -6151,6 +6154,7 @@ export const zConnectFinishResponse = z.object({
   connection_name: z.string(),
   icon_url: z.string().nullable(),
   location: z.string().nullable(),
+  own_address: z.boolean(),
 });
 
 /**

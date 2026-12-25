@@ -130,15 +130,19 @@ func listAccounts(w http.ResponseWriter, r *http.Request, svc *service.Service) 
 	if v, given := last(r.URL.Query(), "end_user_id"); given {
 		endUser = &v
 	}
-	rows, err := svc.ListAccounts(r.Context(), c, pathID(r, "connection_id"), endUser)
+	found, err := svc.ListAccounts(r.Context(), c, pathID(r, "connection_id"), endUser)
 	if err != nil {
 		return err
 	}
-	out := make([]any, len(rows))
-	for i, a := range rows {
+	out := make([]any, len(found.Items))
+	for i, a := range found.Items {
 		out[i] = accountJSON(a)
 	}
-	return ok(w, wirejson.Object{{Key: "items", Value: out}})
+	var host any
+	if found.ConnectHost != "" {
+		host = found.ConnectHost
+	}
+	return ok(w, wirejson.Object{{Key: "items", Value: out}, {Key: "connect_host", Value: host}, {Key: "redirect_uri", Value: found.RedirectURI}})
 }
 
 func confirmAccount(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
@@ -212,6 +216,7 @@ func connectPageJSON(p service.ConnectPage) wirejson.Object {
 	}
 	return wirejson.Object{
 		{Key: "app_name", Value: p.AppName}, {Key: "connection_name", Value: p.ConnectionName}, {Key: "icon_url", Value: icon},
+		{Key: "own_address", Value: p.OwnAddress},
 	}
 }
 

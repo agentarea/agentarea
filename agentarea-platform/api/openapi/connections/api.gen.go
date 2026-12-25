@@ -396,6 +396,9 @@ type ConnectFinishResponse struct {
 
 	// Location Where the app wants the browser back; null when the link named nowhere.
 	Location *string `json:"location"`
+
+	// OwnAddress The page is on the app's own host and does not name AgentArea.
+	OwnAddress bool `json:"own_address"`
 }
 
 // ConnectPageResponse defines model for ConnectPageResponse.
@@ -405,6 +408,9 @@ type ConnectPageResponse struct {
 
 	// IconUrl The service's logo.
 	IconUrl *string `json:"icon_url"`
+
+	// OwnAddress The page is on the app's own host and does not name AgentArea.
+	OwnAddress bool `json:"own_address"`
 }
 
 // ConnectSessionRequest defines model for ConnectSessionRequest.
@@ -447,7 +453,12 @@ type ConnectionAccountConfirmRequest struct {
 
 // ConnectionAccountListResponse defines model for ConnectionAccountListResponse.
 type ConnectionAccountListResponse struct {
-	Items []ConnectionAccountResponse `json:"items"`
+	// ConnectHost The app's own host its customers connect on; null when they do on AgentArea's.
+	ConnectHost *string                     `json:"connect_host"`
+	Items       []ConnectionAccountResponse `json:"items"`
+
+	// RedirectUri The redirect URI the connection's OAuth app must allow for its customers.
+	RedirectUri string `json:"redirect_uri"`
 }
 
 // ConnectionAccountResponse An end user's own account behind a connection.

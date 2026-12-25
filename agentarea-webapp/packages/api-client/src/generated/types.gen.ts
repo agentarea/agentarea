@@ -14476,6 +14476,18 @@ export type ConnectionAccountListResponse = {
      * Items
      */
     items: Array<ConnectionAccountResponse>;
+    /**
+     * Connect Host
+     *
+     * The app's own host its customers connect on; null when they do on AgentArea's.
+     */
+    connect_host: string | null;
+    /**
+     * Redirect Uri
+     *
+     * The redirect URI the connection's OAuth app must allow for its customers.
+     */
+    redirect_uri: string;
 };
 
 /**
@@ -14558,6 +14570,12 @@ export type ConnectPageResponse = {
      * The service's logo.
      */
     icon_url: string | null;
+    /**
+     * Own Address
+     *
+     * The page is on the app's own host and does not name AgentArea.
+     */
+    own_address: boolean;
 };
 
 /**
@@ -14614,6 +14632,12 @@ export type ConnectFinishResponse = {
      * Where the app wants the browser back; null when the link named nowhere.
      */
     location: string | null;
+    /**
+     * Own Address
+     *
+     * The page is on the app's own host and does not name AgentArea.
+     */
+    own_address: boolean;
 };
 
 /**

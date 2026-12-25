@@ -1,10 +1,16 @@
+import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { FocusStep } from "@/components/FocusCard";
 import { finishConnect } from "@/lib/api";
-import { ConnectCard } from "../ConnectCard";
+import { ConnectCard, connectMetadata } from "../ConnectCard";
 import { CONNECT_COOKIE } from "../cookie";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("CustomerConnect");
+  return connectMetadata(t("titleUnknown"));
+}
 
 /**
  * Where the service sends the customer back. The sign-in is finished here, in
@@ -27,7 +33,7 @@ export default async function ConnectFinishPage({
       console.error("[connect] finish refused:", result.error);
     }
     return (
-      <ConnectCard title={t("titleUnknown")} subtitle={t("subtitleUnknown")}>
+      <ConnectCard title={t("titleUnknown")}>
         <FocusStep
           kind="attention"
           title={t("notConnectedTitle")}
@@ -40,11 +46,7 @@ export default async function ConnectFinishPage({
   if (page.location) redirect(page.location);
   const names = { app: page.app_name, service: page.connection_name };
   return (
-    <ConnectCard
-      page={page}
-      title={t("doneTitle", names)}
-      subtitle={t("subtitle", names)}
-    >
+    <ConnectCard page={page} title={t("doneTitle", names)}>
       <FocusStep
         kind="done"
         title={t("connectedTitle")}

@@ -19,13 +19,13 @@ export default async function ConnectionAccessPage({ params }: Props) {
   const signedIn = connection.kind === "openapi" && connection.auth_config_id;
   const perCustomer =
     signedIn && openApiConnectionOf(connection).accounts === "end_user";
-  const accounts =
+  const connected =
     perCustomer && connection.can_edit
       ? requireApiData(
           await listConnectionAccounts(connection.id),
           "connected accounts"
-        ).items
-      : [];
+        )
+      : null;
   return (
     <ConnectionAccess
       personal={connection.personal}
@@ -33,11 +33,7 @@ export default async function ConnectionAccessPage({ params }: Props) {
       onShare={setConnectionSharingAction.bind(null, connection.id)}
     >
       {signedIn && connection.can_edit && (
-        <CustomerAccounts
-          connectionId={connection.id}
-          perCustomer={Boolean(perCustomer)}
-          accounts={accounts}
-        />
+        <CustomerAccounts connectionId={connection.id} connected={connected} />
       )}
     </ConnectionAccess>
   );

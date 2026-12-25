@@ -23,6 +23,9 @@ type Config struct {
 	OAuthScopes []string
 	// OAuthApps are the operator's registered OAuth apps, one per issuer.
 	OAuthApps []OAuthApp
+	// ConnectHosts is AGENTAREA_MCP_CONNECT_HOSTS: by workspace id, the app's own
+	// host its customers connect accounts on. The deployment routes the host here.
+	ConnectHosts map[string]string
 	// GatewaySecret derives the per-instance context-signing key; empty: unset.
 	GatewaySecret string
 }

@@ -25547,10 +25547,29 @@
             },
             "title": "Items",
             "type": "array"
+          },
+          "connect_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The app's own host its customers connect on; null when they do on AgentArea's.",
+            "title": "Connect Host"
+          },
+          "redirect_uri": {
+            "description": "The redirect URI the connection's OAuth app must allow for its customers.",
+            "title": "Redirect Uri",
+            "type": "string"
           }
         },
         "required": [
-          "items"
+          "items",
+          "connect_host",
+          "redirect_uri"
         ],
         "title": "ConnectionAccountListResponse",
         "type": "object"
@@ -25685,12 +25704,18 @@
             ],
             "description": "The service's logo.",
             "title": "Icon Url"
+          },
+          "own_address": {
+            "description": "The page is on the app's own host and does not name AgentArea.",
+            "title": "Own Address",
+            "type": "boolean"
           }
         },
         "required": [
           "app_name",
           "connection_name",
-          "icon_url"
+          "icon_url",
+          "own_address"
         ],
         "title": "ConnectPageResponse",
         "type": "object"
@@ -25770,13 +25795,19 @@
             ],
             "description": "Where the app wants the browser back; null when the link named nowhere.",
             "title": "Location"
+          },
+          "own_address": {
+            "description": "The page is on the app's own host and does not name AgentArea.",
+            "title": "Own Address",
+            "type": "boolean"
           }
         },
         "required": [
           "app_name",
           "connection_name",
           "icon_url",
-          "location"
+          "location",
+          "own_address"
         ],
         "title": "ConnectFinishResponse",
         "type": "object"

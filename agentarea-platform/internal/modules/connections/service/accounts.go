@@ -174,19 +174,34 @@ func (s *Service) templateAuth(ctx context.Context, sess db.Session, conn domain
 	return s.d.Auth.Get(ctx, sess, id)
 }
 
+// ConnectedAccounts is the accounts behind a connection and where its customers connect them.
+type ConnectedAccounts struct {
+	Items []domain.Account
+	// ConnectHost is the app's own host the links open on; "" for AgentArea's.
+	ConnectHost string
+	// RedirectURI is what the connection's OAuth client must allow for them.
+	RedirectURI string
+}
+
 // ListAccounts is the accounts connected behind a connection, newest first;
 // endUser nil is everyone's.
-func (s *Service) ListAccounts(ctx context.Context, c authn.Caller, id uuid.UUID, endUser *string) ([]domain.Account, error) {
-	var out []domain.Account
+func (s *Service) ListAccounts(ctx context.Context, c authn.Caller, id uuid.UUID, endUser *string) (ConnectedAccounts, error) {
+	var out ConnectedAccounts
 	err := s.read(ctx, c, func(sess db.Session) error {
-		_, ok, err := s.d.Connections.Get(ctx, sess, id)
+		conn, ok, err := s.d.Connections.Get(ctx, sess, id)
 		if err != nil {
 			return err
 		}
 		if !ok {
 			return domain.ErrConnectionNotFound()
 		}
-		out, err = s.d.Accounts.List(ctx, sess, id, endUser, nil)
+		a, _, err := s.templateAuth(ctx, sess, conn)
+		if err != nil {
+			return err
+		}
+		site := s.siteOf(c.Workspace, a)
+		out.ConnectHost, out.RedirectURI = site.host, site.redirectURI
+		out.Items, err = s.d.Accounts.List(ctx, sess, id, endUser, nil)
 		return err
 	})
 	return out, err

@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
@@ -40,6 +43,13 @@ func LoadConfig(l *config.Loader) Config {
 		}
 		c.OAuthApps = apps
 	}
+	if raw, ok := l.OptionalEnv("AGENTAREA_MCP_CONNECT_HOSTS"); ok && raw != "" {
+		hosts, err := parseConnectHosts(raw)
+		if err != nil {
+			l.Fail("AGENTAREA_MCP_CONNECT_HOSTS", err)
+		}
+		c.ConnectHosts = hosts
+	}
 	return c
 }
 
@@ -50,6 +60,31 @@ func checkMCPURL(raw string) error {
 		return fmt.Errorf("must be an http(s) origin, e.g. https://mcp.example.com; got %q", raw)
 	}
 	return nil
+}
+
+var connectHost = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]*[a-z][a-z0-9-]*$`)
+
+// parseConnectHosts reads AGENTAREA_MCP_CONNECT_HOSTS: one host per workspace,
+// and no host for two.
+func parseConnectHosts(raw string) (map[string]string, error) {
+	var hosts map[string]string
+	if err := json.Unmarshal([]byte(raw), &hosts); err != nil {
+		return nil, errors.New(`must be a JSON object of workspace id to host, e.g. {"<workspace id>": "connect.example.com"}`)
+	}
+	seen := map[string]bool{}
+	for ws, host := range hosts {
+		if id, err := uuid.Parse(ws); err != nil || id.String() != ws {
+			return nil, fmt.Errorf("%q is not a workspace id", ws)
+		}
+		if !connectHost.MatchString(host) {
+			return nil, fmt.Errorf("%q must be a lowercase host name without a scheme, port or path", host)
+		}
+		if seen[host] {
+			return nil, fmt.Errorf("gives %s to two workspaces", host)
+		}
+		seen[host] = true
+	}
+	return hosts, nil
 }
 
 // parseOAuthApps reads AGENTAREA_MCP_OAUTH_APPS without echoing its secrets.
