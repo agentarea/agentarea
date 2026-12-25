@@ -94,6 +94,17 @@ func queryValues(v any) []string {
 	return []string{strValue(v)}
 }
 
+// SameHost reports whether target is on base's scheme and host: the only place
+// a connection's credentials may go.
+func SameHost(base, target string) bool {
+	b, err := url.Parse(base)
+	if err != nil {
+		return false
+	}
+	t, err := url.Parse(target)
+	return err == nil && t.User.String() == b.User.String() && strings.EqualFold(t.Scheme, b.Scheme) && strings.EqualFold(t.Host, b.Host)
+}
+
 // Build is the request OpenAPITool._call sends; err is a refusal of the
 // arguments (Invalid request body, an unsupported content type) as its message.
 // The files it opened are closed with the request's body.
@@ -108,6 +119,10 @@ func Build(ctx context.Context, r Request) (*http.Request, string, error) {
 	}
 	urlTemplate := strings.TrimRight(r.BaseTemplate, "/") + path
 	target := strings.TrimRight(r.BaseURL, "/") + path
+	// The two are joined as text, so a path without a leading / can change the host.
+	if !SameHost(r.BaseURL, target) {
+		return nil, urlTemplate, errorf("Path %s of the spec leads away from the connection's address", r.Op.Path)
+	}
 
 	type kv struct{ k, v string }
 	var query []kv

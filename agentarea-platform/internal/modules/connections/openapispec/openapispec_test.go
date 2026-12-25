@@ -171,3 +171,22 @@ func TestBuildAndDo(t *testing.T) {
 		t.Fatalf("failure = %+v", res)
 	}
 }
+
+// Headers carry credentials for the connection's own host: a spec's path must not name another.
+func TestBuildKeepsTheConnectionsHost(t *testing.T) {
+	build := func(base, path string) error {
+		_, _, err := Build(context.Background(), Request{Op: Operation{Method: "GET", Path: path}, BaseTemplate: base, BaseURL: base,
+			Headers: map[string]string{"Authorization": "Bearer t"}})
+		return err
+	}
+	for _, path := range []string{"@evil.example/x", ".evil.example/x", ":8443/x", "evil.example"} {
+		if err := build("https://api.good.example", path); err == nil {
+			t.Errorf("path %q left the host", path)
+		}
+	}
+	for _, path := range []string{"/x", "/x/@y", "//evil.example/x", ""} {
+		if err := build("https://api.good.example", path); err != nil {
+			t.Errorf("path %q: %v", path, err)
+		}
+	}
+}

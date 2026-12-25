@@ -463,6 +463,36 @@ func TestDiscoverToolsFetchesWithHeaders(t *testing.T) {
 	}
 }
 
+// A spec is often published elsewhere than the API: that host must not get the API's credentials.
+func TestDiscoverToolsKeepsCredentialsFromAnotherHost(t *testing.T) {
+	var got http.Header
+	docs := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Clone()
+		_, _ = io.WriteString(w, writesPetSpec)
+	}))
+	defer docs.Close()
+	f := newWritesFixture(t, true, governanceapi.Policy{})
+	u, plain := docs.URL+"/openapi.json", "v1"
+	v, err := f.svc.CreateConnection(context.Background(), f.caller, ConnectionCreate{
+		Name: "pets", BaseURL: "https://api.example.com", SpecURL: &u, SpecContent: writesSpecOf(t, writesPetSpec),
+		Headers: []HeaderIn{{Name: "Authorization", Value: "Bearer k"}},
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(v.Connection.ID)
+	c := f.conns.rows[id]
+	c.SpecContent, c.CustomHeaders = nil, append(c.CustomHeaders, domain.Header{Name: "X-Version", Value: &plain})
+	f.conns.rows[id] = c
+	d, err := f.svc.DiscoverTools(context.Background(), f.caller, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Get("Authorization") != "" || got.Get("X-Version") != "v1" || len(d.Tools) != 2 {
+		t.Fatalf("the spec's host got %v, discovery = %+v", got, d)
+	}
+}
+
 func TestCallOpenAPIResolvesCredentialsAndRecordsDispatch(t *testing.T) {
 	var got *http.Request
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
