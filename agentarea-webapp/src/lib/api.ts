@@ -69,6 +69,7 @@ import type {
   ProviderSpecWithModelsResponse,
   RemoveMemberV1MembersUserIdDeleteData,
   ScheduleTaskCreate,
+  SidebarPin,
   SkillContentResponse,
   SkillCreateRequest,
   SkillFileResponse,
@@ -1501,11 +1502,11 @@ export const listMyPins = async () => {
   return { data, error };
 };
 
-/** Replaces the caller's pins with these app refs, in this order. */
-export const setMyPins = async (refs: string[]) => {
+/** Replaces the caller's pins with these, in this order. */
+export const setMyPins = async (pins: SidebarPin[]) => {
   const { data, error } = await sdk.setMyPinsV1MePinsPut({
     client: serverClient,
-    body: { pins: refs.map((ref) => ({ kind: "app" as const, ref })) },
+    body: { pins },
   });
   return { data, error };
 };
@@ -2483,6 +2484,16 @@ export const downloadWorkspaceFile = async (filePath: string) => {
     path: { file_path: filePath },
   });
   return { data, error };
+};
+
+/** The text of a workspace file. */
+export const readWorkspaceFileText = async (filePath: string) => {
+  const result = await sdk.streamWorkspaceFileV1FilesDownloadFilePathGet({
+    client: serverClient,
+    path: { file_path: filePath },
+    parseAs: "text",
+  });
+  return withStatus({ ...result, data: result.data as string | undefined });
 };
 
 export const workspaceFileHistory = async (filePath: string) => {

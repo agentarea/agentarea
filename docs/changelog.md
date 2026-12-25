@@ -17,6 +17,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
+- **An HTML page is pinned, opened full size and edited.** A page in **Files** can be pinned to your sidebar beside the pinned apps, handed to an agent with **Change with an agent**, or edited as code. `PUT /v1/workspaces/{workspace}/me/pins` takes the new kind `page`, whose `ref` is the file's path.
 - **An HTML file can be a live dashboard.** A page in **Files** declares read-only tools of the workspace's connections and calls them each time it is opened, as the person looking at it and after they allow it. No model runs. See [Build a live page](/guides/mcp/build-a-live-page).
 - **A task opens at the side.** Clicking a task in a list, on the dashboard, on a trigger or in a project shows it in a panel next to the page; the arrow keys go through the list, Esc closes it, and the full page is one click away.
 - **An app is connected on its catalog card.** A key, a sign-in and a hosted MCP server are set up in the card in **Explore**, and a sign-in comes back to the same card.

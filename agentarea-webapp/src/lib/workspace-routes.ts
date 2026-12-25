@@ -27,6 +27,7 @@ export const WORKSPACE_ROUTES = [
   "members",
   "models",
   "network",
+  "pages",
   "policies",
   "projects",
   "secrets",

@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useFormatter, useNow, useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import type JSZip from "jszip";
@@ -460,6 +466,7 @@ export function FileViewerContent({
   onSave,
   onRename,
   onClose,
+  pageActions,
 }: {
   file: BrowsedFile;
   fetchUrl: FetchUrlFn;
@@ -471,6 +478,8 @@ export function FileViewerContent({
   onRename?: RenameFileFn;
   /** Shown where the viewer is a pane beside other content. */
   onClose?: () => void;
+  /** What else can be done with a file shown as a page. */
+  pageActions?: (path: string) => ReactNode;
 }) {
   const t = useTranslations("FilesPage");
   const editable = Boolean(onSave);
@@ -772,26 +781,23 @@ export function FileViewerContent({
                 {autosave === "saving" ? t("saving") : t("saved")}
               </span>
             )}
-            {editable &&
-              !markdown &&
-              kind === "text" &&
-              text !== null &&
-              !isPage && (
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7 shrink-0 text-muted-foreground"
-                  aria-label={t("edit")}
-                  title={t("edit")}
-                  onClick={startEditing}
-                >
-                  <Pencil className="h-4 w-4" />
-                </Button>
-              )}
+            {isPage && pageActions?.(file.path)}
+            {editable && !markdown && kind === "text" && text !== null && (
+              <Button
+                size="icon"
+                variant="ghost"
+                className="h-7 w-7 shrink-0 text-muted-foreground"
+                aria-label={isPage ? t("editCode") : t("edit")}
+                title={isPage ? t("editCode") : t("edit")}
+                onClick={startEditing}
+              >
+                <Pencil className="h-4 w-4" />
+              </Button>
+            )}
             {kind === "text" && text !== null && (
               <CopyContentsButton text={text} />
             )}
-            {isPage && (
+            {isPage && !editable && (
               <Button
                 size="icon"
                 variant="ghost"

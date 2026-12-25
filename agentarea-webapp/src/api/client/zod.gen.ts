@@ -5564,7 +5564,7 @@ export const zMyInboxResponse = z.object({
  * Something a person keeps in their sidebar.
  */
 export const zSidebarPin = z.object({
-  kind: z.enum(["app"]),
+  kind: z.enum(["app", "page"]),
   ref: z.string().max(512),
 });
 

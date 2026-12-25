@@ -3,16 +3,16 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Pin } from "lucide-react";
+import type { SidebarPin } from "@/api/client/types.gen";
 import { Button } from "@/components/ui/button";
-import type { PinnableApp } from "@/lib/sidebarPins";
 import { useSidebarPins } from "./SidebarPinsProvider";
 
-/** A small pin: filled while the app is in the person's sidebar; a click toggles it. */
-export function PinAppButton({ app }: { app: PinnableApp }) {
+/** A small pin: filled while `pin` is in the person's sidebar; a click toggles it. */
+export function PinButton({ pin }: { pin: SidebarPin }) {
   const t = useTranslations("AppsPage");
   const { isPinned, toggle } = useSidebarPins();
   const [busy, setBusy] = useState(false);
-  const pinned = isPinned(app);
+  const pinned = isPinned(pin);
   const label = pinned ? t("unpin") : t("pin");
   return (
     <Button
@@ -27,7 +27,7 @@ export function PinAppButton({ app }: { app: PinnableApp }) {
       onClick={async () => {
         setBusy(true);
         try {
-          await toggle(app);
+          await toggle(pin);
         } finally {
           setBusy(false);
         }

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { appPinRef, pinnedApps, togglePin } from "./sidebarPins";
+import {
+  appPin,
+  isPagePath,
+  pagePin,
+  pinnedItems,
+  togglePin,
+} from "./sidebarPins";
 
 const board = {
   instanceId: "0b6d3c1e-2f4a-4c8e-9d7b-1a2b3c4d5e6f",
@@ -11,31 +17,44 @@ const chart = {
   toolName: "chart",
 };
 
-describe("pinned apps in the sidebar", () => {
-  it("names each pinned app by its title, in the person's order, linking to it", () => {
-    const pins = [appPinRef(chart), appPinRef(board)];
-    expect(pinnedApps(pins, [board, chart])).toEqual([
-      {
-        ref: appPinRef(chart),
-        title: "chart",
-        url: `/apps/${chart.instanceId}/chart`,
-      },
-      {
-        ref: appPinRef(board),
-        title: "Board",
-        url: `/apps/${board.instanceId}/show_board`,
-      },
+describe("what is pinned in the sidebar", () => {
+  it("names apps by title and pages by file name, in the person's order, each with its link", () => {
+    const pins = [
+      appPin(chart),
+      pagePin("отчёты/Пульт.html"),
+      appPin(board),
+      pagePin("Q&A 50%.HTM"),
+    ];
+    expect(
+      pinnedItems(pins, [board, chart]).map(({ title, url }) => [title, url])
+    ).toEqual([
+      ["chart", `/apps/${chart.instanceId}/chart`],
+      [
+        "Пульт",
+        `/pages/${encodeURIComponent("отчёты")}/${encodeURIComponent("Пульт.html")}`,
+      ],
+      ["Board", `/apps/${board.instanceId}/show_board`],
+      ["Q&A 50%", "/pages/Q%26A%2050%25.HTM"],
     ]);
   });
 
   it("leaves out an app that is gone", () => {
-    expect(pinnedApps([appPinRef(board), "gone/app"], [board])).toHaveLength(1);
+    expect(
+      pinnedItems([appPin(board), { kind: "app", ref: "gone/app" }], [board])
+    ).toHaveLength(1);
   });
 
-  it("pins an app at the end and unpins it in place", () => {
-    const a = appPinRef(board);
-    const b = appPinRef(chart);
+  it("pins at the end and unpins in place, sending only what the API keeps", () => {
+    const a = appPin(board);
+    const b = pagePin("Пульт.html");
     expect(togglePin([a], b)).toEqual([a, b]);
-    expect(togglePin([a, b], a)).toEqual([b]);
+    expect(togglePin(pinnedItems([a, b], [board]), a)).toEqual([b]);
+  });
+
+  it("takes only HTML files for pages", () => {
+    expect(isPagePath("a/b.html")).toBe(true);
+    expect(isPagePath("b.HTM")).toBe(true);
+    expect(isPagePath("a/.html")).toBe(false);
+    expect(isPagePath("b.md")).toBe(false);
   });
 });

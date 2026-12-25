@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { AppWindow, SquarePen } from "lucide-react";
+import { AppWindow, PanelsTopLeft, SquarePen } from "lucide-react";
 import { getInboxCountAction } from "@/components/Approvals/actions";
 import { useSidebarPins } from "@/components/SidebarPins/SidebarPinsProvider";
 import { Kbd } from "@/components/ui/kbd";
@@ -63,7 +63,7 @@ export function AppSidebarContent({
       items: pins.map((pin) => ({
         title: pin.title,
         url: pin.url,
-        icon: AppWindow,
+        icon: pin.kind === "page" ? PanelsTopLeft : AppWindow,
       })),
     };
     return [sections[0], pinned, ...sections.slice(1)];

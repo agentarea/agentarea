@@ -67,6 +67,7 @@ export const PAGE_ROUTES = [
   "/models/edit/*",
   "/models/specs",
   "/network",
+  "/pages/*",
   "/policies",
   "/policies/*",
   "/policies/new",

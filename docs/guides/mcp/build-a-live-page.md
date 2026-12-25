@@ -76,6 +76,14 @@ Save the file as `.html` in **Files** and open it there. The page asks once
 whether it may read the listed tools for you, and asks again after its content
 changes.
 
+Above the page you can:
+
+- **Pin to sidebar**: the page appears under **Pinned** and opens full size from
+  there. A pin is yours alone.
+- **Change with an agent**: a new task opens with the page named in it. Write
+  what to change and send it.
+- **Edit code**: edit the HTML in place.
+
 Every call is made as the person looking at the page. Two people can see
 different data in the same file, and each call is checked against their access
 and the workspace's policies.
