@@ -638,11 +638,11 @@ func TestConnectRoundTrip(t *testing.T) {
 		t.Fatalf("authorize url %s", loc)
 	}
 	state := u.Query().Get("state")
-	back, err := f.svc.OAuthReceive(ctx, state, "code-1", "", "")
+	back, err := f.svc.OAuthReceive(ctx, "", state, "code-1", "", "")
 	if err != nil || !strings.HasPrefix(back, "https://app.example/oauth/finish?token=") {
 		t.Fatalf("receive %q err %v", back, err)
 	}
-	if _, err := f.svc.OAuthReceive(ctx, state, "code-1", "", ""); err == nil {
+	if _, err := f.svc.OAuthReceive(ctx, "", state, "code-1", "", ""); err == nil {
 		t.Fatal("a replayed callback was accepted")
 	}
 	token := strings.TrimPrefix(back, "https://app.example/oauth/finish?token=")
@@ -725,7 +725,7 @@ func TestAuthorizeCatalogItemCreatesAPendingConnection(t *testing.T) {
 	p.token = func(url.Values, *http.Request) (int, map[string]any) {
 		return 200, map[string]any{"access_token": "at", "expires_in": 60}
 	}
-	back, err := f.svc.OAuthReceive(context.Background(), u.Query().Get("state"), "code-1", "", "")
+	back, err := f.svc.OAuthReceive(context.Background(), "", u.Query().Get("state"), "code-1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -795,18 +795,18 @@ func TestFinishRefusesSomeoneElse(t *testing.T) {
 func TestReceiveErrors(t *testing.T) {
 	f := newOAuthFixture(t, nil, Config{})
 	ctx := context.Background()
-	loc, err := f.svc.OAuthReceive(ctx, "", "", "access_denied", "")
+	loc, err := f.svc.OAuthReceive(ctx, "", "", "", "access_denied", "")
 	if err != nil || loc != "https://app.example/?oauth=error&reason=access_denied" {
 		t.Fatalf("no state %q %v", loc, err)
 	}
 	var oe *OAuthError
-	if _, err := f.svc.OAuthReceive(ctx, "nope", "c", "", ""); !errors.As(err, &oe) || oe.Status != 400 {
+	if _, err := f.svc.OAuthReceive(ctx, "", "nope", "c", "", ""); !errors.As(err, &oe) || oe.Status != 400 {
 		t.Fatalf("bad state err %v", err)
 	}
 	raw, _ := json.Marshal(oauthState{TargetKind: kindMCPInstance, ConnectionID: "i1", WorkspaceSlug: "acme",
 		ReturnTo: "https://app.example/w/acme/connect/i1?x=1"})
 	f.kv.m["oauth_state:s"] = string(raw)
-	loc, err = f.svc.OAuthReceive(ctx, "s", "", "access_denied", "User said no")
+	loc, err = f.svc.OAuthReceive(ctx, "", "s", "", "access_denied", "User said no")
 	if err != nil || loc != "https://app.example/w/acme/connect/i1?oauth=error&reason=User+said+no" {
 		t.Fatalf("provider error %q %v", loc, err)
 	}

@@ -100,3 +100,29 @@ func TestMCPURLIsAnOrigin(t *testing.T) {
 		}
 	}
 }
+
+func TestConnectHostsAreOnePerWorkspace(t *testing.T) {
+	const ws = "0b1f7c1e-3a55-4d5e-9c43-0d6f1f1b7a10"
+	l := config.FromMap(map[string]string{"AGENTAREA_MCP_CONNECT_HOSTS": `{"` + ws + `":"connect.example.com"}`})
+	if got := LoadConfig(l).ConnectHosts; l.Err() != nil || len(got) != 1 || got[ws] != "connect.example.com" {
+		t.Fatalf("%v, %v", got, l.Err())
+	}
+	for _, unset := range []string{"", "{}"} {
+		l := config.FromMap(map[string]string{"AGENTAREA_MCP_CONNECT_HOSTS": unset})
+		if got := LoadConfig(l).ConnectHosts; l.Err() != nil || len(got) != 0 {
+			t.Errorf("%q: %v, %v", unset, got, l.Err())
+		}
+	}
+	for _, bad := range []string{
+		`connect.example.com`, `["connect.example.com"]`, `{"acme":"connect.example.com"}`,
+		`{"` + ws + `":"https://connect.example.com"}`, `{"` + ws + `":"connect.example.com/x"}`, `{"` + ws + `":"connect.example.com:8443"}`,
+		`{"` + ws + `":"Connect.example.com"}`, `{"` + ws + `":"u@example.com"}`, `{"` + ws + `":"localhost"}`, `{"` + ws + `":""}`,
+		`{"` + ws + `":"connect.example.com","1b1f7c1e-3a55-4d5e-9c43-0d6f1f1b7a10":"connect.example.com"}`,
+	} {
+		l := config.FromMap(map[string]string{"AGENTAREA_MCP_CONNECT_HOSTS": bad})
+		LoadConfig(l)
+		if err := l.Err(); err == nil || !strings.Contains(err.Error(), "AGENTAREA_MCP_CONNECT_HOSTS") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}

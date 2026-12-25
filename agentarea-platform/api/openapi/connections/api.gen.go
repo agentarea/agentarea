@@ -396,6 +396,9 @@ type ConnectFinishResponse struct {
 
 	// Location Where the app wants the browser back; null when the link named nowhere.
 	Location *string `json:"location"`
+
+	// OwnAddress The page is on the app's own host and does not name AgentArea.
+	OwnAddress bool `json:"own_address"`
 }
 
 // ConnectPageResponse defines model for ConnectPageResponse.
@@ -405,6 +408,9 @@ type ConnectPageResponse struct {
 
 	// IconUrl The service's logo.
 	IconUrl *string `json:"icon_url"`
+
+	// OwnAddress The page is on the app's own host and does not name AgentArea.
+	OwnAddress bool `json:"own_address"`
 }
 
 // ConnectSessionRequest defines model for ConnectSessionRequest.
@@ -447,7 +453,12 @@ type ConnectionAccountConfirmRequest struct {
 
 // ConnectionAccountListResponse defines model for ConnectionAccountListResponse.
 type ConnectionAccountListResponse struct {
-	Items []ConnectionAccountResponse `json:"items"`
+	// ConnectHost The app's own host its customers connect on; null when they do on AgentArea's.
+	ConnectHost *string                     `json:"connect_host"`
+	Items       []ConnectionAccountResponse `json:"items"`
+
+	// RedirectUri The redirect URI the connection's OAuth app must allow for its customers.
+	RedirectUri string `json:"redirect_uri"`
 }
 
 // ConnectionAccountResponse An end user's own account behind a connection.
@@ -995,6 +1006,18 @@ type ValidationError_Loc_Item struct {
 	union json.RawMessage
 }
 
+// ConnectPageV1ConnectTokenGetParams defines parameters for ConnectPageV1ConnectTokenGet.
+type ConnectPageV1ConnectTokenGetParams struct {
+	// Host The host the visitor has the page open on. A link opens only on the address it was made for.
+	Host *string `form:"host,omitempty" json:"host,omitempty"`
+}
+
+// ConnectStartV1ConnectTokenStartPostParams defines parameters for ConnectStartV1ConnectTokenStartPost.
+type ConnectStartV1ConnectTokenStartPostParams struct {
+	// Host The host the visitor has the page open on. A link opens only on the address it was made for.
+	Host *string `form:"host,omitempty" json:"host,omitempty"`
+}
+
 // OauthCallbackV1OauthCallbackGetParams defines parameters for OauthCallbackV1OauthCallbackGet.
 type OauthCallbackV1OauthCallbackGetParams struct {
 	Code             *string `form:"code,omitempty" json:"code,omitempty"`
@@ -1225,10 +1248,10 @@ type ServerInterface interface {
 	ConnectFinishV1ConnectFinishPost(w http.ResponseWriter, r *http.Request)
 	// ConnectPageV1ConnectTokenGet Connect Page
 	// (GET /v1/connect/{token})
-	ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *http.Request, token string)
+	ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *http.Request, token string, params ConnectPageV1ConnectTokenGetParams)
 	// ConnectStartV1ConnectTokenStartPost Connect Start
 	// (POST /v1/connect/{token}/start)
-	ConnectStartV1ConnectTokenStartPost(w http.ResponseWriter, r *http.Request, token string)
+	ConnectStartV1ConnectTokenStartPost(w http.ResponseWriter, r *http.Request, token string, params ConnectStartV1ConnectTokenStartPostParams)
 	// ProxyInstanceV1McpInstanceIdMcpDelete Proxy Instance
 	// (DELETE /v1/mcp/{instance_id}/mcp)
 	ProxyInstanceV1McpInstanceIdMcpDelete(w http.ResponseWriter, r *http.Request, instanceId string)
@@ -1465,13 +1488,13 @@ func (_ Unimplemented) ConnectFinishV1ConnectFinishPost(w http.ResponseWriter, r
 
 // ConnectPageV1ConnectTokenGet Connect Page
 // (GET /v1/connect/{token})
-func (_ Unimplemented) ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *http.Request, token string) {
+func (_ Unimplemented) ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *http.Request, token string, params ConnectPageV1ConnectTokenGetParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
 // ConnectStartV1ConnectTokenStartPost Connect Start
 // (POST /v1/connect/{token}/start)
-func (_ Unimplemented) ConnectStartV1ConnectTokenStartPost(w http.ResponseWriter, r *http.Request, token string) {
+func (_ Unimplemented) ConnectStartV1ConnectTokenStartPost(w http.ResponseWriter, r *http.Request, token string, params ConnectStartV1ConnectTokenStartPostParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2051,8 +2074,24 @@ func (siw *ServerInterfaceWrapper) ConnectPageV1ConnectTokenGet(w http.ResponseW
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConnectPageV1ConnectTokenGetParams
+
+	// ------------- Optional query parameter "host" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "host", r.URL.Query(), &params.Host, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "host"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ConnectPageV1ConnectTokenGet(w, r, token)
+		siw.Handler.ConnectPageV1ConnectTokenGet(w, r, token, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2077,8 +2116,24 @@ func (siw *ServerInterfaceWrapper) ConnectStartV1ConnectTokenStartPost(w http.Re
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ConnectStartV1ConnectTokenStartPostParams
+
+	// ------------- Optional query parameter "host" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "host", r.URL.Query(), &params.Host, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "host"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ConnectStartV1ConnectTokenStartPost(w, r, token)
+		siw.Handler.ConnectStartV1ConnectTokenStartPost(w, r, token, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4601,7 +4656,8 @@ func (response ConnectFinishV1ConnectFinishPost422JSONResponse) VisitConnectFini
 }
 
 type ConnectPageV1ConnectTokenGetRequestObject struct {
-	Token string `json:"token"`
+	Token  string `json:"token"`
+	Params ConnectPageV1ConnectTokenGetParams
 }
 
 type ConnectPageV1ConnectTokenGetResponseObject interface {
@@ -4637,7 +4693,8 @@ func (response ConnectPageV1ConnectTokenGet422JSONResponse) VisitConnectPageV1Co
 }
 
 type ConnectStartV1ConnectTokenStartPostRequestObject struct {
-	Token string `json:"token"`
+	Token  string `json:"token"`
+	Params ConnectStartV1ConnectTokenStartPostParams
 }
 
 type ConnectStartV1ConnectTokenStartPostResponseObject interface {
@@ -7115,10 +7172,11 @@ func (sh *strictHandler) ConnectFinishV1ConnectFinishPost(w http.ResponseWriter,
 }
 
 // ConnectPageV1ConnectTokenGet operation middleware
-func (sh *strictHandler) ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *http.Request, token string) {
+func (sh *strictHandler) ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *http.Request, token string, params ConnectPageV1ConnectTokenGetParams) {
 	var request ConnectPageV1ConnectTokenGetRequestObject
 
 	request.Token = token
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ConnectPageV1ConnectTokenGet(ctx, request.(ConnectPageV1ConnectTokenGetRequestObject))
@@ -7141,10 +7199,11 @@ func (sh *strictHandler) ConnectPageV1ConnectTokenGet(w http.ResponseWriter, r *
 }
 
 // ConnectStartV1ConnectTokenStartPost operation middleware
-func (sh *strictHandler) ConnectStartV1ConnectTokenStartPost(w http.ResponseWriter, r *http.Request, token string) {
+func (sh *strictHandler) ConnectStartV1ConnectTokenStartPost(w http.ResponseWriter, r *http.Request, token string, params ConnectStartV1ConnectTokenStartPostParams) {
 	var request ConnectStartV1ConnectTokenStartPostRequestObject
 
 	request.Token = token
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ConnectStartV1ConnectTokenStartPost(ctx, request.(ConnectStartV1ConnectTokenStartPostRequestObject))

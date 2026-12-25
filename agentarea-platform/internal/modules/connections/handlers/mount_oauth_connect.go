@@ -33,7 +33,7 @@ func mountOAuthConnect(g group) {
 	mountOAuthInstallations(g)
 	g.r.Method(http.MethodGet, "/v1/oauth/callback", g.errs.Handler(func(w http.ResponseWriter, r *http.Request) error {
 		q := r.URL.Query()
-		loc, err := svc.OAuthReceive(r.Context(), q.Get("state"), q.Get("code"), q.Get("error"), q.Get("error_description"))
+		loc, err := svc.OAuthReceive(r.Context(), r.Host, q.Get("state"), q.Get("code"), q.Get("error"), q.Get("error_description"))
 		if err != nil {
 			return oauthHTTPError(err)
 		}

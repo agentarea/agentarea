@@ -903,18 +903,20 @@ export const createConnectSession = async (
   return withStatus(result);
 };
 
-export const getConnectPage = async (token: string) => {
+export const getConnectPage = async (token: string, host?: string) => {
   const result = await sdk.connectPageV1ConnectTokenGet({
     client: serverClient,
     path: { token },
+    query: { host },
   });
   return withStatus(result);
 };
 
-export const startConnect = async (token: string) => {
+export const startConnect = async (token: string, host?: string) => {
   const result = await sdk.connectStartV1ConnectTokenStartPost({
     client: serverClient,
     path: { token },
+    query: { host },
   });
   return withStatus(result);
 };

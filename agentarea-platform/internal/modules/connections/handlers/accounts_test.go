@@ -17,7 +17,8 @@ func TestConnectLinkRoutesNeedNoSessionButALink(t *testing.T) {
 		status             int
 		want               string
 	}{
-		{"GET", "/v1/connect/good", "", 200, `{"app_name":"Channels","connection_name":"YouTube","icon_url":null}`},
+		{"GET", "/v1/connect/good", "", 200, `{"app_name":"Channels","connection_name":"YouTube","icon_url":null,"own_address":false}`},
+		{"GET", "/v1/connect/good?host=app.example", "", 200, `"own_address":false`},
 		{"GET", "/v1/connect/made-up", "", 404, "This link has expired or was already used."},
 		{"POST", "/v1/connect/made-up/start", "", 404, "This link has expired or was already used."},
 		{"POST", "/v1/connect/good/start", "", 200, `"authorize_url":"https://accounts.test/auth?response_type=code\u0026client_id=cid`},

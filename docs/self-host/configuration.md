@@ -163,6 +163,7 @@ without them, and refuses them while RustFS is enabled.
 | `AGENTAREA_TELEGRAM_WEBHOOK_URL` | `backend.extraEnv` | empty (Telegram posts to `AGENTAREA_API_URL/webhooks/{webhook_id}`) |
 | `SMTP_CONNECTION_URI` / `SMTP_FROM_EMAIL` / `SMTP_FROM_NAME` | `kratos.smtp.*` | empty (invitations are link-only) |
 | `AGENTAREA_MCP_OAUTH_APPS` | Secret `global.mcpOAuthApps.existingSecret`, key `global.mcpOAuthApps.existingSecretKey` | unset (no platform OAuth apps) |
+| `AGENTAREA_MCP_CONNECT_HOSTS` | `global.envVars.AGENTAREA_MCP_CONNECT_HOSTS` | empty (customers connect on `AGENTAREA_APP_URL`) |
 
 The API serves `/health` on its normal port unconditionally. Metrics and traces
 are pushed over OTLP; see [Telemetry](#telemetry-every-first-party-deployment) and
@@ -241,6 +242,29 @@ Yandex Metrica and the like): a catalog connection uses the app whose
 `<API URL>/v1/oauth/callback` — the one callback for every OAuth connection,
 MCP and catalog API alike — as a redirect URI with each app's provider. A malformed value stops the API and the worker at startup. Both read
 it, the worker to refresh tokens.
+
+`AGENTAREA_MCP_CONNECT_HOSTS` gives a workspace's app a host of its own for its
+customers to connect accounts on, such as `connect.example.com`. It is a JSON
+object of workspace id to host, `{"<workspace id>": "connect.example.com"}`: one
+host per workspace, and no host for two. The links, the pages and the provider's
+redirect are then on that host, and the pages do not name AgentArea. It applies to
+connections signed in with the app's own OAuth client, which must allow
+`https://<host>/v1/oauth/callback` as a redirect URI beside AgentArea's own; a
+connection on a platform OAuth app keeps AgentArea's address. The deployment
+provides the DNS record and the certificate, and routes these paths of the host
+and nothing else:
+
+| Path | Service |
+|---|---|
+| `/v1/oauth/callback` | backend |
+| `/connect/` and everything under it | webapp |
+| `/_next/static/` and everything under it | webapp |
+| `/lines.png`, `/lines-dark.png` | webapp |
+
+Keep the rest of the webapp off the host: a sign-in form or the console must not
+answer on another company's address. A link opens only on the address it was made
+for. The pages' browser error reports go to `/api/monitoring`, so they are lost
+there. A malformed value stops the API at startup.
 
 ### Worker (group `worker`)
 

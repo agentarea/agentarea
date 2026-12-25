@@ -99,7 +99,7 @@ func connectOnce(t *testing.T, status int, want string) {
 	}
 	wantCounts(t, f.counts, "oauth_connect custom started")
 	u, _ := url.Parse(loc)
-	back, err := f.svc.OAuthReceive(ctx, u.Query().Get("state"), "code-1", "", "")
+	back, err := f.svc.OAuthReceive(ctx, "", u.Query().Get("state"), "code-1", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -121,16 +121,16 @@ func TestConnectFailuresAreCounted(t *testing.T) {
 	}
 	wantCounts(t, f.counts, "oauth_connect custom failed:oauth_app_required")
 
-	_, _ = f.svc.OAuthReceive(ctx, "", "", "access_denied", "")
-	_, _ = f.svc.OAuthReceive(ctx, "nope", "c", "", "")
+	_, _ = f.svc.OAuthReceive(ctx, "", "", "", "access_denied", "")
+	_, _ = f.svc.OAuthReceive(ctx, "", "nope", "c", "", "")
 	flow, _ := json.Marshal(oauthState{TargetKind: kindMCPInstance, ConnectionID: "i1", WorkspaceSlug: "acme"})
 	f.kv.m["oauth_state:s"] = string(flow)
-	_, _ = f.svc.OAuthReceive(ctx, "s", "", "Boom!", "")
+	_, _ = f.svc.OAuthReceive(ctx, "", "s", "", "Boom!", "")
 	f.kv.m["oauth_state:s"] = string(flow)
-	_, _ = f.svc.OAuthReceive(ctx, "s", "", "", "")
+	_, _ = f.svc.OAuthReceive(ctx, "", "s", "", "", "")
 	gone, _ := json.Marshal(oauthState{TargetKind: kindMCPInstance, ConnectionID: "i1"})
 	f.kv.m["oauth_state:g"] = string(gone)
-	_, _ = f.svc.OAuthReceive(ctx, "g", "", "access_denied", "")
+	_, _ = f.svc.OAuthReceive(ctx, "", "g", "", "access_denied", "")
 	wantCounts(t, f.counts, "oauth_connect unknown failed:access_denied", "oauth_connect unknown failed:invalid_state",
 		"oauth_connect unknown failed:other", "oauth_connect unknown failed:missing_code", "oauth_connect unknown failed:workspace_gone")
 

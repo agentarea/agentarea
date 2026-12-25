@@ -55,7 +55,7 @@ func TestCustomersAccountsOnTheRealTables(t *testing.T) {
 		t.Fatalf("after disconnecting: %+v", r)
 	}
 	left, err := f.svc.ListAccounts(ctx, f.caller, f.conn, nil)
-	if err != nil || len(left) != 1 || left[0].ID != boris.ID || left[0].Label == nil || *left[0].Label != "Channel of boriss-channel" {
+	if err != nil || len(left.Items) != 1 || left.Items[0].ID != boris.ID || left.Items[0].Label == nil || *left.Items[0].Label != "Channel of boriss-channel" {
 		t.Fatalf("left %+v, %v", left, err)
 	}
 	if len(f.video.posted) != 2 {

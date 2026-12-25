@@ -126,6 +126,8 @@ type oauthState struct {
 	// session the flow belongs to, and the hash of the secret its browser holds.
 	Session string `json:"session,omitempty"`
 	Browser string `json:"browser,omitempty"`
+	// ConnectHost is the app's own host the sign-in runs on; empty on ours.
+	ConnectHost string `json:"connect_host,omitempty"`
 	// CatalogItemID is the item the flow connects, for the page it returns to.
 	CatalogItemID string `json:"catalog_item_id,omitempty"`
 }
@@ -146,7 +148,8 @@ type oauthTarget struct {
 	authName  func(id uuid.UUID) string
 }
 
-// OAuthCallbackURI is the one redirect URI every provider sends the browser back to.
+// OAuthCallbackURI is the redirect URI every provider sends the browser back
+// to, but for customers of an app with a host of its own (connectSite).
 func (s *Service) OAuthCallbackURI() string {
 	return strings.TrimRight(s.d.APIURL, "/") + callbackPath
 }
@@ -1079,8 +1082,9 @@ func (s *Service) catalogReturnURL(f oauthState, slug string) string {
 }
 
 // OAuthReceive is receive: the provider's redirect back. The code is parked
-// for the person who started the flow; it returns where the browser goes.
-func (s *Service) OAuthReceive(ctx context.Context, state, code, oauthErr, description string) (string, error) {
+// for the person who started the flow; it returns where the browser goes. host
+// is the address the provider returned to.
+func (s *Service) OAuthReceive(ctx context.Context, host, state, code, oauthErr, description string) (string, error) {
 	var flow *oauthState
 	if state != "" {
 		raw, ok, err := s.d.KV.GetDel(ctx, "oauth_state:"+state)
@@ -1100,6 +1104,9 @@ func (s *Service) OAuthReceive(ctx context.Context, state, code, oauthErr, descr
 	}
 	if flow == nil {
 		s.countOAuth("unknown", "failed:"+oauthFailure(oauthErr, "invalid_state"))
+		if host = hostOnly(host); s.isConnectHost(host) {
+			return s.connectSite(host).pages + "/connect/finish", nil
+		}
 		if oauthErr != "" {
 			return oaWithQuery(s.frontendBase("")+"/", [2]string{"oauth", "error"}, [2]string{"reason", oaFirstNonEmpty(description, oauthErr)}), nil
 		}
@@ -1179,7 +1186,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		}
 		a = got
 		m := s.d.Secrets.Manager(sess, c.UserID)
-		creds, err = s.exchangeCode(ctx, m, a, r.Code, flow.CodeVerifier)
+		creds, err = s.exchangeCode(ctx, m, a, r.Code, flow.CodeVerifier, s.OAuthCallbackURI())
 		return err
 	})
 	var ex *exchangeError
@@ -1247,7 +1254,7 @@ func (e *exchangeError) Error() string { return "oauth code exchange: " + e.reas
 
 // exchangeCode is complete_authorization without the write: the credentials
 // with the tokens a PKCE code redeems.
-func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.AuthConfig, code, verifier string) (map[string]any, error) {
+func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.AuthConfig, code, verifier, redirectURI string) (map[string]any, error) {
 	creds, err := oaLoadCredentials(ctx, m, a)
 	var clientID, secret string
 	if err == nil {
@@ -1257,7 +1264,7 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 	status := 0
 	if err == nil {
 		form := url.Values{
-			"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {s.OAuthCallbackURI()},
+			"grant_type": {"authorization_code"}, "code": {code}, "redirect_uri": {redirectURI},
 			"code_verifier": {verifier}, "client_id": {clientID},
 		}
 		data, status, err = s.tokenRequest(ctx, a, form, clientID, secret)
