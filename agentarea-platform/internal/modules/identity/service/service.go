@@ -279,10 +279,20 @@ type CreatedAPIKey struct {
 	Token string
 }
 
+// NewKey is what a caller asks of a key. AgentID binds it to one agent over A2A,
+// ModelsOnly to the workspace's models; with neither it acts as its creator.
+type NewKey struct {
+	Name          string
+	ExpiresInDays *int
+	AgentID       *string
+	ModelsOnly    bool
+}
+
 // CreateAPIKey is create_api_key after the scope check: a bound agent must
 // be one of the workspace's, and the caller must be allowed to run it, since
 // the key runs it.
-func (s *Service) CreateAPIKey(ctx context.Context, c authn.Caller, name string, expiresInDays *int, agentID *string) (CreatedAPIKey, error) {
+func (s *Service) CreateAPIKey(ctx context.Context, c authn.Caller, in NewKey) (CreatedAPIKey, error) {
+	agentID, expiresInDays := in.AgentID, in.ExpiresInDays
 	var agent *uuid.UUID
 	if agentID != nil {
 		ok, err := s.d.Agents.AgentExists(ctx, c.Workspace, *agentID)
@@ -301,11 +311,15 @@ func (s *Service) CreateAPIKey(ctx context.Context, c authn.Caller, name string,
 		u := uuid.MustParse(*agentID)
 		agent = &u
 	}
-	token, prefix, hash, err := authn.NewAPIKey()
+	mint := authn.NewAPIKey
+	if in.ModelsOnly {
+		mint = authn.NewModelsKey
+	}
+	token, prefix, hash, err := mint()
 	if err != nil {
 		return CreatedAPIKey{}, s.keyFailed(ctx, err)
 	}
-	k := store.NewAPIKey{ID: uuid.New(), CreatedBy: c.UserID, Name: name, TokenHash: hash, TokenPrefix: prefix, AgentID: agent}
+	k := store.NewAPIKey{ID: uuid.New(), CreatedBy: c.UserID, Name: in.Name, TokenHash: hash, TokenPrefix: prefix, AgentID: agent, ModelsOnly: in.ModelsOnly}
 	if expiresInDays != nil && *expiresInDays != 0 {
 		at := s.utc().AddDate(0, 0, *expiresInDays)
 		k.ExpiresAt = &at
@@ -327,7 +341,7 @@ func (s *Service) CreateAPIKey(ctx context.Context, c authn.Caller, name string,
 		expiresMeta = pyIsoformat(*created.ExpiresAt)
 	}
 	if err := s.audit(ctx, c, "api_key.create", "api_key", created.ID, map[string]any{
-		"resource_name": created.Name, "token_prefix": created.TokenPrefix, "agent_id": agentMeta, "expires_at": expiresMeta,
+		"resource_name": created.Name, "token_prefix": created.TokenPrefix, "agent_id": agentMeta, "expires_at": expiresMeta, "models_only": created.ModelsOnly,
 	}); err != nil {
 		return CreatedAPIKey{}, err
 	}

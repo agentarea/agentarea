@@ -50,7 +50,7 @@ func (s *Service) InstanceName(ctx context.Context, ws scope.Workspace, id strin
 	if len(levels) == 0 && v.Provider != nil {
 		levels = v.Provider.ReasoningEfforts
 	}
-	return api.InstanceName{ID: v.ID, Name: v.Name, ModelName: v.Model.ModelName, Kind: v.Model.Kind, ReasoningLevels: levels}, true, nil
+	return api.InstanceName{ID: v.ID, Name: v.Name, ModelName: v.Model.ModelName, Kind: v.Model.Kind, ReasoningLevels: levels, SignedIn: signedIn(v)}, true, nil
 }
 
 // DefaultChatModel is the chat model a workspace's platform agent starts on:

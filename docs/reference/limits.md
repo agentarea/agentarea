@@ -111,6 +111,9 @@ quota, billing, an unknown model — fail fast via a non-retryable flag.
 There is no per-workspace request rate limit, task concurrency quota, or tool
 call rate limit.
 
+[Model calls from your app](/guides/agents/call-models-from-your-app) are limited to
+300 a minute for each API key.
+
 ### Context window management
 
 | Limit | Value |

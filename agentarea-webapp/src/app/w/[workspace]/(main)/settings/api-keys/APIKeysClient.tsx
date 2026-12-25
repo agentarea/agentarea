@@ -95,6 +95,18 @@ export default function APIKeysClient({
       render: (value) => `${value as string}…`,
     },
     {
+      header: t("table.access"),
+      accessor: "models_only",
+      headerClassName: "w-[130px]",
+      cellClassName: "whitespace-nowrap text-caption text-muted-foreground",
+      render: (value, item) =>
+        item?.agent_id
+          ? t("access.agent")
+          : value
+            ? t("access.models")
+            : t("access.workspace"),
+    },
+    {
       header: t("table.status"),
       accessor: "status",
       headerClassName: "w-[120px]",

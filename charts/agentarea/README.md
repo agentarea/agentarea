@@ -216,8 +216,8 @@ The following table lists configurable parameters of the chart and their default
 | backend.enabled | bool | `true` |  |
 | backend.replicaCount | int | `1` |  |
 | backend.preStopDelay | int | `5` | Seconds the pod keeps serving after it is marked for deletion, covering the gap before its removal from the Service endpoints has propagated. |
-| backend.shutdownTimeout | int | `20` | Seconds the server then waits for open connections to finish. Must be finite: the API serves SSE, and those connections never close on their own. |
-| backend.terminationGracePeriodSeconds | int | `30` | Total budget the kubelet allows for the two above before SIGKILL. Keep it above preStopDelay + shutdownTimeout, or draining is cut short. |
+| backend.shutdownTimeout | int | `120` | Seconds the server then waits for open connections to finish. Must be finite: the API serves SSE, and those connections never close on their own. Long enough for the model calls apps make: one cut off is paid to the provider and charged to nobody. |
+| backend.terminationGracePeriodSeconds | int | `150` | Total budget the kubelet allows for the two above before SIGKILL. Keep it above preStopDelay + shutdownTimeout, or draining is cut short. |
 | backend.tmpVolume | object | `{"sizeLimit":"1Gi"}` | Scratch space at /tmp under the read-only root filesystem. |
 | backend.service.type | string | `"ClusterIP"` |  |
 | backend.service.port | int | `8000` |  |

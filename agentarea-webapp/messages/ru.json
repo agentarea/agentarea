@@ -2588,7 +2588,8 @@
       "status": "Статус",
       "created": "Создан",
       "expires": "Истекает",
-      "lastUsed": "Последнее использование"
+      "lastUsed": "Последнее использование",
+      "access": "Доступ"
     },
     "never": "Никогда",
     "status": {
@@ -2605,7 +2606,9 @@
       "expiresInDaysPlaceholder": "Оставьте пустым для бессрочного ключа",
       "createButton": "Создать ключ",
       "success": "API ключ создан",
-      "successDescription": "Ваш API ключ успешно создан."
+      "successDescription": "Ваш API ключ успешно создан.",
+      "modelsOnly": "Только модели",
+      "modelsOnlyHint": "Для приложений: ключ вызывает модели пространства и больше ничего не открывает."
     },
     "created": {
       "title": "API ключ создан",
@@ -2623,6 +2626,11 @@
       "createFailed": "Не удалось создать API ключ",
       "revokeFailed": "Не удалось отозвать API ключ",
       "loadFailed": "Не удалось загрузить API ключи"
+    },
+    "access": {
+      "workspace": "Пространство",
+      "models": "Только модели",
+      "agent": "Один агент"
     }
   },
   "TriggersPage": {

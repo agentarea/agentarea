@@ -22,12 +22,14 @@ export async function createAPIKeyAction(input: ApiKeyCreateRequest) {
     name: string;
     expires_in_days?: number;
     agent_id?: string;
+    models_only?: boolean;
   } = {
     name: parsed.data.name,
     ...(parsed.data.expires_in_days == null
       ? {}
       : { expires_in_days: parsed.data.expires_in_days }),
     ...(parsed.data.agent_id == null ? {} : { agent_id: parsed.data.agent_id }),
+    ...(parsed.data.models_only ? { models_only: true } : {}),
   };
 
   const result = await createAPIKeyAPI(apiKeyBody);

@@ -2,11 +2,16 @@
 package runs
 
 import (
+	"net/http"
+
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/lifecycle"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
 // Deps are what runs needs from other modules and the kernel, as interfaces
@@ -21,6 +26,16 @@ type Deps struct {
 	// Scheduling are the ports of the reconciler, the cron sync and the
 	// trigger activities; a nil Launcher is the agent queue's launcher over Executor.
 	Scheduling service.SchedulingDeps
+	// LLM is the HTTP edge of the model calls apps make.
+	LLM LLMDeps
+}
+
+// LLMDeps are the edge's part of ServeLLM.
+type LLMDeps struct {
+	// Workspace admits the caller into /v1/workspaces/{workspace}.
+	Workspace func(http.Handler) http.Handler
+	// RateLimiter nil limits nobody.
+	RateLimiter httpx.RateLimiter
 }
 
 // Module is runs, constructed once per process; a role picks which of its
@@ -118,6 +133,17 @@ func (m *Module) Settlement() lifecycle.Component {
 
 // ClientToolCalls prices, caps and meters calls made outside a run.
 func (m *Module) ClientToolCalls() api.ClientToolCalls { return m.svc }
+
+// ServeLLM is the OpenAI-compatible API apps call the workspace's models through.
+func (m *Module) ServeLLM() serve.Module {
+	return serve.Module{
+		Name: "llm",
+		Mount: func(rt serve.Routes) error {
+			handlers.MountLLM(rt.Mux.Chi(), rt.Errors, m.d.LLM.Workspace, handlers.NewLLM(m.svc, m.d.LLM.RateLimiter, m.d.Service.Log))
+			return nil
+		},
+	}
+}
 
 // OneShotModels are the funded model calls made outside a run.
 func (m *Module) OneShotModels() api.OneShotModels { return m.svc }

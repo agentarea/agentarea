@@ -16,7 +16,7 @@ WHERE (mi.workspace_id = @workspace_id
   AND (NOT @by_active::bool OR mi.is_active = @is_active)
   AND (NOT @by_ids::bool OR mi.id = ANY(@ids::uuid[]))
 ORDER BY mi.created_at DESC
-LIMIT 100;
+LIMIT sqlc.narg(lim)::bigint;
 
 -- name: InstancesByIDs :many
 SELECT id, provider_config_id, model_spec_id, name, description, is_active, is_public,

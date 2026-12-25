@@ -277,6 +277,7 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 	var name string
 	var days *int
 	var agent *string
+	var modelsOnly bool
 	err = body(r, func(o wirejson.Object, errs *[]httpx.FieldError) {
 		v, set := str(o, "name", 1, MaxName, false, errs)
 		if !set {
@@ -286,11 +287,19 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		}
 		days, _ = intField(o, "expires_in_days", 1, MaxAPIKeyDays, errs)
 		agent, _ = uuidField(o, "agent_id", errs)
+		if v, ok := o.Get("models_only"); ok {
+			if modelsOnly, ok = v.(bool); !ok {
+				*errs = append(*errs, httpx.BoolType("body", "models_only"))
+			}
+		}
+		if modelsOnly && agent != nil {
+			*errs = append(*errs, httpx.ValueError("a key is bound to an agent or to the models, not both", modelsOnly, "body", "models_only"))
+		}
 	})
 	if err != nil {
 		return err
 	}
-	k, err := s.svc.CreateAPIKey(r.Context(), c, name, days, agent)
+	k, err := s.svc.CreateAPIKey(r.Context(), c, service.NewKey{Name: name, ExpiresInDays: days, AgentID: agent, ModelsOnly: modelsOnly})
 	if err != nil {
 		return err
 	}
@@ -308,6 +317,7 @@ func (s *Server) createAPIKey(w http.ResponseWriter, r *http.Request) error {
 		{Key: "last_accessed_at", Value: utcISOPtr(k.LastAccessedAt)},
 		{Key: "created_at", Value: utcISO(k.CreatedAt)},
 		{Key: "agent_id", Value: agentID},
+		{Key: "models_only", Value: k.ModelsOnly},
 		{Key: "token", Value: k.Token},
 	})
 }

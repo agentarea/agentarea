@@ -63,6 +63,12 @@
             "description": "Optional expiry in days (omit for non-expiring)",
             "title": "Expires In Days"
           },
+          "models_only": {
+            "default": false,
+            "description": "Reach only the workspace's models at /v1/workspaces/{workspace}/llm, nothing else: the key to put in an app. Not together with agent_id.",
+            "title": "Models Only",
+            "type": "boolean"
+          },
           "name": {
             "description": "Human-friendly label for this API key",
             "maxLength": 255,
@@ -135,6 +141,11 @@
             ],
             "title": "Last Accessed At"
           },
+          "models_only": {
+            "description": "Whether the key reaches only the workspace's models",
+            "title": "Models Only",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -158,7 +169,8 @@
           "access_count",
           "last_accessed_at",
           "created_at",
-          "token"
+          "token",
+          "models_only"
         ],
         "title": "APIKeyCreateResponse",
         "type": "object"
@@ -220,6 +232,11 @@
             ],
             "title": "Last Accessed At"
           },
+          "models_only": {
+            "description": "Whether the key reaches only the workspace's models",
+            "title": "Models Only",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -237,7 +254,8 @@
           "expires_at",
           "access_count",
           "last_accessed_at",
-          "created_at"
+          "created_at",
+          "models_only"
         ],
         "title": "APIKeyResponse",
         "type": "object"

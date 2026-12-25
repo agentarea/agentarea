@@ -65,6 +65,8 @@ type APIKey struct {
 	CreatedAt      time.Time
 	AgentID        *string
 	CreatedBy      string
+	// ModelsOnly: the key calls the workspace's models and reaches nothing else.
+	ModelsOnly bool
 }
 
 // EmailDelivery is InvitationEmailDelivery.

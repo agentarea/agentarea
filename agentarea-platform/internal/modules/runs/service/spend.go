@@ -8,6 +8,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
@@ -241,7 +242,7 @@ func (s *Service) refuseAtSpendCap(ctx context.Context, p Principal, frozen *api
 	if !capsApply(budget, scoped) {
 		return nil
 	}
-	ws, err := workspace(p)
+	ws, err := scope.NewWorkspace(p.WorkspaceID, "")
 	if err != nil {
 		return err
 	}

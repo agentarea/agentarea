@@ -497,6 +497,9 @@ type APIKeyCreateRequest struct {
 	// ExpiresInDays Optional expiry in days (omit for non-expiring)
 	ExpiresInDays *int `json:"expires_in_days"`
 
+	// ModelsOnly Reach only the workspace's models at /v1/workspaces/{workspace}/llm, nothing else: the key to put in an app. Not together with agent_id.
+	ModelsOnly *bool `json:"models_only,omitempty"`
+
 	// Name Human-friendly label for this API key
 	Name string `json:"name"`
 }
@@ -512,7 +515,10 @@ type APIKeyCreateResponse struct {
 	Id             openapi_types.UUID  `json:"id"`
 	IsActive       bool                `json:"is_active"`
 	LastAccessedAt *time.Time          `json:"last_accessed_at"`
-	Name           string              `json:"name"`
+
+	// ModelsOnly Whether the key reaches only the workspace's models
+	ModelsOnly bool   `json:"models_only"`
+	Name       string `json:"name"`
 
 	// Token Raw token value — copy it now, it won't be shown again
 	Token       string `json:"token"`
@@ -530,8 +536,11 @@ type APIKeyResponse struct {
 	Id             openapi_types.UUID  `json:"id"`
 	IsActive       bool                `json:"is_active"`
 	LastAccessedAt *time.Time          `json:"last_accessed_at"`
-	Name           string              `json:"name"`
-	TokenPrefix    string              `json:"token_prefix"`
+
+	// ModelsOnly Whether the key reaches only the workspace's models
+	ModelsOnly  bool   `json:"models_only"`
+	Name        string `json:"name"`
+	TokenPrefix string `json:"token_prefix"`
 }
 
 // AcceptInvitationBody defines model for AcceptInvitationBody.

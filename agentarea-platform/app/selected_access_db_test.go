@@ -173,7 +173,10 @@ const (
 	accessAudience = "agentarea-api"
 )
 
-func newAccess(t *testing.T) *access {
+func newAccess(t *testing.T) *access { return newAccessWith(t, func(*coreDeps) {}) }
+
+// newAccessWith is newAccess over dependencies the test changed.
+func newAccessWith(t *testing.T, change func(*coreDeps)) *access {
 	t.Helper()
 	ctx := context.Background()
 	d, dbc := pulseDBConfig(t)
@@ -209,9 +212,11 @@ func newAccess(t *testing.T) *access {
 		email, name := u+"@example.test", strings.ToUpper(u[:1])+u[1:]
 		people[u] = identitydomain.Identity{UserID: u, Email: &email, DisplayName: &name}
 	}
-	a.m = buildModules(newEdge(a.gate, authz.Admins{}), coreDeps{DB: d, Graph: a.graph, Secrets: f, Outbound: testOutbound(t),
+	deps := coreDeps{DB: d, Graph: a.graph, Secrets: f, Outbound: testOutbound(t),
 		APIURL: "https://api.test", Lookup: mapLookup(nil), Connections: connections.LoadConfig(config.New(mapLookup(nil))),
-		Directory: people, Log: slog.New(slog.DiscardHandler), Redis: redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})})
+		Directory: people, Log: slog.New(slog.DiscardHandler), Redis: redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})}
+	change(&deps)
+	a.m = buildModules(newEdge(a.gate, authz.Admins{}), deps)
 	a.m.projects = projects.New(projects.Deps{DB: d, Agents: a.m.agents.Lookup(), Connections: a.m.connections.Lookup(), Graph: a.graph,
 		Files: a.files, APIURL: "https://api.test", Workspace: a.m.edge.Workspace})
 	l := config.FromMap(nil)

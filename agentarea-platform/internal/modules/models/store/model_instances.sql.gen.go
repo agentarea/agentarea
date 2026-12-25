@@ -198,7 +198,7 @@ WHERE (mi.workspace_id = $1
   AND (NOT $6::bool OR mi.is_active = $7)
   AND (NOT $8::bool OR mi.id = ANY($9::uuid[]))
 ORDER BY mi.created_at DESC
-LIMIT 100
+LIMIT $10::bigint
 `
 
 type ListInstanceIDsParams struct {
@@ -211,6 +211,7 @@ type ListInstanceIDsParams struct {
 	IsActive         bool
 	ByIds            bool
 	Ids              []uuid.UUID
+	Lim              pgtype.Int8
 }
 
 func (q *Queries) ListInstanceIDs(ctx context.Context, arg ListInstanceIDsParams) ([]uuid.UUID, error) {
@@ -224,6 +225,7 @@ func (q *Queries) ListInstanceIDs(ctx context.Context, arg ListInstanceIDsParams
 		arg.IsActive,
 		arg.ByIds,
 		arg.Ids,
+		arg.Lim,
 	)
 	if err != nil {
 		return nil, err

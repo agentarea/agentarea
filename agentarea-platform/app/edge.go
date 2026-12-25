@@ -41,7 +41,7 @@ func (e *edge) Workspace(next http.Handler) http.Handler {
 			return
 		}
 		ref := chi.URLParam(r, httpx.WorkspaceParam)
-		c, err := e.gate.Caller(ctx, p, authn.Route{WorkspaceRef: ref, HasWorkspaceRef: true, PerObject: isPerObject(r)})
+		c, err := e.gate.Caller(ctx, p, authn.Route{WorkspaceRef: ref, HasWorkspaceRef: true, PerObject: isPerObject(r), Models: isModelsRoute(r)})
 		if err != nil {
 			e.errs.Write(w, r, err)
 			return

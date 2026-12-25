@@ -16,6 +16,8 @@ const (
 	RateLimitBucketTTL = 120
 	// A2ARPCLimit is the A2A JSON-RPC calls a caller may make a minute.
 	A2ARPCLimit = 300
+	// LLMLimit is the model calls an API key, or a person without one, may make a minute.
+	LLMLimit = 300
 	// OAuthRegisterLimit is the anonymous OAuth client registrations an
 	// address may make a minute.
 	OAuthRegisterLimit = 10
@@ -80,6 +82,7 @@ func EnforceRateLimit(ctx context.Context, rl RateLimiter, log *slog.Logger, sco
 // Rate-limit scopes.
 const (
 	A2ARPCScope        = "a2a-rpc"
+	LLMScope           = "llm"
 	WebhookScope       = "webhook"
 	OAuthRegisterScope = "oauth-register"
 )

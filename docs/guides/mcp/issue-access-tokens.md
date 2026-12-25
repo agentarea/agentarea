@@ -172,8 +172,10 @@ curl -s "$AGENTAREA_URL/v1/workspaces/$WORKSPACE/api-keys/$NEW_TOKEN_ID" \
     the list first.
   </Accordion>
   <Accordion title="You need per-endpoint scoping">
-    These keys carry the workspace access of the principal that created them;
-    there is no per-endpoint or read-only scope on the key itself. Constrain
+    A key carries the workspace access of the principal that created it, unless
+    you create it with `"models_only": true`: that key [calls the workspace's
+    models](/guides/agents/call-models-from-your-app) and is refused
+    everywhere else. There is no other per-endpoint or read-only scope. Constrain
     what a consumer can reach with governance policy and, for MCP bundles, by
     curating the client's member instances — not by scoping the token.
   </Accordion>

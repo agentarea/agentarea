@@ -43,6 +43,12 @@ export type ApiKeyCreateRequest = {
      */
     expires_in_days?: number | null;
     /**
+     * Models Only
+     *
+     * Reach only the workspace's models at /v1/workspaces/{workspace}/llm, nothing else: the key to put in an app. Not together with agent_id.
+     */
+    models_only?: boolean;
+    /**
      * Name
      *
      * Human-friendly label for this API key
@@ -85,6 +91,12 @@ export type ApiKeyCreateResponse = {
      * Last Accessed At
      */
     last_accessed_at: string | null;
+    /**
+     * Models Only
+     *
+     * Whether the key reaches only the workspace's models
+     */
+    models_only: boolean;
     /**
      * Name
      */
@@ -134,6 +146,12 @@ export type ApiKeyResponse = {
      * Last Accessed At
      */
     last_accessed_at: string | null;
+    /**
+     * Models Only
+     *
+     * Whether the key reaches only the workspace's models
+     */
+    models_only: boolean;
     /**
      * Name
      */
@@ -3441,6 +3459,25 @@ export type DailyTaskCounts = {
     input_required: number;
 };
 /**
+ * DailyTaskOutcomes
+ *
+ * Runs that ended on one UTC day: completed, and failed or blocked.
+ */
+export type DailyTaskOutcomes = {
+    /**
+     * Completed
+     */
+    completed: number;
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Failed
+     */
+    failed: number;
+};
+/**
  * DashboardResponse
  */
 export type DashboardResponse = {
@@ -3453,6 +3490,10 @@ export type DashboardResponse = {
      * Daily Spend
      */
     daily_spend: Array<DailySpendPoint>;
+    /**
+     * Daily Tasks
+     */
+    daily_tasks: Array<DailyTaskOutcomes>;
     health: Health;
     /**
      * Recent Tasks

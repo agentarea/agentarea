@@ -2587,7 +2587,8 @@
       "status": "Status",
       "created": "Created",
       "expires": "Expires",
-      "lastUsed": "Last Used"
+      "lastUsed": "Last Used",
+      "access": "Access"
     },
     "never": "Never",
     "status": {
@@ -2604,7 +2605,9 @@
       "expiresInDaysPlaceholder": "Leave empty for no expiration",
       "createButton": "Create Key",
       "success": "API Key Created",
-      "successDescription": "Your API key has been created successfully."
+      "successDescription": "Your API key has been created successfully.",
+      "modelsOnly": "Models only",
+      "modelsOnlyHint": "For apps: the key calls the workspace's models and reaches nothing else."
     },
     "created": {
       "title": "API Key Created",
@@ -2622,6 +2625,11 @@
       "createFailed": "Failed to create API key",
       "revokeFailed": "Failed to revoke API key",
       "loadFailed": "Failed to load API keys"
+    },
+    "access": {
+      "workspace": "Workspace",
+      "models": "Models only",
+      "agent": "One agent"
     }
   },
   "TriggersPage": {

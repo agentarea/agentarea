@@ -366,7 +366,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		ToolCosts: m.connections.ToolCosts(),
 		Agents:    m.agents.Definitions(), CatalogAgents: m.agents.CatalogRuns(), Resolver: m.models.Resolver(), Models: m.models.Caller(),
 		Describer: m.models.Describer(), Decider: m.models.Decider(), Media: m.models.Media(), VideoJobs: m.models.VideoJobs(),
-		ModelNames: m.models.ModelKinds(),
+		ModelNames: m.models.ModelKinds(), Directory: m.models.Directory(),
 		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(), TaskFiles: m.sandbox.TaskFiles(),
 		Tools: map[string]runsservice.ToolCaller{
 			"mcp":          mcpCaller{t: m.connections.MCPTools()},
@@ -404,6 +404,10 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 	rd := runs.Deps{Service: svc, Scheduling: runsservice.SchedulingDeps{
 		Triggers: streamsTriggers{s: scheduling}, Batches: streamsBatches{s: scheduling}, Log: d.Log,
 	}}
+	rd.LLM.Workspace = m.edge.Workspace
+	if d.Redis != nil {
+		rd.LLM.RateLimiter = clusterhttpx.NewRateLimiter(d.Redis)
+	}
 	if d.Durable != nil {
 		rd.Executor, rd.AgentQueue = d.Durable.Executor(), d.Durable.Config.Queues.Agent
 		rd.Scheduling.Schedules, rd.Scheduling.TriggerQueue = d.Durable.Scheduler(), d.Durable.Config.Queues.Trigger
@@ -414,7 +418,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 // http is every core module's HTTP surface, mounted in this order, the edge first.
 func (m *moduleSet) http() []serve.Module {
 	out := []serve.Module{m.edge.module(), m.identity.Serve(), m.connections.Serve(), m.projects.Serve(), m.agents.Serve(),
-		m.catalog.Serve(), m.sandbox.Serve(), m.models.Serve(), m.governance.Serve(), m.runsSurface.Serve(), m.runner.Serve(),
+		m.catalog.Serve(), m.sandbox.Serve(), m.models.Serve(), m.governance.Serve(), m.runsSurface.Serve(), m.runner.Serve(), m.runs.ServeLLM(),
 		m.insights.Serve(), m.streams.Serve(), m.wallet.Serve()}
 	if m.dataplanes != nil {
 		out = append(out, m.dataplanes.Serve())

@@ -100,7 +100,12 @@ func (s *Service) budget(ctx context.Context, p Principal) (*api.BudgetPolicy, e
 	if err != nil {
 		return nil, err
 	}
-	return toRunBudget(b), nil
+	out := toRunBudget(b)
+	if out != nil && p.AgentID == "" {
+		// An app's call has no agent: a cap each agent has is not a cap on it.
+		out.AgentMonthlySpendCap = nil
+	}
+	return out, nil
 }
 
 // runManifest is the sandbox image's manifest as a run's configuration keeps it.

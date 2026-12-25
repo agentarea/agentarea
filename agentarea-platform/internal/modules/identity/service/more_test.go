@@ -804,11 +804,11 @@ func TestCreationsAreAudited(t *testing.T) {
 		t.Fatal(err)
 	}
 	days := 30
-	key, err := svc.CreateAPIKey(ctx, c, "ci", &days, nil)
+	key, err := svc.CreateAPIKey(ctx, c, NewKey{Name: "ci", ExpiresInDays: &days})
 	if err != nil {
 		t.Fatal(err)
 	}
-	plain, err := svc.CreateAPIKey(ctx, c, "plain", nil, &agent)
+	plain, err := svc.CreateAPIKey(ctx, c, NewKey{Name: "plain", AgentID: &agent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -816,10 +816,10 @@ func TestCreationsAreAudited(t *testing.T) {
 		{Action: "member.invite", ResourceType: "invitation", ResourceID: inv.ID, ActorType: "user", ActorID: "owner", Metadata: map[string]any{"resource_name": "a@b.co"}},
 		{Action: "member.invite", ResourceType: "invitation", ResourceID: open.ID, ActorType: "user", ActorID: "owner", Metadata: map[string]any{"resource_name": nil}},
 		{Action: "api_key.create", ResourceType: "api_key", ResourceID: key.ID, ActorType: "user", ActorID: "owner", Metadata: map[string]any{
-			"resource_name": "ci", "token_prefix": key.TokenPrefix, "agent_id": nil, "expires_at": pyIsoformat(*key.ExpiresAt),
+			"resource_name": "ci", "token_prefix": key.TokenPrefix, "agent_id": nil, "expires_at": pyIsoformat(*key.ExpiresAt), "models_only": false,
 		}},
 		{Action: "api_key.create", ResourceType: "api_key", ResourceID: plain.ID, ActorType: "user", ActorID: "owner", Metadata: map[string]any{
-			"resource_name": "plain", "token_prefix": plain.TokenPrefix, "agent_id": agent, "expires_at": nil,
+			"resource_name": "plain", "token_prefix": plain.TokenPrefix, "agent_id": agent, "expires_at": nil, "models_only": false,
 		}},
 	}
 	if len(a.recs) != len(want) {

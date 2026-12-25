@@ -442,10 +442,12 @@ backend:
   preStopDelay: 5
   # -- Seconds the server then waits for open connections to finish. Must be
   # finite: the API serves SSE, and those connections never close on their own.
-  shutdownTimeout: 20
+  # Long enough for the model calls apps make: one cut off is paid to the
+  # provider and charged to nobody.
+  shutdownTimeout: 120
   # -- Total budget the kubelet allows for the two above before SIGKILL. Keep it
   # above preStopDelay + shutdownTimeout, or draining is cut short.
-  terminationGracePeriodSeconds: 30
+  terminationGracePeriodSeconds: 150
   # -- Scratch space at /tmp under the read-only root filesystem.
   tmpVolume:
     sizeLimit: 1Gi

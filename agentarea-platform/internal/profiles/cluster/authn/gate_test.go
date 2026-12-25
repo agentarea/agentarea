@@ -1185,3 +1185,29 @@ func TestABlockedPersonIsRefusedWhateverTheyHold(t *testing.T) {
 		t.Fatalf("an unreadable block list: %v", err)
 	}
 }
+
+func TestModelsOnlyKeyReachesOnlyTheModels(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	token := w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true, ModelsOnly: true})
+	p, err := w.gate.Verify(ctx, token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = w.gate.Principal(ctx, p)
+	wantRefusal(t, err, 403, port.DetailModelsKeyRefused)
+	_, err = w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "own", HasWorkspaceRef: true})
+	wantRefusal(t, err, 403, port.DetailModelsKeyRefused)
+	for _, surface := range []port.Surface{port.SurfaceAPI, port.SurfaceMCP} {
+		if opt, err := w.gate.Optional(ctx, token, surface, true); err != nil || opt != nil {
+			t.Fatalf("%s: %+v %v", surface, opt, err)
+		}
+	}
+	c, err := w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "own", HasWorkspaceRef: true, Models: true})
+	if err != nil || c.Workspace.ID() != "ws-own" {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if _, err := w.gate.Caller(ctx, p, port.Route{WorkspaceRef: "joined", HasWorkspaceRef: true, Models: true}); err == nil {
+		t.Fatal("the key entered another workspace")
+	}
+}

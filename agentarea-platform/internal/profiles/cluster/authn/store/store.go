@@ -28,7 +28,7 @@ func New(q db.Querier) *Store { return &Store{q: q} }
 // previous release issued since must not become its creator's full key.
 const apiKeyByHash = `
 SELECT id::text, workspace_id, created_by, is_active, expires_at, last_accessed_at,
-       agent_id::text
+       agent_id::text, models_only
 FROM api_keys
 WHERE token_hash = $1 AND client_id IS NULL`
 
@@ -40,7 +40,7 @@ func (s *Store) APIKeyByHash(ctx context.Context, tokenHash string) (authn.APIKe
 		agentID           pgtype.Text
 	)
 	err := s.q.QueryRow(ctx, apiKeyByHash, tokenHash).Scan(
-		&k.ID, &k.WorkspaceID, &k.CreatedBy, &k.IsActive, &expires, &accessed, &agentID)
+		&k.ID, &k.WorkspaceID, &k.CreatedBy, &k.IsActive, &expires, &accessed, &agentID, &k.ModelsOnly)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return authn.APIKey{}, false, nil
 	}

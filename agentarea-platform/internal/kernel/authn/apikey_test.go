@@ -42,6 +42,10 @@ func TestWellFormedAPIKeyRefusesATypoOrATruncation(t *testing.T) {
 		}
 		return token[:i] + string(c) + token[i+1:]
 	}
+	models, start, hash, err := NewModelsKey()
+	if err != nil || !IsAPIKey(models) || !WellFormedAPIKey(models) || strings.HasPrefix(models, APIKeyPrefix) || !strings.HasPrefix(models, start) || hash != HashAPIKey(models) {
+		t.Fatalf("models key %q %q %v", models, start, err)
+	}
 	for _, bad := range []string{flip(10), flip(len(token) - 1), token[:len(token)-1], token + "0", APIKeyPrefix, strings.Replace(token, "sk_aa_", "sk_ab_", 1)} {
 		if WellFormedAPIKey(bad) {
 			t.Fatalf("%q passed as well-formed", bad)

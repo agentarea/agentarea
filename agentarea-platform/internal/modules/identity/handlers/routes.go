@@ -419,6 +419,7 @@ func apiKeyObject(k domain.APIKey) wirejson.Object {
 		{Key: "last_accessed_at", Value: utcISOPtr(k.LastAccessedAt)},
 		{Key: "created_at", Value: utcISO(k.CreatedAt)},
 		{Key: "agent_id", Value: strOrNil(k.AgentID)},
+		{Key: "models_only", Value: k.ModelsOnly},
 	}
 }
 

@@ -87,6 +87,8 @@ type ToolDefinition struct {
 	Name        string
 	Description string
 	Parameters  map[string]any
+	// Strict asks the provider to hold the arguments to Parameters, where it can.
+	Strict bool
 }
 
 // ContentPart is a part of a multi-part message: text, an image by URL, or
@@ -135,6 +137,8 @@ type Call struct {
 	ReasoningMaxTokens *int
 	// ResponseSchema is the JSON Schema the provider answers by; nil is free text.
 	ResponseSchema map[string]any
+	// ResponseStrict asks the provider to enforce ResponseSchema, where it can.
+	ResponseStrict bool
 	// CacheKey names the conversation the call continues, so a provider that routes by it finds
 	// the prompt it cached for the call before.
 	CacheKey string
@@ -204,6 +208,8 @@ type SpecUse interface {
 type InstanceName struct {
 	ID, Name, ModelName, Kind string
 	ReasoningLevels           []string
+	// SignedIn: the instance runs on a person's own subscription (a ChatGPT sign-in), not a paid API.
+	SignedIn bool
 }
 
 // Directory is what a bundle deploy reads of models: the active instances

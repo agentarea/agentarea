@@ -12,6 +12,8 @@ type ModelCallFor struct {
 	UserID, AgentID string
 	Purpose         string
 	TriggerID       string
+	// APIKeyID is the key an app made the call with; empty when it used none.
+	APIKeyID string
 }
 
 // ChatOnce is one prompt to a chat model, answered whole.
