@@ -59,7 +59,7 @@ func TestAnA2AClientCannotSteerTheRunWithItsMetadata(t *testing.T) {
 	steers := map[string]any{"steps": []any{map[string]any{"key": "a", "agent_id": uuid.NewString(), "ask": "x"}}, "steps_state": map[string]any{"complete": true},
 		"acceptance": map[string]any{"agent_id": uuid.NewString()}, "runner_client_id": "x", "runner_session_id": "x", "runner_lost_outputs": true, "workspace_task_id": uuid.NewString(),
 		"end_user_id": "victim", "app_metadata": map[string]any{"plan": "pro"}, "task_webhook": map[string]any{"url": "https://evil.example"},
-		"project_id": uuid.NewString(), "parent_task_id": uuid.NewString(), "some_future_key": true}
+		"connection_accounts": []any{"a"}, "project_id": uuid.NewString(), "parent_task_id": uuid.NewString(), "some_future_key": true}
 	sent := map[string]any{"chat": "c1"}
 	for k, v := range steers {
 		sent[k] = v

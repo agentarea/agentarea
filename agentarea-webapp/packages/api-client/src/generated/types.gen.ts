@@ -13822,11 +13822,11 @@ export type SidebarPin = {
     /**
      * Kind
      */
-    kind: 'app';
+    kind: 'app' | 'page';
     /**
      * Ref
      *
-     * For an app: <MCP connection id>/<tool name>.
+     * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
      */
     ref: string;
 };
