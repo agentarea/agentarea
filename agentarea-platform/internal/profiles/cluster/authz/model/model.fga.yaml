@@ -168,6 +168,12 @@ tuples:
     relation: workspace
     object: dataplane:dp1
 
+  - user: resource:conn_personal
+    relation: connection
+    object: connection_account:acc_anna
+  - user: EndUser:anna
+    relation: owner
+    object: connection_account:acc_anna
 tests:
   - name: role_assignment with full role grants all three bits on project
     check:
@@ -484,3 +490,14 @@ tests:
         object: dataplane:dp1
         assertions:
           workspace: false
+
+  - name: an end user's account is used for that end user alone, not by whoever manages the connection
+    check:
+      - user: EndUser:anna
+        object: connection_account:acc_anna
+        assertions:
+          can_use: true
+      - user: EndUser:boris
+        object: connection_account:acc_anna
+        assertions:
+          can_use: false

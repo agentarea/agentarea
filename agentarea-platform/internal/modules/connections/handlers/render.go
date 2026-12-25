@@ -142,6 +142,7 @@ func connectionJSON(v service.ConnectionView) wirejson.Object {
 		{Key: "url_variables", Value: vars},
 		{Key: "available_tools", Value: tools},
 		{Key: "status", Value: c.Status},
+		{Key: "accounts", Value: c.Accounts},
 		{Key: "last_dispatch", Value: last},
 		{Key: "cost", Value: cost},
 		{Key: "managed_by", Value: orNil(c.ManagedBy)},

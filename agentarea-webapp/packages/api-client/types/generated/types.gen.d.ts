@@ -6864,6 +6864,12 @@ export type OpenApiConnectionResponse = {
      * Url Variables
      */
     url_variables?: Array<string> | null;
+    /**
+     * Accounts
+     *
+     * Whose accounts calls go through: the workspace's one, or each end user's own.
+     */
+    accounts?: 'workspace' | 'end_user';
 };
 /**
  * OpenAPIConnectionUpdate
@@ -8825,6 +8831,12 @@ export type ScheduleTaskCreate = {
      * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
      */
     webhook?: TaskWebhook | null;
+    /**
+     * Connection Accounts
+     *
+     * Which of the end user's connected accounts the task works through, where they connected several. Needs end_user_id; only API keys and service clients may set it.
+     */
+    connection_accounts?: Array<string> | null;
 };
 /**
  * ScheduledRun
@@ -10644,6 +10656,12 @@ export type TaskCreate = {
      * POSTed on task.completed, task.failed and task.cancelled with the task's total_cost, tokens_used, end_user_id and metadata. Only API keys and service clients may set it.
      */
     webhook?: TaskWebhook | null;
+    /**
+     * Connection Accounts
+     *
+     * Which of the end user's connected accounts the task works through, where they connected several. Needs end_user_id; only API keys and service clients may set it.
+     */
+    connection_accounts?: Array<string> | null;
 };
 /**
  * TaskAcceptance
@@ -13366,11 +13384,11 @@ export type SidebarPin = {
     /**
      * Kind
      */
-    kind: 'app';
+    kind: 'app' | 'page';
     /**
      * Ref
      *
-     * For an app: <MCP connection id>/<tool name>.
+     * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
      */
     ref: string;
 };
@@ -13932,6 +13950,203 @@ export type TaskToolConfig = {
      * Type
      */
     type?: 'task';
+};
+/**
+ * ConnectionAccountsRequest
+ */
+export type ConnectionAccountsRequest = {
+    /**
+     * Accounts
+     */
+    accounts: 'workspace' | 'end_user';
+};
+/**
+ * ConnectionAccountsModeResponse
+ */
+export type ConnectionAccountsModeResponse = {
+    /**
+     * Accounts
+     */
+    accounts: 'workspace' | 'end_user';
+};
+/**
+ * ConnectionAccountResponse
+ *
+ * An end user's own account behind a connection.
+ */
+export type ConnectionAccountResponse = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+    /**
+     * End User Id
+     */
+    end_user_id: string;
+    /**
+     * Label
+     *
+     * The account's name at the service; null when it could not be read.
+     */
+    label: string | null;
+    /**
+     * Status
+     *
+     * pending: signed in, not confirmed yet, nothing calls through it. reauth_required: the service no longer accepts the sign-in.
+     */
+    status: 'pending' | 'active' | 'reauth_required';
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Updated At
+     */
+    updated_at: string;
+};
+/**
+ * ConnectionAccountListResponse
+ */
+export type ConnectionAccountListResponse = {
+    /**
+     * Items
+     */
+    items: Array<ConnectionAccountResponse>;
+};
+/**
+ * ConnectionAccountConfirmRequest
+ */
+export type ConnectionAccountConfirmRequest = {
+    /**
+     * End User Id
+     *
+     * Who your own session says came back.
+     */
+    end_user_id: string;
+    /**
+     * Connect Code
+     *
+     * The code the browser returned with. An API key needs it; a signed-in member may confirm without one.
+     */
+    connect_code?: string | null;
+};
+/**
+ * ConnectSessionRequest
+ */
+export type ConnectSessionRequest = {
+    /**
+     * End User Id
+     *
+     * Your own id for the person who will connect their account.
+     */
+    end_user_id: string;
+    /**
+     * App Name
+     *
+     * The name the page shows; the workspace's when omitted.
+     */
+    app_name?: string | null;
+    /**
+     * Return Url
+     *
+     * An https address the browser returns to with account_id and connect_code.
+     */
+    return_url?: string | null;
+    /**
+     * Expires In
+     *
+     * Seconds the link lives; 900 when omitted.
+     */
+    expires_in?: number | null;
+};
+/**
+ * ConnectSessionResponse
+ */
+export type ConnectSessionResponse = {
+    /**
+     * Url
+     */
+    url: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+};
+/**
+ * ConnectPageResponse
+ */
+export type ConnectPageResponse = {
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Connection Name
+     */
+    connection_name: string;
+    /**
+     * Icon Url
+     *
+     * The service's logo.
+     */
+    icon_url: string | null;
+};
+/**
+ * ConnectStartResponse
+ */
+export type ConnectStartResponse = {
+    /**
+     * Authorize Url
+     */
+    authorize_url: string;
+    /**
+     * Browser Secret
+     *
+     * Kept by the browser that started; the finish needs it.
+     */
+    browser_secret: string;
+};
+/**
+ * ConnectFinishRequest
+ */
+export type ConnectFinishRequest = {
+    /**
+     * Token
+     */
+    token: string;
+    /**
+     * Browser Secret
+     */
+    browser_secret: string;
+};
+/**
+ * ConnectFinishResponse
+ */
+export type ConnectFinishResponse = {
+    /**
+     * App Name
+     */
+    app_name: string;
+    /**
+     * Connection Name
+     */
+    connection_name: string;
+    /**
+     * Icon Url
+     *
+     * The service's logo.
+     */
+    icon_url: string | null;
+    /**
+     * Location
+     *
+     * Where the app wants the browser back; null when the link named nowhere.
+     */
+    location: string | null;
 };
 /**
  * AgentCreateRequest
@@ -24266,3 +24481,211 @@ export type PutClientDataplaneV1ClientsClientIdDataplanePutResponses = {
     200: ClientResponse;
 };
 export type PutClientDataplaneV1ClientsClientIdDataplanePutResponse = PutClientDataplaneV1ClientsClientIdDataplanePutResponses[keyof PutClientDataplaneV1ClientsClientIdDataplanePutResponses];
+export type ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: {
+        /**
+         * End User Id
+         */
+        end_user_id?: string | null;
+    };
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/accounts';
+};
+export type ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetError = ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetErrors[keyof ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetErrors];
+export type ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionAccountListResponse;
+};
+export type ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponse = ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponses[keyof ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponses];
+export type SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutData = {
+    body: ConnectionAccountsRequest;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/accounts';
+};
+export type SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutError = SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutErrors[keyof SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutErrors];
+export type SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionAccountsModeResponse;
+};
+export type SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponse = SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponses[keyof SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponses];
+export type DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/accounts/{account_id}';
+};
+export type DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteError = DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteErrors[keyof DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteErrors];
+export type DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponse = DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponses[keyof DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponses];
+export type ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostData = {
+    body: ConnectionAccountConfirmRequest;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+        /**
+         * Account Id
+         */
+        account_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/accounts/{account_id}/confirm';
+};
+export type ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostError = ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostErrors[keyof ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostErrors];
+export type ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionAccountResponse;
+};
+export type ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponse = ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponses[keyof ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponses];
+export type CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostData = {
+    body: ConnectSessionRequest;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/connect-sessions';
+};
+export type CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostError = CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostErrors[keyof CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostErrors];
+export type CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponses = {
+    /**
+     * Successful Response
+     */
+    201: ConnectSessionResponse;
+};
+export type CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponse = CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponses[keyof CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponses];
+export type ConnectPageV1ConnectTokenGetData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/connect/{token}';
+};
+export type ConnectPageV1ConnectTokenGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ConnectPageV1ConnectTokenGetError = ConnectPageV1ConnectTokenGetErrors[keyof ConnectPageV1ConnectTokenGetErrors];
+export type ConnectPageV1ConnectTokenGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectPageResponse;
+};
+export type ConnectPageV1ConnectTokenGetResponse = ConnectPageV1ConnectTokenGetResponses[keyof ConnectPageV1ConnectTokenGetResponses];
+export type ConnectStartV1ConnectTokenStartPostData = {
+    body?: never;
+    path: {
+        /**
+         * Token
+         */
+        token: string;
+    };
+    query?: never;
+    url: '/v1/connect/{token}/start';
+};
+export type ConnectStartV1ConnectTokenStartPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ConnectStartV1ConnectTokenStartPostError = ConnectStartV1ConnectTokenStartPostErrors[keyof ConnectStartV1ConnectTokenStartPostErrors];
+export type ConnectStartV1ConnectTokenStartPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectStartResponse;
+};
+export type ConnectStartV1ConnectTokenStartPostResponse = ConnectStartV1ConnectTokenStartPostResponses[keyof ConnectStartV1ConnectTokenStartPostResponses];
+export type ConnectFinishV1ConnectFinishPostData = {
+    body: ConnectFinishRequest;
+    path?: never;
+    query?: never;
+    url: '/v1/connect/finish';
+};
+export type ConnectFinishV1ConnectFinishPostErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ConnectFinishV1ConnectFinishPostError = ConnectFinishV1ConnectFinishPostErrors[keyof ConnectFinishV1ConnectFinishPostErrors];
+export type ConnectFinishV1ConnectFinishPostResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectFinishResponse;
+};
+export type ConnectFinishV1ConnectFinishPostResponse = ConnectFinishV1ConnectFinishPostResponses[keyof ConnectFinishV1ConnectFinishPostResponses];

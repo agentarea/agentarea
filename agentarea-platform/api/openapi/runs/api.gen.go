@@ -479,7 +479,10 @@ type SandboxFileListResponse struct {
 // ScheduleTaskCreate A task to run once, at a time the caller picks.
 type ScheduleTaskCreate struct {
 	Attachments *[]string `json:"attachments"`
-	Description string    `json:"description"`
+
+	// ConnectionAccounts Which of the end user's connected accounts the task works through, where they connected several. Needs end_user_id; only API keys and service clients may set it.
+	ConnectionAccounts *[]openapi_types.UUID `json:"connection_accounts"`
+	Description        string                `json:"description"`
 
 	// EndUserId The caller's own id for the end user this task runs for. Only API keys and service clients may set it.
 	EndUserId *string             `json:"end_user_id"`
@@ -652,7 +655,10 @@ type TaskCostTool struct {
 // TaskCreate defines model for TaskCreate.
 type TaskCreate struct {
 	Attachments *[]string `json:"attachments"`
-	Description string    `json:"description"`
+
+	// ConnectionAccounts Which of the end user's connected accounts the task works through, where they connected several. Needs end_user_id; only API keys and service clients may set it.
+	ConnectionAccounts *[]openapi_types.UUID `json:"connection_accounts"`
+	Description        string                `json:"description"`
 
 	// EndUserId The caller's own id for the end user this task runs for. Only API keys and service clients may set it.
 	EndUserId *string             `json:"end_user_id"`

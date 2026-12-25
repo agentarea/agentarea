@@ -459,7 +459,7 @@ func (r *agentRun) runChild(ctx workflow.Context, d *delegation, childID string)
 		}
 		base = h.Base
 	}
-	for _, k := range []string{"end_user_id", "app_metadata"} {
+	for _, k := range api.EndUserMetadata() {
 		if v, ok := r.metadata[k]; ok {
 			child.WorkflowMetadata[k] = v
 		}

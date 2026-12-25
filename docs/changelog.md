@@ -17,6 +17,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
+- **An app's customers connect their own accounts.** An API connection that signs in with OAuth can work through an account of each end user (`accounts: "end_user"`). `POST /v1/workspaces/{workspace}/connections/{id}/connect-sessions` gives a link for one customer; they sign in on an AgentArea page and return to the app, which confirms the account. A task with that `end_user_id` then works through that customer's account and no other. The connection's **Access** page lists the accounts.
 - **An HTML page is pinned, opened full size and edited.** A page in **Files** can be pinned to your sidebar beside the pinned apps, handed to an agent with **Change with an agent**, or edited as code. `PUT /v1/workspaces/{workspace}/me/pins` takes the new kind `page`, whose `ref` is the file's path.
 - **An HTML file can be a live dashboard.** A page in **Files** declares read-only tools of the workspace's connections and calls them each time it is opened, as the person looking at it and after they allow it. No model runs. See [Build a live page](/guides/mcp/build-a-live-page).
 - **A task opens at the side.** Clicking a task in a list, on the dashboard, on a trigger or in a project shows it in a panel next to the page; the arrow keys go through the list, Esc closes it, and the full page is one click away.
@@ -42,6 +43,8 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **A step of a task can wait for a person's approval.** An `approval` policy on `tool:task:<saved task id>` or `tool:agent:<agent id>` holds the step before it starts, however the task was started. A comment left when approving is added to what the step is asked.
 
 ### Changed
+- **What an A2A client sends as message metadata no longer steers the run.** It is stored on the task under `a2a_client_metadata`. A client can still ask for human approval. To set run parameters, use the REST API.
+- **An API connection's credentials go to its own host only.** An operation path that leads to another host is refused, and a spec kept on another host is fetched without them.
 - **A connection's page starts with what it can do.** Its tools, who uses it, who has access and the error of its last call come first; addresses and ids are folded away.
 - **The overview of all workspaces shows tasks by day, done and failed,** and puts the workspaces that need attention first, with the reason in words.
 - A project is created in a dialog with a name and a description.

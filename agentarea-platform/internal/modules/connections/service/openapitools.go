@@ -336,7 +336,19 @@ func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID 
 		s.d.Log.ErrorContext(ctx, "SSRF validation failed", "connection_id", conn.ID, "error", err)
 		return fail("SSRF validation failed: " + openapispec.UnsafeMessage(err))
 	}
-	headers, err := s.connectionHeaders(ctx, ws, userID, conn)
+	account, err := s.callAccount(ctx, ws, conn, call)
+	if refused, ok := errors.AsType[*domain.AccountError](err); ok {
+		return fail(refused.Error())
+	}
+	if err != nil {
+		s.d.Log.ErrorContext(ctx, "could not settle whose account a call goes through", "connection_id", conn.ID, "error", err)
+		return fail("Failed to read the person's connected account; nothing was sent")
+	}
+	headers, err := s.headersThrough(ctx, ws, userID, conn, account.AuthConfigID)
+	if _, lapsed := errors.AsType[*domain.ReauthRequired](err); lapsed && account.ID != "" {
+		s.accountLapsed(ctx, ws, account)
+		return fail((&domain.AccountError{Code: domain.AccountCodeReauth, Msg: "account " + account.ID + " must be signed in to again"}).Error())
+	}
 	if err != nil {
 		s.d.Log.ErrorContext(ctx, "could not resolve an OpenAPI connection's headers", "connection_id", conn.ID, "error", err)
 		return fail("Failed to resolve headers: " + err.Error())

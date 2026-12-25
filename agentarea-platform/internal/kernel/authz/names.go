@@ -13,6 +13,10 @@ const (
 	TypeResource       = "resource"
 	// TypeDataplane is a workspace's own machine (ADR-0075).
 	TypeDataplane = "dataplane"
+	// TypeEndUser is a person an app on the platform serves, and
+	// TypeConnectionAccount their own account behind a connection (ADR-0084).
+	TypeEndUser           = "EndUser"
+	TypeConnectionAccount = "connection_account"
 )
 
 // Relations of the packaged model.
@@ -36,6 +40,9 @@ const (
 	RelAppsViewer   = "apps_viewer"
 	RelAppsOperator = "apps_operator"
 	RelSharedIn     = "shared_in"
+	// An account's connection and the end user it belongs to.
+	RelConnection = "connection"
+	RelOwner      = "owner"
 
 	CanRead          = "can_read"
 	CanWrite         = "can_write"
@@ -43,6 +50,8 @@ const (
 	CanInvoke        = "can_invoke"
 	CanUseSecret     = "can_use_secret"
 	CanUseConnection = "can_use_connection"
+	// CanUse is asked of a connection_account.
+	CanUse = "can_use"
 
 	ConnectionsGet               = "connections_get"
 	ConnectionsToolsCallReadOnly = "connections_tools_call_read_only"

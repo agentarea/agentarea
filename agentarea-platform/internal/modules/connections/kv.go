@@ -34,3 +34,14 @@ func (k redisKV) GetDel(ctx context.Context, key string) (string, bool, error) {
 	}
 	return v, true, nil
 }
+
+func (k redisKV) Get(ctx context.Context, key string) (string, bool, error) {
+	v, err := k.c.Get(ctx, key).Result()
+	if errors.Is(err, redis.Nil) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	return v, true, nil
+}

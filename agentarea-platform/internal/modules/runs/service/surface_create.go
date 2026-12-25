@@ -76,8 +76,11 @@ type CreateRequest struct {
 	Attachments           []string
 	AppMetadata           any
 	EndUserID             *string
-	Webhook               *Webhook
-	ScheduledAt           *time.Time
+	// ConnectionAccounts are the end user's connected accounts the task works
+	// through, where they connected several.
+	ConnectionAccounts []string
+	Webhook            *Webhook
+	ScheduledAt        *time.Time
 	// Steps is a list of the agents module's TaskStep, done in place of AgentID; empty for none.
 	Steps json.RawMessage
 }
@@ -97,19 +100,19 @@ func (s *Surface) RequireExecute(ctx context.Context, agentID string) error {
 }
 
 const (
-	appMetadataKey = "app_metadata"
-	endUserIDKey   = "end_user_id"
+	appMetadataKey = api.MetaAppMetadata
+	endUserIDKey   = api.MetaEndUserID
 	webhookKey     = "task_webhook"
 	runnerKey      = "runner_client_id"
 )
 
 // trustedMetadata is TaskCreate.trusted_metadata: only an API caller sets it.
 func (s *Surface) trustedMetadata(ctx context.Context, c authn.Caller, req CreateRequest) (map[string]any, error) {
-	if req.AppMetadata == nil && req.EndUserID == nil && req.Webhook == nil {
+	if req.AppMetadata == nil && req.EndUserID == nil && req.Webhook == nil && len(req.ConnectionAccounts) == 0 {
 		return map[string]any{}, nil
 	}
 	if !apiCaller(c) {
-		return nil, httpx.HTTPError(http.StatusForbidden, "metadata, end_user_id and webhook can only be set with an API key")
+		return nil, httpx.HTTPError(http.StatusForbidden, "metadata, end_user_id, connection_accounts and webhook can only be set with an API key")
 	}
 	out := map[string]any{}
 	if req.AppMetadata != nil {
@@ -117,6 +120,12 @@ func (s *Surface) trustedMetadata(ctx context.Context, c authn.Caller, req Creat
 	}
 	if req.EndUserID != nil {
 		out[endUserIDKey] = *req.EndUserID
+	}
+	if len(req.ConnectionAccounts) > 0 {
+		if req.EndUserID == nil {
+			return nil, httpx.HTTPError(http.StatusUnprocessableEntity, "connection_accounts names an end user's accounts, so end_user_id is needed")
+		}
+		out[api.MetaConnectionAccounts] = req.ConnectionAccounts
 	}
 	if req.Webhook != nil {
 		if s.d.WebhookURL == nil {

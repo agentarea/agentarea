@@ -6,7 +6,7 @@ WITH c AS (
     INSERT INTO connections (id, workspace_id, kind, created_by, name, description, auth_config_id, created_at, updated_at)
     VALUES (@id, @workspace_id, 'openapi', @created_by, @name, sqlc.narg('description'), sqlc.narg('auth_config_id'), @now, @now)
     RETURNING id, workspace_id, created_by, name, description, auth_config_id, last_dispatch, managed_by, cost,
-              created_at, updated_at
+              accounts, created_at, updated_at
 ), o AS (
     INSERT INTO openapi_connections (
         id, spec_url, spec_content, base_url, registry_item_id, allowed_auth_origins, custom_headers,
@@ -21,14 +21,14 @@ WITH c AS (
 )
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at,
        o.spec_content, o.allowed_auth_origins
 FROM c JOIN o ON o.id = c.id;
 
 -- name: GetOpenAPIConnectionFull :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at,
        o.spec_content, o.allowed_auth_origins
 FROM connections c JOIN openapi_connections o ON o.id = c.id
 WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform');
@@ -36,7 +36,7 @@ WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform
 -- name: LockOpenAPIConnection :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, o.spec_url, o.base_url, c.auth_config_id,
        o.registry_item_id, o.custom_headers, o.custom_query_params, o.url_variables, o.available_tools,
-       o.status, c.last_dispatch, c.managed_by, c.cost, c.created_at, c.updated_at,
+       o.status, c.last_dispatch, c.managed_by, c.cost, c.accounts, c.created_at, c.updated_at,
        o.spec_content, o.allowed_auth_origins
 FROM connections c JOIN openapi_connections o ON o.id = c.id
 WHERE c.id = @id AND c.workspace_id = @workspace_id

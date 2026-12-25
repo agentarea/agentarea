@@ -64,9 +64,21 @@ import type {
   CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostData,
   CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostErrors,
   CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponses,
+  ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostData,
+  ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostErrors,
+  ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponses,
   ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostData,
   ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors,
   ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses,
+  ConnectFinishV1ConnectFinishPostData,
+  ConnectFinishV1ConnectFinishPostErrors,
+  ConnectFinishV1ConnectFinishPostResponses,
+  ConnectPageV1ConnectTokenGetData,
+  ConnectPageV1ConnectTokenGetErrors,
+  ConnectPageV1ConnectTokenGetResponses,
+  ConnectStartV1ConnectTokenStartPostData,
+  ConnectStartV1ConnectTokenStartPostErrors,
+  ConnectStartV1ConnectTokenStartPostResponses,
   ContinueTaskExecutionV1TasksTaskIdContinuePostData,
   ContinueTaskExecutionV1TasksTaskIdContinuePostErrors,
   ContinueTaskExecutionV1TasksTaskIdContinuePostResponses,
@@ -91,6 +103,9 @@ import type {
   CreateConnectionV1ConnectionsPostData,
   CreateConnectionV1ConnectionsPostErrors,
   CreateConnectionV1ConnectionsPostResponses,
+  CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostData,
+  CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostErrors,
+  CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponses,
   CreateDataplaneJoinTokenV1DataplanesJoinTokensPostData,
   CreateDataplaneJoinTokenV1DataplanesJoinTokensPostErrors,
   CreateDataplaneJoinTokenV1DataplanesJoinTokensPostResponses,
@@ -196,6 +211,9 @@ import type {
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteData,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteErrors,
   DeleteCollectionV1SkillCollectionsCollectionIdDeleteResponses,
+  DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteData,
+  DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteErrors,
+  DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponses,
   DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteData,
   DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteErrors,
   DeleteConnectionFilesV1ConnectionsConnectionIdFilesDeleteResponses,
@@ -604,6 +622,9 @@ import type {
   ListCollectionsV1SkillCollectionsGetData,
   ListCollectionsV1SkillCollectionsGetErrors,
   ListCollectionsV1SkillCollectionsGetResponses,
+  ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetData,
+  ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetErrors,
+  ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponses,
   ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetData,
   ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetErrors,
   ListConnectionConsumersV1ConnectionsConnectionIdConsumersGetResponses,
@@ -954,6 +975,9 @@ import type {
   SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPostData,
   SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPostErrors,
   SendTaskCommandV1AgentsAgentIdTasksTaskIdCommandPostResponses,
+  SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutData,
+  SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutErrors,
+  SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponses,
   SetConnectionSharingV1ConnectionsConnectionIdSharingPutData,
   SetConnectionSharingV1ConnectionsConnectionIdSharingPutErrors,
   SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses,
@@ -13631,6 +13655,274 @@ export const putClientDataplaneV1ClientsClientIdDataplanePut = <
       },
     ],
     url: "/v1/workspaces/{workspace}/clients/{client_id}/dataplane",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List Connection Accounts
+ *
+ * The accounts end users connected behind a connection, newest first.
+ */
+export const listConnectionAccountsV1ConnectionsConnectionIdAccountsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponses,
+  ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponses,
+    ListConnectionAccountsV1ConnectionsConnectionIdAccountsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/accounts",
+    ...options,
+  });
+
+/**
+ * Set Connection Accounts
+ *
+ * Work through one account of the workspace, or through each end user's own. Turning to end users drops the workspace's sign-in and keeps the OAuth app.
+ */
+export const setConnectionAccountsV1ConnectionsConnectionIdAccountsPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponses,
+  SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponses,
+    SetConnectionAccountsV1ConnectionsConnectionIdAccountsPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/accounts",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * Delete Connection Account
+ *
+ * Disconnect an end user's account and delete its tokens.
+ */
+export const deleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponses,
+    DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponses,
+      DeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/accounts/{account_id}",
+      ...options,
+    });
+
+/**
+ * Confirm Connection Account
+ *
+ * Say a signed-in account is your end user's; tasks for them may use it from then on.
+ */
+export const confirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPost =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponses,
+    ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).post<
+      ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponses,
+      ConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/accounts/{account_id}/confirm",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+
+/**
+ * Create Connect Session
+ *
+ * A link one end user connects their own account through.
+ */
+export const createConnectSessionV1ConnectionsConnectionIdConnectSessionsPost =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponses,
+    CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).post<
+      CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponses,
+      CreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/connect-sessions",
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...options.headers,
+      },
+    });
+
+/**
+ * Connect Page
+ *
+ * What a connect link's page shows. Reading it does not use the link up.
+ */
+export const connectPageV1ConnectTokenGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ConnectPageV1ConnectTokenGetData, ThrowOnError>
+): RequestResult<
+  ConnectPageV1ConnectTokenGetResponses,
+  ConnectPageV1ConnectTokenGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ConnectPageV1ConnectTokenGetResponses,
+    ConnectPageV1ConnectTokenGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/connect/{token}",
+    ...options,
+  });
+
+/**
+ * Connect Start
+ *
+ * Start the sign-in at the service.
+ */
+export const connectStartV1ConnectTokenStartPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ConnectStartV1ConnectTokenStartPostData, ThrowOnError>
+): RequestResult<
+  ConnectStartV1ConnectTokenStartPostResponses,
+  ConnectStartV1ConnectTokenStartPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ConnectStartV1ConnectTokenStartPostResponses,
+    ConnectStartV1ConnectTokenStartPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/connect/{token}/start",
+    ...options,
+  });
+
+/**
+ * Connect Finish
+ *
+ * Finish the sign-in in the browser that started it.
+ */
+export const connectFinishV1ConnectFinishPost = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<ConnectFinishV1ConnectFinishPostData, ThrowOnError>
+): RequestResult<
+  ConnectFinishV1ConnectFinishPostResponses,
+  ConnectFinishV1ConnectFinishPostErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).post<
+    ConnectFinishV1ConnectFinishPostResponses,
+    ConnectFinishV1ConnectFinishPostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "bearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/connect/finish",
     ...options,
     headers: {
       "Content-Type": "application/json",

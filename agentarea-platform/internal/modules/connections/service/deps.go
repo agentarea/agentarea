@@ -49,6 +49,16 @@ type ConnectionStore interface {
 	Delete(ctx context.Context, s db.Session, id uuid.UUID) (bool, error)
 }
 
+// AccountStore is the connection_accounts repository (store.Accounts).
+type AccountStore interface {
+	Insert(ctx context.Context, s db.Session, n store.AccountNew) error
+	List(ctx context.Context, s db.Session, connection uuid.UUID, endUser *string, named []uuid.UUID) ([]domain.Account, error)
+	Lock(ctx context.Context, s db.Session, connection, id uuid.UUID) (domain.Account, bool, error)
+	SetStatus(ctx context.Context, s db.Session, id uuid.UUID, status string, now time.Time) (bool, error)
+	SetLabel(ctx context.Context, s db.Session, id uuid.UUID, label string, now time.Time) error
+	SetMode(ctx context.Context, s db.Session, connection uuid.UUID, mode string, now time.Time) (bool, error)
+}
+
 // ConnectionFilter is the list's status and name/description search.
 type ConnectionFilter = store.Filter
 
@@ -222,9 +232,11 @@ type Outbound interface {
 	Guard() *netguard.Guard
 }
 
-// KV is the short-lived state the OAuth flow keeps (Redis): SetEx and GetDel.
+// KV is the short-lived state the OAuth flow keeps (Redis).
 type KV interface {
 	SetEx(ctx context.Context, key, value string, ttl time.Duration) error
+	// Get returns ok false when the key is absent or expired.
+	Get(ctx context.Context, key string) (string, bool, error)
 	// GetDel returns ok false when the key is absent or expired.
 	GetDel(ctx context.Context, key string) (string, bool, error)
 }

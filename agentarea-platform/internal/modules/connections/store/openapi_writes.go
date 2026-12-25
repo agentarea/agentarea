@@ -115,7 +115,7 @@ func fullFrom(r GetOpenAPIConnectionFullRow) (domain.Connection, error) {
 		SpecUrl: r.SpecUrl, BaseUrl: r.BaseUrl, AuthConfigID: r.AuthConfigID, RegistryItemID: r.RegistryItemID,
 		CustomHeaders: r.CustomHeaders, CustomQueryParams: r.CustomQueryParams, UrlVariables: r.UrlVariables,
 		AvailableTools: r.AvailableTools, Status: r.Status, LastDispatch: r.LastDispatch, ManagedBy: r.ManagedBy,
-		Cost: r.Cost, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+		Cost: r.Cost, Accounts: r.Accounts, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
 	})
 	if err != nil {
 		return domain.Connection{}, err

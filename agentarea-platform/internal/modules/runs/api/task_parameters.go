@@ -131,3 +131,17 @@ func ConnectionToolsProblem(params map[string]any) string {
 	}
 	return ""
 }
+
+// Metadata of a task an app starts for one of its end users: who that is, the
+// app's own data, and which of the person's connected accounts to work through.
+const (
+	MetaEndUserID          = "end_user_id"
+	MetaAppMetadata        = "app_metadata"
+	MetaConnectionAccounts = "connection_accounts"
+)
+
+// EndUserMetadata are the keys every task made for the same end user carries: a
+// subtask takes them over from its parent.
+func EndUserMetadata() []string {
+	return []string{MetaEndUserID, MetaAppMetadata, MetaConnectionAccounts}
+}

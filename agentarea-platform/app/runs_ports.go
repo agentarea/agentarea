@@ -83,12 +83,31 @@ func (c openAPICaller) Call(ctx context.Context, inv runsservice.ToolInvocation)
 	if op == "" {
 		op = inv.ToolName
 	}
-	r := c.t.CallOpenAPI(ctx, ws, connectionsapi.OpenAPICall{UserID: inv.Principal.UserID, AgentID: inv.Principal.AgentID, ConnectionID: b.ConnectionID,
+	endUser, _ := inv.RunMetadata[runsapi.MetaEndUserID].(string)
+	r := c.t.CallOpenAPI(ctx, ws, connectionsapi.OpenAPICall{EndUserID: endUser, Accounts: accountsOf(inv.RunMetadata),
+		UserID: inv.Principal.UserID, AgentID: inv.Principal.AgentID, ConnectionID: b.ConnectionID,
 		Operation: op, Args: inv.Args, ToolCallID: inv.ToolCallID, Paid: paidCall(inv), OpenFile: callFile(inv), Retried: inv.Retried})
 	out := runsservice.ToolOutput{Success: r.Success, Result: r.Result, Error: r.Error, Source: "openapi", MeteredBody: r.Body,
 		ServerName: b.ConnectionName, ServerIcon: b.ConnectionIcon}
 	out.Payments, out.ServiceCost = toolPayments(r.Payments)
 	return out, nil
+}
+
+// accountsOf are the end user's accounts a task names; metadata went through JSON.
+func accountsOf(meta map[string]any) []string {
+	switch l := meta[runsapi.MetaConnectionAccounts].(type) {
+	case []string:
+		return l
+	case []any:
+		out := make([]string, 0, len(l))
+		for _, v := range l {
+			if s, ok := v.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
+	}
+	return nil
 }
 
 // callFile opens the task's files a call sends.

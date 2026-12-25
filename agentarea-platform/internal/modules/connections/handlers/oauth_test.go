@@ -36,6 +36,11 @@ func (k oauthKV) SetEx(_ context.Context, key, value string, _ time.Duration) er
 	k[key] = value
 	return nil
 }
+func (k oauthKV) Get(_ context.Context, key string) (string, bool, error) {
+	v, ok := k[key]
+	return v, ok, nil
+}
+
 func (k oauthKV) GetDel(_ context.Context, key string) (string, bool, error) {
 	v, ok := k[key]
 	delete(k, key)

@@ -166,6 +166,12 @@ func (k *oaKV) SetEx(_ context.Context, key, value string, _ time.Duration) erro
 	k.m[key] = value
 	return nil
 }
+func (k *oaKV) Get(_ context.Context, key string) (string, bool, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	v, ok := k.m[key]
+	return v, ok, nil
+}
 func (k *oaKV) GetDel(_ context.Context, key string) (string, bool, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()

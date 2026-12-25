@@ -24,6 +24,11 @@ type OpenAPICall struct {
 	OpenFile OpenCallFile
 	// Retried: an earlier attempt of this same call may have reached the vendor.
 	Retried bool
+	// EndUserID is the app's id of the person the run is for, and Accounts the
+	// accounts of theirs the task names; both matter only to a connection that
+	// works through its end users' accounts, which refuses a call with no one named.
+	EndUserID string
+	Accounts  []string
 }
 
 // OpenAPIResult is what the call answered (OpenAPITool.execute).

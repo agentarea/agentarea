@@ -23,6 +23,9 @@ func (s *Service) GetAuthConfigForUse(ctx context.Context, sess db.Session, c au
 	if !ok {
 		return domain.AuthConfig{}, &domain.Invalid{Msg: "Auth config " + id.String() + " not found in this workspace"}
 	}
+	if domain.IsEndUserSignIn(a.Config) {
+		return domain.AuthConfig{}, domain.ErrEndUserSignIn()
+	}
 	if c.ActsAsAgent() {
 		if s.d.Graph == nil {
 			return domain.AuthConfig{}, errors.New("an agent using an auth config needs the authorization graph")

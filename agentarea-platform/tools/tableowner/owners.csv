@@ -25,6 +25,7 @@ clients,agents
 collection_skills,agents
 compound_mcp_members,connections
 compound_mcps,connections
+connection_accounts,connections
 connections,connections
 cost_entries,runs
 cost_settlement_claims,runs

@@ -134,7 +134,7 @@ func (s *Service) CreateDelegationTask(ctx context.Context, p Principal, in Dele
 		if in.WorkspaceTaskID != "" && (!in.OwnFiles || def.ClientID != "") {
 			meta[WorkspaceTaskKey] = in.WorkspaceTaskID
 		}
-		for _, k := range []string{endUserIDKey, appMetadataKey} {
+		for _, k := range api.EndUserMetadata() {
 			if v, ok := parent.Metadata[k]; ok {
 				meta[k] = v
 			}

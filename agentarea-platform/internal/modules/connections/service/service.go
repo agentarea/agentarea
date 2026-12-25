@@ -29,10 +29,12 @@ type Deps struct {
 	Connections ConnectionStore
 	// OpenAPIWrites is the openapi_connections writes and full reads (store.OpenAPI).
 	OpenAPIWrites OpenAPIWriteStore
-	Instances     InstanceStore
-	Secrets       Secrets
-	Catalog       Catalog
-	Graph         Graph
+	// Accounts is the end users' accounts behind API connections (store.Accounts).
+	Accounts  AccountStore
+	Instances InstanceStore
+	Secrets   Secrets
+	Catalog   Catalog
+	Graph     Graph
 	// Specs is catalog's mcp_servers; Runtime the in-process MCP runtime;
 	// Agents agents' tools scan; Policies governance's tool policy reads;
 	// Out the outbound HTTP; KV the OAuth state store. A nil port leaves

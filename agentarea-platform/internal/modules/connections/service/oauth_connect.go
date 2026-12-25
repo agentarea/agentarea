@@ -122,6 +122,10 @@ type oauthState struct {
 	// Created: the flow made its connection (a catalog item connected), so
 	// its landing says a new connection exists rather than a sign-in renewed.
 	Created bool `json:"created,omitempty"`
+	// Session and Browser are set when an app's end user signs in: the connect
+	// session the flow belongs to, and the hash of the secret its browser holds.
+	Session string `json:"session,omitempty"`
+	Browser string `json:"browser,omitempty"`
 	// CatalogItemID is the item the flow connects, for the page it returns to.
 	CatalogItemID string `json:"catalog_item_id,omitempty"`
 }
@@ -627,6 +631,9 @@ func (s *Service) connectionTarget(ctx context.Context, c authn.Caller, id uuid.
 			if err := s.Require(ctx, c, "edit", "openapi_connection", conn.ID); err != nil {
 				return err
 			}
+			if conn.Accounts == domain.AccountsEndUser {
+				return oaHttpErr(409, "This connection works through its customers' accounts, so it has no account of its own to sign in to.")
+			}
 			return s.requireCredentialOwner(ctx, c, conn.ID)
 		},
 		create: func(context.Context) (string, uuid.UUID, error) { return kindOpenAPIConnection, id, nil },
@@ -1087,6 +1094,9 @@ func (s *Service) OAuthReceive(ctx context.Context, state, code, oauthErr, descr
 			}
 			flow = &f
 		}
+	}
+	if flow != nil && flow.TargetKind == kindEndUserAccount {
+		return s.receiveAccount(ctx, *flow, code, oauthErr)
 	}
 	if flow == nil {
 		s.countOAuth("unknown", "failed:"+oauthFailure(oauthErr, "invalid_state"))

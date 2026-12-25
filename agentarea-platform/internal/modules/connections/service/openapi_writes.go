@@ -470,6 +470,9 @@ func (s *Service) UpdateConnection(ctx context.Context, c authn.Caller, id uuid.
 				return err
 			}
 		}
+		if cur.Accounts == domain.AccountsEndUser && (p.AuthConfigSet || (p.BaseURLSet && p.BaseURL != cur.BaseURL)) {
+			return &domain.Linked{Msg: "Customers' accounts work through this connection, so where it points and its sign-in cannot change."}
+		}
 		if p.AuthConfigSet && p.AuthConfigID != nil {
 			if _, err := s.GetAuthConfigForUse(ctx, sess, c, *p.AuthConfigID); err != nil {
 				return err

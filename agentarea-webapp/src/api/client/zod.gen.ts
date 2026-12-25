@@ -2987,6 +2987,7 @@ export const zOpenApiConnectionResponse = z.object({
   status: z.string(),
   updated_at: z.iso.datetime(),
   url_variables: z.array(z.string()).nullish(),
+  accounts: z.enum(["workspace", "end_user"]).optional().default("workspace"),
 });
 
 /**
@@ -5792,6 +5793,7 @@ export const zScheduleTaskCreate = z.object({
   steps: z.array(zTaskStep).max(20).nullish(),
   task_policy: zPolicyDocument.nullish(),
   webhook: zTaskWebhook.nullish(),
+  connection_accounts: z.array(z.uuid()).max(20).nullish(),
 });
 
 /**
@@ -5809,6 +5811,7 @@ export const zTaskCreate = z.object({
   steps: z.array(zTaskStep).max(20).nullish(),
   task_policy: zPolicyDocument.nullish(),
   webhook: zTaskWebhook.nullish(),
+  connection_accounts: z.array(z.uuid()).max(20).nullish(),
 });
 
 /**
@@ -6051,6 +6054,103 @@ export const zAgentVersionDetail = z.object({
   ),
   skills: z.array(zAgentVersionSkill),
   missing: z.array(zAgentVersionMissing),
+});
+
+/**
+ * ConnectionAccountsRequest
+ */
+export const zConnectionAccountsRequest = z.object({
+  accounts: z.enum(["workspace", "end_user"]),
+});
+
+/**
+ * ConnectionAccountsModeResponse
+ */
+export const zConnectionAccountsModeResponse = z.object({
+  accounts: z.enum(["workspace", "end_user"]),
+});
+
+/**
+ * ConnectionAccountResponse
+ *
+ * An end user's own account behind a connection.
+ */
+export const zConnectionAccountResponse = z.object({
+  id: z.uuid(),
+  connection_id: z.uuid(),
+  end_user_id: z.string(),
+  label: z.string().nullable(),
+  status: z.enum(["pending", "active", "reauth_required"]),
+  created_at: z.iso.datetime(),
+  updated_at: z.iso.datetime(),
+});
+
+/**
+ * ConnectionAccountListResponse
+ */
+export const zConnectionAccountListResponse = z.object({
+  items: z.array(zConnectionAccountResponse),
+});
+
+/**
+ * ConnectionAccountConfirmRequest
+ */
+export const zConnectionAccountConfirmRequest = z.object({
+  end_user_id: z.string().min(1).max(256),
+  connect_code: z.string().min(1).max(256).nullish(),
+});
+
+/**
+ * ConnectSessionRequest
+ */
+export const zConnectSessionRequest = z.object({
+  end_user_id: z.string().min(1).max(256),
+  app_name: z.string().min(1).max(80).nullish(),
+  return_url: z.string().min(1).max(2048).nullish(),
+  expires_in: z.int().gte(60).lte(604800).nullish(),
+});
+
+/**
+ * ConnectSessionResponse
+ */
+export const zConnectSessionResponse = z.object({
+  url: z.string(),
+  expires_at: z.iso.datetime(),
+});
+
+/**
+ * ConnectPageResponse
+ */
+export const zConnectPageResponse = z.object({
+  app_name: z.string(),
+  connection_name: z.string(),
+  icon_url: z.string().nullable(),
+});
+
+/**
+ * ConnectStartResponse
+ */
+export const zConnectStartResponse = z.object({
+  authorize_url: z.string(),
+  browser_secret: z.string(),
+});
+
+/**
+ * ConnectFinishRequest
+ */
+export const zConnectFinishRequest = z.object({
+  token: z.string().min(1).max(256),
+  browser_secret: z.string().min(1).max(256),
+});
+
+/**
+ * ConnectFinishResponse
+ */
+export const zConnectFinishResponse = z.object({
+  app_name: z.string(),
+  connection_name: z.string(),
+  icon_url: z.string().nullable(),
+  location: z.string().nullable(),
 });
 
 /**
@@ -9988,3 +10088,100 @@ export const zPutClientDataplaneV1ClientsClientIdDataplanePutPath = z.object({
  */
 export const zPutClientDataplaneV1ClientsClientIdDataplanePutResponse =
   zClientResponse;
+
+export const zListConnectionAccountsV1ConnectionsConnectionIdAccountsGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+export const zListConnectionAccountsV1ConnectionsConnectionIdAccountsGetQuery =
+  z.object({
+    end_user_id: z.string().nullish(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zListConnectionAccountsV1ConnectionsConnectionIdAccountsGetResponse =
+  zConnectionAccountListResponse;
+
+export const zSetConnectionAccountsV1ConnectionsConnectionIdAccountsPutBody =
+  zConnectionAccountsRequest;
+
+export const zSetConnectionAccountsV1ConnectionsConnectionIdAccountsPutPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zSetConnectionAccountsV1ConnectionsConnectionIdAccountsPutResponse =
+  zConnectionAccountsModeResponse;
+
+export const zDeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeletePath =
+  z.object({
+    connection_id: z.uuid(),
+    account_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zDeleteConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdDeleteResponse =
+  z.void();
+
+export const zConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostBody =
+  zConnectionAccountConfirmRequest;
+
+export const zConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostPath =
+  z.object({
+    connection_id: z.uuid(),
+    account_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zConfirmConnectionAccountV1ConnectionsConnectionIdAccountsAccountIdConfirmPostResponse =
+  zConnectionAccountResponse;
+
+export const zCreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostBody =
+  zConnectSessionRequest;
+
+export const zCreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zCreateConnectSessionV1ConnectionsConnectionIdConnectSessionsPostResponse =
+  zConnectSessionResponse;
+
+export const zConnectPageV1ConnectTokenGetPath = z.object({
+  token: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zConnectPageV1ConnectTokenGetResponse = zConnectPageResponse;
+
+export const zConnectStartV1ConnectTokenStartPostPath = z.object({
+  token: z.string(),
+});
+
+/**
+ * Successful Response
+ */
+export const zConnectStartV1ConnectTokenStartPostResponse =
+  zConnectStartResponse;
+
+export const zConnectFinishV1ConnectFinishPostBody = zConnectFinishRequest;
+
+/**
+ * Successful Response
+ */
+export const zConnectFinishV1ConnectFinishPostResponse = zConnectFinishResponse;

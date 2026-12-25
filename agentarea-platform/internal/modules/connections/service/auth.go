@@ -79,8 +79,16 @@ func (s *Service) UpdateAuthConfig(ctx context.Context, c authn.Caller, id uuid.
 		if !ok {
 			return &domain.NotFound{Msg: "MCP auth config not found"}
 		}
+		if domain.IsEndUserSignIn(existing.Config) {
+			return domain.ErrEndUserSignIn()
+		}
 		if err := domain.CheckUpdate(existing.Config, p); err != nil {
 			return err
+		}
+		if p.Config != nil {
+			if err := s.refuseCustomersClient(ctx, sess, id); err != nil {
+				return err
+			}
 		}
 		if p.Name != nil || p.Description != nil || p.Config != nil {
 			if err := s.d.Auth.Update(ctx, sess, id, p.Name, p.Description, p.Config, s.d.Now()); err != nil {
@@ -109,6 +117,29 @@ func (s *Service) UpdateAuthConfig(ctx context.Context, c authn.Caller, id uuid.
 	return out, err
 }
 
+// refuseCustomersClient refuses to change where customers sign in: their codes
+// and the client secret go to the config's endpoints.
+func (s *Service) refuseCustomersClient(ctx context.Context, sess db.Session, id uuid.UUID) error {
+	conns, err := s.d.Auth.LinkedConnections(ctx, sess, id)
+	if err != nil {
+		return err
+	}
+	for _, raw := range conns {
+		conn, err := uuid.Parse(raw)
+		if err != nil {
+			return err
+		}
+		c, ok, err := s.d.Connections.Get(ctx, sess, conn)
+		if err != nil {
+			return err
+		}
+		if ok && c.Accounts == domain.AccountsEndUser {
+			return &domain.Linked{Msg: "Customers sign in through this config on connection " + c.Name + ", so its settings cannot change."}
+		}
+	}
+	return nil
+}
+
 // DeleteAuthConfig refuses a config a connection still uses, deletes its
 // credentials and row, then clears the secret references it held.
 func (s *Service) DeleteAuthConfig(ctx context.Context, c authn.Caller, id uuid.UUID) error {
@@ -130,6 +161,9 @@ func (s *Service) DeleteAuthConfig(ctx context.Context, c authn.Caller, id uuid.
 		}
 		if !ok {
 			return &domain.NotFound{Msg: "MCP auth config not found"}
+		}
+		if domain.IsEndUserSignIn(existing.Config) {
+			return domain.ErrEndUserSignIn()
 		}
 		if existing.SecretKey != nil {
 			if _, err := s.d.Secrets.Manager(sess, c.UserID).Delete(ctx, *existing.SecretKey); err != nil {
