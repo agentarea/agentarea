@@ -147,6 +147,8 @@ type Deps struct {
 	// Executor starts and cancels trigger batch workflows (signal-with-start); nil leaves batched
 	// triggers erroring and open batches uncancelled.
 	Executor durable.Executor
+	// MineTimeout bounds each read of one workspace by a /v1/me route; 0 is DefaultMineTimeout.
+	MineTimeout time.Duration
 	// Now is the clock; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger

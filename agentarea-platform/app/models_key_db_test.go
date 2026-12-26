@@ -115,7 +115,7 @@ func TestAModelsOnlyKeyCallsAModelAndReachesNothingElse(t *testing.T) {
 	a.must(ask("absent", false), http.StatusNotFound, "an absent model")
 
 	for method, paths := range map[string][]string{
-		http.MethodGet:  {a.in("/agents/"), a.in("/model-instances/"), a.in("/provider-configs/"), a.in("/api-keys/"), "/v1/me/tasks"},
+		http.MethodGet:  {a.in("/agents/"), a.in("/model-instances/"), a.in("/provider-configs/"), a.in("/api-keys/"), "/v1/me/tasks", "/v1/me/events", "/v1/me/alerts"},
 		http.MethodPost: {a.in("/api-keys/"), a.in("/projects/")},
 	} {
 		for _, p := range paths {

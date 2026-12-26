@@ -124,3 +124,31 @@ SELECT m.stream_id, m.source_type, count(*)::bigint AS n FROM (
     AND (sqlc.narg(event_id)::uuid IS NULL OR e.event_id = sqlc.narg(event_id)::uuid)
   LIMIT @lim
 ) m GROUP BY m.stream_id, m.source_type;
+
+-- OpenAlerts is what is still open since @since in the streams, one row per stream and session
+-- key (an event without one is its own): its newest event, how often it came after it was last
+-- resolved, and when first. Alerts are the kinds alert.*; of a watched stream every event is one.
+-- name: OpenAlerts :many
+WITH seen AS (
+  SELECT e.stream_id, COALESCE(e.session_key, e.event_id::text) AS about, e.sequence, e.received_at,
+         right(e.kind, 9) = '.resolved' AS resolved
+  FROM stream_events e
+  WHERE e.workspace_id = @workspace_id AND e.stream_id = ANY(@stream_ids::uuid[]) AND e.received_at >= @since
+    AND e.source_type IS DISTINCT FROM 'platform'
+    AND (starts_with(e.kind, 'alert.') OR e.stream_id = ANY(@watched::uuid[]))
+), closed AS (
+  SELECT stream_id, about, max(sequence) AS at FROM seen WHERE resolved GROUP BY stream_id, about
+), open AS (
+  SELECT s.stream_id, s.about, count(*) AS times, min(s.received_at) AS first_at, max(s.sequence) AS newest,
+         COALESCE(max(c.at), 0) AS resolved_sequence
+  FROM seen s LEFT JOIN closed c ON c.stream_id = s.stream_id AND c.about = s.about
+  WHERE s.sequence > COALESCE(c.at, 0)
+  GROUP BY s.stream_id, s.about
+  ORDER BY newest DESC
+  LIMIT @lim
+)
+SELECT o.times::bigint AS times, o.first_at::timestamptz AS first_at, o.resolved_sequence::bigint AS resolved_sequence,
+       sqlc.embed(e)
+FROM open o JOIN stream_events e ON e.workspace_id = @workspace_id AND e.sequence = o.newest AND e.received_at >= @since
+ORDER BY e.sequence DESC
+LIMIT @lim;

@@ -678,6 +678,12 @@ import type {
   ListModelSpecsV1ModelSpecsGetData,
   ListModelSpecsV1ModelSpecsGetErrors,
   ListModelSpecsV1ModelSpecsGetResponses,
+  ListMyAlertsV1MeAlertsGetData,
+  ListMyAlertsV1MeAlertsGetErrors,
+  ListMyAlertsV1MeAlertsGetResponses,
+  ListMyEventsV1MeEventsGetData,
+  ListMyEventsV1MeEventsGetErrors,
+  ListMyEventsV1MeEventsGetResponses,
   ListMyInboxV1MeInboxGetData,
   ListMyInboxV1MeInboxGetErrors,
   ListMyInboxV1MeInboxGetResponses,
@@ -12176,6 +12182,68 @@ export const joinFolderLinkV1FolderLinksTokenJoinPost = <
       },
     ],
     url: "/v1/folder-links/{token}/join",
+    ...options,
+  });
+
+/**
+ * List My Alerts
+ *
+ * What is still open in every workspace the caller reads, newest first: one entry per stream and session key,
+ * with its newest event, how often it came and since when. Resolved ones are left out.
+ *
+ * A workspace that cannot be read is named in ``missing`` and does not hold back the others.
+ */
+export const listMyAlertsV1MeAlertsGet = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMyAlertsV1MeAlertsGetData, ThrowOnError>
+): RequestResult<
+  ListMyAlertsV1MeAlertsGetResponses,
+  ListMyAlertsV1MeAlertsGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListMyAlertsV1MeAlertsGetResponses,
+    ListMyAlertsV1MeAlertsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/me/alerts",
+    ...options,
+  });
+
+/**
+ * List My Events
+ *
+ * The events of the streams the caller may read in every workspace, newest first, each with its workspace and stream.
+ *
+ * Bodies are left out, the event's own endpoint has them. A workspace that cannot be read is named in ``missing``
+ * and does not hold back the others; what it has between the ends of the page has to be read again.
+ */
+export const listMyEventsV1MeEventsGet = <ThrowOnError extends boolean = false>(
+  options?: Options<ListMyEventsV1MeEventsGetData, ThrowOnError>
+): RequestResult<
+  ListMyEventsV1MeEventsGetResponses,
+  ListMyEventsV1MeEventsGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListMyEventsV1MeEventsGetResponses,
+    ListMyEventsV1MeEventsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/me/events",
     ...options,
   });
 

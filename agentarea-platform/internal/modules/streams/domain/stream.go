@@ -182,6 +182,17 @@ type RecordedEvent struct {
 	Errors      int
 }
 
+// OpenAlert is what is still open about one thing: the events with one session key in one stream
+// since the last one that resolved it.
+type OpenAlert struct {
+	// Newest is the last of them; its session key names what they are about.
+	Newest  RecordedEvent
+	Times   int64
+	FirstAt time.Time
+	// ResolvedSequence is the sequence of the resolution before the first of them; 0 for none.
+	ResolvedSequence int64
+}
+
 // Reaction is a trigger_executions row read as a subscription's reaction to an event.
 type Reaction struct {
 	ID              string

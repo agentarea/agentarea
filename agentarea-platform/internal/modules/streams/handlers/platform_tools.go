@@ -269,7 +269,7 @@ var _ api.PlatformStreams = PlatformStreams{}
 
 // NewPlatformStreams builds the streams toolset's provider.
 func NewPlatformStreams(svc *service.Service, log *slog.Logger) PlatformStreams {
-	return PlatformStreams{s: New(svc, nil, log)}
+	return PlatformStreams{s: New(svc, nil, log, nil)}
 }
 
 // require is @requires(permission, "stream", id_param="stream_id").

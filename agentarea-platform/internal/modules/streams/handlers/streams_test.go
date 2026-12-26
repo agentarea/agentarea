@@ -48,7 +48,7 @@ func newStreamRig(t *testing.T) *streamRig {
 			next.ServeHTTP(w, req.WithContext(ctx))
 		})
 	}
-	handlers.Mount(r, errs, caller, handlers.New(svc, nil, nil))
+	handlers.Mount(r, errs, caller, nil, handlers.New(svc, nil, nil, nil))
 	return &streamRig{t: t, h: r, ws: ws, db: storetest.DB{Pool: pool}, graph: graph}
 }
 

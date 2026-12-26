@@ -26,19 +26,21 @@ import (
 // never mounted, so the embedded interface is never called for them.
 type Server struct {
 	gen.StrictServerInterface
-	svc  *service.Service
-	rate httpx.RateLimiter
-	log  *slog.Logger
+	svc   *service.Service
+	rate  httpx.RateLimiter
+	log   *slog.Logger
+	enter service.EnterFunc
 }
 
 var _ gen.StrictServerInterface = (*Server)(nil)
 
-// New builds the server.
-func New(svc *service.Service, rate httpx.RateLimiter, log *slog.Logger) *Server {
+// New builds the server; enter admits a caller of the /v1/me routes into one workspace, nil
+// leaves those routes unmounted.
+func New(svc *service.Service, rate httpx.RateLimiter, log *slog.Logger, enter service.EnterFunc) *Server {
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Server{svc: svc, rate: rate, log: log}
+	return &Server{svc: svc, rate: rate, log: log, enter: enter}
 }
 
 func triggerJSON(t domain.Trigger) gen.TriggerResponse {

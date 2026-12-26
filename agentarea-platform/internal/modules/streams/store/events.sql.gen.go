@@ -756,6 +756,105 @@ func (q *Queries) MarkRouted(ctx context.Context, arg MarkRoutedParams) error {
 	return err
 }
 
+const openAlerts = `-- name: OpenAlerts :many
+WITH seen AS (
+  SELECT e.stream_id, COALESCE(e.session_key, e.event_id::text) AS about, e.sequence, e.received_at,
+         right(e.kind, 9) = '.resolved' AS resolved
+  FROM stream_events e
+  WHERE e.workspace_id = $1 AND e.stream_id = ANY($4::uuid[]) AND e.received_at >= $2
+    AND e.source_type IS DISTINCT FROM 'platform'
+    AND (starts_with(e.kind, 'alert.') OR e.stream_id = ANY($5::uuid[]))
+), closed AS (
+  SELECT stream_id, about, max(sequence) AS at FROM seen WHERE resolved GROUP BY stream_id, about
+), open AS (
+  SELECT s.stream_id, s.about, count(*) AS times, min(s.received_at) AS first_at, max(s.sequence) AS newest,
+         COALESCE(max(c.at), 0) AS resolved_sequence
+  FROM seen s LEFT JOIN closed c ON c.stream_id = s.stream_id AND c.about = s.about
+  WHERE s.sequence > COALESCE(c.at, 0)
+  GROUP BY s.stream_id, s.about
+  ORDER BY newest DESC
+  LIMIT $3
+)
+SELECT o.times::bigint AS times, o.first_at::timestamptz AS first_at, o.resolved_sequence::bigint AS resolved_sequence,
+       e.sequence, e.received_at, e.stream_id, e.event_id, e.event_key, e.kind, e.source, e.subject, e.occurred_at, e.correlation_id, e.causation_id, e.source_id, e.depth, e.data, e.workspace_id, e.created_by, e.source_type, e.session_key, e.sender, e.attachments, e.routed_at, e.subscribers, e.reacted, e.skipped, e.errors
+FROM open o JOIN stream_events e ON e.workspace_id = $1 AND e.sequence = o.newest AND e.received_at >= $2
+ORDER BY e.sequence DESC
+LIMIT $3
+`
+
+type OpenAlertsParams struct {
+	WorkspaceID string
+	Since       pgtype.Timestamptz
+	Lim         int32
+	StreamIds   []uuid.UUID
+	Watched     []uuid.UUID
+}
+
+type OpenAlertsRow struct {
+	Times            int64
+	FirstAt          pgtype.Timestamptz
+	ResolvedSequence int64
+	StreamEvent      StreamEvent
+}
+
+// OpenAlerts is what is still open since @since in the streams, one row per stream and session
+// key (an event without one is its own): its newest event, how often it came after it was last
+// resolved, and when first. Alerts are the kinds alert.*; of a watched stream every event is one.
+func (q *Queries) OpenAlerts(ctx context.Context, arg OpenAlertsParams) ([]OpenAlertsRow, error) {
+	rows, err := q.db.Query(ctx, openAlerts,
+		arg.WorkspaceID,
+		arg.Since,
+		arg.Lim,
+		arg.StreamIds,
+		arg.Watched,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OpenAlertsRow
+	for rows.Next() {
+		var i OpenAlertsRow
+		if err := rows.Scan(
+			&i.Times,
+			&i.FirstAt,
+			&i.ResolvedSequence,
+			&i.StreamEvent.Sequence,
+			&i.StreamEvent.ReceivedAt,
+			&i.StreamEvent.StreamID,
+			&i.StreamEvent.EventID,
+			&i.StreamEvent.EventKey,
+			&i.StreamEvent.Kind,
+			&i.StreamEvent.Source,
+			&i.StreamEvent.Subject,
+			&i.StreamEvent.OccurredAt,
+			&i.StreamEvent.CorrelationID,
+			&i.StreamEvent.CausationID,
+			&i.StreamEvent.SourceID,
+			&i.StreamEvent.Depth,
+			&i.StreamEvent.Data,
+			&i.StreamEvent.WorkspaceID,
+			&i.StreamEvent.CreatedBy,
+			&i.StreamEvent.SourceType,
+			&i.StreamEvent.SessionKey,
+			&i.StreamEvent.Sender,
+			&i.StreamEvent.Attachments,
+			&i.StreamEvent.RoutedAt,
+			&i.StreamEvent.Subscribers,
+			&i.StreamEvent.Reacted,
+			&i.StreamEvent.Skipped,
+			&i.StreamEvent.Errors,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const streamInsertLock = `-- name: StreamInsertLock :exec
 SELECT pg_advisory_xact_lock(1397051697, hashtext($1::text))
 `
