@@ -1,25 +1,14 @@
 import { getTranslations } from "next-intl/server";
-import ContentBlock from "@/components/ContentBlock";
 import { TableSkeleton } from "@/components/Skeleton";
+import InfrastructureBlock from "../InfrastructureBlock";
 
-// Shown while the page reads the exits. Keeps the real breadcrumb; the table
+// Shown while the page reads the exits. Keeps the real header; the table
 // is skeletoned in the shape EgressExitsClient draws.
 export default async function EgressExitsLoading() {
-  const [t, tSettings] = await Promise.all([
-    getTranslations("EgressExits"),
-    getTranslations("SettingsPage"),
-  ]);
+  const t = await getTranslations("EgressExits");
 
   return (
-    <ContentBlock
-      header={{
-        breadcrumb: [
-          { label: tSettings("title"), href: "/settings" },
-          { label: t("title") },
-        ],
-        description: t("description"),
-      }}
-    >
+    <InfrastructureBlock section="egressExits">
       <TableSkeleton
         rows={4}
         columns={[
@@ -33,6 +22,6 @@ export default async function EgressExitsLoading() {
           { header: "", headerClassName: "w-0", barClassName: "hidden" },
         ]}
       />
-    </ContentBlock>
+    </InfrastructureBlock>
   );
 }

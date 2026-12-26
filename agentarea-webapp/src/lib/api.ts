@@ -21,6 +21,7 @@ import type {
   CreateProjectDirectoryRequest,
   CreateWalletRequest,
   CreateWorkspaceDirectoryRequest,
+  DataplaneJoinTokenCreate,
   EgressExitCreate,
   EgressExitUpdate,
   FolderLinkResponse,
@@ -289,6 +290,26 @@ export const listEgressExits = async () => {
 export const listDataplanes = async () => {
   const result = await sdk.listDataplanesV1DataplanesGet({
     client: serverClient,
+  });
+  return withStatus(result);
+};
+
+/** A token that admits machines into the workspace. Only this answer holds it. */
+export const createDataplaneJoinToken = async (
+  body: DataplaneJoinTokenCreate
+) => {
+  const result = await sdk.createDataplaneJoinTokenV1DataplanesJoinTokensPost({
+    client: serverClient,
+    body,
+  });
+  return withStatus(result);
+};
+
+/** Revoke a machine: its key stops working and its harness clients are unbound. */
+export const revokeDataplane = async (dataplaneId: string) => {
+  const result = await sdk.revokeDataplaneV1DataplanesDataplaneIdDelete({
+    client: serverClient,
+    path: { dataplane_id: dataplaneId },
   });
   return withStatus(result);
 };
@@ -2328,10 +2349,10 @@ export const removeConnectionFromProject = async (
 };
 
 export const listClients = async () => {
-  const { data, error } = await sdk.listClientsV1ClientsGet({
+  const result = await sdk.listClientsV1ClientsGet({
     client: serverClient,
   });
-  return { data, error };
+  return withStatus(result);
 };
 
 /** The agent a task given to this Codex or Claude Code client itself runs as; made on first use. */

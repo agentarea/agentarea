@@ -42,6 +42,14 @@ opened on the machine.
   </Step>
 
   <Step title="Join the machine">
+    On a Linux machine with Docker, open **Infrastructure → Machines** in the
+    web app, choose **Add machine** and run the command it shows. It fetches the
+    `agentarea` binary from the platform image and joins with a token that
+    admits one machine and expires in a day. For Claude Code it also signs you
+    in (see [Sign in to Claude Code](#sign-in-to-claude-code)). The page shows
+    when the machine has connected.
+
+    Or start the binary yourself.
     Sign in through the browser; the machine joins the workspace you choose and
     keeps a key of its own in its state directory:
 
@@ -119,6 +127,21 @@ the five hours and of the week, and when each resets. The API gives the same in
   whoever's task ended last.
 - The machine must run a version of `agentarea` that reports it. After an update of
   the platform, update the machine too.
+
+## Sign in to Claude Code
+
+Claude Code's turns do not use the sign-in of the machine's user. Each person
+whose tasks run on the machine has one of their own, in
+`<harness-dir>/profiles/<user id>/claude`. The command from **Add machine**
+signs in whoever added it. For another person, on the machine:
+
+```bash
+profile="$HOME/.agentarea/harness/profiles/$USER_ID/claude"
+mkdir -p "$profile"
+HOME="$profile" CLAUDE_CONFIG_DIR="$profile" claude auth login
+```
+
+Codex uses the sign-in in `--login-from` for everyone, and an ACP agent its own.
 
 ## Roles
 

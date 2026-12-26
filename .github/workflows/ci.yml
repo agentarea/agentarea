@@ -44,6 +44,7 @@ jobs:
       mcp_runner: ${{ steps.filter.outputs.mcp_runner }}
       mcp_base: ${{ steps.filter.outputs.mcp_base }}
       mcp_apps: ${{ steps.filter.outputs.mcp_apps }}
+      platform_image_tag: ${{ steps.platform-image.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -86,6 +87,20 @@ jobs:
               - 'mcp-servers/mcp-apps-crm/**'
               - 'mcp-servers/mcp-apps-projects/**'
               - 'VERSION'
+      # The web app names a platform image in the command that adds a machine. Images are
+      # built per component and a failed or cancelled run pushes none, so it is the newest
+      # commit of the `go` filter's paths whose image is in the registry.
+      - id: platform-image
+        if: github.ref == 'refs/heads/main'
+        run: |
+          for sha in $(git log --first-parent -30 --format=%H -- agentarea-platform agentarea-webapp/src/api/openapi.json VERSION); do
+            tag="$(git show "$sha:VERSION" | tr -d '[:space:]')-${sha:0:7}"
+            if curl -fsS -o /dev/null --retry 3 "https://hub.docker.com/v2/repositories/agentarea/agentarea-platform/tags/$tag"; then
+              echo "tag=$tag" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "::warning::No recent platform image in the registry; the web app will show VERSION in its place"
 
   version-check:
     runs-on: ubuntu-latest
@@ -229,6 +244,8 @@ jobs:
       context: agentarea-webapp
       dockerfile: agentarea-webapp/Dockerfile
       use-private-registry: false
+      build-args: |
+        PLATFORM_IMAGE_TAG=${{ needs.changes.outputs.platform_image_tag }}
       push: ${{ !inputs.skip-docker && github.ref == 'refs/heads/main' }}
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}

@@ -53,6 +53,10 @@ machines is not metered or billed.
 
 ## Steps
 
+In the web app, **Infrastructure → Machines → Add machine** gives a command
+that does the first two steps for one machine, and the page shows when it has
+connected. The same page lists the machines and revokes them. By hand:
+
 <Steps titleSize="h3">
   <Step title="Create a join token">
     A join token admits machines until it expires, you revoke it, or it has

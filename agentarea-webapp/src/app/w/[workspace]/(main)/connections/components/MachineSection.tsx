@@ -16,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import Link from "@/components/WorkspaceLink";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { updateConnectionAction } from "../[id]/actions";
 import {
@@ -119,6 +120,12 @@ export function MachineSection({
             </Select>
             {draft === ANY_MACHINE && <p className="note">{t("anyHint")}</p>}
             <p className="note">{t("restartHint")}</p>
+            <Link
+              href="/infrastructure"
+              className="inline-block text-caption text-link hover:underline"
+            >
+              {t("addMachine")}
+            </Link>
             {error && <FormError>{error}</FormError>}
           </>
         ) : (

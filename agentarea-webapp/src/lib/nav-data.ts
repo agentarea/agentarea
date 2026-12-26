@@ -15,6 +15,7 @@ import {
   Network,
   Plug,
   Radio,
+  Server,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -173,6 +174,12 @@ export const navData = {
           titleKey: "network",
           url: "/network",
           icon: Network,
+        },
+        {
+          title: "Infrastructure",
+          titleKey: "infrastructure",
+          url: "/infrastructure",
+          icon: Server,
         },
         {
           title: "Members",

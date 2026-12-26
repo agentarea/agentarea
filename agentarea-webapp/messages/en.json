@@ -272,6 +272,7 @@
     "channels": "Channels",
     "events": "Events",
     "network": "Network",
+    "infrastructure": "Infrastructure",
     "members": "Members",
     "budgets": "Budgets",
     "secrets": "Secrets",
@@ -538,8 +539,7 @@
     "apiKeys": "API Keys",
     "auditLog": "Audit Log",
     "workspaceSettings": "Workspace settings",
-    "registries": "Registries",
-    "egressExits": "Egress exits"
+    "registries": "Registries"
   },
   "LlmBrowsePage": {
     "title": "LLM Models",
@@ -4267,6 +4267,10 @@
         "title": "People access needs a workspace admin",
         "description": "Only a workspace admin can see which people can reach which agents in this workspace."
       },
+      "machines": {
+        "title": "Machines need a workspace admin",
+        "description": "Only a workspace admin can see, add and revoke this workspace's machines."
+      },
       "providerConfigs": {
         "title": "Model providers need a workspace admin",
         "description": "Only a workspace admin can connect a model provider or change its settings."
@@ -4642,6 +4646,7 @@
         "bound": "Bound to a machine",
         "unbound": "Not bound to a machine yet.",
         "noneOffered": "No machine of the workspace runs this CLI yet.",
+        "add": "Add machine",
         "offline": "offline"
       }
     },
@@ -5240,8 +5245,6 @@
     }
   },
   "EgressExits": {
-    "title": "Egress exits",
-    "description": "Proxies that container connections (Docker and command) reach the internet through, so their traffic comes from the proxy's address.",
     "add": "Add exit",
     "loadFailed": "Couldn't load the egress exits",
     "noCredentials": "None",
@@ -5299,7 +5302,7 @@
     },
     "picker": {
       "label": "Egress exit",
-      "hint": "The proxy this connection reaches the internet through. Exits are managed in Settings.",
+      "hint": "The proxy this connection reaches the internet through. Exits are managed in Infrastructure.",
       "direct": "None: leave directly"
     },
     "section": {
@@ -5356,6 +5359,7 @@
       "save": "Save",
       "saveFailed": "Couldn't change where this connection runs",
       "restartHint": "A running server stops; the next call starts it where you chose.",
+      "addMachine": "Add machine",
       "anyHint": "Starts on the connected machine with the most free memory for it, never on AgentArea. A running server stays where it started until it stops.",
       "platform": "AgentArea",
       "any": "Any of my machines",
@@ -5366,6 +5370,74 @@
       "any": "Any of my machines"
     },
     "loadFailed": "Couldn't load the workspace's machines"
+  },
+  "Infrastructure": {
+    "title": "Infrastructure",
+    "sections": {
+      "label": "Infrastructure sections",
+      "machines": {
+        "title": "Machines",
+        "description": "Your own computers and servers that run this workspace's MCP servers and Claude Code, Codex or other harnesses."
+      },
+      "egressExits": {
+        "title": "Egress exits",
+        "description": "Proxies that container connections (Docker and command) reach the internet through, so their traffic comes from the proxy's address."
+      }
+    },
+    "machines": {
+      "add": "Add machine",
+      "loadFailed": "Couldn't load the machines",
+      "online": "Online",
+      "offline": "Offline",
+      "seen": "last seen {when}",
+      "neverSeen": "never connected",
+      "mcpServers": "MCP servers",
+      "more": "{count} more",
+      "nothing": "Nothing yet",
+      "table": {
+        "name": "Name",
+        "status": "Status",
+        "runs": "Can run",
+        "uses": "Runs on it"
+      },
+      "empty": {
+        "title": "No machines yet",
+        "description": "Add your own computer or server, and agents run their tasks there with Claude Code or Codex, or use the MCP servers it hosts."
+      },
+      "revoke": {
+        "action": "Revoke",
+        "title": "Revoke machine",
+        "description": "{name} disconnects and can't come back with its key. Tasks it is running now fail.",
+        "descriptionInUse": "{name} disconnects and can't come back with its key. Tasks it is running now fail, and these stop working until you move them: {uses}.",
+        "failed": "Couldn't revoke the machine"
+      },
+      "form": {
+        "title": "Add machine",
+        "description": "You get a command to run on the machine. It connects to AgentArea by itself, no ports to open.",
+        "name": "Name",
+        "namePlaceholder": "office-server",
+        "nameRequired": "Name the machine",
+        "purpose": "What it runs",
+        "submit": "Get the command",
+        "failed": "Couldn't create the command"
+      },
+      "command": {
+        "title": "Run this on the machine",
+        "label": "Command",
+        "copy": "Copy the command now, it isn't shown again. It adds one machine and works until {until}.",
+        "needsMcp": "Needs Linux with Docker and gVisor. Without gVisor the machine doesn't start; the guide says how to run without it.",
+        "needsHarness": "Needs Linux with Docker, and {cli} installed and signed in. Keep the process running: the machine is online only while it runs.",
+        "needsClaude": "Needs Linux with Docker and Claude Code installed. The command signs you in to Claude Code for the tasks you start; others who give it tasks need a sign-in of their own. Keep the process running: the machine is online only while it runs.",
+        "unsandboxed": "{cli} runs commands with all the rights of the user you start this as. Use a separate user or a separate server.",
+        "cleartext": "AgentArea is on plain http here, so the machine's key travels unencrypted. Run this only on a network you trust.",
+        "loopback": "AgentArea is open at localhost here. Unless this is the same computer, replace the address in the command with one the machine can reach.",
+        "version": "Replace VERSION with the version of your agentarea-platform image.",
+        "guide": "Guide",
+        "waiting": "Waiting for the machine to connect",
+        "connected": "{name} is connected",
+        "done": "Done"
+      }
+    }
   },
   "CatalogFetchErrors": {
     "removedUpstream": "Removed upstream",
