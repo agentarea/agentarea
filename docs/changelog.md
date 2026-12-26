@@ -93,6 +93,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **`agentarea convert`, bundle v1 and the `agent.yaml` layout.** `agentarea convert` is removed. A bundle v1 folder or file (`schema_version: 1` or `0.1.0`, with `mcp:`/`openapi:` sections or `mcps`/`openapi` lists) and a folder with `agent.yaml` and no `agentarea.yaml` are no longer read: the platform and `agentarea deploy` refuse them with the same errors as any other invalid bundle.
 
 ### Fixed
+- **A connection to an MCP server stays signed in.** AgentArea registered itself with the server's sign-in service without asking to renew the sign-in, so a service that keeps to the registration, AgentArea's own included, gave no refresh token and the connection stopped when its first token ran out, often after an hour. Sign in again once to a connection that stopped this way.
 - **A customer who withdrew access is asked to sign in again at once.** When a service refused a customer's token before its time was up, their account stayed active until the token ran out, and signing in again left them with two accounts. The token is now renewed on the first refusal; if that fails, the account is marked `reauth_required`.
 - **A connect page on the app's own address no longer calls AgentArea's sign-in service** from the customer's browser.
 - **`AGENTAREA_HTTP_PRIVATE_ALLOWLIST` admits a host name by its IPv4 range.** A range such as `192.168.0.0/16` matched only an address written in the URL, not a name that resolves into it.
