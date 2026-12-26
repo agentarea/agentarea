@@ -107,6 +107,8 @@ type MCPClient struct {
 	secret string
 	http   *http.Client
 	ids    atomic.Int64
+	// schemas holds each event's inputSchema, for its Mcp-Param headers.
+	schemas eventSchemas
 }
 
 // NewMCPClient builds a client for the gateway at base (the manager's URL), authorized by
@@ -128,7 +130,7 @@ func NewMCPClient(base, secret string, rt http.RoundTripper) *MCPClient {
 // Poll calls events/poll.
 func (c *MCPClient) Poll(ctx context.Context, instanceID string, req MCPPollRequest) (MCPPollResult, error) {
 	var out MCPPollResult
-	err := c.call(ctx, instanceID, "events/poll", req.Name, req, &out)
+	err := c.call(ctx, instanceID, "events/poll", req.Name, req, c.paramHeaders(ctx, instanceID, req.Name, req.Arguments), &out)
 	return out, err
 }
 
@@ -136,7 +138,7 @@ func (c *MCPClient) Poll(ctx context.Context, instanceID string, req MCPPollRequ
 func (c *MCPClient) Subscribe(ctx context.Context, instanceID string, req SubscribeRequest) (SubscribeResult, error) {
 	req.Delivery.Mode = "webhook"
 	var out SubscribeResult
-	if err := c.call(ctx, instanceID, "events/subscribe", req.Name, req, &out); err != nil {
+	if err := c.call(ctx, instanceID, "events/subscribe", req.Name, req, c.paramHeaders(ctx, instanceID, req.Name, req.Arguments), &out); err != nil {
 		return SubscribeResult{}, err
 	}
 	if out.ID == "" {
@@ -148,7 +150,7 @@ func (c *MCPClient) Subscribe(ctx context.Context, instanceID string, req Subscr
 // Unsubscribe calls events/unsubscribe.
 func (c *MCPClient) Unsubscribe(ctx context.Context, instanceID string, req UnsubscribeRequest) error {
 	req.Delivery = Delivery{URL: req.Delivery.URL}
-	return c.call(ctx, instanceID, "events/unsubscribe", req.Name, req, nil)
+	return c.call(ctx, instanceID, "events/unsubscribe", req.Name, req, c.paramHeaders(ctx, instanceID, req.Name, req.Arguments), nil)
 }
 
 type envelope struct {
@@ -158,7 +160,7 @@ type envelope struct {
 	Error   *RPCError       `json:"error,omitempty"`
 }
 
-func (c *MCPClient) call(ctx context.Context, instanceID, method, name string, params, out any) error {
+func (c *MCPClient) call(ctx context.Context, instanceID, method, name string, params any, extra http.Header, out any) error {
 	body, id, err := c.request(method, params)
 	if err != nil {
 		return err
@@ -174,6 +176,9 @@ func (c *MCPClient) call(ctx context.Context, instanceID, method, name string, p
 	httpReq.Header.Set("Mcp-Method", method)
 	if name != "" {
 		httpReq.Header.Set("Mcp-Name", EncodeHeaderValue(name))
+	}
+	for k, v := range extra {
+		httpReq.Header[k] = v
 	}
 	httpReq.Header.Set(gatewayAuthHeader, "Bearer "+c.secret)
 
