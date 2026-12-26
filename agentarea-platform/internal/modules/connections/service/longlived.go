@@ -16,9 +16,13 @@ import (
 // cfgLongLivedToken is the catalog profile's and the auth config's key of a longLivedToken.
 const cfgLongLivedToken = "long_lived_token"
 
-// longLivedRenewal is how long before its end a long-lived token is renewed:
-// one that has ended cannot be, so an account must be used once in this time.
-const longLivedRenewal = 30 * 24 * time.Hour
+// credRenewAt is when a long-lived token should next be renewed. Half its life
+// is left by then: one that has ended cannot be renewed, so an account must be
+// used once in that half.
+const credRenewAt = "renew_at"
+
+// longLivedRetry is how long a renewal that failed waits, the token still working.
+const longLivedRetry = time.Hour
 
 // longLivedToken is how a provider without refresh tokens (Instagram, Threads)
 // keeps a sign-in alive: the code's short token is exchanged for a long one,
@@ -122,6 +126,15 @@ func (s *Service) renewalDue(a domain.AuthConfig, creds map[string]any) bool {
 	if longLivedTokenOf(a.Config[cfgLongLivedToken]) == nil {
 		return false
 	}
-	exp, ok := oaPyFloat(creds["expires_at"])
-	return ok && s.unixNow() >= exp-longLivedRenewal.Seconds()
+	at, ok := oaPyFloat(creds[credRenewAt])
+	return ok && s.unixNow() >= at
+}
+
+// setLongLivedExpiry is setExpiry with the time to renew.
+func (s *Service) setLongLivedExpiry(creds map[string]any, expiresIn any) {
+	s.setExpiry(creds, expiresIn)
+	delete(creds, credRenewAt)
+	if exp, ok := oaPyFloat(creds["expires_at"]); ok {
+		creds[credRenewAt] = (s.unixNow() + exp) / 2
+	}
 }

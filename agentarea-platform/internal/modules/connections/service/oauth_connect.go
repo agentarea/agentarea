@@ -845,7 +845,7 @@ type mintedSignIn struct {
 
 // mintSignIn makes the target's connection and writes down the OAuth app it
 // signs in with: the caller's own for mode custom, else the platform's. Nobody
-// has signed in yet.
+// has signed in yet. An error after the connection was made still gives its id.
 func (s *Service) mintSignIn(ctx context.Context, c authn.Caller, t oauthTarget, p oauthProfile, mode string, custom CustomOAuthApp, scopes []string) (mintedSignIn, error) {
 	var r resolvedApp
 	var err error
@@ -878,17 +878,17 @@ func (s *Service) mintSignIn(ctx context.Context, c authn.Caller, t oauthTarget,
 	if cfg["credential_mode"] == domain.CredentialModeManaged {
 		carryInstallationBinding(t.current, oaPyStr(cfg["platform_oauth_issuer"]), cfg)
 	}
-	a, err := s.mintAuthConfig(ctx, c, t.authName(connID), cfg, r.credentials, kind, connID)
-	if err != nil {
-		return mintedSignIn{}, err
+	m := mintedSignIn{profile: p, kind: kind, connID: connID, clientID: r.clientID}
+	if m.auth, err = s.mintAuthConfig(ctx, c, t.authName(connID), cfg, r.credentials, kind, connID); err != nil {
+		return m, err
 	}
 	cat := s.d.Catalog(c.Workspace, actor(c))
 	for _, ref := range r.refs {
-		if err := cat.AddReference(ctx, ref[0], "mcp_auth_config", a.ID, ref[1]); err != nil {
-			return mintedSignIn{}, err
+		if err := cat.AddReference(ctx, ref[0], "mcp_auth_config", m.auth.ID, ref[1]); err != nil {
+			return m, err
 		}
 	}
-	return mintedSignIn{profile: p, kind: kind, connID: connID, auth: a, clientID: r.clientID}, nil
+	return m, nil
 }
 
 // ownClient is _own_client: the connection's own app, for whoever may put its credential to use.
@@ -1208,7 +1208,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		return "", err
 	}
 	var a domain.AuthConfig
-	var creds map[string]any
+	var held heldSecrets
 	err = s.read(ctx, c, func(sess db.Session) error {
 		got, ok, err := s.d.Auth.Get(ctx, sess, authID)
 		if err != nil {
@@ -1219,10 +1219,13 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 			return oaHttpErr(400, "OAuth connection no longer exists")
 		}
 		a = got
-		m := s.d.Secrets.Manager(sess, c.UserID)
-		creds, err = s.exchangeCode(ctx, m, a, r.Code, flow.CodeVerifier, s.OAuthCallbackURI())
+		held, err = holdSecrets(ctx, s.d.Secrets.Manager(sess, c.UserID), a)
 		return err
 	})
+	if err != nil {
+		return "", err
+	}
+	creds, err := s.exchangeCode(ctx, held, a, r.Code, flow.CodeVerifier, s.OAuthCallbackURI())
 	var ex *exchangeError
 	if errors.As(err, &ex) {
 		s.countOAuth(s.oauthProvider(authConfigIssuer(a.Config)), "failed:"+ex.reason)
@@ -1311,7 +1314,8 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 		return nil, &exchangeError{reason: "token_exchange_failed"}
 	}
 	data = oaTokenAnswer(data)
-	if l := longLivedTokenOf(a.Config[cfgLongLivedToken]); l != nil && oaPyStr(data["access_token"]) != "" {
+	l := longLivedTokenOf(a.Config[cfgLongLivedToken])
+	if l != nil && oaPyStr(data["access_token"]) != "" {
 		if data, err = s.exchangeForLongLived(ctx, a, l, oaPyStr(data["access_token"]), secret); err != nil {
 			s.d.Log.WarnContext(ctx, "Exchange for a long-lived OAuth token failed", "auth_config_id", a.ID, "error", err)
 			return nil, &exchangeError{reason: "token_exchange_failed"}
@@ -1330,7 +1334,11 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 	} else {
 		creds["scope"] = ""
 	}
-	s.setExpiry(creds, data["expires_in"])
+	if l != nil {
+		s.setLongLivedExpiry(creds, data["expires_in"])
+	} else {
+		s.setExpiry(creds, data["expires_in"])
+	}
 	return creds, nil
 }
 

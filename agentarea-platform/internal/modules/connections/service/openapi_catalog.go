@@ -119,10 +119,22 @@ func (s *Service) ConnectCatalogForCustomers(ctx context.Context, c authn.Caller
 		mode = "custom"
 	}
 	m, err := s.mintSignIn(ctx, c, t, p, mode, app, scopes)
+	if err == nil {
+		err = s.openToCustomers(ctx, c, m)
+	}
 	if err != nil {
+		if m.connID != uuid.Nil {
+			if undo := s.DeleteConnection(context.WithoutCancel(ctx), c, m.connID); undo != nil {
+				s.d.Log.ErrorContext(ctx, "Could not remove a half-made connection", "connection_id", m.connID, "error", undo)
+			}
+		}
 		return ConnectionView{}, err
 	}
-	err = s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
+	return s.GetConnection(ctx, c, m.connID)
+}
+
+func (s *Service) openToCustomers(ctx context.Context, c authn.Caller, m mintedSignIn) error {
+	return s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
 		attached, err := s.d.OAuthStore.AttachConnectionAuth(ctx, sess, m.connID, uuid.MustParse(m.auth.ID), s.d.Now())
 		if err != nil {
 			return err
@@ -136,10 +148,6 @@ func (s *Service) ConnectCatalogForCustomers(ctx context.Context, c authn.Caller
 		}
 		return err
 	})
-	if err != nil {
-		return ConnectionView{}, err
-	}
-	return s.GetConnection(ctx, c, m.connID)
 }
 
 // catalogConnectionName names a new connection from a catalog item: the

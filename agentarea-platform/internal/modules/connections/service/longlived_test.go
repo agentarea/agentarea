@@ -22,9 +22,13 @@ import (
 type attachedAuth struct {
 	*oaOAuthStore
 	conns *writesStore
+	fail  error
 }
 
 func (s attachedAuth) AttachConnectionAuth(ctx context.Context, sess db.Session, conn, auth uuid.UUID, now time.Time) (string, error) {
+	if s.fail != nil {
+		return "", s.fail
+	}
 	c, ok := s.conns.rows[conn]
 	if !ok {
 		return "", nil
@@ -109,7 +113,7 @@ func newPhotosFixture(t *testing.T) (*accountFixture, *photos, CatalogAPIItem) {
 	conns.workspace = f.caller.Workspace.ID()
 	out := d.Out.(accountOut)
 	d.Out = accountOut{p.srv.Client().Transport, out.guard}
-	d.OAuthStore = attachedAuth{f.store, conns}
+	d.OAuthStore = attachedAuth{oaOAuthStore: f.store, conns: conns}
 	d.Instances = listedInstances{}
 	f.svc = New(d)
 	it := p.item()
@@ -168,6 +172,7 @@ func TestALongLivedTokenIsRenewedBeforeItsEnd(t *testing.T) {
 	}
 	step(29, false, "long-anna", 0)
 	step(3, true, "long-anna", 0)
+	step(0, false, "long-anna", 0) // a failed renewal is not tried again at once
 	step(1, false, "long-anna+", 1)
 	step(1, false, "long-anna+", 1)
 
@@ -198,6 +203,11 @@ func TestConnectForCustomersRefusals(t *testing.T) {
 		if v, err := f.svc.ConnectCatalogForCustomers(context.Background(), f.caller, bad.ID, ownApp("cid", "sec")); err == nil {
 			t.Errorf("%s: connected %+v", name, v.Connection)
 		}
+	}
+	broken := errors.New("write failed")
+	f.svc.d.OAuthStore = attachedAuth{oaOAuthStore: f.store, conns: f.accounts.conns, fail: broken}
+	if _, err := f.svc.ConnectCatalogForCustomers(context.Background(), f.caller, it.ID, ownApp("cid", "sec")); !errors.Is(err, broken) {
+		t.Fatalf("a failed write: %v", err)
 	}
 	if n := len(f.accounts.conns.rows); n != 1 {
 		t.Fatalf("%d connections after refusals, want the fixture's one", n)

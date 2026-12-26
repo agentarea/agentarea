@@ -143,12 +143,14 @@ func (s *Service) oauthToken(ctx context.Context, ws scope.Workspace, a domain.A
 			return nil
 		}
 		token, err = s.refreshToken(ctx, sess, m, cur, fresh)
-		return err
-	})
-	if err != nil && early {
+		if err == nil || !early {
+			return err
+		}
 		s.d.Log.WarnContext(ctx, "Could not renew an OAuth token before its end, using it as it is", "auth_config_id", a.ID, "error", err)
-		return seen, nil
-	}
+		token = oaPyStr(fresh["access_token"])
+		fresh[credRenewAt] = s.unixNow() + longLivedRetry.Seconds()
+		return s.writeCredentials(ctx, sess, m, cur, fresh)
+	})
 	return token, err
 }
 
@@ -175,7 +177,10 @@ func (s *Service) refreshToken(ctx context.Context, sess db.Session, m secretGet
 	form := url.Values{}
 	longLived := longLivedTokenOf(a.Config[cfgLongLivedToken])
 	switch {
-	case longLived != nil && oaPyStr(creds["access_token"]) != "":
+	case longLived != nil:
+		if oaPyStr(creds["access_token"]) == "" {
+			return "", &domain.ReauthRequired{Msg: fmt.Sprintf("auth config %s has no token to renew; reconnect required", a.ID)}
+		}
 	case refresh != "":
 		form.Set("grant_type", "refresh_token")
 		form.Set("refresh_token", refresh)
@@ -217,7 +222,11 @@ func (s *Service) refreshToken(ctx context.Context, sess db.Session, m secretGet
 	}
 	token := oaPyStr(access)
 	creds["access_token"] = token
-	s.setExpiry(creds, data["expires_in"])
+	if longLived != nil {
+		s.setLongLivedExpiry(creds, data["expires_in"])
+	} else {
+		s.setExpiry(creds, data["expires_in"])
+	}
 	if rt, ok := data["refresh_token"]; ok {
 		creds["refresh_token"] = rt
 	}
