@@ -940,6 +940,16 @@ export const zClientRef = z.object({
 });
 
 /**
+ * ClientPlanUsage
+ *
+ * How much of the subscription a client's CLI is signed in with is spent, everything on that account included.
+ */
+export const zClientPlanUsage = z.object({
+  windows: z.array(zPlanUsageWindow),
+  read_at: z.int(),
+});
+
+/**
  * ClientResponse
  */
 export const zClientResponse = z.object({
@@ -964,6 +974,7 @@ export const zClientResponse = z.object({
   skills: z.array(zClientRef).optional().default([]),
   workspace_id: z.string(),
   dataplane_id: z.uuid().nullish().default(null),
+  plan_usage: zClientPlanUsage.nullish().default(null),
 });
 
 /**

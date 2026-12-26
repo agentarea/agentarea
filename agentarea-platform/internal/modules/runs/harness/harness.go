@@ -202,6 +202,8 @@ type outcome struct {
 	response  *string
 	err       *string
 	sessionID string
+	// plan is how much of the CLI's subscription is spent, as the CLI last said in the turn; nil when it did not.
+	plan *planUsage
 }
 
 func failure(msg string) outcome { return outcome{err: &msg} }

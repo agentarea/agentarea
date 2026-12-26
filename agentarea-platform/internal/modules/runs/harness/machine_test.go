@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -230,6 +231,8 @@ func TestServeRunsACodexTurnAndUploadsItsFiles(t *testing.T) {
 	if !slices.Equal(kinds, []string{"tool.call", "tool.progress", "tool.result", "message"}) {
 		t.Fatalf("events %v", kinds)
 	}
+	planOfFrame(t, frames[len(frames)-1], `[{"window_minutes":300,"used_percent":12,"resets_at":1798263212},
+		{"window_minutes":10080,"used_percent":40,"resets_at":1798850012}]`)
 	sameJSON(t, frames[len(frames)-1], `{"type":"turn.finished","turn_id":"`+turnID+`","status":"completed","response":"Done",
 		"error":null,"session_id":"th1"}`)
 
@@ -342,6 +345,27 @@ func TestAFileSwappedForALinkDuringTheUploadIsNotFollowed(t *testing.T) {
 	}
 }
 
+// planOfFrame checks the plan usage a turn's end carries and takes it off the frame.
+func planOfFrame(t *testing.T, frame map[string]any, windows string) {
+	t.Helper()
+	plan := obj(frame["plan_usage"])
+	delete(frame, "plan_usage")
+	got, err := json.Marshal(plan["windows"])
+	if err != nil {
+		t.Fatal(err)
+	}
+	var g, w any
+	if err := errors.Join(json.Unmarshal(got, &g), json.Unmarshal([]byte(windows), &w)); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(g, w) {
+		t.Fatalf("plan windows %s", got)
+	}
+	if read, _ := plan["read_at"].(float64); time.Since(time.Unix(int64(read), 0)) > time.Minute {
+		t.Fatalf("the plan was read at %v", plan["read_at"])
+	}
+}
+
 func readFile(t *testing.T, path string) string {
 	t.Helper()
 	b, err := os.ReadFile(path)
@@ -413,7 +437,10 @@ func TestASecondSocketForTheClientTakesOverItsRunningTurnAndItsQueuedEnd(t *test
 		}
 	}
 	welcome(t, second, turnID)
-	sameJSON(t, next(t, second), `{"type":"turn.finished","turn_id":"`+turnID+`","status":"completed","response":"Done",
+	end := next(t, second)
+	planOfFrame(t, end, `[{"window_minutes":300,"used_percent":56,"resets_at":1798248600},
+		{"window_minutes":10080,"used_percent":37,"resets_at":1798315200}]`)
+	sameJSON(t, end, `{"type":"turn.finished","turn_id":"`+turnID+`","status":"completed","response":"Done",
 		"error":null,"session_id":"sess-1"}`)
 	ups := p.api.uploaded()
 	if !slices.ContainsFunc(ups, func(u upload) bool { return strings.HasSuffix(u.path, "/files/out.txt") && u.body == "made by claude" }) {

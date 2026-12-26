@@ -916,6 +916,15 @@ type ClientOpenAPIConnectionRef struct {
 	NamespacePrefix *string            `json:"namespace_prefix"`
 }
 
+// ClientPlanUsage How much of the subscription a client's CLI is signed in with is spent, everything on that account included.
+type ClientPlanUsage struct {
+	// ReadAt When the CLI said so, Unix seconds: as a turn on the client's machine last ended
+	ReadAt int `json:"read_at"`
+
+	// Windows The plan's usage windows, the shorter first
+	Windows []PlanUsageWindow `json:"windows"`
+}
+
 // ClientPlatformToolsetRef defines model for ClientPlatformToolsetRef.
 type ClientPlatformToolsetRef struct {
 	DisabledMethods *[]string `json:"disabled_methods"`
@@ -948,10 +957,13 @@ type ClientResponse struct {
 	Name               string                        `json:"name"`
 	Online             *bool                         `json:"online,omitempty"`
 	OpenapiConnections *[]ClientOpenAPIConnectionRef `json:"openapi_connections,omitempty"`
-	PlatformToolsets   *[]ClientPlatformToolsetRef   `json:"platform_toolsets,omitempty"`
-	Sandbox            *bool                         `json:"sandbox,omitempty"`
-	Skills             *[]ClientRef                  `json:"skills,omitempty"`
-	WorkspaceId        string                        `json:"workspace_id"`
+
+	// PlanUsage What is spent of the subscription the client's CLI runs on; null until a turn on its machine reports it.
+	PlanUsage        *ClientPlanUsage            `json:"plan_usage"`
+	PlatformToolsets *[]ClientPlatformToolsetRef `json:"platform_toolsets,omitempty"`
+	Sandbox          *bool                       `json:"sandbox,omitempty"`
+	Skills           *[]ClientRef                `json:"skills,omitempty"`
+	WorkspaceId      string                      `json:"workspace_id"`
 }
 
 // ClientUpdate Patch payload for a client. Unset fields remain unchanged.
@@ -1097,6 +1109,18 @@ type PaginatedResponseSkillResponse struct {
 	Page     int             `json:"page"`
 	PageSize int             `json:"page_size"`
 	Total    int             `json:"total"`
+}
+
+// PlanUsageWindow defines model for PlanUsageWindow.
+type PlanUsageWindow struct {
+	// ResetsAt When the window starts over, Unix seconds
+	ResetsAt *int `json:"resets_at"`
+
+	// UsedPercent Share of the window spent, 0 to 100
+	UsedPercent float32 `json:"used_percent"`
+
+	// WindowMinutes Length of the window: 300 is five hours, 10080 a week
+	WindowMinutes *int `json:"window_minutes"`
 }
 
 // PlatformToolsetAssociationBody Attach a platform toolset, or replace the methods an attached one leaves out.

@@ -3117,6 +3117,26 @@ export type ClientRef = {
 };
 
 /**
+ * ClientPlanUsage
+ *
+ * How much of the subscription a client's CLI is signed in with is spent, everything on that account included.
+ */
+export type ClientPlanUsage = {
+  /**
+   * Windows
+   *
+   * The plan's usage windows, the shorter first
+   */
+  windows: Array<PlanUsageWindow>;
+  /**
+   * Read At
+   *
+   * When the CLI said so, Unix seconds: as a turn on the client's machine last ended
+   */
+  read_at: number;
+};
+
+/**
  * ClientResponse
  */
 export type ClientResponse = {
@@ -3198,6 +3218,10 @@ export type ClientResponse = {
    * The machine the client's turns run on; null when it is bound to none.
    */
   dataplane_id?: string | null;
+  /**
+   * What is spent of the subscription the client's CLI runs on; null until a turn on its machine reports it.
+   */
+  plan_usage?: ClientPlanUsage | null;
 };
 
 /**

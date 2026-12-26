@@ -169,7 +169,7 @@ func (q *Queries) DeleteClient(ctx context.Context, arg DeleteClientParams) (int
 }
 
 const getClient = `-- name: GetClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients WHERE workspace_id = $1 AND id = $2
 `
 
@@ -191,6 +191,7 @@ type GetClientRow struct {
 	Sandbox          bool
 	DataplaneID      uuid.NullUUID
 	DataplaneBoundBy pgtype.Text
+	PlanUsage        []byte
 }
 
 func (q *Queries) GetClient(ctx context.Context, arg GetClientParams) (GetClientRow, error) {
@@ -209,6 +210,7 @@ func (q *Queries) GetClient(ctx context.Context, arg GetClientParams) (GetClient
 		&i.Sandbox,
 		&i.DataplaneID,
 		&i.DataplaneBoundBy,
+		&i.PlanUsage,
 	)
 	return i, err
 }
@@ -266,7 +268,7 @@ func (q *Queries) ListClientIDs(ctx context.Context, workspaceID string) ([]uuid
 }
 
 const listClients = `-- name: ListClients :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients
 WHERE workspace_id = $1 AND id = ANY($2::uuid[])
 ORDER BY created_at DESC, id
@@ -293,6 +295,7 @@ type ListClientsRow struct {
 	Sandbox          bool
 	DataplaneID      uuid.NullUUID
 	DataplaneBoundBy pgtype.Text
+	PlanUsage        []byte
 }
 
 func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]ListClientsRow, error) {
@@ -322,6 +325,7 @@ func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]Lis
 			&i.Sandbox,
 			&i.DataplaneID,
 			&i.DataplaneBoundBy,
+			&i.PlanUsage,
 		); err != nil {
 			return nil, err
 		}
@@ -334,7 +338,7 @@ func (q *Queries) ListClients(ctx context.Context, arg ListClientsParams) ([]Lis
 }
 
 const listClientsOnDataplane = `-- name: ListClientsOnDataplane :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients
 WHERE workspace_id = $1 AND dataplane_id = $2
 ORDER BY created_at, id
@@ -358,6 +362,7 @@ type ListClientsOnDataplaneRow struct {
 	Sandbox          bool
 	DataplaneID      uuid.NullUUID
 	DataplaneBoundBy pgtype.Text
+	PlanUsage        []byte
 }
 
 func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnDataplaneParams) ([]ListClientsOnDataplaneRow, error) {
@@ -382,6 +387,7 @@ func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnD
 			&i.Sandbox,
 			&i.DataplaneID,
 			&i.DataplaneBoundBy,
+			&i.PlanUsage,
 		); err != nil {
 			return nil, err
 		}
@@ -394,7 +400,7 @@ func (q *Queries) ListClientsOnDataplane(ctx context.Context, arg ListClientsOnD
 }
 
 const lockedClient = `-- name: LockedClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients WHERE workspace_id = $1 AND id = $2
 FOR UPDATE
 `
@@ -417,6 +423,7 @@ type LockedClientRow struct {
 	Sandbox          bool
 	DataplaneID      uuid.NullUUID
 	DataplaneBoundBy pgtype.Text
+	PlanUsage        []byte
 }
 
 func (q *Queries) LockedClient(ctx context.Context, arg LockedClientParams) (LockedClientRow, error) {
@@ -435,6 +442,7 @@ func (q *Queries) LockedClient(ctx context.Context, arg LockedClientParams) (Loc
 		&i.Sandbox,
 		&i.DataplaneID,
 		&i.DataplaneBoundBy,
+		&i.PlanUsage,
 	)
 	return i, err
 }
@@ -506,7 +514,8 @@ func (q *Queries) SetClientConnection(ctx context.Context, arg SetClientConnecti
 }
 
 const setClientDataplane = `-- name: SetClientDataplane :execrows
-UPDATE clients SET dataplane_id = $1::uuid, dataplane_bound_by = $2::text, updated_at = $3
+UPDATE clients SET dataplane_id = $1::uuid, dataplane_bound_by = $2::text, updated_at = $3,
+    plan_usage = CASE WHEN dataplane_id IS NOT DISTINCT FROM $1::uuid THEN plan_usage END
 WHERE workspace_id = $4 AND id = $5
 `
 
@@ -550,7 +559,7 @@ func (q *Queries) SetClientPlatformToolset(ctx context.Context, arg SetClientPla
 }
 
 const unbindDataplane = `-- name: UnbindDataplane :many
-UPDATE clients SET dataplane_id = NULL, dataplane_bound_by = NULL, updated_at = $1
+UPDATE clients SET dataplane_id = NULL, dataplane_bound_by = NULL, plan_usage = NULL, updated_at = $1
 WHERE workspace_id = $2 AND dataplane_id = $3
 RETURNING id
 `
@@ -582,8 +591,9 @@ func (q *Queries) UnbindDataplane(ctx context.Context, arg UnbindDataplaneParams
 }
 
 const updateClient = `-- name: UpdateClient :exec
-UPDATE clients SET name = $1, description = $2, kind = $3, default_model = $4,
-    allow_domains = $5, sandbox = $6, updated_at = $7
+UPDATE clients SET name = $1, description = $2, kind = $3::varchar, default_model = $4,
+    allow_domains = $5, sandbox = $6, updated_at = $7,
+    plan_usage = CASE WHEN kind = $3::varchar THEN plan_usage END
 WHERE workspace_id = $8 AND id = $9
 `
 

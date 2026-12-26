@@ -5,14 +5,18 @@ package runner
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"math"
 	"regexp"
+	"slices"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 )
 
@@ -32,6 +36,7 @@ const (
 	frameMaxChars  = 1_000_000
 	turnPendingMax = 2_000
 	turnTimeout    = 12 * time.Hour
+	planWindowsMax = 4
 	// fileMaxBytes is the largest file a runner uploads.
 	fileMaxBytes = 50 * 1024 * 1024
 
@@ -84,6 +89,8 @@ type upFrame struct {
 	Status   *string `json:"status"`
 	Response *string `json:"response"`
 	Error    *string `json:"error"`
+	// PlanUsage is how much of the CLI's subscription is spent; a machine says it with a turn's end.
+	PlanUsage *agentsapi.PlanUsage `json:"plan_usage"`
 
 	body eventBody
 	args map[string]any
@@ -167,6 +174,9 @@ func parseUpFrame(raw []byte) (*upFrame, error) {
 		if err == nil && *f.Status != "completed" && *f.Status != "failed" && *f.Status != "interrupted" {
 			err = badFrame("status %q is not completed, failed or interrupted", *f.Status)
 		}
+		if err == nil {
+			err = f.checkPlanUsage()
+		}
 	default:
 		err = badFrame("unknown frame type %q", f.Type)
 	}
@@ -196,6 +206,30 @@ func (f *upFrame) checkHello() error {
 			}
 		}
 	}
+	return nil
+}
+
+// checkPlanUsage puts the shorter window first and bounds what the client keeps.
+func (f *upFrame) checkPlanUsage() error {
+	if f.PlanUsage == nil {
+		return nil
+	}
+	ws := f.PlanUsage.Windows
+	if len(ws) == 0 || len(ws) > planWindowsMax {
+		return badFrame("plan_usage must have 1 to %d windows", planWindowsMax)
+	}
+	length := func(w agentsapi.PlanWindow) int64 {
+		if w.WindowMinutes == nil {
+			return math.MaxInt64
+		}
+		return *w.WindowMinutes
+	}
+	for _, w := range ws {
+		if w.UsedPercent < 0 || length(w) <= 0 {
+			return badFrame("a plan_usage window has a negative share or length")
+		}
+	}
+	slices.SortStableFunc(ws, func(a, b agentsapi.PlanWindow) int { return cmp.Compare(length(a), length(b)) })
 	return nil
 }
 

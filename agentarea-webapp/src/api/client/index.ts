@@ -566,6 +566,7 @@ export type {
   ClientMcpInstanceRef,
   ClientOpenApiConnectionRef,
   ClientOptions,
+  ClientPlanUsage,
   ClientPlatformToolsetRef,
   ClientRef,
   ClientResponse,

@@ -31,6 +31,8 @@ type ClientRow struct {
 	DataplaneID *uuid.UUID
 	// DataplaneBoundBy is the graph subject that bound it there; "" when unbound.
 	DataplaneBoundBy string
+	// PlanUsage is api.PlanUsage; nil until a turn reported it.
+	PlanUsage []byte
 }
 
 // ClientLink is one attached MCP instance or OpenAPI connection; AllowedTools is the JSON as stored.
@@ -60,6 +62,7 @@ func clientRow(r GetClientRow) ClientRow {
 		ID: r.ID, WorkspaceID: r.WorkspaceID, CreatedBy: r.CreatedBy, Name: r.Name, Description: fromText(r.Description),
 		Kind: r.Kind, Models: r.Models, DefaultModel: fromText(r.DefaultModel), AllowDomains: r.AllowDomains, Sandbox: r.Sandbox,
 		DataplaneID: nullUUIDPtr(r.DataplaneID), DataplaneBoundBy: r.DataplaneBoundBy.String,
+		PlanUsage: r.PlanUsage,
 	}
 }
 

@@ -333,3 +333,16 @@ func TestWhileTheSocketIsClosedOnlyATurnEndWaitsForThePlatform(t *testing.T) {
 		}
 	}
 }
+
+func TestAPlanKeepsOnlyTheWindowsThePlatformTakes(t *testing.T) {
+	now := time.Unix(100, 0)
+	sameJSON(t, codexPlan(decoded(t, `{"rateLimits":{"limitId":null,"primary":{"usedPercent":5,"windowDurationMins":0},
+		"secondary":{"usedPercent":7,"windowDurationMins":10080,"resetsAt":null}}}`), now),
+		`{"windows":[{"window_minutes":10080,"used_percent":7,"resets_at":null}],"read_at":100}`)
+	if plan := codexPlan(decoded(t, `{"rateLimits":{"limitId":"codex","primary":null,"secondary":null}}`), now); plan != nil {
+		t.Fatalf("a plan without windows: %+v", plan)
+	}
+	if plan := claudePlan(decoded(t, `{"rate_limit_info":{"status":"allowed"}}`), now); plan != nil {
+		t.Fatalf("an account without plan windows: %+v", plan)
+	}
+}

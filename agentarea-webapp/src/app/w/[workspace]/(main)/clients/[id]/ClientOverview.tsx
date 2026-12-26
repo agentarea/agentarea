@@ -1,6 +1,6 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import {
   Cpu,
   Link2,
@@ -26,6 +26,7 @@ import {
   StatStrip,
 } from "@/components/Overview/OverviewCard";
 import { OverviewHero } from "@/components/Overview/OverviewHero";
+import { PlanWindows } from "@/components/PlanWindows";
 import { CopyableText } from "@/components/ui/copyable-text";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { StatusIndicator } from "@/components/ui/status-indicator";
@@ -45,8 +46,11 @@ import { clientConnections } from "../clientConnections";
 export default function ClientOverview({
   client,
   runner,
+  now,
 }: {
   client: ClientResponse;
+  /** When the page was asked for: a client-side visit keeps the layout's older "now". */
+  now: Date;
   runner: {
     machine: string | null | undefined;
     agents: AgentResponse[];
@@ -55,6 +59,7 @@ export default function ClientOverview({
   const t = useTranslations("ClientsPage.overview");
   const tClients = useTranslations("ClientsPage");
   const tRunner = useTranslations("ClientsPage.runner");
+  const format = useFormatter();
   const harness = harnessOf(client.kind);
   const HarnessGlyph = harness.icon;
   const status = getRunnerStatusPresentation(client.online ?? false);
@@ -209,6 +214,22 @@ export default function ClientOverview({
                   }
                   sub={t("runner.machine")}
                 />
+                {client.plan_usage && (
+                  <CardField label={t("runner.plan")}>
+                    <PlanWindows
+                      now={now}
+                      windows={client.plan_usage.windows}
+                    />
+                    <p className="note">
+                      {t("runner.planReadAt", {
+                        when: format.relativeTime(
+                          new Date(client.plan_usage.read_at * 1000),
+                          now
+                        ),
+                      })}
+                    </p>
+                  </CardField>
+                )}
               </SectionCard>
             )}
           </div>
