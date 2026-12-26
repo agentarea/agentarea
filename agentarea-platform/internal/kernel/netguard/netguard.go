@@ -265,7 +265,8 @@ func (g *Guard) Addresses(ctx context.Context, host string) ([]netip.Addr, error
 	}
 	out := make([]netip.Addr, len(addrs))
 	for i, a := range addrs {
-		out[i] = a.WithZone("")
+		// Go's resolver answers IPv4 in its IPv6 form, which no IPv4 range admits.
+		out[i] = a.WithZone("").Unmap()
 	}
 	return out, nil
 }

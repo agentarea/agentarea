@@ -3,8 +3,9 @@ import "./globals.css";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Inter } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
+import type { Session } from "@ory/client-fetch";
 import { SessionProvider } from "@ory/elements-react/client";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import ConditionalLayout from "@/components/ConditionalLayout";
@@ -128,6 +129,11 @@ function getRuntimeConfig() {
   };
 }
 
+// A visitor without a session cookie: given a session, even this one, the
+// provider does not ask Kratos from their browser. A product's customer on the
+// product's own address must not be sent to ours.
+const SIGNED_OUT: Session = { id: "", active: false };
+
 export default async function RootLayout({
   children,
 }: {
@@ -136,6 +142,7 @@ export default async function RootLayout({
   const locale = await getLocale();
   const uiPrefs = await readUiPrefs();
   const session = await getServerSession();
+  const mayBeSignedIn = (await cookies()).has("ory_kratos_session");
   const runtimeConfig = getRuntimeConfig();
   // Anonymous visitors (landing, auth) have no workspaces to switch between,
   // and listing them would provision a personal workspace for nobody.
@@ -169,7 +176,9 @@ export default async function RootLayout({
         />
       </head>
       <body className={inter.className}>
-        <SessionProvider session={session}>
+        <SessionProvider
+          session={session ?? (mayBeSignedIn ? null : SIGNED_OUT)}
+        >
           <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
             <NextIntlClientProvider>
               <TimeZoneSync />
