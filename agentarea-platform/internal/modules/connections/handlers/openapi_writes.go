@@ -131,13 +131,18 @@ func connectCatalogAPI(w http.ResponseWriter, r *http.Request, svc *service.Serv
 	if err != nil {
 		return err
 	}
-	creds, _, err := oaRead(r, catalogConnectBody)
+	in, _, err := oaRead(r, catalogConnectBody)
 	if err != nil {
 		return err
 	}
-	v, err := svc.ConnectCatalogAPI(r.Context(), c, pathID(r, "catalog_item_id"), creds)
+	var v service.ConnectionView
+	if in.customers {
+		v, err = svc.ConnectCatalogForCustomers(r.Context(), c, pathID(r, "catalog_item_id"), in.app)
+	} else {
+		v, err = svc.ConnectCatalogAPI(r.Context(), c, pathID(r, "catalog_item_id"), in.credentials)
+	}
 	if err != nil {
-		return catalogError(err)
+		return oauthHTTPError(catalogError(err))
 	}
 	it, err := svc.Item(r.Context(), c, uuid.MustParse(v.Connection.ID))
 	if err != nil {

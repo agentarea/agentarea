@@ -2571,7 +2571,7 @@ export declare const getCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalog
 /**
  * Connect Catalog Api
  *
- * Make an API connection from a catalog item with the keys it asks for.
+ * Make an API connection from a catalog item with the keys it asks for, or for the accounts of your app's customers.
  */
 export declare const connectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPost: <ThrowOnError extends boolean = false>(options: Options<ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostData, ThrowOnError>) => RequestResult<ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostResponses, ConnectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPostErrors, ThrowOnError>;
 /**

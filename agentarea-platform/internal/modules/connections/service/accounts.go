@@ -78,7 +78,7 @@ func (s *Service) accountLapsed(ctx context.Context, ws scope.Workspace, a domai
 
 // ErrAccountsNeedClient refuses end users' accounts on a connection nobody
 // signed in to yet: it has no OAuth client to sign them in with.
-var ErrAccountsNeedClient = &domain.Linked{Msg: "Sign in to this connection yourself first: your customers sign in with the same OAuth app."}
+var ErrAccountsNeedClient = &domain.Linked{Msg: "This connection has no OAuth app for your customers to sign in with. Sign in to it yourself first, or make it from the catalog for customers."}
 
 // ErrAccountsConnected refuses to go back to one account while customers' are connected.
 var ErrAccountsConnected = &domain.Linked{Msg: "Customers' accounts are connected here. Remove them first."}

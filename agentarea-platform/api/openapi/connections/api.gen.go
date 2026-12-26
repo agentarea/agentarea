@@ -36,6 +36,21 @@ func (e CatalogConnectFormResponseAuth) Valid() bool {
 	}
 }
 
+// Defines values for CatalogConnectRequestAccounts.
+const (
+	CatalogConnectRequestAccountsEndUser CatalogConnectRequestAccounts = "end_user"
+)
+
+// Valid indicates whether the value is a known member of the CatalogConnectRequestAccounts enum.
+func (e CatalogConnectRequestAccounts) Valid() bool {
+	switch e {
+	case CatalogConnectRequestAccountsEndUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CatalogKeyFieldResponseLocation.
 const (
 	Header CatalogKeyFieldResponseLocation = "header"
@@ -354,10 +369,23 @@ type CatalogConnectFormResponse struct {
 // CatalogConnectFormResponseAuth defines model for CatalogConnectFormResponse.Auth.
 type CatalogConnectFormResponseAuth string
 
-// CatalogConnectRequest The keys a catalog API asks for, one per field of its connect form.
+// CatalogConnectRequest What a catalog API connects with: its keys, one per field of its connect form, or `accounts: end_user` for one that signs in.
 type CatalogConnectRequest struct {
-	Credentials []CatalogKeyValue `json:"credentials"`
+	// Accounts The connection works through the accounts of your app's customers from the start: nobody signs in to it here. Only for an API that signs in.
+	Accounts *CatalogConnectRequestAccounts `json:"accounts,omitempty"`
+
+	// ClientId Your own OAuth app's client id, which your customers sign in with. Leave out to use the installation's app.
+	ClientId *string `json:"client_id,omitempty"`
+
+	// ClientSecret The secret of the OAuth app named in client_id.
+	ClientSecret *string `json:"client_secret,omitempty"`
+
+	// Credentials Required unless accounts is given.
+	Credentials *[]CatalogKeyValue `json:"credentials,omitempty"`
 }
+
+// CatalogConnectRequestAccounts The connection works through the accounts of your app's customers from the start: nobody signs in to it here. Only for an API that signs in.
+type CatalogConnectRequestAccounts string
 
 // CatalogKeyFieldResponse One value a catalog API needs before it can be called.
 type CatalogKeyFieldResponse struct {

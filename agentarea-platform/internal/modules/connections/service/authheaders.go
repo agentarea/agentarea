@@ -115,7 +115,8 @@ func (s *Service) AuthHeaders(ctx context.Context, ws scope.Workspace, authConfi
 // another holder renewed meanwhile instead of spending the refresh token again.
 func (s *Service) oauthToken(ctx context.Context, ws scope.Workspace, a domain.AuthConfig, creds map[string]any, force bool) (string, error) {
 	seen := oaPyStr(creds["access_token"])
-	if !s.needsRefresh(creds, force) {
+	early := !s.needsRefresh(creds, force)
+	if early && !s.renewalDue(a, creds) {
 		return seen, nil
 	}
 	var token string
@@ -137,13 +138,17 @@ func (s *Service) oauthToken(ctx context.Context, ws scope.Workspace, a domain.A
 		if err != nil {
 			return err
 		}
-		if t := oaPyStr(fresh["access_token"]); t != "" && t != seen && !s.needsRefresh(fresh, false) {
+		if t := oaPyStr(fresh["access_token"]); t != "" && !s.needsRefresh(fresh, false) && (t != seen || early && !s.renewalDue(cur, fresh)) {
 			token = t
 			return nil
 		}
 		token, err = s.refreshToken(ctx, sess, m, cur, fresh)
 		return err
 	})
+	if err != nil && early {
+		s.d.Log.WarnContext(ctx, "Could not renew an OAuth token before its end, using it as it is", "auth_config_id", a.ID, "error", err)
+		return seen, nil
+	}
 	return token, err
 }
 
@@ -168,7 +173,9 @@ func (s *Service) refreshToken(ctx context.Context, sess db.Session, m secretGet
 	}
 	refresh := oaPyStr(creds["refresh_token"])
 	form := url.Values{}
+	longLived := longLivedTokenOf(a.Config[cfgLongLivedToken])
 	switch {
+	case longLived != nil && oaPyStr(creds["access_token"]) != "":
 	case refresh != "":
 		form.Set("grant_type", "refresh_token")
 		form.Set("refresh_token", refresh)
@@ -180,7 +187,13 @@ func (s *Service) refreshToken(ctx context.Context, sess db.Session, m secretGet
 	default:
 		return "", &domain.ReauthRequired{Msg: fmt.Sprintf("auth config %s has no refresh_token or client_secret; reconnect required", a.ID)}
 	}
-	data, status, err := s.tokenRequest(ctx, a, form, clientID, secret)
+	var data map[string]any
+	var status int
+	if longLived != nil {
+		data, status, err = s.renewLongLived(ctx, a, longLived, oaPyStr(creds["access_token"]))
+	} else {
+		data, status, err = s.tokenRequest(ctx, a, form, clientID, secret)
+	}
 	if err != nil {
 		return "", err
 	}

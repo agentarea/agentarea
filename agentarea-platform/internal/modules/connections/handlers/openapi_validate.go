@@ -10,6 +10,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/openapispec"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/service"
 )
@@ -389,14 +390,50 @@ func previewBody(v any, errs *[]httpx.FieldError) (*string, any, bool) {
 	return u, spec, len(*errs) == n
 }
 
-// catalogConnectBody is CatalogConnectRequest: 1 to 16 {name, value}.
-func catalogConnectBody(v any, errs *[]httpx.FieldError) ([][2]string, bool) {
+// catalogConnect is CatalogConnectRequest: the keys of an API that asks for
+// them, or customers' accounts for one that signs in.
+type catalogConnect struct {
+	credentials [][2]string
+	customers   bool
+	app         service.CustomOAuthApp
+}
+
+func catalogConnectBody(v any, errs *[]httpx.FieldError) (catalogConnect, bool) {
 	o, ok := model(v, errs)
 	if !ok {
-		return nil, false
+		return catalogConnect{}, false
 	}
 	n := len(*errs)
-	oaFields(o, []string{"credentials"}, []any{"body"}, errs)
+	oaFields(o, []string{"credentials", "accounts", "client_id", "client_secret"}, []any{"body"}, errs)
+	in := catalogConnect{}
+	if a, given := o.Get("accounts"); given {
+		if a != domain.AccountsEndUser {
+			*errs = append(*errs, httpx.LiteralError([]string{domain.AccountsEndUser}, "body", "accounts"))
+		}
+		in.customers = true
+	}
+	in.app.ClientID = oauthBoundedStr(o, "client_id", 1, 512, errs)
+	in.app.ClientSecret = oauthBoundedStr(o, "client_secret", 1, 4096, errs)
+	if len(*errs) > n {
+		return in, false
+	}
+	if (in.app.ClientID == nil) != (in.app.ClientSecret == nil) {
+		*errs = append(*errs, httpx.ValueError("Pass client_id and client_secret together.", "body"))
+	}
+	if !in.customers {
+		if in.app != (service.CustomOAuthApp{}) {
+			*errs = append(*errs, httpx.ValueError("client_id and client_secret go with accounts end_user.", "body"))
+		}
+		in.credentials, _ = catalogCredentials(o, errs)
+	} else if _, given := o.Get("credentials"); given {
+		*errs = append(*errs, httpx.ValueError("Customers sign in, so credentials do not go with accounts end_user.", "body"))
+	}
+	return in, len(*errs) == n
+}
+
+// catalogCredentials is 1 to 16 {name, value}.
+func catalogCredentials(o wirejson.Object, errs *[]httpx.FieldError) ([][2]string, bool) {
+	n := len(*errs)
 	items, present, ok := oaList(o, "credentials", []any{"body"}, errs)
 	switch {
 	case !ok:

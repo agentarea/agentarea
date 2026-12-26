@@ -2695,13 +2695,33 @@ export type CatalogConnectFormResponse = {
 /**
  * CatalogConnectRequest
  *
- * The keys a catalog API asks for, one per field of its connect form.
+ * What a catalog API connects with: its keys, one per field of its connect form, or `accounts: end_user` for one that signs in.
  */
 export type CatalogConnectRequest = {
   /**
-   * Credentials
+   * Accounts
+   *
+   * The connection works through the accounts of your app's customers from the start: nobody signs in to it here. Only for an API that signs in.
    */
-  credentials: Array<CatalogKeyValue>;
+  accounts?: "end_user";
+  /**
+   * Client Id
+   *
+   * Your own OAuth app's client id, which your customers sign in with. Leave out to use the installation's app.
+   */
+  client_id?: string;
+  /**
+   * Client Secret
+   *
+   * The secret of the OAuth app named in client_id.
+   */
+  client_secret?: string;
+  /**
+   * Credentials
+   *
+   * Required unless accounts is given.
+   */
+  credentials?: Array<CatalogKeyValue>;
 };
 
 /**

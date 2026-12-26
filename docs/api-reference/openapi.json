@@ -4652,9 +4652,30 @@
       },
       "CatalogConnectRequest": {
         "additionalProperties": false,
-        "description": "The keys a catalog API asks for, one per field of its connect form.",
+        "description": "What a catalog API connects with: its keys, one per field of its connect form, or `accounts: end_user` for one that signs in.",
         "properties": {
+          "accounts": {
+            "const": "end_user",
+            "description": "The connection works through the accounts of your app's customers from the start: nobody signs in to it here. Only for an API that signs in.",
+            "title": "Accounts",
+            "type": "string"
+          },
+          "client_id": {
+            "description": "Your own OAuth app's client id, which your customers sign in with. Leave out to use the installation's app.",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "description": "The secret of the OAuth app named in client_id.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Client Secret",
+            "type": "string"
+          },
           "credentials": {
+            "description": "Required unless accounts is given.",
             "items": {
               "$ref": "#/components/schemas/CatalogKeyValue"
             },
@@ -4664,9 +4685,6 @@
             "type": "array"
           }
         },
-        "required": [
-          "credentials"
-        ],
         "title": "CatalogConnectRequest",
         "type": "object"
       },
@@ -25847,6 +25865,360 @@
         ],
         "title": "ConnectFinishResponse",
         "type": "object"
+      },
+      "MyEventLine": {
+        "title": "MyEventLine",
+        "type": "object",
+        "description": "An event as a list shows it: its envelope, no body, and what a row says of it.",
+        "properties": {
+          "sequence": {
+            "title": "Sequence",
+            "type": "integer"
+          },
+          "event_id": {
+            "format": "uuid",
+            "title": "Event Id",
+            "type": "string"
+          },
+          "stream_id": {
+            "format": "uuid",
+            "title": "Stream Id",
+            "type": "string"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_type": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Type"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "session_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Key"
+          },
+          "sender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender"
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Summary"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "attachments": {
+            "description": "How many files the event carries.",
+            "title": "Attachments",
+            "type": "integer"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title",
+            "description": "What it is about, in the sender's words; null when it does not say."
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Text",
+            "description": "One line of what else it says; null when that is nothing."
+          },
+          "sender_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sender Name",
+            "description": "Who wrote it, where the sender is an id and the event names them."
+          },
+          "source_host": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Host",
+            "description": "The host its poll source reads."
+          }
+        },
+        "required": [
+          "sequence",
+          "event_id",
+          "stream_id",
+          "kind",
+          "received_at",
+          "occurred_at",
+          "attachments"
+        ]
+      },
+      "MyEventStream": {
+        "title": "MyEventStream",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "source_types": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Types",
+            "description": "The source types of the stream's sources, the first added first."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "source_types"
+        ]
+      },
+      "MissingWorkspace": {
+        "title": "MissingWorkspace",
+        "type": "object",
+        "description": "A workspace the answer says nothing about.",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "title": "Workspace Id"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "no_access",
+              "unavailable"
+            ],
+            "title": "Reason",
+            "description": "no_access: the caller belongs to it and does not read its events. unavailable: it could not be read now."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "reason"
+        ]
+      },
+      "MyEvent": {
+        "title": "MyEvent",
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "title": "Workspace Id"
+          },
+          "workspace_slug": {
+            "type": "string",
+            "title": "Workspace Slug"
+          },
+          "stream": {
+            "$ref": "#/components/schemas/MyEventStream"
+          },
+          "event": {
+            "$ref": "#/components/schemas/MyEventLine"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "workspace_slug",
+          "stream",
+          "event"
+        ]
+      },
+      "MyEventPage": {
+        "title": "MyEventPage",
+        "type": "object",
+        "properties": {
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyEvent"
+            },
+            "title": "Events"
+          },
+          "next_before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Before",
+            "description": "Pass as ?before= for older events; null at the start."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingWorkspace"
+            },
+            "title": "Missing",
+            "description": "Workspaces the answer says nothing about; the others are complete."
+          }
+        },
+        "required": [
+          "events",
+          "missing"
+        ]
+      },
+      "MyAlert": {
+        "title": "MyAlert",
+        "type": "object",
+        "properties": {
+          "workspace_id": {
+            "type": "string",
+            "title": "Workspace Id"
+          },
+          "workspace_slug": {
+            "type": "string",
+            "title": "Workspace Slug"
+          },
+          "stream": {
+            "$ref": "#/components/schemas/MyEventStream"
+          },
+          "event": {
+            "$ref": "#/components/schemas/MyEventLine"
+          },
+          "times": {
+            "type": "integer",
+            "title": "Times",
+            "description": "How often it came since it was last resolved."
+          },
+          "first_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "First At"
+          },
+          "last_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Last At"
+          },
+          "resolved_sequence": {
+            "type": "integer",
+            "title": "Resolved Sequence",
+            "description": "The sequence of the resolution before it; 0 when there was none since ?since=."
+          }
+        },
+        "required": [
+          "workspace_id",
+          "workspace_slug",
+          "stream",
+          "event",
+          "times",
+          "first_at",
+          "last_at",
+          "resolved_sequence"
+        ]
+      },
+      "MyAlertList": {
+        "title": "MyAlertList",
+        "type": "object",
+        "properties": {
+          "alerts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MyAlert"
+            },
+            "title": "Alerts"
+          },
+          "truncated": {
+            "type": "boolean",
+            "title": "Truncated",
+            "description": "More are open than ?limit=."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MissingWorkspace"
+            },
+            "title": "Missing",
+            "description": "Workspaces the answer says nothing about; the others are complete."
+          }
+        },
+        "required": [
+          "alerts",
+          "truncated",
+          "missing"
+        ]
       }
     },
     "securitySchemes": {
@@ -48818,6 +49190,279 @@
         ]
       }
     },
+    "/v1/me/alerts": {
+      "get": {
+        "description": "What is still open in every workspace the caller reads, newest first: one entry per stream and session key,\nwith its newest event, how often it came and since when. Resolved ones are left out.\n\nA workspace that cannot be read is named in ``missing`` and does not hold back the others.",
+        "operationId": "list_my_alerts_v1_me_alerts_get",
+        "parameters": [
+          {
+            "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+              "title": "Workspace"
+            }
+          },
+          {
+            "description": "Of these streams every event counts as an alert, not only the kinds alert.*",
+            "in": "query",
+            "name": "watched_stream_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "maxItems": 100
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Of these streams every event counts as an alert, not only the kinds alert.*",
+              "title": "Watched Stream Id"
+            }
+          },
+          {
+            "description": "Only what came at or after this; the last 7 days without it.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only what came at or after this; the last 7 days without it.",
+              "title": "Since"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAlertList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Alerts",
+        "tags": [
+          "v1",
+          "protected",
+          "streams"
+        ]
+      }
+    },
+    "/v1/me/events": {
+      "get": {
+        "description": "The events of the streams the caller may read in every workspace, newest first, each with its workspace and stream.\n\nBodies are left out, the event's own endpoint has them. A workspace that cannot be read is named in ``missing``\nand does not hold back the others; what it has between the ends of the page has to be read again.",
+        "operationId": "list_my_events_v1_me_events_get",
+        "parameters": [
+          {
+            "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+            "in": "query",
+            "name": "workspace",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this workspace, by id or slug; one the caller does not read is refused",
+              "title": "Workspace"
+            }
+          },
+          {
+            "description": "Newest first, before this sequence.",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Newest first, before this sequence.",
+              "title": "Before"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "stream_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Stream Id"
+            }
+          },
+          {
+            "description": "An event kind, or a prefix ending in .* (order.*).",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 255,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An event kind, or a prefix ending in .* (order.*).",
+              "title": "Kind"
+            }
+          },
+          {
+            "description": "Received at or after.",
+            "in": "query",
+            "name": "since",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Received at or after.",
+              "title": "Since"
+            }
+          },
+          {
+            "description": "False leaves out the platform's own events (source type platform).",
+            "in": "query",
+            "name": "platform",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "False leaves out the platform's own events (source type platform).",
+              "title": "Platform",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyEventPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Events",
+        "tags": [
+          "v1",
+          "protected",
+          "streams"
+        ]
+      }
+    },
     "/v1/me/inbox": {
       "get": {
         "description": "What waits on the caller in every workspace they read: tasks held for a person and tool calls waiting for approval, newest first.\n\nA workspace the caller reaches only through shared folders is left out, as its own inbox refuses them.",
@@ -50818,7 +51463,7 @@
         ]
       },
       "post": {
-        "description": "Make an API connection from a catalog item with the keys it asks for.",
+        "description": "Make an API connection from a catalog item with the keys it asks for, or for the accounts of your app's customers.",
         "operationId": "connect_catalog_api_v1_connections_openapi_from_catalog__catalog_item_id__post",
         "parameters": [
           {

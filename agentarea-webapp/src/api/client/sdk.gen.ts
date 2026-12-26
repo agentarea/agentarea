@@ -13256,7 +13256,7 @@ export const getCatalogConnectFormV1ConnectionsOpenapiFromCatalogCatalogItemIdGe
 /**
  * Connect Catalog Api
  *
- * Make an API connection from a catalog item with the keys it asks for.
+ * Make an API connection from a catalog item with the keys it asks for, or for the accounts of your app's customers.
  */
 export const connectCatalogApiV1ConnectionsOpenapiFromCatalogCatalogItemIdPost =
   <ThrowOnError extends boolean = false>(

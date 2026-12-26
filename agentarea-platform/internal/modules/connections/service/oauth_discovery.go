@@ -35,6 +35,7 @@ type oauthProfile struct {
 	AuthorizeParams      map[string]string
 	AuthorizationScheme  string
 	ClientAuthMethod     string
+	LongLived            *longLivedToken
 }
 
 func oaNotOffered(scopes, offered []string) []string {
