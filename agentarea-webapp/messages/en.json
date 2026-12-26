@@ -1832,7 +1832,8 @@
     "left": "{percent}% left",
     "resets": "Resets {when}",
     "unavailable": "ChatGPT didn’t say how much of the plan is left",
-    "signInExpired": "The ChatGPT sign-in no longer works. Sign in again."
+    "signInExpired": "The ChatGPT sign-in no longer works. Sign in again.",
+    "startedOver": "Started over {when}"
   },
   "Chat": {
     "writeNewTaskFor": "Write new task for {agentName}...",
@@ -4683,7 +4684,9 @@
         "status": "Status",
         "noModel": "Not set",
         "machine": "Machine",
-        "noMachine": "None"
+        "noMachine": "None",
+        "plan": "Subscription",
+        "planReadAt": "As of the last task, {when}"
       },
       "agentSub": "Runs on this harness",
       "details": {

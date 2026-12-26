@@ -12,6 +12,33 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const recordClientPlanUsage = `-- name: RecordClientPlanUsage :exec
+UPDATE clients SET plan_usage = $1
+WHERE workspace_id = $2 AND id = $3 AND dataplane_id = $4 AND kind = $5
+  AND (plan_usage IS NULL OR (plan_usage->>'read_at')::bigint <= $6::bigint)
+`
+
+type RecordClientPlanUsageParams struct {
+	PlanUsage   []byte
+	WorkspaceID string
+	ID          uuid.UUID
+	DataplaneID uuid.NullUUID
+	Kind        string
+	ReadAt      int64
+}
+
+func (q *Queries) RecordClientPlanUsage(ctx context.Context, arg RecordClientPlanUsageParams) error {
+	_, err := q.db.Exec(ctx, recordClientPlanUsage,
+		arg.PlanUsage,
+		arg.WorkspaceID,
+		arg.ID,
+		arg.DataplaneID,
+		arg.Kind,
+		arg.ReadAt,
+	)
+	return err
+}
+
 const recordRunnerHello = `-- name: RecordRunnerHello :execrows
 UPDATE clients SET
     models = CASE WHEN $1::bool THEN $2::jsonb ELSE models END,

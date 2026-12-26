@@ -115,6 +115,11 @@ func fakeCodex() {
 			n("item/completed", jm{"turnId": "tu1", "item": jm{"type": "commandExecution", "id": "exec-1",
 				"status": "completed", "aggregatedOutput": "out.txt\n", "exitCode": 0}})
 			n("item/completed", jm{"turnId": "tu1", "item": jm{"type": "agentMessage", "id": "msg-1", "text": "Done", "phase": "final_answer"}})
+			emit(jm{"method": "account/rateLimits/updated", "params": jm{"rateLimits": jm{"limitId": "codex_other",
+				"primary": jm{"usedPercent": 99, "windowDurationMins": 300}}}})
+			emit(jm{"method": "account/rateLimits/updated", "params": jm{"rateLimits": jm{"limitId": "codex",
+				"primary":   jm{"usedPercent": 12, "windowDurationMins": 300, "resetsAt": 1798263212},
+				"secondary": jm{"usedPercent": 40, "windowDurationMins": 10080, "resetsAt": 1798850012}}}})
 			n("turn/completed", jm{"turn": jm{"id": "tu1", "status": "completed"}})
 		}
 	}
@@ -134,6 +139,9 @@ func fakeClaude() {
 		jm{"type": "text", "text": "Hi there"},
 		jm{"type": "tool_use", "id": "tu1", "name": "Bash", "input": jm{"command": "ls"}},
 	}}})
+	emit(jm{"type": "rate_limit_event", "rate_limit_info": jm{"status": "allowed", "rateLimitType": "five_hour", "unifiedWindows": jm{
+		"five_hour": jm{"utilization": 0.56, "resetsAt": 1798248600, "status": "allowed"},
+		"seven_day": jm{"utilization": 0.37, "resetsAt": 1798315200, "status": "allowed"}}}})
 	emit(jm{"type": "control_request", "request_id": "req-1", "request": jm{"subtype": "can_use_tool",
 		"tool_name": "Bash", "input": jm{"command": "ls"}, "tool_use_id": "tu1"}})
 	behavior := ""

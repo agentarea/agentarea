@@ -5350,6 +5350,30 @@
         "title": "ClientRef",
         "type": "object"
       },
+      "ClientPlanUsage": {
+        "description": "How much of the subscription a client's CLI is signed in with is spent, everything on that account included.",
+        "properties": {
+          "windows": {
+            "description": "The plan's usage windows, the shorter first",
+            "items": {
+              "$ref": "#/components/schemas/PlanUsageWindow"
+            },
+            "title": "Windows",
+            "type": "array"
+          },
+          "read_at": {
+            "description": "When the CLI said so, Unix seconds: as a turn on the client's machine last ended",
+            "title": "Read At",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "windows",
+          "read_at"
+        ],
+        "title": "ClientPlanUsage",
+        "type": "object"
+      },
       "ClientResponse": {
         "properties": {
           "allow_domains": {
@@ -5490,6 +5514,18 @@
             "default": null,
             "description": "The machine the client's turns run on; null when it is bound to none.",
             "title": "Dataplane Id"
+          },
+          "plan_usage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ClientPlanUsage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "What is spent of the subscription the client's CLI runs on; null until a turn on its machine reports it."
           }
         },
         "required": [

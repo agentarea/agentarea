@@ -104,6 +104,22 @@ opened on the machine.
   </Step>
 </Steps>
 
+## See what is left of the subscription
+
+A harness spends the usage windows of the subscription its CLI is signed in
+with, not money. The client's page shows under **Subscription** what is left of
+the five hours and of the week, and when each resets. The API gives the same in
+`plan_usage` of the client.
+
+- Codex and Claude Code report it; an ACP agent, or a CLI signed in with an API
+  key, does not, and nothing is shown.
+- It is the whole account's use, your own work in the CLI included, as the CLI
+  said when a task last ended on the machine.
+- When people have their own sign-ins on one machine, it is the account of
+  whoever's task ended last.
+- The machine must run a version of `agentarea` that reports it. After an update of
+  the platform, update the machine too.
+
 ## Roles
 
 | Flag | Meaning |

@@ -103,6 +103,25 @@ func (r RunnerClients) UnbindMachine(ctx context.Context, s db.Session, machineI
 	return out, nil
 }
 
+// RecordPlanUsage keeps how much of the subscription behind the client is spent.
+func (r RunnerClients) RecordPlanUsage(ctx context.Context, ws scope.Workspace, c api.RunnerClient, u api.PlanUsage) error {
+	id, err := uuid.Parse(c.ID)
+	if err != nil {
+		return fmt.Errorf("client %s not found", c.ID)
+	}
+	machine, err := uuid.Parse(c.DataplaneID)
+	if err != nil {
+		return fmt.Errorf("client %s names no machine: %w", c.ID, err)
+	}
+	raw, err := json.Marshal(u)
+	if err != nil {
+		return err
+	}
+	return r.K.s.write(ctx, ws, func(sess db.Session) error {
+		return clientStore().RecordPlanUsage(ctx, sess, id, machine, c.Kind, raw, u.ReadAt)
+	})
+}
+
 // RecordHello is RunnerConnection._on_hello's write.
 func (r RunnerClients) RecordHello(ctx context.Context, ws scope.Workspace, clientID string, models []api.RunnerModel, defaultModel string) error {
 	id, err := uuid.Parse(clientID)
