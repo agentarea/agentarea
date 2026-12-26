@@ -256,6 +256,14 @@ export function recordDeliveries(db: Database, outcomes: readonly Outcome[], now
 
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<Response>;
 
+/**
+ * The webhook-id of one event's delivery to one subscription: the same on every retry, distinct per
+ * subscription, and not derived from eventId, which every subscription the event matches shares (SEP-3415).
+ */
+export function webhookMessageId(subscriptionId: string, seq: number): string {
+  return `msg_${createHash("sha256").update(`${subscriptionId}:${seq}`).digest("hex").slice(0, 32)}`;
+}
+
 /** One signed POST of `body` to a subscription's endpoint. */
 export function post(fetchFn: Fetch, target: { url: string; secret: string; id: string }, messageId: string, body: unknown, now: Date) {
   const raw = JSON.stringify(body);
@@ -362,7 +370,7 @@ export class EventDispatcher {
       for (const { seq, occurrence: body } of delivery.events) {
         let response: Response | null = null;
         try {
-          response = await post(this.#fetch, delivery, body.eventId, body, now);
+          response = await post(this.#fetch, delivery, webhookMessageId(delivery.id, seq), body, now);
         } catch (error) {
           console.error(`Delivering ${body.eventId} to subscription ${delivery.id} failed:`, error);
         }
