@@ -131,7 +131,7 @@ func (s *Service) CallModel(ctx context.Context, ws scope.Workspace, who api.Mod
 	if err != nil {
 		return modelsapi.Reply{}, err
 	}
-	call := modelCall{Model: model.ModelName}
+	call := modelCallOf(model, "", "")
 	if err := s.refuseAtSpendCap(ctx, p, nil, call); err != nil {
 		return modelsapi.Reply{}, err
 	}

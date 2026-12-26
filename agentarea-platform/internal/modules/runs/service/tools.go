@@ -53,6 +53,8 @@ type ToolCall struct {
 	Heartbeat                     func()
 	// ClientID is the registered client a call outside a run came from.
 	ClientID string
+	// unpaid leaves a 402 of the call unpaid: a spend cap is reached.
+	unpaid bool
 }
 
 // ToolResult is the tool's answer with what it cost the run.
@@ -222,11 +224,7 @@ func (s *Service) executeTool(ctx context.Context, p Principal, in ToolCall, cal
 	}
 	b, refusal := s.beforeCall(ctx, p, in, conn)
 	if refusal == "" {
-		var pending *pendingCost
-		if b.converted {
-			pending = &pendingCost{amount: b.amount, currency: b.currency}
-		}
-		refusal, err = s.toolSpendRefusal(ctx, ws, p, in, conn, pending)
+		refusal, in.unpaid, err = s.toolSpendRefusal(ctx, ws, p, in, conn, b)
 		if err != nil {
 			s.voidHold(ctx, b.holdID, "the spend gate failed")
 			return ToolResult{}, err
@@ -284,11 +282,6 @@ func (s *Service) executeTool(ctx context.Context, p Principal, in ToolCall, cal
 		res.Attempt = &attempt
 	}
 	return res, nil
-}
-
-type pendingCost struct {
-	amount   money.Decimal
-	currency string
 }
 
 // beforeCall is _before: the call's cost before it runs and, on the
@@ -383,13 +376,14 @@ func (s *Service) auditedDenial(ctx context.Context, p Principal, in ToolCall, r
 }
 
 // toolSpendRefusal is spend_cap_refusal: every cap the call falls under,
-// summed over its current lines, with the call's known cost counted.
-func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Principal, in ToolCall, conn *connection, pending *pendingCost) (string, error) {
+// summed over its current lines, with the call's known cost counted. A reached cap does not refuse
+// a call that costs nothing; unpaid says it must not pay a 402 then.
+func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Principal, in ToolCall, conn *connection, b before) (refusal string, unpaid bool, err error) {
 	budget := in.Policy.Budget
 	if s.d.Caps != nil {
 		live, err := s.budget(ctx, p)
 		if err != nil {
-			return "", err
+			return "", false, err
 		}
 		budget = mergeBudget(live, in.Policy.Budget)
 	}
@@ -397,11 +391,10 @@ func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Pr
 		TaskID: in.TaskID, AgentID: p.AgentID, UserID: p.UserID, ClientID: in.ClientID, HasConnection: conn != nil, ConnectionID: connID(conn), Tool: connTool(conn),
 	}, string(s.d.Pricing.Currency()))
 	if len(caps) == 0 {
-		return "", nil
+		return "", false, nil
 	}
 	now := s.now()
-	var refusal string
-	err := s.readSession(ctx, ws, func(tx db.Session) error {
+	err = s.readSession(ctx, ws, func(tx db.Session) error {
 		for _, c := range caps {
 			since := monthStart(now)
 			if c.PerRun {
@@ -412,8 +405,8 @@ func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Pr
 				return err
 			}
 			var pendingAmount *money.Decimal
-			if pending != nil && pending.currency == c.Currency {
-				pendingAmount = &pending.amount
+			if b.converted && b.currency == c.Currency {
+				pendingAmount = &b.amount
 			}
 			if refusal = c.refusal(spent, pendingAmount); refusal != "" {
 				return nil
@@ -421,7 +414,23 @@ func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Pr
 		}
 		return nil
 	})
-	return refusal, err
+	switch {
+	case err != nil || refusal == "":
+		return refusal, false, err
+	case conn == nil && (in.Binding.Source == "code" || in.Binding.Source == "") && !callsModels(in.Binding):
+		return "", false, nil
+	case conn != nil && b.model != nil && b.model.source == sourceFree:
+		return "", true, nil
+	case conn != nil && (b.model == nil || b.model.source == sourceUnknown):
+		refusal += "; " + conn.tool + " declares no cost, so it counts as paid"
+	}
+	return refusal, false, nil
+}
+
+// callsModels is whether a platform tool calls another model. The model gate counts neither the run's
+// budget nor a cap in another currency, so a reached one refuses the tool itself.
+func callsModels(b api.ToolBinding) bool {
+	return b.Code != nil && (b.Code.Namespace == llmToolset || b.Code.Namespace == mediaToolset)
 }
 
 func connID(c *connection) string {
@@ -467,6 +476,9 @@ func (s *Service) dispatch(ctx context.Context, p Principal, in ToolCall, call *
 		Principal: p, TaskID: in.TaskID, ExecutionID: in.ExecutionID, WorkflowID: in.WorkflowID, ToolCallID: in.ToolCallID,
 		ToolName: in.ToolName, Args: in.Args, Binding: in.Binding, RunMetadata: in.RunMetadata, CallRef: callRef(in),
 		Progress: s.progressRelay(ctx, p, in), Retried: in.Attempt > 1,
+	}
+	if in.unpaid {
+		inv.CallRef = ""
 	}
 	inv.OpenFile = s.openTaskFile(p.WorkspaceID, filesTask(inv))
 	out, err := caller.Call(ctx, inv)

@@ -20,10 +20,20 @@ Do not use a budget to stop an agent doing something specific; that is a
 [tool rule](/guides/governance/authorize-a-tool-call). And do not expect a
 tightened budget to interrupt a task that is already running.
 
-Spend ceilings count money only. A model on a subscription plan, such as a
-ChatGPT sign-in, costs nothing per call: it spends the plan's usage windows,
-which each call logs as `plan_quota` on `llm.call.completed`. Only the token
-and loop limits bound such a run. What is left of the plan is on the provider's
+Spend ceilings count money only, and a reached one stops only what costs money.
+A model on a subscription plan, such as a ChatGPT sign-in, costs nothing per
+call: it spends the plan's usage windows, which each call logs as `plan_quota`
+on `llm.call.completed`. A task on such a model, or on a harness client (Codex,
+Claude Code), starts and goes on past a reached monthly cap; the token and loop
+limits bound it, and its own run cap counts what its tools spend. So a monthly cap of `0` means "subscriptions only": agents on
+paid models are refused, the others work.
+
+In such a task AgentArea's own tools and the connections that declare their
+calls free keep working, except the tools that call other models
+(`agentarea/llm`, `agentarea/media`). A tool with a price is refused, and so is one whose
+connection declares no cost, since it may be paid for elsewhere. Set the cost
+of a connection to `{"source": "free"}` when its calls cost nothing; see
+[tool costs](/reference/tool-costs). What is left of the plan is on the provider's
 card in **Models**: ChatGPT counts the whole account, so work done outside
 AgentArea is in it too.
 

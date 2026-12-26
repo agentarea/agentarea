@@ -46,6 +46,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **A step of a task can wait for a person's approval.** An `approval` policy on `tool:task:<saved task id>` or `tool:agent:<agent id>` holds the step before it starts, however the task was started. A comment left when approving is added to what the step is asked.
 
 ### Changed
+- **A reached spend cap stops only what costs money.** Agents on a ChatGPT sign-in or on a harness client start and go on past it, with AgentArea's own tools and the connections declared free. Paid models, priced tools and connections that declare no cost are refused as before. A monthly cap of `0` now means "subscriptions only". See [Set a budget](/guides/governance/set-a-budget).
 - **What an A2A client sends as message metadata no longer steers the run.** It is stored on the task under `a2a_client_metadata`. A client can still ask for human approval. To set run parameters, use the REST API.
 - **An API connection's credentials go to its own host only.** An operation path that leads to another host is refused, and a spec kept on another host is fetched without them.
 - **A connection's page starts with what it can do.** Its tools, who uses it, who has access and the error of its last call come first; addresses and ids are folded away.

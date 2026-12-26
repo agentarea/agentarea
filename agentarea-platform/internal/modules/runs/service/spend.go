@@ -178,8 +178,15 @@ func (s *Service) DelegatedSpend(ctx context.Context, p Principal, taskID string
 }
 
 // modelCall is what of a model call its caps narrow by: the model's name, and
-// the agentarea/llm tool that makes it.
-type modelCall struct{ TaskID, Model, Tool string }
+// the agentarea/llm tool that makes it. A Free call spends no money, so no cap refuses it.
+type modelCall struct {
+	TaskID, Model, Tool string
+	Free                bool
+}
+
+func modelCallOf(m api.ResolvedModel, taskID, tool string) modelCall {
+	return modelCall{TaskID: taskID, Model: m.ModelName, Tool: tool, Free: m.Provider.OnSubscription()}
+}
 
 // modelCallCaps are the caps on one model, on an agentarea/llm tool, or on a person's whole spend, a model call falls under.
 func modelCallCaps(budget *api.BudgetPolicy, call modelCall, p Principal, billing string) []spendCap {
@@ -226,7 +233,7 @@ func modelCallCaps(budget *api.BudgetPolicy, call modelCall, p Principal, billin
 // call falls under is reached, with the caps set now (refuse_model_call_at_spend_cap),
 // or a cap on its model or agentarea/llm tool, monthly or of the run.
 func (s *Service) refuseAtSpendCap(ctx context.Context, p Principal, frozen *api.BudgetPolicy, call modelCall) error {
-	if s.d.Caps == nil {
+	if s.d.Caps == nil || call.Free {
 		return nil
 	}
 	live, err := s.budget(ctx, p)
@@ -298,7 +305,7 @@ func capsApply(budget *api.BudgetPolicy, scoped []spendCap) bool {
 // refuseUnpricedUnderCap refuses, as billing refuses a platform call on an unpriced model, a call
 // with no price to count against a cap that applies to it; with no cap it runs as before.
 func (s *Service) refuseUnpricedUnderCap(ctx context.Context, p Principal, frozen *api.BudgetPolicy, call modelCall, model api.ResolvedModel, unpriced bool) error {
-	if !unpriced || s.d.Caps == nil {
+	if !unpriced || s.d.Caps == nil || call.Free {
 		return nil
 	}
 	live, err := s.budget(ctx, p)

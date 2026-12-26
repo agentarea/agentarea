@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/money"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
 	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
@@ -179,7 +180,7 @@ func (s *Surface) refreshGovernance(ctx context.Context, ws scope.Workspace, t T
 			return err
 		}
 	}
-	if err := s.enforceBudget(ctx, ws, budget, t.AgentID, t.CreatedBy); err != nil {
+	if err := s.enforceTaskBudget(ctx, ws, budget, t); err != nil {
 		var r *Refusal
 		if errors.As(err, &r) {
 			return r.HTTP()
@@ -194,6 +195,21 @@ func (s *Surface) refreshGovernance(ctx context.Context, ws scope.Workspace, t T
 		}
 		return err
 	})
+}
+
+// enforceTaskBudget is enforceBudget of a stored task that goes on.
+func (s *Surface) enforceTaskBudget(ctx context.Context, ws scope.Workspace, b *governanceapi.Budget, t Task) error {
+	def, err := s.d.Definitions.Definition(ctx, ws, t.AgentID)
+	if errors.Is(err, agentsapi.ErrNotFound) {
+		// Nothing says its turns are free, so the caps hold.
+		def, err = agentsapi.Definition{ID: t.AgentID}, nil
+	}
+	if err != nil {
+		return err
+	}
+	v, _ := t.Parameters.Get(api.ParamModelOverride)
+	override, _ := v.(string)
+	return s.enforceBudget(ctx, ws, b, def, override, t.CreatedBy)
 }
 
 func moneyOf(v any) (money.Decimal, bool) {
@@ -487,7 +503,7 @@ func (s *Surface) ContinueExecution(ctx context.Context, taskID string, g Contin
 			return nil, s.internal(ctx, "Failed to continue the task", err)
 		}
 	}
-	if err := s.enforceBudget(ctx, c.Workspace, budget, t.AgentID, t.CreatedBy); err != nil {
+	if err := s.enforceTaskBudget(ctx, c.Workspace, budget, t); err != nil {
 		var r *Refusal
 		if errors.As(err, &r) {
 			return nil, r.HTTP()

@@ -82,6 +82,13 @@ type ProviderProfile struct {
 	PDFInput bool `json:"pdf_input,omitempty"`
 }
 
+// AuthChatGPT is the Auth of a provider reached through a person's ChatGPT sign-in.
+const AuthChatGPT = "chatgpt"
+
+// OnSubscription is whether the provider's calls spend a plan's quota, not money: they run
+// unpriced, so no spend line or spend cap counts them.
+func (p ProviderProfile) OnSubscription() bool { return p.Auth == AuthChatGPT }
+
 // ToolDefinition is a function tool the model may call.
 type ToolDefinition struct {
 	Name        string

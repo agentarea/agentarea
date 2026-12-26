@@ -39,7 +39,7 @@ func (s *Service) chatGPT() transport.ChatGPTAuth {
 
 // signsIn is whether a provider is a ChatGPT sign-in. Its calls spend the plan's
 // quota, not money: they resolve and run unpriced, so no spend line or money cap counts them.
-func signsIn(auth string) bool { return auth == domain.AuthChatGPT }
+func signsIn(auth string) bool { return api.ProviderProfile{Auth: auth}.OnSubscription() }
 
 // chatOnly refuses a non-chat call on a ChatGPT sign-in before its secret is read.
 func chatOnly(m api.ResolvedModel) error {

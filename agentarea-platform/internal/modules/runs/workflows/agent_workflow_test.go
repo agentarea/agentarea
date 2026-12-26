@@ -30,19 +30,20 @@ const (
 type llmScript func(req LLMCallRequest, attempt int32) (LLMCallResult, error)
 
 type fakeRun struct {
-	released  []string
-	mu        sync.Mutex
-	cfg       api.RunConfig
-	rows      map[string][]LogRow
-	live      map[string][]string
-	statuses  map[string][]TaskStatus
-	llm       map[string]llmScript
-	llmCalls  map[string]int
-	compacts  int
-	toolCalls []ToolCallRequest
-	tool      func(ToolCallRequest) (ToolCallResult, error)
-	created   []CreateDelegationTaskRequest
-	opened    []string
+	monthlySpend MonthlySpendCapResult
+	released     []string
+	mu           sync.Mutex
+	cfg          api.RunConfig
+	rows         map[string][]LogRow
+	live         map[string][]string
+	statuses     map[string][]TaskStatus
+	llm          map[string]llmScript
+	llmCalls     map[string]int
+	compacts     int
+	toolCalls    []ToolCallRequest
+	tool         func(ToolCallRequest) (ToolCallResult, error)
+	created      []CreateDelegationTaskRequest
+	opened       []string
 	// refuse answers why a subtask is not created, by the step it does.
 	refuse map[string]string
 	// room is how many steps may run at once, 0 for any number.
@@ -204,7 +205,7 @@ func (f *fakeRun) validate(_ context.Context, req ArtifactValidationRequest) (Ar
 }
 
 func (f *fakeRun) spendCap(_ context.Context, _ MonthlySpendCapRequest) (MonthlySpendCapResult, error) {
-	return MonthlySpendCapResult{}, nil
+	return f.monthlySpend, nil
 }
 
 func (f *fakeRun) compact(_ context.Context, _ CompactMessagesRequest) (CompactMessagesResult, error) {

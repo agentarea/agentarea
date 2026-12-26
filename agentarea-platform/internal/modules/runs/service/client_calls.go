@@ -46,11 +46,7 @@ func (s *Service) RunClientCall(ctx context.Context, ws scope.Workspace, call ap
 		b, refusal = s.beforeCall(ctx, p, in, conn)
 	}
 	if refusal == "" {
-		var pending *pendingCost
-		if b.converted {
-			pending = &pendingCost{amount: b.amount, currency: b.currency}
-		}
-		if refusal, err = s.toolSpendRefusal(ctx, ws, p, in, conn, pending); err != nil {
+		if refusal, _, err = s.toolSpendRefusal(ctx, ws, p, in, conn, b); err != nil {
 			s.voidHold(ctx, b.holdID, "the spend gate failed")
 			return "", err
 		}
