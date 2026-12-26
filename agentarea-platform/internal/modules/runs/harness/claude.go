@@ -87,6 +87,7 @@ type claudeTurn struct {
 	interrupting bool
 	stdinClosed  bool
 	sessionID    string
+	plan         *planUsage
 	approvals    map[string]map[string]any
 }
 
@@ -266,6 +267,12 @@ func (t *claudeTurn) receive(line []byte) {
 			"subtype": "error", "request_id": event["request_id"],
 			"error": "the runner does not answer " + text(request["subtype"]),
 		}})
+	case event["type"] == "rate_limit_event":
+		if plan := claudePlan(event, time.Now()); plan != nil {
+			t.mu.Lock()
+			t.plan = plan
+			t.mu.Unlock()
+		}
 	case event["type"] == "result":
 		t.mu.Lock()
 		if s, ok := event["session_id"]; ok && s != nil {
@@ -305,7 +312,7 @@ func (t *claudeTurn) end(status string, o outcome) {
 		return
 	}
 	t.ended = true
-	o.sessionID = t.sessionID
+	o.sessionID, o.plan = t.sessionID, t.plan
 	t.mu.Unlock()
 	t.sink.finished(status, o)
 }

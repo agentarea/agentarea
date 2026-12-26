@@ -31,6 +31,23 @@ type RunnerModel struct {
 	DefaultReasoning *string  `json:"default_reasoning"`
 }
 
+// PlanUsage is how much of a harness CLI's subscription is spent, the whole
+// account's use included, as the CLI said when a turn last ended.
+type PlanUsage struct {
+	// Windows, the shorter first.
+	Windows []PlanWindow `json:"windows"`
+	// ReadAt is Unix seconds.
+	ReadAt int64 `json:"read_at"`
+}
+
+// PlanWindow is one usage window of a subscription: its length, the share spent, 0 to 100, and
+// when it starts over (Unix seconds).
+type PlanWindow struct {
+	WindowMinutes *int64  `json:"window_minutes"`
+	UsedPercent   float64 `json:"used_percent"`
+	ResetsAt      *int64  `json:"resets_at"`
+}
+
 // RunnerAgent is what a runner's turn takes from its agent: the reasoning
 // level and the instructions (the agent's instruction, then each skill's SKILL.md).
 type RunnerAgent struct {
@@ -45,6 +62,9 @@ type RunnerClients interface {
 	// RecordHello stores the models when models is not nil, and defaultModel
 	// when it is set and the client has none.
 	RecordHello(ctx context.Context, ws scope.Workspace, clientID string, models []RunnerModel, defaultModel string) error
+	// RecordPlanUsage keeps u, read by c's CLI on c's machine, unless the client has a later
+	// reading or has since moved to another machine or CLI.
+	RecordPlanUsage(ctx context.Context, ws scope.Workspace, c RunnerClient, u PlanUsage) error
 	// Agent returns ErrNotFound when the workspace has no such agent.
 	Agent(ctx context.Context, ws scope.Workspace, agentID string) (RunnerAgent, error)
 	// OnMachine are the workspace's clients bound to machineID, oldest first.

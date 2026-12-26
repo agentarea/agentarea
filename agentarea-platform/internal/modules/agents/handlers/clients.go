@@ -67,6 +67,10 @@ func clientJSON(v service.ClientView) (wirejson.Object, error) {
 	if domains == nil {
 		domains = []any{}
 	}
+	plan, err := clientStored(v.PlanUsage)
+	if err != nil {
+		return nil, err
+	}
 	return wirejson.Object{
 		{Key: "id", Value: v.ID.String()}, {Key: "workspace_id", Value: v.WorkspaceID}, {Key: "created_by", Value: v.CreatedBy},
 		{Key: "name", Value: v.Name}, {Key: "description", Value: orNil(v.Description)}, {Key: "kind", Value: v.Kind},
@@ -74,7 +78,7 @@ func clientJSON(v service.ClientView) (wirejson.Object, error) {
 		{Key: "platform_toolsets", Value: toolsets}, {Key: "mcp_endpoint_url", Value: v.EndpointURL},
 		{Key: "models", Value: models}, {Key: "default_model", Value: orNil(v.DefaultModel)}, {Key: "allow_domains", Value: domains},
 		{Key: "sandbox", Value: v.Sandbox}, {Key: "online", Value: v.Online}, {Key: "has_runner", Value: v.HasRunner},
-		{Key: "dataplane_id", Value: dataplaneOf(v.DataplaneID)},
+		{Key: "dataplane_id", Value: dataplaneOf(v.DataplaneID)}, {Key: "plan_usage", Value: plan},
 	}, nil
 }
 

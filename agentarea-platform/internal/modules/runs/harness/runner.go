@@ -438,11 +438,15 @@ func (r *runner) finish(run *running, status string, o outcome) {
 	if o.sessionID != "" {
 		session = o.sessionID
 	}
+	frame := map[string]any{"type": "turn.finished", "turn_id": a.TurnID, "status": status,
+		"response": response, "error": errMsg, "session_id": session}
+	if o.plan != nil {
+		frame["plan_usage"] = o.plan
+	}
 	r.mu.Lock()
 	delete(r.running, a.TurnID)
 	if !run.dropped {
-		r.sendLocked(map[string]any{"type": "turn.finished", "turn_id": a.TurnID, "status": status,
-			"response": response, "error": errMsg, "session_id": session})
+		r.sendLocked(frame)
 	}
 	r.mu.Unlock()
 	r.log.Info("Turn ended", "task_id", a.TaskID, "iteration", a.Iteration, "status", status, "error", logged(deref(o.err)))

@@ -339,6 +339,9 @@ func (c *conn) handle(ctx context.Context, f *upFrame) error {
 		return c.d.Presence.Mark(ctx, c.client.ID)
 	case "hello":
 		return badFrame("hello sent twice")
+	case "turn.finished":
+		// The client's, whether or not this socket still holds the turn.
+		c.keepPlanUsage(ctx, f.PlanUsage)
 	}
 	t := c.held(*f.TurnID)
 	if t == nil {
@@ -376,6 +379,20 @@ func (c *conn) handle(ctx context.Context, f *upFrame) error {
 		t.end(f, false)
 	}
 	return nil
+}
+
+// keepPlanUsage keeps how much of the CLI's subscription is spent on the client. A machine whose
+// clock runs ahead does not hold later readings back.
+func (c *conn) keepPlanUsage(ctx context.Context, u *agentsapi.PlanUsage) {
+	if u == nil {
+		return
+	}
+	u.ReadAt = min(u.ReadAt, c.d.Now().Unix())
+	client := c.client
+	client.DataplaneID = c.machineID
+	if err := c.d.Clients.RecordPlanUsage(ctx, c.workspace, client, *u); err != nil {
+		c.log.Error("Could not keep how much of the CLI's plan is spent", "error", err.Error())
+	}
 }
 
 // keepSession keeps the CLI's session on the task, so every later turn resumes it.

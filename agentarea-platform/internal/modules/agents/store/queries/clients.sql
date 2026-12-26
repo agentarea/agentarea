@@ -3,16 +3,16 @@ INSERT INTO clients (id, created_at, updated_at, workspace_id, created_by, name,
 VALUES (@id, @now, @now, @workspace_id, @created_by, @name, @description, @kind, '[]'::jsonb, true);
 
 -- name: GetClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: LockedClient :one
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients WHERE workspace_id = @workspace_id AND id = @id
 FOR UPDATE;
 
 -- name: ListClients :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients
 WHERE workspace_id = @workspace_id AND id = ANY(@ids::uuid[])
 ORDER BY created_at DESC, id
@@ -22,22 +22,24 @@ OFFSET @row_offset LIMIT @row_limit;
 SELECT id FROM clients WHERE workspace_id = @workspace_id;
 
 -- name: UpdateClient :exec
-UPDATE clients SET name = @name, description = @description, kind = @kind, default_model = @default_model,
-    allow_domains = @allow_domains, sandbox = @sandbox, updated_at = @now
+UPDATE clients SET name = @name, description = @description, kind = sqlc.arg(kind)::varchar, default_model = @default_model,
+    allow_domains = @allow_domains, sandbox = @sandbox, updated_at = @now,
+    plan_usage = CASE WHEN kind = sqlc.arg(kind)::varchar THEN plan_usage END
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: SetClientDataplane :execrows
-UPDATE clients SET dataplane_id = sqlc.narg(dataplane_id)::uuid, dataplane_bound_by = sqlc.narg(bound_by)::text, updated_at = @now
+UPDATE clients SET dataplane_id = sqlc.narg(dataplane_id)::uuid, dataplane_bound_by = sqlc.narg(bound_by)::text, updated_at = @now,
+    plan_usage = CASE WHEN dataplane_id IS NOT DISTINCT FROM sqlc.narg(dataplane_id)::uuid THEN plan_usage END
 WHERE workspace_id = @workspace_id AND id = @id;
 
 -- name: ListClientsOnDataplane :many
-SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by
+SELECT id, workspace_id, created_by, name, description, kind, models, default_model, allow_domains, sandbox, dataplane_id, dataplane_bound_by, plan_usage
 FROM clients
 WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id
 ORDER BY created_at, id;
 
 -- name: UnbindDataplane :many
-UPDATE clients SET dataplane_id = NULL, dataplane_bound_by = NULL, updated_at = @now
+UPDATE clients SET dataplane_id = NULL, dataplane_bound_by = NULL, plan_usage = NULL, updated_at = @now
 WHERE workspace_id = @workspace_id AND dataplane_id = @dataplane_id
 RETURNING id;
 

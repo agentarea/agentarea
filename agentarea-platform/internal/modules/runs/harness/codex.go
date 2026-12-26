@@ -417,11 +417,11 @@ func (t *codexTurn) end(status string, o outcome) {
 	}
 	delete(s.turns, t)
 	stop := s.retired && len(s.turns) == 0
+	o.sessionID, o.plan = thread, s.plan
 	s.mu.Unlock()
 	if stop {
 		s.stop()
 	}
-	o.sessionID = thread
 	t.sink.finished(status, o)
 }
 
@@ -488,6 +488,8 @@ type codexServer struct {
 	mu       sync.Mutex
 	byThread map[string]*codexTurn
 	turns    map[*codexTurn]struct{}
+	// plan is the login's subscription as Codex last said; it names no turn.
+	plan *planUsage
 	// retired takes no more turns; it stops once its last one ends.
 	retired bool
 	closed  bool
@@ -502,6 +504,14 @@ func startCodexServer(home, config string, log *slog.Logger, onExit func()) (*co
 		byThread: map[string]*codexTurn{}, turns: map[*codexTurn]struct{}{}}
 	s.peer = newPeer(p.stdin, "codex app-server", false, log,
 		func(method string, params map[string]any) {
+			if method == "account/rateLimits/updated" {
+				if plan := codexPlan(params, time.Now()); plan != nil {
+					s.mu.Lock()
+					s.plan = plan
+					s.mu.Unlock()
+				}
+				return
+			}
 			if t := s.turnOf(params); t != nil {
 				t.onNotification(method, params)
 			}
@@ -584,8 +594,7 @@ func (s *codexServer) initialize() error {
 			"experimentalApi":    false,
 			"requestAttestation": false,
 			"optOutNotificationMethods": []string{
-				"account/rateLimits/updated", "turn/moderationMetadata",
-				"remoteControl/status/changed", "mcpServer/startupStatus/updated",
+				"turn/moderationMetadata", "remoteControl/status/changed", "mcpServer/startupStatus/updated",
 			},
 		},
 	}, requestTimeout)

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -98,6 +99,7 @@ type fakeClients struct {
 	clients map[string]agentsapi.RunnerClient
 	models  []agentsapi.RunnerModel
 	dflt    string
+	plan    *agentsapi.PlanUsage
 }
 
 func (f *fakeClients) Client(_ context.Context, ws scope.Workspace, id string) (agentsapi.RunnerClient, bool, error) {
@@ -114,6 +116,16 @@ func (f *fakeClients) RecordHello(_ context.Context, _ scope.Workspace, _ string
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.models, f.dflt = models, dflt
+	return nil
+}
+
+func (f *fakeClients) RecordPlanUsage(_ context.Context, _ scope.Workspace, c agentsapi.RunnerClient, u agentsapi.PlanUsage) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if c.ID != clientID || c.DataplaneID != machineID || c.Kind != f.clients[clientID].Kind {
+		return fmt.Errorf("the plan of client %+v", c)
+	}
+	f.plan = &u
 	return nil
 }
 
@@ -913,11 +925,22 @@ func TestSocketRoundTripOfATurn(t *testing.T) {
 	sendFrame(t, ctx, c, map[string]any{"type": "steer.accepted", "turn_id": turnID, "message_id": "q1"})
 	sendFrame(t, ctx, c, map[string]any{"type": "turn.event", "turn_id": turnID, "seq": 4,
 		"event": map[string]any{"kind": "message", "item_id": "m1", "text": "Hello: /data/tasks/" + turnTaskID + "/outputs/a.png", "model": "gpt-5"}})
-	sendFrame(t, ctx, c, map[string]any{"type": "turn.finished", "turn_id": turnID, "status": "completed", "response": "Hello: /data/tasks/" + turnTaskID + "/outputs/a.png"})
+	sendFrame(t, ctx, c, map[string]any{"type": "turn.finished", "turn_id": turnID, "status": "completed", "response": "Hello: /data/tasks/" + turnTaskID + "/outputs/a.png",
+		"plan_usage": map[string]any{"read_at": time.Now().Add(time.Hour).Unix(), "windows": []any{
+			map[string]any{"window_minutes": 10080, "used_percent": 37.5, "resets_at": 1798315200},
+			map[string]any{"window_minutes": 300, "used_percent": 56, "resets_at": nil}}}})
 
 	got := <-done
 	if got.err != nil || got.res.Status != "completed" || got.res.Response != "Hello: outputs/a.png" {
 		t.Fatalf("turn: %+v", got)
+	}
+	r.clients.mu.Lock()
+	plan := r.clients.plan
+	r.clients.mu.Unlock()
+	if plan == nil || len(plan.Windows) != 2 || *plan.Windows[0].WindowMinutes != 300 || plan.Windows[1].UsedPercent != 37.5 {
+		t.Errorf("plan usage: %+v", plan)
+	} else if plan.ReadAt > time.Now().Unix() {
+		t.Errorf("the plan was read in the future: %d", plan.ReadAt)
 	}
 	close(updates)
 	var evs []workflows.RunnerTurnEvent
@@ -1028,6 +1051,8 @@ func TestParseUpFrame(t *testing.T) {
 		`{"type":"hello","capacity":17}`,
 		`{"type":"nope"}`,
 		`{"type":"turn.finished","turn_id":"` + turn + `","status":"done"}`,
+		`{"type":"turn.finished","turn_id":"` + turn + `","status":"completed","plan_usage":{"windows":[],"read_at":1}}`,
+		`{"type":"turn.finished","turn_id":"` + turn + `","status":"completed","plan_usage":{"windows":[{"used_percent":-1}],"read_at":1}}`,
 		`{"type":"turn.event","turn_id":"` + turn + `","seq":0,"event":{"kind":"message","item_id":"a","text":"b"}}`,
 		`{"type":"turn.event","turn_id":"` + turn + `","seq":1,"event":{"kind":"tool.call","id":"a","name":"b","arguments":[]}}`,
 		`{"type":"approval.request","turn_id":"` + turn + `","request_id":"r","kind":"other","tool_name":"t"}`,
