@@ -40,7 +40,7 @@ func (s *Service) Chat(ctx context.Context, ws scope.Workspace, who api.ModelCal
 		return "", oneShotFailure(err)
 	}
 	messages := []domain.ModelMessage{{Role: "user", Content: in.Prompt}}
-	if err := s.refuseAtSpendCap(ctx, p, nil, modelCall{Model: model.ModelName}); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, nil, modelCallOf(model, "", "")); err != nil {
 		return "", oneShotFailure(err)
 	}
 	f, err := s.holdModelCall(ctx, p, model, estimateVendorCost(messages, in.MaxTokens, model.Prices), "trigger:"+strings.ReplaceAll(newID(), "-", ""))
@@ -83,7 +83,7 @@ func (s *Service) Decide(ctx context.Context, ws scope.Workspace, who api.ModelC
 	if err != nil {
 		return nil, oneShotFailure(err)
 	}
-	if err := s.refuseAtSpendCap(ctx, p, nil, modelCall{Model: model.ModelName}); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, nil, modelCallOf(model, "", "")); err != nil {
 		return nil, oneShotFailure(err)
 	}
 	maxOut := 0

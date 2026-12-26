@@ -396,6 +396,15 @@ func (r *agentRun) agentCapMessage(spent, cap money.Decimal) string {
 	return fmt.Sprintf("Agent monthly spend cap reached (%s%s/%s%s)", spent, unit, cap, unit)
 }
 
+// versionFreeRunsPastCaps: a monthly spend cap no longer stops a run whose turns cost nothing.
+const versionFreeRunsPastCaps = "free-runs-past-spend-caps"
+
+// turnsAreFree is whether the run's turns cost the workspace nothing: a harness client makes them,
+// or a model on a subscription does. A paid tool or model it calls is refused at that call.
+func (r *agentRun) turnsAreFree() bool {
+	return r.runner.on || r.cfg.Model.Provider.OnSubscription()
+}
+
 // checkMonthlySpendCap reads the month-to-date spend again: a scheduled,
 // resumed or continued run executes after submission checked it.
 func (r *agentRun) checkMonthlySpendCap(ctx workflow.Context) error {
@@ -410,6 +419,9 @@ func (r *agentRun) checkMonthlySpendCap(ctx workflow.Context) error {
 		}
 	}
 	if b.MonthlySpendCap == nil && b.AgentMonthlySpendCap == nil && len(llmCaps) == 0 {
+		return nil
+	}
+	if r.turnsAreFree() && workflow.GetVersion(ctx, versionFreeRunsPastCaps, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		return nil
 	}
 	req := MonthlySpendCapRequest{Principal: r.principal, WorkspaceCap: b.MonthlySpendCap, AgentCap: b.AgentMonthlySpendCap, LLMCaps: llmCaps, CurrentCaps: true}

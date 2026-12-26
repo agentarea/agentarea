@@ -175,10 +175,10 @@ func (t mediaTools) generateImage(ctx context.Context, inv ToolInvocation) (Tool
 	if err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, t.budget, modelCallOf(model, inv.TaskID, inv.ToolName)); err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseUnpricedUnderCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}, model, model.Prices.Image == nil); err != nil {
+	if err := s.refuseUnpricedUnderCap(ctx, p, t.budget, modelCallOf(model, inv.TaskID, inv.ToolName), model, model.Prices.Image == nil); err != nil {
 		return ToolOutput{}, err
 	}
 	f, err := s.holdModelCall(ctx, p, model, model.Prices.Image, mediaHoldKey(inv.CallRef))
@@ -243,10 +243,10 @@ func (t mediaTools) generateVideo(ctx context.Context, inv ToolInvocation) (Tool
 	if err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, t.budget, modelCallOf(model, inv.TaskID, inv.ToolName)); err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseUnpricedUnderCap(ctx, p, t.budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}, model, model.Prices.VideoSecond == nil); err != nil {
+	if err := s.refuseUnpricedUnderCap(ctx, p, t.budget, modelCallOf(model, inv.TaskID, inv.ToolName), model, model.Prices.VideoSecond == nil); err != nil {
 		return ToolOutput{}, err
 	}
 	estimate := videoEstimate(model.Prices, duration)

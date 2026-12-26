@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,6 +24,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	modelsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
@@ -427,11 +429,12 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 			return err
 		}
 	}
-	if err := s.enforceBudget(ctx, ws, budget, sp.AgentID, sp.UserID); err != nil {
-		return err
-	}
 	def, err := s.definition(ctx, ws, sp.AgentID)
 	if err != nil {
+		return err
+	}
+	override, _ := sp.Parameters[api.ParamModelOverride].(string)
+	if err := s.enforceBudget(ctx, ws, budget, def, override, sp.UserID); err != nil {
 		return err
 	}
 	if def.Archived {
@@ -558,13 +561,45 @@ func (s *Surface) ownerBudget(ctx context.Context, ws scope.Workspace, agentID, 
 	return p.Budget, nil
 }
 
-// enforceBudget is _enforce_budget_cap with the run's effective budget.
-func (s *Surface) enforceBudget(ctx context.Context, ws scope.Workspace, b *governanceapi.Budget, agentID, userID string) (err error) {
-	defer func() {
-		if r := (*Refusal)(nil); errors.As(err, &r) {
-			analytics.Count(s.d.Counter, "run_refused", map[string]string{"reason": "budget_cap"})
-		}
-	}()
+// enforceBudget refuses a run of def a monthly cap is reached for, unless its turns spend no money.
+func (s *Surface) enforceBudget(ctx context.Context, ws scope.Workspace, b *governanceapi.Budget, def agentsapi.Definition, modelOverride, userID string) error {
+	reached := s.capReached(ctx, ws, b, def.ID, userID)
+	if r := (*Refusal)(nil); !errors.As(reached, &r) {
+		return reached
+	}
+	free, err := s.runsFree(ctx, ws, def, modelOverride, userID)
+	if err != nil {
+		return err
+	}
+	if free {
+		return nil
+	}
+	analytics.Count(s.d.Counter, "run_refused", map[string]string{"reason": "budget_cap"})
+	return reached
+}
+
+// runsFree is whether the turns of a run of def cost the workspace nothing: a harness client makes
+// them, or a model on a subscription does. What it calls besides passes the caps call by call.
+func (s *Surface) runsFree(ctx context.Context, ws scope.Workspace, def agentsapi.Definition, modelOverride, userID string) (bool, error) {
+	if def.ClientID != "" {
+		return true, nil
+	}
+	modelID := cmp.Or(modelOverride, def.ModelID)
+	if modelID == "" {
+		return false, nil
+	}
+	if s.d.Models == nil {
+		return false, errors.New("a run past a spend cap needs the models module's resolver to tell what it costs")
+	}
+	m, err := s.d.Models.Model(ctx, modelsapi.Principal{WorkspaceID: ws.ID(), UserID: userID, AgentID: def.ID}, modelID)
+	if errors.Is(err, modelsapi.ErrNotFound) || errors.Is(err, modelsapi.ErrRefused) {
+		return false, nil
+	}
+	return m.Provider.OnSubscription(), err
+}
+
+// capReached is _enforce_budget_cap: a *Refusal naming the first monthly cap the month's spend reached.
+func (s *Surface) capReached(ctx context.Context, ws scope.Workspace, b *governanceapi.Budget, agentID, userID string) error {
 	if b == nil || (b.MonthlySpendCapUSD == nil && b.AgentMonthlySpendCapUSD == nil && len(b.SpendCaps) == 0) {
 		return nil
 	}

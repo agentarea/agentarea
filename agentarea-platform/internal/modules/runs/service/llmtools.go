@@ -405,7 +405,7 @@ func (t llmTools) call(ctx context.Context, inv ToolInvocation) (ToolOutput, err
 	if err := s.gateModelCall(ctx, p, model, t.policy); err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, t.policy.Budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, t.policy.Budget, modelCallOf(model, inv.TaskID, inv.ToolName)); err != nil {
 		return ToolOutput{}, err
 	}
 	held := maxTokens
@@ -464,7 +464,7 @@ func (t llmTools) decide(ctx context.Context, inv ToolInvocation) (ToolOutput, e
 	if err := s.gateModelCall(ctx, p, model, t.policy); err != nil {
 		return ToolOutput{}, err
 	}
-	if err := s.refuseAtSpendCap(ctx, p, t.policy.Budget, modelCall{TaskID: inv.TaskID, Model: model.ModelName, Tool: inv.ToolName}); err != nil {
+	if err := s.refuseAtSpendCap(ctx, p, t.policy.Budget, modelCallOf(model, inv.TaskID, inv.ToolName)); err != nil {
 		return ToolOutput{}, err
 	}
 	maxOut := 0

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/models/api"
 )
 
 // Transports, auth styles, reasoning params and list shapes a provider spec names (provider_profiles.py).
@@ -18,7 +20,7 @@ const (
 	AuthNone         = "none"
 	// AuthChatGPT is a ChatGPT sign-in: the configuration holds the token set
 	// of a device-code login, and calls carry its access token and account.
-	AuthChatGPT = "chatgpt"
+	AuthChatGPT = api.AuthChatGPT
 
 	ReasoningEffortParam = "reasoning_effort"
 	ReasoningObjectParam = "reasoning"
