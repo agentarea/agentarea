@@ -135,6 +135,16 @@ func (a *oaAuth) InsertOwnedAuth(_ context.Context, _ db.Session, id uuid.UUID, 
 	return r, nil
 }
 
+func (a *oaAuth) OwnedByConnection(_ context.Context, _ db.Session, conn uuid.UUID) ([]domain.AuthConfig, error) {
+	var out []domain.AuthConfig
+	for _, r := range a.rows {
+		if r.ConnectionID != nil && *r.ConnectionID == conn.String() {
+			out = append(out, r)
+		}
+	}
+	return out, nil
+}
+
 type oaOAuthStore struct {
 	*oaAuth
 	attached map[uuid.UUID]uuid.UUID

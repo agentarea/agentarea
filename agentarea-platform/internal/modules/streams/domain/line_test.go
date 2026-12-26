@@ -66,7 +66,7 @@ func TestLineOf(t *testing.T) {
 }
 
 func TestSourceHostIsOnlyTheHost(t *testing.T) {
-	for in, want := range map[string]string{"https://user:pw@news.example/rss?key=s": "news.example", "imap.example": "", "ftp://x.example": "", "": ""} {
+	for in, want := range map[string]string{"https://user:pw@news.example/rss?key=s": "news.example", "imap.example": "", "ftp://x.example": "", "": ""} { // pragma: allowlist secret
 		if got := SourceHost(map[string]any{"interval": 5.0, "url": in}); got != want {
 			t.Errorf("SourceHost(%q) = %q, want %q", in, got, want)
 		}

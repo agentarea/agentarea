@@ -4652,9 +4652,30 @@
       },
       "CatalogConnectRequest": {
         "additionalProperties": false,
-        "description": "The keys a catalog API asks for, one per field of its connect form.",
+        "description": "What a catalog API connects with: its keys, one per field of its connect form, or `accounts: end_user` for one that signs in.",
         "properties": {
+          "accounts": {
+            "const": "end_user",
+            "description": "The connection works through the accounts of your app's customers from the start: nobody signs in to it here. Only for an API that signs in.",
+            "title": "Accounts",
+            "type": "string"
+          },
+          "client_id": {
+            "description": "Your own OAuth app's client id, which your customers sign in with. Leave out to use the installation's app.",
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Client Id",
+            "type": "string"
+          },
+          "client_secret": {
+            "description": "The secret of the OAuth app named in client_id.",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Client Secret",
+            "type": "string"
+          },
           "credentials": {
+            "description": "Required unless accounts is given.",
             "items": {
               "$ref": "#/components/schemas/CatalogKeyValue"
             },
@@ -4664,9 +4685,6 @@
             "type": "array"
           }
         },
-        "required": [
-          "credentials"
-        ],
         "title": "CatalogConnectRequest",
         "type": "object"
       },
@@ -51445,7 +51463,7 @@
         ]
       },
       "post": {
-        "description": "Make an API connection from a catalog item with the keys it asks for.",
+        "description": "Make an API connection from a catalog item with the keys it asks for, or for the accounts of your app's customers.",
         "operationId": "connect_catalog_api_v1_connections_openapi_from_catalog__catalog_item_id__post",
         "parameters": [
           {

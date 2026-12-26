@@ -410,10 +410,33 @@ func (h heldSecrets) Get(_ context.Context, name string) (string, error) {
 	return v, nil
 }
 
+// holdSecrets reads what exchangeCode asks of an auth config's secrets.
+func holdSecrets(ctx context.Context, m secretGetter, a domain.AuthConfig) (heldSecrets, error) {
+	held := heldSecrets{values: map[string]string{}}
+	names := []string{domain.SecretKeyFor(a.ID), oaPyStr(a.Config["client_id_secret_name"]), oaPyStr(a.Config["client_secret_secret_name"])}
+	if a.SecretKey != nil { // pragma: allowlist secret
+		names = append(names, *a.SecretKey)
+	}
+	for _, name := range names {
+		if name == "" {
+			continue
+		}
+		v, err := m.Get(ctx, name)
+		if errors.Is(err, errSecretNotFound) {
+			continue
+		}
+		if err != nil {
+			return held, err
+		}
+		held.values[name] = v
+	}
+	return held, nil
+}
+
 func (s *Service) exchangeForAccount(ctx context.Context, ws scope.Workspace, connID uuid.UUID, r returnedFlow) (domain.Connection, domain.AuthConfig, map[string]any, error) {
 	var conn domain.Connection
 	var a domain.AuthConfig
-	held := heldSecrets{values: map[string]string{}}
+	var held heldSecrets
 	err := s.readWS(ctx, ws, func(sess db.Session) error {
 		got, ok, err := s.d.OpenAPIWrites.Full(ctx, sess, connID)
 		if err != nil {
@@ -429,21 +452,8 @@ func (s *Service) exchangeForAccount(ctx context.Context, ws scope.Workspace, co
 		if !ok {
 			return ErrConnectLink
 		}
-		m := s.d.Secrets.Manager(sess, a.CreatedBy)
-		for _, name := range []string{domain.SecretKeyFor(a.ID), oaPyStr(a.Config["client_id_secret_name"]), oaPyStr(a.Config["client_secret_secret_name"])} {
-			if name == "" {
-				continue
-			}
-			v, err := m.Get(ctx, name)
-			if errors.Is(err, errSecretNotFound) {
-				continue
-			}
-			if err != nil {
-				return err
-			}
-			held.values[name] = v
-		}
-		return nil
+		held, err = holdSecrets(ctx, s.d.Secrets.Manager(sess, a.CreatedBy), a)
+		return err
 	})
 	if err != nil {
 		return conn, a, nil, err

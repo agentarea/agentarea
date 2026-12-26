@@ -421,6 +421,7 @@ type catalogOAuth struct {
 	scopes                                               []string
 	params                                               map[string]string
 	allowedRaw                                           any
+	longLived                                            *longLivedToken
 }
 
 func (s *Service) catalogOAuthProfile(ctx context.Context, spec map[string]any) (catalogOAuth, error) {
@@ -493,6 +494,11 @@ func (s *Service) catalogOAuthProfile(ctx context.Context, spec map[string]any) 
 	if domain.Truthy(oauth["allowed_api_origins"]) {
 		co.allowedRaw = oauth["allowed_api_origins"]
 	}
+	if raw, ok := oauth[cfgLongLivedToken]; ok {
+		if co.longLived = longLivedTokenOf(raw); co.longLived == nil {
+			return catalogOAuth{}, oaHttpErr(500, "Invalid OAuth long-lived token exchange")
+		}
+	}
 	return co, nil
 }
 
@@ -530,13 +536,16 @@ func (s *Service) catalogTarget(ctx context.Context, c authn.Caller, id uuid.UUI
 			allowed = append(allowed, exact)
 		}
 	}
+	if co.longLived != nil && !co.longLived.staysWithin(allowed) {
+		return oauthTarget{}, oaHttpErr(500, "Catalog OAuth long-lived token exchange is not at the API's own origin")
+	}
 	name := item.Name
 	return oauthTarget{
 		profile: func(context.Context) (oauthProfile, error) {
 			return oauthProfile{
 				Provider: co.provider, AuthorizationEndpoint: co.authorizationURL, TokenEndpoint: co.tokenURL,
 				ResourceOrigins: allowed, Scopes: co.scopes, AuthorizeParams: co.params,
-				AuthorizationScheme: co.scheme, ClientAuthMethod: co.method,
+				AuthorizationScheme: co.scheme, ClientAuthMethod: co.method, LongLived: co.longLived,
 			}, nil
 		},
 		required: func(oauthProfile) string {
@@ -794,43 +803,11 @@ func (s *Service) OAuthAuthorize(ctx context.Context, c authn.Caller, req Author
 			return "", uuid.Nil, err
 		}
 	} else {
-		var r resolvedApp
-		if req.Mode == "custom" {
-			if r, err = s.resolveCustomApp(ctx, c, req.Custom); err != nil {
-				return "", uuid.Nil, err
-			}
-			r.config["credential_mode"] = "custom"
-		} else if p, r, err = s.autoClient(ctx, t, p); err != nil {
-			return "", uuid.Nil, err
-		}
-		if kind, connID, err = t.create(ctx); err != nil {
-			return "", uuid.Nil, err
-		}
-		cfg := map[string]any{
-			"provider": p.Provider, "authorization_url": p.AuthorizationEndpoint, "token_url": p.TokenEndpoint,
-			"scopes": requested, "authorization_scheme": oaFirstNonEmpty(p.AuthorizationScheme, "Bearer"),
-			"client_auth_method": oaFirstNonEmpty(p.ClientAuthMethod, "client_secret_post"),
-		}
-		if p.Issuer != "" {
-			cfg["issuer"] = p.Issuer
-		}
-		for k, v := range r.config {
-			cfg[k] = v
-		}
-		if cfg["credential_mode"] == domain.CredentialModeManaged {
-			carryInstallationBinding(t.current, oaPyStr(cfg["platform_oauth_issuer"]), cfg)
-		}
-		a, err := s.mintAuthConfig(ctx, c, t.authName(connID), cfg, r.credentials, kind, connID)
+		m, err := s.mintSignIn(ctx, c, t, p, req.Mode, req.Custom, requested)
 		if err != nil {
 			return "", uuid.Nil, err
 		}
-		cat := s.d.Catalog(c.Workspace, actor(c))
-		for _, ref := range r.refs {
-			if err := cat.AddReference(ctx, ref[0], "mcp_auth_config", a.ID, ref[1]); err != nil {
-				return "", uuid.Nil, err
-			}
-		}
-		authID, clientID = a.ID, r.clientID
+		p, kind, connID, authID, clientID = m.profile, m.kind, m.connID, m.auth.ID, m.clientID
 	}
 	verifier, challenge := oaPkcePair()
 	token := oaTokenURLSafe(32)
@@ -855,6 +832,63 @@ func (s *Service) OAuthAuthorize(ctx context.Context, c authn.Caller, req Author
 	loc := oaAuthorizeURL(p, clientID, s.OAuthCallbackURI(), challenge, token, requested)
 	s.countOAuth(s.oauthProvider(p.Issuer), "started")
 	return loc, connID, nil
+}
+
+// mintedSignIn is a target's connection and the auth config of the OAuth app people sign in to it with.
+type mintedSignIn struct {
+	profile  oauthProfile
+	kind     string
+	connID   uuid.UUID
+	auth     domain.AuthConfig
+	clientID string
+}
+
+// mintSignIn makes the target's connection and writes down the OAuth app it
+// signs in with: the caller's own for mode custom, else the platform's. Nobody
+// has signed in yet. An error after the connection was made still gives its id.
+func (s *Service) mintSignIn(ctx context.Context, c authn.Caller, t oauthTarget, p oauthProfile, mode string, custom CustomOAuthApp, scopes []string) (mintedSignIn, error) {
+	var r resolvedApp
+	var err error
+	if mode == "custom" {
+		if r, err = s.resolveCustomApp(ctx, c, custom); err != nil {
+			return mintedSignIn{}, err
+		}
+		r.config["credential_mode"] = "custom"
+	} else if p, r, err = s.autoClient(ctx, t, p); err != nil {
+		return mintedSignIn{}, err
+	}
+	kind, connID, err := t.create(ctx)
+	if err != nil {
+		return mintedSignIn{}, err
+	}
+	cfg := map[string]any{
+		"provider": p.Provider, "authorization_url": p.AuthorizationEndpoint, "token_url": p.TokenEndpoint,
+		"scopes": scopes, "authorization_scheme": oaFirstNonEmpty(p.AuthorizationScheme, "Bearer"),
+		"client_auth_method": oaFirstNonEmpty(p.ClientAuthMethod, "client_secret_post"),
+	}
+	if p.Issuer != "" {
+		cfg["issuer"] = p.Issuer
+	}
+	if p.LongLived != nil {
+		cfg[cfgLongLivedToken] = p.LongLived.config()
+	}
+	for k, v := range r.config {
+		cfg[k] = v
+	}
+	if cfg["credential_mode"] == domain.CredentialModeManaged {
+		carryInstallationBinding(t.current, oaPyStr(cfg["platform_oauth_issuer"]), cfg)
+	}
+	m := mintedSignIn{profile: p, kind: kind, connID: connID, clientID: r.clientID}
+	if m.auth, err = s.mintAuthConfig(ctx, c, t.authName(connID), cfg, r.credentials, kind, connID); err != nil {
+		return m, err
+	}
+	cat := s.d.Catalog(c.Workspace, actor(c))
+	for _, ref := range r.refs {
+		if err := cat.AddReference(ctx, ref[0], "mcp_auth_config", m.auth.ID, ref[1]); err != nil {
+			return m, err
+		}
+	}
+	return m, nil
 }
 
 // ownClient is _own_client: the connection's own app, for whoever may put its credential to use.
@@ -1174,7 +1208,7 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 		return "", err
 	}
 	var a domain.AuthConfig
-	var creds map[string]any
+	var held heldSecrets
 	err = s.read(ctx, c, func(sess db.Session) error {
 		got, ok, err := s.d.Auth.Get(ctx, sess, authID)
 		if err != nil {
@@ -1185,10 +1219,13 @@ func (s *Service) OAuthFinish(ctx context.Context, p authn.Principal, token stri
 			return oaHttpErr(400, "OAuth connection no longer exists")
 		}
 		a = got
-		m := s.d.Secrets.Manager(sess, c.UserID)
-		creds, err = s.exchangeCode(ctx, m, a, r.Code, flow.CodeVerifier, s.OAuthCallbackURI())
+		held, err = holdSecrets(ctx, s.d.Secrets.Manager(sess, c.UserID), a)
 		return err
 	})
+	if err != nil {
+		return "", err
+	}
+	creds, err := s.exchangeCode(ctx, held, a, r.Code, flow.CodeVerifier, s.OAuthCallbackURI())
 	var ex *exchangeError
 	if errors.As(err, &ex) {
 		s.countOAuth(s.oauthProvider(authConfigIssuer(a.Config)), "failed:"+ex.reason)
@@ -1276,6 +1313,14 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 		s.d.Log.WarnContext(ctx, "OAuth code exchange failed", "auth_config_id", a.ID, "error", err)
 		return nil, &exchangeError{reason: "token_exchange_failed"}
 	}
+	data = oaTokenAnswer(data)
+	l := longLivedTokenOf(a.Config[cfgLongLivedToken])
+	if l != nil && oaPyStr(data["access_token"]) != "" {
+		if data, err = s.exchangeForLongLived(ctx, a, l, oaPyStr(data["access_token"]), secret); err != nil {
+			s.d.Log.WarnContext(ctx, "Exchange for a long-lived OAuth token failed", "auth_config_id", a.ID, "error", err)
+			return nil, &exchangeError{reason: "token_exchange_failed"}
+		}
+	}
 	access := oaPyStr(data["access_token"])
 	if access == "" {
 		s.d.Log.WarnContext(ctx, "OAuth code exchange returned no access token", "auth_config_id", a.ID, "error", oaFirstNonEmpty(oaPyStr(data["error"]), "no error given"))
@@ -1289,7 +1334,11 @@ func (s *Service) exchangeCode(ctx context.Context, m secretGetter, a domain.Aut
 	} else {
 		creds["scope"] = ""
 	}
-	s.setExpiry(creds, data["expires_in"])
+	if l != nil {
+		s.setLongLivedExpiry(creds, data["expires_in"])
+	} else {
+		s.setExpiry(creds, data["expires_in"])
+	}
 	return creds, nil
 }
 

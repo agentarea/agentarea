@@ -791,10 +791,13 @@ export const zCatalogKeyValue = z.object({
 /**
  * CatalogConnectRequest
  *
- * The keys a catalog API asks for, one per field of its connect form.
+ * What a catalog API connects with: its keys, one per field of its connect form, or `accounts: end_user` for one that signs in.
  */
 export const zCatalogConnectRequest = z.object({
-  credentials: z.array(zCatalogKeyValue).min(1).max(16),
+  accounts: z.literal("end_user").optional(),
+  client_id: z.string().min(1).max(512).optional(),
+  client_secret: z.string().min(1).max(4096).optional(),
+  credentials: z.array(zCatalogKeyValue).min(1).max(16).optional(),
 });
 
 /**

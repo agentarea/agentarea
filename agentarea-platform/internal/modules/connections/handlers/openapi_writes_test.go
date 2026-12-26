@@ -17,6 +17,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
@@ -239,4 +240,33 @@ type noRuleRefs struct{}
 
 func (noRuleRefs) RestrictingToolRules(context.Context, authn.Caller) ([]governanceapi.ToolRuleRef, error) {
 	return nil, nil
+}
+
+func TestConnectForCustomersBody(t *testing.T) {
+	for body, want := range map[string]string{
+		`{}`:                       "Field required",
+		`{"accounts":"workspace"}`: "Input should be 'end_user'",
+		`{"accounts":"end_user"}`:  "",
+		`{"accounts":"end_user","client_id":"x","client_secret":"y"}`:                    "",
+		`{"credentials":[{"name":"K","value":"v"}]}`:                                     "",
+		`{"accounts":"end_user","client_id":"x"}`:                                        "Pass client_id and client_secret together.",
+		`{"accounts":"end_user","credentials":[{"name":"K","value":"v"}]}`:               "credentials do not go with accounts end_user.",
+		`{"client_id":"x","client_secret":"y","credentials":[{"name":"K","value":"v"}]}`: "client_id and client_secret go with accounts end_user.",
+	} {
+		v, err := wirejson.Unmarshal([]byte(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var errs []httpx.FieldError
+		in, ok := catalogConnectBody(v, &errs)
+		if want == "" {
+			if !ok || len(errs) != 0 || in.customers == (len(in.credentials) > 0) {
+				t.Errorf("%s: %+v %v", body, in, errs)
+			}
+			continue
+		}
+		if ok || len(errs) != 1 || !strings.Contains(errs[0].Msg, want) {
+			t.Errorf("%s: %v", body, errs)
+		}
+	}
 }
