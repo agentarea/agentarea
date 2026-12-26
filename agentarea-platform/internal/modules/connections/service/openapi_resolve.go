@@ -50,13 +50,13 @@ func (s *Service) connectionSecretValues(ctx context.Context, ws scope.Workspace
 // values, then the linked auth config's headers, which win. The result
 // carries credentials.
 func (s *Service) connectionHeaders(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection) (map[string]string, error) {
-	return s.headersThrough(ctx, ws, userID, conn, "")
+	return s.headersThrough(ctx, ws, userID, conn, "", false)
 }
 
 // headersThrough is connectionHeaders with accountAuth, the auth config of the
 // end user's account the call goes through. A connection of end users' accounts
 // is refused without one: its own auth config is only the OAuth client.
-func (s *Service) headersThrough(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection, accountAuth string) (map[string]string, error) {
+func (s *Service) headersThrough(ctx context.Context, ws scope.Workspace, userID string, conn domain.Connection, accountAuth string, renew bool) (map[string]string, error) {
 	switch {
 	case accountAuth != "":
 		conn.AuthConfigID = &accountAuth
@@ -102,7 +102,7 @@ func (s *Service) headersThrough(ctx context.Context, ws scope.Workspace, userID
 	if conn.PlatformManaged() {
 		authWS = PlatformWorkspace()
 	}
-	auth, err := s.AuthHeaders(ctx, authWS, authID, origin, false)
+	auth, err := s.AuthHeaders(ctx, authWS, authID, origin, renew)
 	if err != nil {
 		return nil, err
 	}

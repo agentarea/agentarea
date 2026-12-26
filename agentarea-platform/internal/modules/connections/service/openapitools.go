@@ -344,15 +344,6 @@ func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID 
 		s.d.Log.ErrorContext(ctx, "could not settle whose account a call goes through", "connection_id", conn.ID, "error", err)
 		return fail("Failed to read the person's connected account; nothing was sent")
 	}
-	headers, err := s.headersThrough(ctx, ws, userID, conn, account.AuthConfigID)
-	if _, lapsed := errors.AsType[*domain.ReauthRequired](err); lapsed && account.ID != "" {
-		s.accountLapsed(ctx, ws, account)
-		return fail((&domain.AccountError{Code: domain.AccountCodeReauth, Msg: "account " + account.ID + " must be signed in to again"}).Error())
-	}
-	if err != nil {
-		s.d.Log.ErrorContext(ctx, "could not resolve an OpenAPI connection's headers", "connection_id", conn.ID, "error", err)
-		return fail("Failed to resolve headers: " + err.Error())
-	}
 	base, err := s.connectionBaseURL(ctx, ws, userID, conn)
 	if err != nil {
 		s.d.Log.ErrorContext(ctx, "could not resolve an OpenAPI connection's base URL", "connection_id", conn.ID, "error", err)
@@ -363,28 +354,46 @@ func (s *Service) callOperation(ctx context.Context, ws scope.Workspace, userID 
 		s.d.Log.ErrorContext(ctx, "could not resolve an OpenAPI connection's query parameters", "connection_id", conn.ID, "error", err)
 		return fail("Failed to resolve query parameters: " + err.Error())
 	}
-	req, urlTemplate, err := openapispec.Build(ctx, openapispec.Request{
-		Op: *op, BaseTemplate: conn.BaseURL, BaseURL: base, Headers: headers, Query: query, Args: args, OpenFile: call.OpenFile,
-	})
-	if err != nil {
-		var refused *api.CallFileRefused
-		var invalid *openapispec.Error
-		if errors.As(err, &refused) || errors.As(err, &invalid) {
-			return fail(err.Error())
+	var res openapispec.Result
+	var urlTemplate string
+	// A provider refuses a token before its time when the person withdrew
+	// access: the token is renewed once, which goes through or ends the sign-in.
+	for renew := false; ; renew = true {
+		headers, err := s.headersThrough(ctx, ws, userID, conn, account.AuthConfigID, renew)
+		if _, lapsed := errors.AsType[*domain.ReauthRequired](err); lapsed && account.ID != "" {
+			s.accountLapsed(ctx, ws, account)
+			return fail((&domain.AccountError{Code: domain.AccountCodeReauth, Msg: "account " + account.ID + " must be signed in to again"}).Error())
 		}
-		s.d.Log.ErrorContext(ctx, "could not open a file an OpenAPI call sends", "connection_id", conn.ID, "operation", op.Name, "error", err)
-		return fail("The file could not be read right now; nothing was sent")
+		if err != nil {
+			s.d.Log.ErrorContext(ctx, "could not resolve an OpenAPI connection's headers", "connection_id", conn.ID, "error", err)
+			return fail("Failed to resolve headers: " + err.Error())
+		}
+		req, tmpl, err := openapispec.Build(ctx, openapispec.Request{
+			Op: *op, BaseTemplate: conn.BaseURL, BaseURL: base, Headers: headers, Query: query, Args: args, OpenFile: call.OpenFile,
+		})
+		if err != nil {
+			var refused *api.CallFileRefused
+			var invalid *openapispec.Error
+			if errors.As(err, &refused) || errors.As(err, &invalid) {
+				return fail(err.Error())
+			}
+			s.d.Log.ErrorContext(ctx, "could not open a file an OpenAPI call sends", "connection_id", conn.ID, "operation", op.Name, "error", err)
+			return fail("The file could not be read right now; nothing was sent")
+		}
+		transport, timeout := s.d.Out.Transport(dest), uploadTimeout
+		if !op.SendsFile() {
+			transport, timeout = pay.Wrap(transport), callTimeout
+		}
+		client := &http.Client{
+			Transport:     transport,
+			Timeout:       timeout,
+			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+		}
+		urlTemplate, res = tmpl, openapispec.Do(client, req, *op)
+		if renew || account.ID == "" || res.StatusCode != http.StatusUnauthorized {
+			break
+		}
 	}
-	transport, timeout := s.d.Out.Transport(dest), uploadTimeout
-	if !op.SendsFile() {
-		transport, timeout = pay.Wrap(transport), callTimeout
-	}
-	client := &http.Client{
-		Transport:     transport,
-		Timeout:       timeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
-	res := openapispec.Do(client, req, *op)
 	if !res.Success && res.StatusCode == 0 {
 		s.d.Log.WarnContext(ctx, "OpenAPI call failed", "method", op.Method, "url", urlTemplate, "error", res.Error, "cause", res.Cause)
 		if op.SendsFile() {

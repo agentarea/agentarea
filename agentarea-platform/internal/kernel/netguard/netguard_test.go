@@ -64,6 +64,20 @@ func TestPermitsMatchesPython(t *testing.T) {
 	}
 }
 
+// Go's resolver answers an IPv4 address in its IPv6 form.
+func TestAnIPv4RangeAdmitsAResolvedName(t *testing.T) {
+	p, err := NewAddressPolicy(false, []string{"192.168.0.0/16"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for addr, want := range map[string]bool{"::ffff:192.168.65.254": true, "::ffff:10.0.0.1": false} {
+		g := &Guard{Policy: p, Resolver: fakeResolver{"idp.test": {netip.MustParseAddr(addr)}}}
+		if _, err := g.CheckURL(t.Context(), "https://idp.test/token"); (err == nil) != want {
+			t.Errorf("%s: %v", addr, err)
+		}
+	}
+}
+
 func TestFnmatch(t *testing.T) {
 	cases := []struct {
 		name, pattern string

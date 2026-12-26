@@ -134,9 +134,11 @@ func (o accountOut) Guard() *netguard.Guard                           { return o
 // video is a video service people sign in to: a code names who signed in, and
 // their token is what a call must carry.
 type video struct {
-	srv      *httptest.Server
-	posted   []string
-	revoked  map[string]bool
+	srv     *httptest.Server
+	posted  []string
+	revoked map[string]bool
+	// spent are people whose token the API refuses once, before its time is up.
+	spent    map[string]bool
 	exchange int
 	redirect string
 }
@@ -152,7 +154,7 @@ type accountFixture struct {
 
 func newAccountFixture(t *testing.T) *accountFixture {
 	t.Helper()
-	v := &video{revoked: map[string]bool{}}
+	v := &video{revoked: map[string]bool{}, spent: map[string]bool{}}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
@@ -166,7 +168,13 @@ func newAccountFixture(t *testing.T) *accountFixture {
 		_ = json.NewEncoder(w).Encode(map[string]any{"access_token": who, "refresh_token": "refresh-" + who, "expires_in": 3600})
 	})
 	mux.HandleFunc("/videos", func(w http.ResponseWriter, r *http.Request) {
-		v.posted = append(v.posted, strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
+		who := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+		if v.spent[who] {
+			delete(v.spent, who)
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		v.posted = append(v.posted, who)
 		_, _ = w.Write([]byte(`{}`))
 	})
 	mux.HandleFunc("/me", func(w http.ResponseWriter, r *http.Request) {
@@ -454,6 +462,26 @@ func TestALapsedSignInIsNamedAndReplaced(t *testing.T) {
 		t.Fatal("the lapsed account stayed")
 	}
 	f.video.posted = nil
+	if r := f.post("anna"); !r.Success || !slices.Equal(f.video.posted, []string{"new"}) {
+		t.Fatalf("after signing in again: %+v, posted to %v", r, f.video.posted)
+	}
+}
+
+// A provider refuses a token before its time when the person withdrew access or
+// changed their password: the clock alone would keep the account active.
+func TestATokenRefusedEarlyIsRenewedOrEndsTheSignIn(t *testing.T) {
+	f := newAccountFixture(t)
+	f.customers(t)
+	old := f.connect(t, "anna", "one")
+	f.video.spent["one"] = true
+	if r := f.post("anna"); !r.Success || !slices.Equal(f.video.posted, []string{"one"}) {
+		t.Fatalf("a token that could be renewed: %+v, posted to %v", r, f.video.posted)
+	}
+	f.video.spent["one"], f.video.revoked["one"], f.video.posted = true, true, nil
+	if r := f.post("anna"); r.Success || !strings.HasPrefix(r.Error, domain.AccountCodeReauth) || !strings.Contains(r.Error, old.ID) {
+		t.Fatalf("access withdrawn at the provider: %+v", r)
+	}
+	f.connect(t, "anna", "new")
 	if r := f.post("anna"); !r.Success || !slices.Equal(f.video.posted, []string{"new"}) {
 		t.Fatalf("after signing in again: %+v, posted to %v", r, f.video.posted)
 	}
