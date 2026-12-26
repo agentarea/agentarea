@@ -44,6 +44,9 @@ func New(d Deps) *Service {
 	if d.Settings == (Settings{}) {
 		d.Settings = DefaultSettings()
 	}
+	if d.MineTimeout == 0 {
+		d.MineTimeout = DefaultMineTimeout
+	}
 	s := &Service{d: d, perms: authz.NewPermissions(d.Graph, d.Log), log: d.Log}
 	if d.Broker != nil {
 		s.hub = newNoticeHub(d.Broker, d.Log)

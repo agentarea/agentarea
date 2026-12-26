@@ -6158,6 +6158,92 @@ export const zConnectFinishResponse = z.object({
 });
 
 /**
+ * MyEventLine
+ *
+ * An event as a list shows it: its envelope, no body, and what a row says of it.
+ */
+export const zMyEventLine = z.object({
+  sequence: z.int(),
+  event_id: z.uuid(),
+  stream_id: z.uuid(),
+  source_id: z.uuid().nullish(),
+  source_type: z.string().nullish(),
+  kind: z.string(),
+  session_key: z.string().nullish(),
+  sender: z.string().nullish(),
+  summary: z.string().nullish(),
+  received_at: z.iso.datetime(),
+  occurred_at: z.iso.datetime(),
+  attachments: z.int(),
+  title: z.string().nullish(),
+  text: z.string().nullish(),
+  sender_name: z.string().nullish(),
+  source_host: z.string().nullish(),
+});
+
+/**
+ * MyEventStream
+ */
+export const zMyEventStream = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  kind: z.string(),
+  source_types: z.array(z.string()),
+});
+
+/**
+ * MissingWorkspace
+ *
+ * A workspace the answer says nothing about.
+ */
+export const zMissingWorkspace = z.object({
+  workspace_id: z.string(),
+  reason: z.enum(["no_access", "unavailable"]),
+});
+
+/**
+ * MyEvent
+ */
+export const zMyEvent = z.object({
+  workspace_id: z.string(),
+  workspace_slug: z.string(),
+  stream: zMyEventStream,
+  event: zMyEventLine,
+});
+
+/**
+ * MyEventPage
+ */
+export const zMyEventPage = z.object({
+  events: z.array(zMyEvent),
+  next_before: z.int().nullish(),
+  missing: z.array(zMissingWorkspace),
+});
+
+/**
+ * MyAlert
+ */
+export const zMyAlert = z.object({
+  workspace_id: z.string(),
+  workspace_slug: z.string(),
+  stream: zMyEventStream,
+  event: zMyEventLine,
+  times: z.int(),
+  first_at: z.iso.datetime(),
+  last_at: z.iso.datetime(),
+  resolved_sequence: z.int(),
+});
+
+/**
+ * MyAlertList
+ */
+export const zMyAlertList = z.object({
+  alerts: z.array(zMyAlert),
+  truncated: z.boolean(),
+  missing: z.array(zMissingWorkspace),
+});
+
+/**
  * ConnectionToolConfig
  *
  * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
@@ -9649,6 +9735,33 @@ export const zJoinFolderLinkV1FolderLinksTokenJoinPostPath = z.object({
  */
 export const zJoinFolderLinkV1FolderLinksTokenJoinPostResponse =
   zFolderLinkJoin;
+
+export const zListMyAlertsV1MeAlertsGetQuery = z.object({
+  workspace: z.string().max(120).nullish(),
+  watched_stream_id: z.array(z.uuid()).max(100).nullish(),
+  since: z.iso.datetime().nullish(),
+  limit: z.int().gte(1).lte(500).optional().default(200),
+});
+
+/**
+ * Successful Response
+ */
+export const zListMyAlertsV1MeAlertsGetResponse = zMyAlertList;
+
+export const zListMyEventsV1MeEventsGetQuery = z.object({
+  workspace: z.string().max(120).nullish(),
+  before: z.int().gte(1).lte(9223372036854776000).nullish(),
+  limit: z.int().gte(1).lte(200).optional().default(50),
+  stream_id: z.uuid().nullish(),
+  kind: z.string().max(255).nullish(),
+  since: z.iso.datetime().nullish(),
+  platform: z.boolean().optional().default(true),
+});
+
+/**
+ * Successful Response
+ */
+export const zListMyEventsV1MeEventsGetResponse = zMyEventPage;
 
 export const zListMyInboxV1MeInboxGetQuery = z.object({
   workspace: z.string().nullish(),

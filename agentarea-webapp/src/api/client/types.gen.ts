@@ -14754,6 +14754,226 @@ export type ConnectFinishResponse = {
 };
 
 /**
+ * MyEventLine
+ *
+ * An event as a list shows it: its envelope, no body, and what a row says of it.
+ */
+export type MyEventLine = {
+  /**
+   * Sequence
+   */
+  sequence: number;
+  /**
+   * Event Id
+   */
+  event_id: string;
+  /**
+   * Stream Id
+   */
+  stream_id: string;
+  /**
+   * Source Id
+   */
+  source_id?: string | null;
+  /**
+   * Source Type
+   */
+  source_type?: string | null;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Session Key
+   */
+  session_key?: string | null;
+  /**
+   * Sender
+   */
+  sender?: string | null;
+  /**
+   * Summary
+   */
+  summary?: string | null;
+  /**
+   * Received At
+   */
+  received_at: string;
+  /**
+   * Occurred At
+   */
+  occurred_at: string;
+  /**
+   * Attachments
+   *
+   * How many files the event carries.
+   */
+  attachments: number;
+  /**
+   * Title
+   *
+   * What it is about, in the sender's words; null when it does not say.
+   */
+  title?: string | null;
+  /**
+   * Text
+   *
+   * One line of what else it says; null when that is nothing.
+   */
+  text?: string | null;
+  /**
+   * Sender Name
+   *
+   * Who wrote it, where the sender is an id and the event names them.
+   */
+  sender_name?: string | null;
+  /**
+   * Source Host
+   *
+   * The host its poll source reads.
+   */
+  source_host?: string | null;
+};
+
+/**
+ * MyEventStream
+ */
+export type MyEventStream = {
+  /**
+   * Id
+   */
+  id: string;
+  /**
+   * Name
+   */
+  name: string;
+  /**
+   * Kind
+   */
+  kind: string;
+  /**
+   * Source Types
+   *
+   * The source types of the stream's sources, the first added first.
+   */
+  source_types: Array<string>;
+};
+
+/**
+ * MissingWorkspace
+ *
+ * A workspace the answer says nothing about.
+ */
+export type MissingWorkspace = {
+  /**
+   * Workspace Id
+   */
+  workspace_id: string;
+  /**
+   * Reason
+   *
+   * no_access: the caller belongs to it and does not read its events. unavailable: it could not be read now.
+   */
+  reason: "no_access" | "unavailable";
+};
+
+/**
+ * MyEvent
+ */
+export type MyEvent = {
+  /**
+   * Workspace Id
+   */
+  workspace_id: string;
+  /**
+   * Workspace Slug
+   */
+  workspace_slug: string;
+  stream: MyEventStream;
+  event: MyEventLine;
+};
+
+/**
+ * MyEventPage
+ */
+export type MyEventPage = {
+  /**
+   * Events
+   */
+  events: Array<MyEvent>;
+  /**
+   * Next Before
+   *
+   * Pass as ?before= for older events; null at the start.
+   */
+  next_before?: number | null;
+  /**
+   * Missing
+   *
+   * Workspaces the answer says nothing about; the others are complete.
+   */
+  missing: Array<MissingWorkspace>;
+};
+
+/**
+ * MyAlert
+ */
+export type MyAlert = {
+  /**
+   * Workspace Id
+   */
+  workspace_id: string;
+  /**
+   * Workspace Slug
+   */
+  workspace_slug: string;
+  stream: MyEventStream;
+  event: MyEventLine;
+  /**
+   * Times
+   *
+   * How often it came since it was last resolved.
+   */
+  times: number;
+  /**
+   * First At
+   */
+  first_at: string;
+  /**
+   * Last At
+   */
+  last_at: string;
+  /**
+   * Resolved Sequence
+   *
+   * The sequence of the resolution before it; 0 when there was none since ?since=.
+   */
+  resolved_sequence: number;
+};
+
+/**
+ * MyAlertList
+ */
+export type MyAlertList = {
+  /**
+   * Alerts
+   */
+  alerts: Array<MyAlert>;
+  /**
+   * Truncated
+   *
+   * More are open than ?limit=.
+   */
+  truncated: boolean;
+  /**
+   * Missing
+   *
+   * Workspaces the answer says nothing about; the others are complete.
+   */
+  missing: Array<MissingWorkspace>;
+};
+
+/**
  * AgentCreateRequest
  *
  * ``AgentCreate`` plus the triggers created with the agent.
@@ -26319,6 +26539,122 @@ export type JoinFolderLinkV1FolderLinksTokenJoinPostResponses = {
 
 export type JoinFolderLinkV1FolderLinksTokenJoinPostResponse =
   JoinFolderLinkV1FolderLinksTokenJoinPostResponses[keyof JoinFolderLinkV1FolderLinksTokenJoinPostResponses];
+
+export type ListMyAlertsV1MeAlertsGetData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Workspace
+     *
+     * Only this workspace, by id or slug; one the caller does not read is refused
+     */
+    workspace?: string | null;
+    /**
+     * Watched Stream Id
+     *
+     * Of these streams every event counts as an alert, not only the kinds alert.*
+     */
+    watched_stream_id?: Array<string> | null;
+    /**
+     * Since
+     *
+     * Only what came at or after this; the last 7 days without it.
+     */
+    since?: string | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+  };
+  url: "/v1/me/alerts";
+};
+
+export type ListMyAlertsV1MeAlertsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListMyAlertsV1MeAlertsGetError =
+  ListMyAlertsV1MeAlertsGetErrors[keyof ListMyAlertsV1MeAlertsGetErrors];
+
+export type ListMyAlertsV1MeAlertsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: MyAlertList;
+};
+
+export type ListMyAlertsV1MeAlertsGetResponse =
+  ListMyAlertsV1MeAlertsGetResponses[keyof ListMyAlertsV1MeAlertsGetResponses];
+
+export type ListMyEventsV1MeEventsGetData = {
+  body?: never;
+  path?: never;
+  query?: {
+    /**
+     * Workspace
+     *
+     * Only this workspace, by id or slug; one the caller does not read is refused
+     */
+    workspace?: string | null;
+    /**
+     * Before
+     *
+     * Newest first, before this sequence.
+     */
+    before?: number | null;
+    /**
+     * Limit
+     */
+    limit?: number;
+    /**
+     * Stream Id
+     */
+    stream_id?: string | null;
+    /**
+     * Kind
+     *
+     * An event kind, or a prefix ending in .* (order.*).
+     */
+    kind?: string | null;
+    /**
+     * Since
+     *
+     * Received at or after.
+     */
+    since?: string | null;
+    /**
+     * Platform
+     *
+     * False leaves out the platform's own events (source type platform).
+     */
+    platform?: boolean;
+  };
+  url: "/v1/me/events";
+};
+
+export type ListMyEventsV1MeEventsGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListMyEventsV1MeEventsGetError =
+  ListMyEventsV1MeEventsGetErrors[keyof ListMyEventsV1MeEventsGetErrors];
+
+export type ListMyEventsV1MeEventsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: MyEventPage;
+};
+
+export type ListMyEventsV1MeEventsGetResponse =
+  ListMyEventsV1MeEventsGetResponses[keyof ListMyEventsV1MeEventsGetResponses];
 
 export type ListMyInboxV1MeInboxGetData = {
   body?: never;

@@ -107,6 +107,11 @@ type Deps struct {
 	Settings service.Settings
 	// Workspace admits the caller into /v1/workspaces/{workspace}.
 	Workspace func(http.Handler) http.Handler
+	// Principal admits a caller on a route that acts on no single workspace,
+	// and Enter admits it into one workspace it reaches; the /v1/me routes
+	// need both.
+	Principal func(http.Handler) http.Handler
+	Enter     service.EnterFunc
 	Log       *slog.Logger
 	Now       func() time.Time
 }
@@ -178,7 +183,7 @@ func (m *Module) Serve() serve.Module {
 		Name:   m.Name(),
 		Errors: handlers.MapError,
 		Mount: func(rt serve.Routes) error {
-			handlers.Mount(rt.Mux.Chi(), rt.Errors, m.d.Workspace, handlers.New(m.svc, m.d.RateLimiter, m.d.Log))
+			handlers.Mount(rt.Mux.Chi(), rt.Errors, m.d.Workspace, m.d.Principal, handlers.New(m.svc, m.d.RateLimiter, m.d.Log, m.d.Enter))
 			return nil
 		},
 	}

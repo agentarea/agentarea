@@ -18,6 +18,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for MissingWorkspaceReason.
+const (
+	NoAccess    MissingWorkspaceReason = "no_access"
+	Unavailable MissingWorkspaceReason = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the MissingWorkspaceReason enum.
+func (e MissingWorkspaceReason) Valid() bool {
+	switch e {
+	case NoAccess:
+		return true
+	case Unavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProcessingStatus.
 const (
 	ProcessingStatusError      ProcessingStatus = "error"
@@ -404,6 +422,103 @@ type HandlerResponse struct {
 
 	// Verdict reacted, skipped, error, or batched while it waits in an open batch
 	Verdict string `json:"verdict"`
+}
+
+// MissingWorkspace A workspace the answer says nothing about.
+type MissingWorkspace struct {
+	// Reason no_access: the caller belongs to it and does not read its events. unavailable: it could not be read now.
+	Reason      MissingWorkspaceReason `json:"reason"`
+	WorkspaceId string                 `json:"workspace_id"`
+}
+
+// MissingWorkspaceReason no_access: the caller belongs to it and does not read its events. unavailable: it could not be read now.
+type MissingWorkspaceReason string
+
+// MyAlert defines model for MyAlert.
+type MyAlert struct {
+	// Event An event as a list shows it: its envelope, no body, and what a row says of it.
+	Event   MyEventLine `json:"event"`
+	FirstAt time.Time   `json:"first_at"`
+	LastAt  time.Time   `json:"last_at"`
+
+	// ResolvedSequence The sequence of the resolution before it; 0 when there was none since ?since=.
+	ResolvedSequence int           `json:"resolved_sequence"`
+	Stream           MyEventStream `json:"stream"`
+
+	// Times How often it came since it was last resolved.
+	Times         int    `json:"times"`
+	WorkspaceId   string `json:"workspace_id"`
+	WorkspaceSlug string `json:"workspace_slug"`
+}
+
+// MyAlertList defines model for MyAlertList.
+type MyAlertList struct {
+	Alerts []MyAlert `json:"alerts"`
+
+	// Missing Workspaces the answer says nothing about; the others are complete.
+	Missing []MissingWorkspace `json:"missing"`
+
+	// Truncated More are open than ?limit=.
+	Truncated bool `json:"truncated"`
+}
+
+// MyEvent defines model for MyEvent.
+type MyEvent struct {
+	// Event An event as a list shows it: its envelope, no body, and what a row says of it.
+	Event         MyEventLine   `json:"event"`
+	Stream        MyEventStream `json:"stream"`
+	WorkspaceId   string        `json:"workspace_id"`
+	WorkspaceSlug string        `json:"workspace_slug"`
+}
+
+// MyEventLine An event as a list shows it: its envelope, no body, and what a row says of it.
+type MyEventLine struct {
+	// Attachments How many files the event carries.
+	Attachments int                `json:"attachments"`
+	EventId     openapi_types.UUID `json:"event_id"`
+	Kind        string             `json:"kind"`
+	OccurredAt  time.Time          `json:"occurred_at"`
+	ReceivedAt  time.Time          `json:"received_at"`
+	Sender      *string            `json:"sender"`
+
+	// SenderName Who wrote it, where the sender is an id and the event names them.
+	SenderName *string `json:"sender_name"`
+	Sequence   int     `json:"sequence"`
+	SessionKey *string `json:"session_key"`
+
+	// SourceHost The host its poll source reads.
+	SourceHost *string             `json:"source_host"`
+	SourceId   *openapi_types.UUID `json:"source_id"`
+	SourceType *string             `json:"source_type"`
+	StreamId   openapi_types.UUID  `json:"stream_id"`
+	Summary    *string             `json:"summary"`
+
+	// Text One line of what else it says; null when that is nothing.
+	Text *string `json:"text"`
+
+	// Title What it is about, in the sender's words; null when it does not say.
+	Title *string `json:"title"`
+}
+
+// MyEventPage defines model for MyEventPage.
+type MyEventPage struct {
+	Events []MyEvent `json:"events"`
+
+	// Missing Workspaces the answer says nothing about; the others are complete.
+	Missing []MissingWorkspace `json:"missing"`
+
+	// NextBefore Pass as ?before= for older events; null at the start.
+	NextBefore *int `json:"next_before"`
+}
+
+// MyEventStream defines model for MyEventStream.
+type MyEventStream struct {
+	Id   openapi_types.UUID `json:"id"`
+	Kind string             `json:"kind"`
+	Name string             `json:"name"`
+
+	// SourceTypes The source types of the stream's sources, the first added first.
+	SourceTypes []string `json:"source_types"`
 }
 
 // OutcomeResponse defines model for OutcomeResponse.
@@ -1084,6 +1199,39 @@ type WorkspaceEventPage struct {
 
 	// NextBefore Pass as ?before= for older events; null at the start.
 	NextBefore *int `json:"next_before"`
+}
+
+// ListMyAlertsV1MeAlertsGetParams defines parameters for ListMyAlertsV1MeAlertsGet.
+type ListMyAlertsV1MeAlertsGetParams struct {
+	// Workspace Only this workspace, by id or slug; one the caller does not read is refused
+	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
+
+	// WatchedStreamId Of these streams every event counts as an alert, not only the kinds alert.*
+	WatchedStreamId *[]openapi_types.UUID `form:"watched_stream_id,omitempty" json:"watched_stream_id,omitempty"`
+
+	// Since Only what came at or after this; the last 7 days without it.
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMyEventsV1MeEventsGetParams defines parameters for ListMyEventsV1MeEventsGet.
+type ListMyEventsV1MeEventsGetParams struct {
+	// Workspace Only this workspace, by id or slug; one the caller does not read is refused
+	Workspace *string `form:"workspace,omitempty" json:"workspace,omitempty"`
+
+	// Before Newest first, before this sequence.
+	Before   *int                `form:"before,omitempty" json:"before,omitempty"`
+	Limit    *int                `form:"limit,omitempty" json:"limit,omitempty"`
+	StreamId *openapi_types.UUID `form:"stream_id,omitempty" json:"stream_id,omitempty"`
+
+	// Kind An event kind, or a prefix ending in .* (order.*).
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Since Received at or after.
+	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
+
+	// Platform False leaves out the platform's own events (source type platform).
+	Platform *bool `form:"platform,omitempty" json:"platform,omitempty"`
 }
 
 // ListStreamsV1StreamsGetParams defines parameters for ListStreamsV1StreamsGet.
@@ -1868,6 +2016,12 @@ func (t *ValidationError_Loc_Item) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListMyAlertsV1MeAlertsGet List My Alerts
+	// (GET /v1/me/alerts)
+	ListMyAlertsV1MeAlertsGet(w http.ResponseWriter, r *http.Request, params ListMyAlertsV1MeAlertsGetParams)
+	// ListMyEventsV1MeEventsGet List My Events
+	// (GET /v1/me/events)
+	ListMyEventsV1MeEventsGet(w http.ResponseWriter, r *http.Request, params ListMyEventsV1MeEventsGetParams)
 	// ListStreamsV1StreamsGet List Streams
 	// (GET /v1/workspaces/{workspace}/streams/)
 	ListStreamsV1StreamsGet(w http.ResponseWriter, r *http.Request, workspace string, params ListStreamsV1StreamsGetParams)
@@ -1990,6 +2144,18 @@ type ServerInterface interface {
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
 
 type Unimplemented struct{}
+
+// ListMyAlertsV1MeAlertsGet List My Alerts
+// (GET /v1/me/alerts)
+func (_ Unimplemented) ListMyAlertsV1MeAlertsGet(w http.ResponseWriter, r *http.Request, params ListMyAlertsV1MeAlertsGetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListMyEventsV1MeEventsGet List My Events
+// (GET /v1/me/events)
+func (_ Unimplemented) ListMyEventsV1MeEventsGet(w http.ResponseWriter, r *http.Request, params ListMyEventsV1MeEventsGetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
 
 // ListStreamsV1StreamsGet List Streams
 // (GET /v1/workspaces/{workspace}/streams/)
@@ -2233,6 +2399,189 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListMyAlertsV1MeAlertsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListMyAlertsV1MeAlertsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyAlertsV1MeAlertsGetParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", r.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "watched_stream_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "watched_stream_id", r.URL.Query(), &params.WatchedStreamId, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "watched_stream_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "watched_stream_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyAlertsV1MeAlertsGet(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMyEventsV1MeEventsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListMyEventsV1MeEventsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyEventsV1MeEventsGetParams
+
+	// ------------- Optional query parameter "workspace" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workspace", r.URL.Query(), &params.Workspace, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workspace"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "before" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "before", r.URL.Query(), &params.Before, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "before"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "before", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "stream_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "stream_id", r.URL.Query(), &params.StreamId, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "stream_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "stream_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "since" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "since", r.URL.Query(), &params.Since, runtime.BindQueryParameterOptions{Type: "", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "since"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "since", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "platform" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "platform", r.URL.Query(), &params.Platform, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "platform"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "platform", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMyEventsV1MeEventsGet(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListStreamsV1StreamsGet operation middleware
 func (siw *ServerInterfaceWrapper) ListStreamsV1StreamsGet(w http.ResponseWriter, r *http.Request) {
@@ -4259,6 +4608,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	}
 
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/alerts", wrapper.ListMyAlertsV1MeAlertsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/me/events", wrapper.ListMyEventsV1MeEventsGet)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/streams/", wrapper.ListStreamsV1StreamsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -4377,6 +4732,78 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 
 	return r
+}
+
+type ListMyAlertsV1MeAlertsGetRequestObject struct {
+	Params ListMyAlertsV1MeAlertsGetParams
+}
+
+type ListMyAlertsV1MeAlertsGetResponseObject interface {
+	VisitListMyAlertsV1MeAlertsGetResponse(w http.ResponseWriter) error
+}
+
+type ListMyAlertsV1MeAlertsGet200JSONResponse MyAlertList
+
+func (response ListMyAlertsV1MeAlertsGet200JSONResponse) VisitListMyAlertsV1MeAlertsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyAlertsV1MeAlertsGet422JSONResponse HTTPValidationError
+
+func (response ListMyAlertsV1MeAlertsGet422JSONResponse) VisitListMyAlertsV1MeAlertsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyEventsV1MeEventsGetRequestObject struct {
+	Params ListMyEventsV1MeEventsGetParams
+}
+
+type ListMyEventsV1MeEventsGetResponseObject interface {
+	VisitListMyEventsV1MeEventsGetResponse(w http.ResponseWriter) error
+}
+
+type ListMyEventsV1MeEventsGet200JSONResponse MyEventPage
+
+func (response ListMyEventsV1MeEventsGet200JSONResponse) VisitListMyEventsV1MeEventsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListMyEventsV1MeEventsGet422JSONResponse HTTPValidationError
+
+func (response ListMyEventsV1MeEventsGet422JSONResponse) VisitListMyEventsV1MeEventsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type ListStreamsV1StreamsGetRequestObject struct {
@@ -5839,6 +6266,12 @@ func (response HandleWebhookWebhooksWebhookIdPost422JSONResponse) VisitHandleWeb
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListMyAlertsV1MeAlertsGet List My Alerts
+	// (GET /v1/me/alerts)
+	ListMyAlertsV1MeAlertsGet(ctx context.Context, request ListMyAlertsV1MeAlertsGetRequestObject) (ListMyAlertsV1MeAlertsGetResponseObject, error)
+	// ListMyEventsV1MeEventsGet List My Events
+	// (GET /v1/me/events)
+	ListMyEventsV1MeEventsGet(ctx context.Context, request ListMyEventsV1MeEventsGetRequestObject) (ListMyEventsV1MeEventsGetResponseObject, error)
 	// ListStreamsV1StreamsGet List Streams
 	// (GET /v1/workspaces/{workspace}/streams/)
 	ListStreamsV1StreamsGet(ctx context.Context, request ListStreamsV1StreamsGetRequestObject) (ListStreamsV1StreamsGetResponseObject, error)
@@ -5995,6 +6428,58 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListMyAlertsV1MeAlertsGet operation middleware
+func (sh *strictHandler) ListMyAlertsV1MeAlertsGet(w http.ResponseWriter, r *http.Request, params ListMyAlertsV1MeAlertsGetParams) {
+	var request ListMyAlertsV1MeAlertsGetRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyAlertsV1MeAlertsGet(ctx, request.(ListMyAlertsV1MeAlertsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyAlertsV1MeAlertsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyAlertsV1MeAlertsGetResponseObject); ok {
+		if err := validResponse.VisitListMyAlertsV1MeAlertsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListMyEventsV1MeEventsGet operation middleware
+func (sh *strictHandler) ListMyEventsV1MeEventsGet(w http.ResponseWriter, r *http.Request, params ListMyEventsV1MeEventsGetParams) {
+	var request ListMyEventsV1MeEventsGetRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListMyEventsV1MeEventsGet(ctx, request.(ListMyEventsV1MeEventsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListMyEventsV1MeEventsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListMyEventsV1MeEventsGetResponseObject); ok {
+		if err := validResponse.VisitListMyEventsV1MeEventsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // ListStreamsV1StreamsGet operation middleware

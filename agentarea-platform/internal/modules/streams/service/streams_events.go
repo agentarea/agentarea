@@ -217,27 +217,7 @@ func (s *Service) summaries(ctx context.Context, sess db.Session, evs []domain.R
 		if e.SourceType == nil {
 			continue
 		}
-		if *e.SourceType == domain.PlatformSourceType {
-			if body, ok := e.Data["body"].(map[string]any); ok {
-				out[e.ID] = PlatformEventSummary(body)
-			}
-			continue
-		}
-		entry, known := entries[*e.SourceType]
-		if !known {
-			got, ok, err := s.SourceTypeEntry(ctx, *e.SourceType)
-			if err != nil {
-				return nil, err
-			}
-			if ok {
-				entry = &got
-			}
-			entries[*e.SourceType] = entry
-		}
-		if entry == nil {
-			continue
-		}
-		if !read[e.StreamID] {
+		if !read[e.StreamID] && *e.SourceType != domain.PlatformSourceType {
 			read[e.StreamID] = true
 			sources, err := s.ss.ListSources(ctx, sess, uuid.MustParse(e.StreamID))
 			if err != nil {
@@ -253,7 +233,11 @@ func (s *Service) summaries(ctx context.Context, sess db.Session, evs []domain.R
 		if e.SourceID != nil {
 			o = overrides[*e.SourceID]
 		}
-		out[e.ID] = domain.EventSummary(*entry, o, e.Data)
+		line, err := s.summary(ctx, entries, o, e)
+		if err != nil {
+			return nil, err
+		}
+		out[e.ID] = line
 	}
 	return out, nil
 }

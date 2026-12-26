@@ -68,6 +68,11 @@ func (e *edge) Principal(next http.Handler) http.Handler {
 	})
 }
 
+// enter is p acting in the workspace ref names, for a route that reads several.
+func (e *edge) enter(ctx context.Context, p authn.Principal, ref string) (authn.Caller, error) {
+	return e.gate.EnterWorkspace(ctx, p, ref)
+}
+
 // RequireAdmin is requires_workspace_admin for c.
 func (e *edge) RequireAdmin(ctx context.Context, c authn.Caller) error {
 	return e.admins.Require(ctx, &c)

@@ -48,7 +48,7 @@ func newRig(t *testing.T) *rig {
 			next.ServeHTTP(w, req.WithContext(ctx))
 		})
 	}
-	handlers.Mount(r, errs, caller, handlers.New(svc, nil, nil))
+	handlers.Mount(r, errs, caller, nil, handlers.New(svc, nil, nil, nil))
 	ctx := authn.WithCaller(context.Background(), authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: wsv})
 	return &rig{t: t, h: r, ws: wsv.ID(), agent: agent, svc: svc, ctx: ctx}
 }

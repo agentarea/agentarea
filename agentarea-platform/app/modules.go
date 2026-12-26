@@ -323,7 +323,7 @@ func catalogDeps(e *edge, d coreDeps, m *moduleSet) catalog.Deps {
 
 func streamsDeps(e *edge, d coreDeps, m *moduleSet) streams.Deps {
 	p := d.Streams
-	sd := streams.Deps{DB: d.DB, Graph: d.Graph, Workspace: e.Workspace, Log: d.Log,
+	sd := streams.Deps{DB: d.DB, Graph: d.Graph, Workspace: e.Workspace, Principal: e.Principal, Enter: e.enter, Log: d.Log,
 		SourceTypes: m.catalog.SourceTypes(), Secrets: secrets.NewSession(d.Secrets), Audit: m.governance.Audit(),
 		SecretCatalog: func(ws kscope.Workspace, actor ksecrets.Actor) ksecrets.Catalog {
 			return d.secretCatalog(nil, ws, actor)
