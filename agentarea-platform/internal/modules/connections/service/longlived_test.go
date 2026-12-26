@@ -135,7 +135,7 @@ func TestAConnectionIsReadyForCustomersWithNobodySignedIn(t *testing.T) {
 		t.Fatalf("connection %+v", v.Connection)
 	}
 	stored := f.stored(t, uuid.MustParse(*v.Connection.AuthConfigID))
-	if stored["client_secret"] != "sec" || oaPyStr(stored["access_token"]) != "" {
+	if stored["client_secret"] != "sec" || oaPyStr(stored["access_token"]) != "" { // pragma: allowlist secret
 		t.Fatalf("the connection's own credentials: %v", stored)
 	}
 	f.conn = uuid.MustParse(v.Connection.ID)

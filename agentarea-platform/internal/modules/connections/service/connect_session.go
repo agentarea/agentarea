@@ -414,7 +414,7 @@ func (h heldSecrets) Get(_ context.Context, name string) (string, error) {
 func holdSecrets(ctx context.Context, m secretGetter, a domain.AuthConfig) (heldSecrets, error) {
 	held := heldSecrets{values: map[string]string{}}
 	names := []string{domain.SecretKeyFor(a.ID), oaPyStr(a.Config["client_id_secret_name"]), oaPyStr(a.Config["client_secret_secret_name"])}
-	if a.SecretKey != nil {
+	if a.SecretKey != nil { // pragma: allowlist secret
 		names = append(names, *a.SecretKey)
 	}
 	for _, name := range names {

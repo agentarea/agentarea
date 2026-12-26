@@ -417,7 +417,7 @@ func catalogConnectBody(v any, errs *[]httpx.FieldError) (catalogConnect, bool) 
 	if len(*errs) > n {
 		return in, false
 	}
-	if (in.app.ClientID == nil) != (in.app.ClientSecret == nil) {
+	if (in.app.ClientID == nil) != (in.app.ClientSecret == nil) { // pragma: allowlist secret
 		*errs = append(*errs, httpx.ValueError("Pass client_id and client_secret together.", "body"))
 	}
 	if !in.customers {
