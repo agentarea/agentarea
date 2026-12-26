@@ -464,7 +464,7 @@ func (s *Service) registerClient(ctx context.Context, endpoint, redirectURI stri
 	}
 	payload, err := json.Marshal(map[string]any{
 		"client_name": "AgentArea", "redirect_uris": []string{redirectURI},
-		"grant_types": []string{"authorization_code"}, "response_types": []string{"code"},
+		"grant_types": []string{"authorization_code", "refresh_token"}, "response_types": []string{"code"},
 		"token_endpoint_auth_method": "none", "application_type": "web",
 	})
 	if err != nil {

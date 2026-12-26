@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -254,6 +255,8 @@ type oauthProvider struct {
 	token    func(form url.Values, r *http.Request) (int, map[string]any)
 	tokens   atomic.Int32
 	register atomic.Int32
+	// grants are the grant types the last client registered for.
+	grants []string
 }
 
 func newOAuthProvider(t *testing.T) *oauthProvider {
@@ -279,8 +282,13 @@ func newOAuthProvider(t *testing.T) *oauthProvider {
 		}
 		_ = json.NewEncoder(w).Encode(doc)
 	})
-	mux.HandleFunc("/register", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/register", func(w http.ResponseWriter, r *http.Request) {
 		p.register.Add(1)
+		var asked struct {
+			GrantTypes []string `json:"grant_types"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&asked)
+		p.grants = asked.GrantTypes
 		_ = json.NewEncoder(w).Encode(map[string]any{"client_id": "dyn-1"})
 	})
 	mux.HandleFunc("/token", func(w http.ResponseWriter, r *http.Request) {
@@ -543,6 +551,11 @@ func TestPreflightAndAuthorizeDynamic(t *testing.T) {
 		q.Get("resource") != p.srv.URL+"/mcp" || q.Get("code_challenge_method") != "S256" ||
 		q.Get("redirect_uri") != "https://api.example/v1/oauth/callback" || p.register.Load() != 1 {
 		t.Fatalf("authorize url %s", loc)
+	}
+	// A server that holds a client to its registration gives no refresh token
+	// to one that did not register for the grant.
+	if !slices.Contains(p.grants, "authorization_code") || !slices.Contains(p.grants, "refresh_token") {
+		t.Fatalf("registered for %v", p.grants)
 	}
 	if _, ok := f.kv.m["oauth_state:"+q.Get("state")]; !ok {
 		t.Fatal("no state stored")
