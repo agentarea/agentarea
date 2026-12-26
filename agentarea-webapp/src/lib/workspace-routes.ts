@@ -24,6 +24,7 @@ export const WORKSPACE_ROUTES = [
   "explore",
   "files",
   "inbox",
+  "infrastructure",
   "members",
   "models",
   "network",

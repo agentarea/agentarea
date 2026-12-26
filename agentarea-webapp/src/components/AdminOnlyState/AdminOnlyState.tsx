@@ -9,6 +9,7 @@ export type AdminOnlyArea =
   | "policyEditor"
   | "auditLog"
   | "networkPeopleAccess"
+  | "machines"
   | "providerConfigs"
   | "wallet";
 

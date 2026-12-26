@@ -27,6 +27,7 @@ import {
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import Link from "@/components/WorkspaceLink";
 import { getRunnerStatusPresentation } from "@/lib/status";
 import {
   saveAllowDomainsAction,
@@ -279,6 +280,14 @@ function RunnerMachine({
                       : `${client.kind} --allow-unsandboxed`,
                 })}
         </p>
+        {machines !== null && (
+          <Link
+            href="/infrastructure"
+            className="inline-block text-caption text-link hover:underline"
+          >
+            {t("add")}
+          </Link>
+        )}
         {error && <FormError>{error}</FormError>}
       </div>
     </SectionCard>

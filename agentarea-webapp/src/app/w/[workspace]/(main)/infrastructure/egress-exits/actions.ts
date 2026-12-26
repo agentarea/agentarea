@@ -31,7 +31,7 @@ function fieldErrors(error: ZodError): Record<string, string> {
 }
 
 async function refreshEgressExits() {
-  revalidatePath(await requestWorkspacePath("/settings/egress-exits"));
+  revalidatePath(await requestWorkspacePath("/infrastructure/egress-exits"));
 }
 
 export async function createEgressExitAction(

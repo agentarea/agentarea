@@ -9,6 +9,7 @@ const REDIRECT_ONLY = [
   "/admin/provider-configs",
   "/connections/openapi/*/*",
   "/events/event/*",
+  "/settings/egress-exits",
   "/tasks/*/memory",
   "/tasks/*/metrics",
 ];

@@ -16,10 +16,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { DOCS_URL } from "@/lib/docs-url";
 import { useClientEnv } from "@/lib/use-client-env";
 import { navItemClassName } from "./NavMain";
 
-const DOCS_URL = "https://docs.agentarea.ai";
 const GITHUB_URL = "https://github.com/agentarea/agentarea";
 const DISCORD_URL = "https://discord.gg/5tduPwheYQ";
 
