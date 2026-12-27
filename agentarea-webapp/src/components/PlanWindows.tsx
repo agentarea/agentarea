@@ -1,9 +1,19 @@
 import { useFormatter, useTranslations } from "next-intl";
 import type { PlanUsageWindow } from "@/api/client/types.gen";
 import { CapMeter, capTone } from "@/components/CapMeter";
+import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 const WEEK = 7 * 24 * 60;
+
+export function PlanWindowsSkeleton() {
+  return (
+    <div className="space-y-3">
+      <Skeleton className="h-6 w-full" />
+      <Skeleton className="h-6 w-full" />
+    </div>
+  );
+}
 
 /** What is left of a subscription in each of its usage windows as of `now`, the request's time. */
 export function PlanWindows({

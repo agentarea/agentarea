@@ -6,6 +6,7 @@ import React, {
   useMemo,
   useRef,
   useState,
+  useTransition,
 } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
@@ -29,6 +30,7 @@ import { LoadingSpinner } from "@/components/LoadingSpinner";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useViewerCapabilities } from "@/components/ViewerCapabilities";
 import {
   useWorkspacePathname,
@@ -39,6 +41,7 @@ import {
   bulkCreateModelInstancesAction as bulkCreateModelInstances,
   createProviderConfigAction as createProviderConfig,
   deleteModelInstanceAction as deleteModelInstance,
+  listModelSpecsByProviderAction as listModelSpecsByProvider,
   listProviderSpecsAction as listProviderSpecs,
   listProviderSpecsWithModelsAction as listProviderSpecsWithModels,
   updateProviderConfigAction as updateProviderConfig,
@@ -53,6 +56,7 @@ import {
 import BaseInfo from "./components/BaseInfo";
 import ChatGptSignIn from "./components/ChatGptSignIn";
 import ModelInstances from "./components/ModelInstances";
+import { toSelectedModel } from "./components/selectedModel";
 
 // A ChatGPT subscription provider signs in with ChatGPT instead of a key.
 const CHATGPT_AUTH = "chatgpt";
@@ -110,11 +114,38 @@ export default function ProviderConfigForm({
   const [selectedModels, setSelectedModels] = useState<SelectedModel[]>([]);
   const [providerSpecs, setProviderSpecs] = useState<ProviderSpec[]>([]);
   const [modelSpecs, setModelSpecs] = useState<ModelSpec[]>([]);
+  const editedSpecId = isEdit ? initialData?.provider_spec_id : undefined;
   // A new ChatGPT subscription config is saved when its sign-in starts; the
   // form edits that config from then on.
   const [created, setCreated] = useState<ProviderConfigResponse | null>(null);
+  const [signedInNow, setSignedInNow] = useState(false);
+  const [isLoadingPlanModels, startLoadingPlanModels] = useTransition();
   const specsRef = useRef<ProviderSpec[]>([]);
   specsRef.current = providerSpecs;
+
+  // The other lists hold only the models this workspace already discovered. A
+  // ChatGPT subscription has no discovery, so its models are the catalog's.
+  const fetchPlanModels = useCallback(
+    async (providerSpecId: string): Promise<ModelSpec[]> => {
+      const result = await listModelSpecsByProvider(providerSpecId);
+      if (result.error) {
+        throw new Error(
+          apiErrorMessage(result, t("error.failedToLoadProviderSpecs"))
+        );
+      }
+      return result.data ?? [];
+    },
+    [t]
+  );
+
+  const showPlanModels = async (providerSpecId: string) => {
+    const models = await fetchPlanModels(providerSpecId);
+    setModelSpecs((current) => [
+      ...current.filter((model) => model.provider_spec_id !== providerSpecId),
+      ...models,
+    ]);
+    return models;
+  };
 
   // Load provider specs and model specs.
   // Pass { silent: true } to refresh without unmounting the form (used after
@@ -169,8 +200,23 @@ export default function ProviderConfigForm({
           }))
         );
 
+        const editedSpec = specs.find((spec) => spec.id === editedSpecId);
+        const planModels =
+          editedSpec?.auth === CHATGPT_AUTH
+            ? await fetchPlanModels(editedSpec.id)
+            : null;
+
         setProviderSpecs(specs);
-        setModelSpecs(models);
+        setModelSpecs(
+          planModels
+            ? [
+                ...models.filter(
+                  (model) => model.provider_spec_id !== editedSpecId
+                ),
+                ...planModels,
+              ]
+            : models
+        );
       } catch (err) {
         console.error("Failed to load provider specifications", err);
         setLoadError(
@@ -182,7 +228,7 @@ export default function ProviderConfigForm({
         setIsLoading(false);
       }
     },
-    [t]
+    [t, editedSpecId, fetchPlanModels]
   );
 
   useEffect(() => {
@@ -238,6 +284,7 @@ export default function ProviderConfigForm({
     (spec) => spec.id === watchedProviderId
   );
   const signsInWithChatGpt = selectedProvider?.auth === CHATGPT_AUTH;
+  const signedIn = signedInNow || (isEdit && !!initialData?.has_credential);
   const savedConfigId = (isEdit && initialData?.id) || created?.id;
 
   // Memoize availableModels to prevent infinite re-renders
@@ -249,10 +296,6 @@ export default function ProviderConfigForm({
       ) || []
     );
   }, [modelSpecs, selectedProvider]);
-
-  // Auto-selection of models lives in <ModelInstances> and only fires after
-  // the user runs Discover, so the form no longer pre-fills selectedModels
-  // from the registry on provider change.
 
   // Generate name for preselected provider
   useEffect(() => {
@@ -422,6 +465,26 @@ export default function ProviderConfigForm({
       )();
     });
 
+  // The plan covers every model the provider lists, so a configuration with
+  // none picked yet starts with all of them.
+  const handleSignedIn = () => {
+    setSignedInNow(true);
+    if (!selectedProvider) return;
+    startLoadingPlanModels(async () => {
+      try {
+        const models = await showPlanModels(selectedProvider.id);
+        setSelectedModels((current) =>
+          current.length > 0
+            ? current
+            : models.map((model) => toSelectedModel(selectedProvider, model))
+        );
+      } catch (err) {
+        console.error("Failed to load the ChatGPT plan's models", err);
+        setError(formatApiError(err));
+      }
+    });
+  };
+
   const onSubmit = async (data: ProviderConfigFormData) => {
     setIsSubmitting(true);
     setError(null);
@@ -570,6 +633,7 @@ export default function ProviderConfigForm({
         });
         setSelectedModels([]);
         setCreated(null);
+        setSignedInNow(false);
       }
     } catch (err) {
       console.error("Failed to save provider configuration", err);
@@ -673,7 +737,8 @@ export default function ProviderConfigForm({
                   resolveConfigId={async () =>
                     savedConfigId ?? (await createForSignIn())
                   }
-                  signedIn={isEdit && !!initialData?.has_credential}
+                  signedIn={signedIn}
+                  onSignedIn={handleSignedIn}
                   planUsage={planUsage}
                 />
               ) : undefined
@@ -682,8 +747,12 @@ export default function ProviderConfigForm({
 
           {selectedProvider &&
             showModelSelection &&
-            (!signsInWithChatGpt || savedConfigId) && (
+            (!signsInWithChatGpt || isEdit || signedIn) &&
+            (isLoadingPlanModels ? (
+              <Skeleton className="h-64 w-full" />
+            ) : (
               <ModelInstances
+                key={selectedProvider.id}
                 selectedProvider={selectedProvider}
                 availableModels={availableModels}
                 selectedModels={selectedModels}
@@ -692,10 +761,16 @@ export default function ProviderConfigForm({
                 providerConfigId={savedConfigId || undefined}
                 apiKey={watchedApiKey ?? undefined}
                 endpointUrl={watchedEndpointUrl ?? undefined}
-                onModelsDiscovered={() => loadData({ silent: true })}
+                onModelsDiscovered={async () => {
+                  if (signsInWithChatGpt) {
+                    await showPlanModels(selectedProvider.id);
+                  } else {
+                    await loadData({ silent: true });
+                  }
+                }}
                 onAddPendingChange={setAddingModel}
               />
-            )}
+            ))}
         </div>
       </div>
 

@@ -95,6 +95,7 @@ import {
   getInbox,
   getMCPServerInstance,
   getNetworkTopology,
+  getPlanUsage,
   getProject,
   getSkill,
   getSkillContent,
@@ -112,6 +113,7 @@ import {
   listMCPServers,
   listMCPServerSpecs,
   listModelInstances,
+  listModelSpecsByProvider,
   listOpenAPIConnections,
   listPendingEscalations,
   listPolicies,
@@ -405,6 +407,10 @@ export async function listProviderSpecsAction(params?: {
   return await listProviderSpecs(params);
 }
 
+export async function listModelSpecsByProviderAction(providerSpecId: string) {
+  return await listModelSpecsByProvider(providerSpecId);
+}
+
 export async function listProviderSpecsWithModelsAction(params?: {
   is_builtin?: boolean;
 }) {
@@ -484,6 +490,10 @@ export async function startChatGptSignInAction(configId: string) {
 
 export async function completeChatGptSignInAction(configId: string) {
   return await completeChatGptSignIn(configId);
+}
+
+export async function getPlanUsageAction(configId: string) {
+  return await getPlanUsage(configId);
 }
 
 export async function discoverModelsPreviewAction(body: {
