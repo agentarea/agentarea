@@ -15,6 +15,8 @@ export interface EntityIdentity {
   sources: string[];
   /** Two-letter domain mark, shown when no logo loads. */
   initials?: string;
+  /** The logos are one-colour black artwork, turned light on a dark ground. */
+  monochrome?: boolean;
 }
 
 /**
@@ -212,10 +214,15 @@ export function openApiIdentity(connection: {
 
 /**
  * Identity of an event source type: the catalog's artwork, else the stream
- * glyph. The catalog resolves `icon_url`; nothing here knows a provider.
+ * glyph. The catalog resolves `icon_url`; nothing here knows a provider. Its
+ * artwork is drawn in one colour, `currentColor`, which an `<img>` paints black.
  */
 export function sourceTypeIdentity(
   type: { icon_url?: string | null } | null | undefined
 ): EntityIdentity {
-  return { kind: "stream", sources: type?.icon_url ? [type.icon_url] : [] };
+  return {
+    kind: "stream",
+    sources: type?.icon_url ? [type.icon_url] : [],
+    monochrome: true,
+  };
 }

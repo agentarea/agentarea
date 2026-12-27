@@ -8,14 +8,11 @@ import {
 } from "@/lib/api";
 import { feedApiQuery, type FeedState } from "@/lib/eventFeed";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
-import {
-  sourceDisplay,
-  type FeedSource,
-  type SourceServer,
-} from "@/lib/sourceDisplay";
+import { sourceDisplay, type FeedSource } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 
-export const FEED_PAGE = 50;
+/** Enough events for a screen of stories, several of which fold into one row. */
+export const FEED_PAGE = 100;
 
 /**
  * Request-memoized read of one page of the feed, so a view is fetched once
@@ -30,29 +27,35 @@ const readFeedPage = cache(async (request: string) =>
 );
 
 /** The page the view shows: from `before` when an older one is open. */
-export function feedPage(state: FeedState, showPlatform: boolean) {
+export function feedPage(state: FeedState) {
   const before =
     state.before && /^\d+$/.test(state.before)
       ? Number(state.before)
       : undefined;
   return readFeedPage(
     JSON.stringify({
-      ...feedApiQuery(state, showPlatform),
+      ...feedApiQuery(state),
       before,
       limit: FEED_PAGE,
     })
   );
 }
 
+/** Sources as the API gives them, and each named by what it watches. */
+export interface FeedSources {
+  sources: StreamSourceResponse[];
+  displays: Record<string, FeedSource>;
+}
+
 /**
- * Every source of the given streams, named by what it watches. A list that
- * fails to load leaves its stream's events with their type alone: the feed is
- * not where a failed read of the sources is reported.
+ * Every source of the given streams. A list that fails to load leaves its
+ * stream's events with their type alone: the feed is not where a failed read
+ * of the sources is reported.
  */
 export async function feedSources(
   streamIds: readonly string[],
   sourceTypes: SourceType[]
-): Promise<Record<string, FeedSource>> {
+): Promise<FeedSources> {
   const [serversResult, ...sourcesResults] = await Promise.all([
     listMCPServerInstances(),
     ...streamIds.map((id) => listStreamSources(id)),
@@ -63,39 +66,22 @@ export async function feedSources(
       server,
     ])
   );
-  const out: Record<string, FeedSource> = {};
+  const out: FeedSources = { sources: [], displays: {} };
   sourcesResults.forEach((result, i) => {
     const streamId = streamIds[i];
-    Object.assign(
-      out,
-      streamFeedSources(
+    const sources =
+      optionalApiData(result, `sources of stream ${streamId}`) ?? [];
+    out.sources.push(...sources);
+    for (const source of sources) {
+      out.displays[source.id] = {
+        ...sourceDisplay(
+          source,
+          sourceTypeBySlug(sourceTypes, source.source_type),
+          servers
+        ),
         streamId,
-        optionalApiData(result, `sources of stream ${streamId}`) ?? [],
-        servers,
-        sourceTypes
-      )
-    );
+      };
+    }
   });
-  return out;
-}
-
-/** One stream's sources, already read, named by what they watch. */
-export function streamFeedSources(
-  streamId: string,
-  sources: readonly StreamSourceResponse[],
-  servers: ReadonlyMap<string, SourceServer>,
-  sourceTypes: SourceType[]
-): Record<string, FeedSource> {
-  const out: Record<string, FeedSource> = {};
-  for (const source of sources) {
-    out[source.id] = {
-      ...sourceDisplay(
-        source,
-        sourceTypeBySlug(sourceTypes, source.source_type),
-        servers
-      ),
-      streamId,
-    };
-  }
   return out;
 }

@@ -1,11 +1,19 @@
 import { getTranslations } from "next-intl/server";
+import ContentBlock from "@/components/ContentBlock";
 import { TableSkeleton } from "@/components/Skeleton";
 
 // ProcessorsTable's columns.
 export default async function Loading() {
   const t = await getTranslations("EventsPage");
   return (
-    <div className="min-w-0 flex-1 px-4 py-5" aria-hidden="true">
+    <ContentBlock
+      header={{
+        breadcrumb: [
+          { label: t("title"), href: "/events" },
+          { label: t("streamPage.processors") },
+        ],
+      }}
+    >
       <TableSkeleton
         rows={2}
         columns={[
@@ -22,6 +30,6 @@ export default async function Loading() {
           },
         ]}
       />
-    </div>
+    </ContentBlock>
   );
 }

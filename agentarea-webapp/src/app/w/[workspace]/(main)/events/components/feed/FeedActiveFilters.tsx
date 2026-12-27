@@ -7,39 +7,33 @@ import SourceTypeMark from "@/components/SourceTypeMark";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { EntityIcon } from "@/lib/entity-icons";
-import type { FeedState } from "@/lib/eventFeed";
+import { feedHref, type FeedState } from "@/lib/eventFeed";
 import type { FeedSource } from "@/lib/sourceDisplay";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import { getEventProcessingStatusPresentation } from "@/lib/status";
-import { useFeedHref } from "./FeedPath";
 
 const ICON = "h-3.5 w-3.5";
 
 /**
- * The filters the feed is under, one chip each (a source each), drawn as the
- * subheader draws its option. The kind is left out: the search field above
- * already shows it. The session and the sender, set from a row's link, have
- * no control in the subheader, so this is where they show.
+ * The filters the feed is under, one chip each, drawn as the subheader draws
+ * its option. The kind is left out: the search field above already shows it.
+ * So are a stream and its source: the page is headed by them. The session and
+ * the sender, set from a row's link, have no control in the subheader, so this
+ * is where they show.
  */
 export default function FeedActiveFilters({
   state,
   streams,
-  platformStreams,
   sourceTypes,
   sources,
-  inToolbar = [],
 }: {
   state: FeedState;
-  /** Filters whose value the toolbar's own button shows: no chip for them. */
-  inToolbar?: (keyof FeedState)[];
   streams: { id: string; name: string }[];
-  platformStreams: string[];
   sourceTypes: SourceType[];
   sources: Record<string, FeedSource>;
 }) {
   const t = useTranslations("EventsPage");
   const router = useWorkspaceRouter();
-  const feedHref = useFeedHref();
   const go = (patch: Partial<FeedState>) =>
     router.push(
       feedHref(state, { ...patch, event: undefined, before: undefined }),
@@ -47,7 +41,7 @@ export default function FeedActiveFilters({
     );
 
   const filters: ActiveFilter[] = [];
-  if (state.result && !inToolbar.includes("result")) {
+  if (state.result) {
     const presentation = getEventProcessingStatusPresentation(state.result);
     filters.push({
       id: "result",
@@ -63,14 +57,12 @@ export default function FeedActiveFilters({
       onRemove: () => go({ result: undefined }),
     });
   }
-  if (state.stream) {
-    const stream = streams.find((s) => s.id === state.stream);
+  const headed = streams.some((s) => s.id === state.stream);
+  if (state.stream && !headed) {
     filters.push({
       id: "stream",
       label: t("list.stream"),
-      value: platformStreams.includes(state.stream)
-        ? t("streams.platformName")
-        : (stream?.name ?? t("list.unknownStream")),
+      value: t("list.unknownStream"),
       icon: <EntityIcon kind="stream" className={ICON} />,
       onRemove: () => go({ stream: undefined }),
     });
@@ -86,7 +78,7 @@ export default function FeedActiveFilters({
       onRemove: () => go({ source_type: undefined }),
     });
   }
-  if (state.source && !inToolbar.includes("source")) {
+  if (state.source && !headed) {
     const source = sources[state.source];
     filters.push({
       id: "source",
@@ -122,7 +114,9 @@ export default function FeedActiveFilters({
       <ActiveFilters
         filters={filters}
         onClearAll={() =>
-          router.push(feedHref({ origin: state.origin }), { scroll: false })
+          router.push(feedHref({ stream: headed ? state.stream : undefined }), {
+            scroll: false,
+          })
         }
       />
     </div>

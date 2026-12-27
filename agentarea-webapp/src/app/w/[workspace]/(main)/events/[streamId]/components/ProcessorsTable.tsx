@@ -8,6 +8,7 @@ import Table from "@/components/Table/Table";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
 import WorkspaceLink from "@/components/WorkspaceLink";
 import { EntityIcon } from "@/lib/entity-icons";
+import { streamFeedHref } from "@/lib/eventFeed";
 import { cn } from "@/lib/utils";
 
 /**
@@ -61,7 +62,7 @@ export default function ProcessorsTable({
                   {processor.output_stream_ids.map((id) => (
                     <WorkspaceLink
                       key={id}
-                      href={`/events/${id}`}
+                      href={streamFeedHref(id)}
                       onClick={(e) => e.stopPropagation()}
                       className="flex items-center gap-1.5 text-control font-medium text-foreground hover:text-link"
                     >

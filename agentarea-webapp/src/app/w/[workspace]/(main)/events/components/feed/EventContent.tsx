@@ -19,14 +19,14 @@ function shortUrl(url: string): string {
 function LongText({ text }: { text: string }) {
   const t = useTranslations("EventsPage.detail");
   const [open, setOpen] = useState(false);
-  const long = text.length > 480 || text.split("\n").length > 8;
+  const long = text.length > 1200 || text.split("\n").length > 14;
   return (
     <div className="space-y-1">
       <p
         className={
           open || !long
             ? "whitespace-pre-line text-compact leading-relaxed"
-            : "line-clamp-6 whitespace-pre-line text-compact leading-relaxed"
+            : "line-clamp-[12] whitespace-pre-line text-compact leading-relaxed"
         }
       >
         {text}

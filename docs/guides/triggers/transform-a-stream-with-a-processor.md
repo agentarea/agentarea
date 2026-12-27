@@ -74,8 +74,8 @@ def process(event):
 
 ## Verify
 
-Open the input stream in **Events**. The **Processors** panel lists each
-processor with its outputs and its code. In the feed, select an event: the
+Choose the input stream in **Events** and open **Processors** above its events:
+the page lists each processor with its outputs and its code. In the feed, select an event: the
 processor's handler says **Reacted** with the events it wrote, **Skipped**
 with `process() wrote no events`, or **Error** with the exception and its line,
 for example `ZeroDivisionError: division by zero (processor.py line 3)`. The

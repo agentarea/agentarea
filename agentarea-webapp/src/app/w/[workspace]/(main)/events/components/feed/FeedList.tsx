@@ -10,19 +10,19 @@ import {
   applyProcessing,
   applyRecorded,
   dayGroups,
-  foldRuns,
+  dayKey,
   matchesResult,
   neighbourEvent,
-  showsPlatform,
   type FeedState,
 } from "@/lib/eventFeed";
+import { feedStories, repeatsTitle, type FeedStory } from "@/lib/feedStories";
 import type { SourceDisplay } from "@/lib/sourceDisplay";
 import type { SourceType } from "@/lib/sourceTypes";
 import { readOlderEventsAction } from "./actions";
 import { DAY_CARD, DayDivider } from "./FeedDay";
 import FeedEmptyState from "./FeedEmptyState";
 import { useFeedLive } from "./FeedLive";
-import FeedRow, { type FeedAgent } from "./FeedRow";
+import { EventRow, StoryRow, type FeedAgent, type FeedNames } from "./FeedRow";
 import { useFeedSelection } from "./FeedSelection";
 
 /** Scrolled further than this, a new event waits behind the "N new" pill. */
@@ -38,6 +38,8 @@ function scrollParent(node: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+const rowId = (eventId: string) => `feed-row-${eventId}`;
+
 function isTyping(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
@@ -48,31 +50,27 @@ function isTyping(target: EventTarget | null): boolean {
 
 /**
  * The workspace feed's rows: the page the server read, and what arrived since
- * on top, one table per day. Clicking a row opens it in the side panel
- * (`?event=`, set in place); up and down move through the list.
+ * on top, one table per day and one row per story. A story of several events
+ * unfolds into them; an event opens in the side panel (`?event=`, set in
+ * place); up and down move through the list.
  */
 export default function FeedList({
   initial,
   nextBefore,
   state,
   streams,
-  platformStreams,
   sourceTypes,
   sources,
   agents,
-  hidesPlatform,
 }: {
   initial: FeedEventResponse[];
   nextBefore: number | null;
   state: FeedState;
   streams: { id: string; name: string }[];
-  platformStreams: string[];
   sourceTypes: SourceType[];
   /** Each own source by id, as `sourceDisplay` names and draws it. */
   sources: Record<string, SourceDisplay>;
   agents: FeedAgent[];
-  /** The platform's own events are left out, and there are some. */
-  hidesPlatform: boolean;
 }) {
   const t = useTranslations("EventsPage.list");
   const router = useWorkspaceRouter();
@@ -132,11 +130,7 @@ export default function FeedList({
     if (cursor == null || loadingOlder) return;
     setLoadingOlder(true);
     setOlderFailed(false);
-    const page = await readOlderEventsAction(
-      state,
-      showsPlatform(state, platformStreams),
-      cursor
-    ).catch(() => null);
+    const page = await readOlderEventsAction(state, cursor).catch(() => null);
     setLoadingOlder(false);
     if (!page) {
       setOlderFailed(true);
@@ -159,22 +153,43 @@ export default function FeedList({
     return () => observer.disconnect();
   });
 
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
-  const groups = useMemo(
-    () =>
-      dayGroups(rows, new Date(now ?? Date.now()), format).map((group) => ({
-        ...group,
-        items: foldRuns(
-          group.events,
-          selected ? new Set(expanded).add(selected) : expanded
-        ),
-      })),
-    [rows, now, format, expanded, selected]
+  /** The stories the viewer unfolded, by any event they held then. */
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
+  const groups = useMemo(() => {
+    const stories = new Map(
+      feedStories(rows, (event) => dayKey(event, format)).map((story) => [
+        story.events[story.events.length - 1],
+        story,
+      ])
+    );
+    return dayGroups(
+      [...stories.keys()],
+      new Date(now ?? Date.now()),
+      format
+    ).map((group) => ({
+      ...group,
+      stories: group.events.flatMap((event) => stories.get(event) ?? []),
+    }));
+  }, [rows, now, format]);
+  const isOpen = (story: FeedStory) =>
+    story.events.length > 1 &&
+    story.events.some(
+      (e) => e.event_id === selected || unfolded.has(e.event_id)
+    );
+  const visible = groups.flatMap((group) =>
+    group.stories.flatMap((story) =>
+      isOpen(story) ? story.events.toReversed() : story.events.slice(0, 1)
+    )
   );
-  const visible = useMemo(
-    () => groups.flatMap((g) => g.items.map((i) => i.event)),
-    [groups]
-  );
+  const toggle = (story: FeedStory) => {
+    const ids = story.events.map((e) => e.event_id);
+    if (!isOpen(story)) {
+      setUnfolded((all) => new Set(all).add(ids[0]));
+      return;
+    }
+    setUnfolded((all) => new Set([...all].filter((id) => !ids.includes(id))));
+    if (selected && ids.includes(selected)) select(null);
+  };
 
   const waiting = held.filter(
     (e) =>
@@ -216,17 +231,19 @@ export default function FeedList({
       e.preventDefault();
       select(next, selected != null);
       document
-        .getElementById(`feed-row-${next}`)
+        .getElementById(rowId(next))
         ?.scrollIntoView({ block: "nearest" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [visible, selected, select]);
 
-  const open = (eventId: string) => select(eventId);
-  const streamNames = new Map(streams.map((s) => [s.id, s.name]));
-  const agentsById = new Map(agents.map((a) => [a.id, a]));
-  const streamName = (id: string) => streamNames.get(id) ?? t("unknownStream");
+  const names: FeedNames = {
+    sourceTypes,
+    sources,
+    agents: new Map(agents.map((a) => [a.id, a])),
+    streams: new Map(streams.map((s) => [s.id, s.name])),
+  };
   return (
     <div ref={listRef} className="min-w-0 space-y-4">
       {waiting.length > 0 && (
@@ -243,7 +260,7 @@ export default function FeedList({
         </div>
       )}
       {rows.length === 0 ? (
-        <FeedEmptyState state={state} hidesPlatform={hidesPlatform} />
+        <FeedEmptyState state={state} />
       ) : (
         <div className="space-y-5">
           {groups.map((group) => (
@@ -258,34 +275,45 @@ export default function FeedList({
                     })}
               </DayDivider>
               <div className={DAY_CARD}>
-                {group.items.map(({ event, folded }) => (
-                  <div key={event.event_id} id={`feed-row-${event.event_id}`}>
-                    <FeedRow
-                      event={event}
-                      count={folded.length + 1}
-                      sourceTypes={sourceTypes}
-                      source={
-                        event.source_id ? sources[event.source_id] : undefined
-                      }
-                      agents={agentsById}
-                      streamName={
-                        state.stream ||
-                        platformStreams.includes(event.stream_id)
-                          ? null
-                          : streamName(event.stream_id)
-                      }
-                      selected={event.event_id === selected}
-                      onOpen={() => {
-                        if (folded.length > 0) {
-                          setExpanded((ids) =>
-                            new Set(ids).add(event.event_id)
-                          );
+                {group.stories.map((story) => {
+                  const single = story.events.length === 1;
+                  const open = isOpen(story);
+                  return (
+                    <div
+                      key={story.id}
+                      id={single ? rowId(story.id) : undefined}
+                    >
+                      <StoryRow
+                        story={story}
+                        names={names}
+                        expanded={single ? undefined : open}
+                        selected={single && story.id === selected}
+                        onClick={() =>
+                          single ? select(story.id) : toggle(story)
                         }
-                        open(event.event_id);
-                      }}
-                    />
-                  </div>
-                ))}
+                      />
+                      {open && (
+                        <div className="border-b border-border">
+                          {story.events.toReversed().map((event, i, all) => (
+                            <div
+                              key={event.event_id}
+                              id={rowId(event.event_id)}
+                            >
+                              <EventRow
+                                event={event}
+                                names={names}
+                                untitled={repeatsTitle(story, event)}
+                                last={i === all.length - 1}
+                                selected={event.event_id === selected}
+                                onOpen={() => select(event.event_id)}
+                              />
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           ))}

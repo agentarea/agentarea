@@ -39,7 +39,7 @@ export default function EntityMark({
   glyphClassName,
   brandFallback = true,
 }: EntityMarkProps) {
-  const { kind, initials } = identity;
+  const { kind, initials, monochrome } = identity;
   const brand = brandFallback ? BRAND_MARKS[kind] : undefined;
   const sources =
     brand && !identity.sources.includes(brand)
@@ -74,7 +74,7 @@ export default function EntityMark({
         alt=""
         aria-hidden
         onError={() => setFailed((count) => count + 1)}
-        className={cn("object-contain", className)}
+        className={cn("object-contain", monochrome && "dark:invert", className)}
       />
     );
   }

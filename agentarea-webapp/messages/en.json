@@ -2985,12 +2985,12 @@
   },
   "EventsPage": {
     "title": "Events",
-    "description": "Everything that arrived, and what the platform did with it",
+    "description": "Everything that happens in the workspace",
     "searchPlaceholder": "Search streams",
     "streams": {
       "name": "Stream",
       "created": "Created",
-      "platformName": "Platform",
+      "platformName": "Agent tasks",
       "platformDescription": "What happened to this workspace's tasks: completed, failed, cancelled, or waiting for an approval or an answer. Put a trigger on it to react to another agent's outcome.",
       "sources": "Sources",
       "platformSources": "Agents’ tasks",
@@ -3000,8 +3000,6 @@
       "noEvents": "No events yet"
     },
     "noStreams": "No streams yet",
-    "noStreamsDescription": "A stream collects the events of its sources. Create one, then add a source to it.",
-    "noMatchingStreams": "No matching streams",
     "feed": {
       "received": "Received",
       "kind": "Event",
@@ -3175,7 +3173,6 @@
       "pollFailed": "Last poll failed",
       "streamLeft": "The stream “{name}” made for it was left behind; remove it on the Streams page"
     },
-    "streamsDescription": "Named event streams, their sources and forwards",
     "result": {
       "all": "All",
       "queued": "Queued",
@@ -3201,7 +3198,7 @@
       "today": "Today",
       "yesterday": "Yesterday",
       "newEvents": "{count, plural, one {# new event} other {# new events}}",
-      "empty": "Nothing has arrived in this workspace yet.",
+      "empty": "Nothing has happened in this workspace yet.",
       "noneMatching": "No events match these filters.",
       "older": "Older events",
       "queuedFor": "queued · {age}",
@@ -3211,13 +3208,9 @@
       "skippedOf": "skipped {done}/{total}",
       "filterSession": "Show the whole session",
       "unknownStream": "Deleted stream",
-      "platformHidden": "Platform events are hidden.",
       "emptyTitle": "No events yet",
       "emptyAction": "Open streams",
       "noneMatchingTitle": "No matching events",
-      "showPlatformAction": "Show platform events",
-      "onlyPlatformTitle": "No external events yet",
-      "onlyPlatform": "Only platform events have arrived, and they are hidden from the feed.",
       "loadingOlder": "Loading…",
       "unknownSource": "Removed source"
     },
@@ -3232,7 +3225,6 @@
       "task": "Task",
       "derived": "Forwarded as",
       "openInStream": "Open in its stream",
-      "close": "Close",
       "gone": "This event is no longer kept.",
       "title": "Event",
       "processor": "Processor",
@@ -3257,15 +3249,8 @@
     "toolbar": {
       "kindPlaceholder": "Filter by kind: order.* or order.paid",
       "sourcesCount": "{count, plural, one {# source} other {# sources}}",
-      "origin": "Origin",
-      "origins": {
-        "outside": "External events",
-        "all": "All events",
-        "platform": "Platform events"
-      },
       "anyResult": "Any status",
-      "allStreams": "All streams",
-      "allSources": "All sources"
+      "allStreams": "All streams"
     },
     "streamPage": {
       "label": "Stream sections",
@@ -3289,12 +3274,16 @@
       "state": "State",
       "senders": "Senders",
       "showItsEvents": "Show only this source's events",
-      "showAllEvents": "Show every event"
+      "showAllEvents": "Show every event",
+      "listeners": "Read by",
+      "noListeners": "No one",
+      "sourceSettings": "Source settings",
+      "externalSubscribers": "{count, plural, one {# outside subscriber} other {# outside subscribers}}"
     },
     "row": {
       "attachments": "Has attachments",
       "task": {
-        "completed": "Finished a task",
+        "completed": "Done",
         "failed": "Task failed",
         "cancelled": "Task cancelled",
         "approval": "Waiting for approval",
@@ -3321,7 +3310,22 @@
         "failed": "failed",
         "cancelled": "cancelled"
       },
-      "agent": "Agent"
+      "agent": "Agent",
+      "tasks": "{count, plural, one {# task} other {# tasks}}",
+      "events": "{count, plural, one {# event} other {# events}}",
+      "ended": {
+        "failed": "{count} failed",
+        "attention": "{count, plural, one {# needs you} other {# need you}}",
+        "done": "{count} done",
+        "cancelled": "{count} cancelled"
+      }
+    },
+    "rail": {
+      "label": "Event streams",
+      "all": "All events",
+      "streams": "Streams",
+      "quiet": "No events yet",
+      "add": "New stream"
     }
   },
   "NetworkPage": {
@@ -3913,13 +3917,12 @@
     "relDays": "{count}d",
     "allTasks": "All tasks",
     "runningNow": "Running now",
-    "recentlyFinished": "Recently finished",
     "untitledTask": "Untitled task",
     "noTasks": "No tasks yet.",
     "noTasksHint": "Start a task or set up a trigger and it shows up here.",
     "noTasksAction": "Choose an agent",
     "schedule": "Schedule",
-    "nothingScheduled": "Nothing scheduled — add a trigger",
+    "nothingScheduled": "Nothing is scheduled",
     "throughoutTheDay": "All day:",
     "perDay": "×{count}/day",
     "fromDate": "from {date}",
@@ -3954,8 +3957,11 @@
     "nextRun": "Next run: {title}, {when}",
     "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}",
     "streams": "Streams",
-    "allStreams": "All streams",
-    "streamsLoadFailed": "Streams didn't load."
+    "streamsLoadFailed": "Streams didn't load.",
+    "agentsWork": "What agents did",
+    "nextRuns": "Up next",
+    "allRuns": "Full schedule",
+    "lastDone": "Latest task"
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Couldn't load budget data",

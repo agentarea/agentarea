@@ -78,7 +78,7 @@ export function EventBody({
           </span>
         </p>
       ) : text ? (
-        <div className="max-h-96 overflow-y-auto">
+        <div className="max-h-[60vh] overflow-y-auto">
           <TextPreview
             path={typeof body === "string" ? "body.txt" : "body.json"}
             text={text}

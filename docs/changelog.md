@@ -53,6 +53,8 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 - **An API connection's credentials go to its own host only.** An operation path that leads to another host is refused, and a spec kept on another host is fetched without them.
 - **A connection's page starts with what it can do.** Its tools, who uses it, who has access and the error of its last call come first; addresses and ids are folded away.
 - **The overview of all workspaces shows tasks by day, done and failed,** and puts the workspaces that need attention first, with the reason in words.
+- **Events is one feed of the whole workspace.** What arrived and what agents did with it stand in one list: an event and the task it started are one row that unfolds. Streams are chosen at the side, a stream's sources and who reads it are above its events, and an event opens over the list. The old addresses of streams lead there.
+- **The dashboard says what needs you and what agents did.** Each agent is shown by the task it is on or its latest one, beside spend and the next scheduled runs.
 - A project is created in a dialog with a name and a description.
 - **Policies decide the steps of a task too.** Before, steps started without asking the policy. A `deny` or `approval` rule that names a step's agent, and an `approval` on `*`, now stop or hold that step. Tasks already running keep going as they started.
 - **A Telegram answer no longer ends with "Open in AgentArea".** The link stands where the reader has to go to the task: under a failure and under a question that waits for a person, which had none before.
