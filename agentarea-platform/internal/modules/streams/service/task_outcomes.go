@@ -13,6 +13,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/redact"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/store"
@@ -290,7 +291,7 @@ func platformSummary(v any) (string, bool) {
 			text = string(bytes.TrimSuffix(buf.Bytes(), []byte("\n")))
 		}
 	}
-	text = domain.MaskInlineSecrets(text)
+	text = redact.Text(text)
 	if r := []rune(text); len(r) > platformSummaryChars {
 		return string(r[:platformSummaryChars]) + "…", true
 	}

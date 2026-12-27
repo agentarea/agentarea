@@ -6,6 +6,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf16"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/redact"
 )
 
 // MaxCodeBytes is the largest processor code (MAX_CODE_BYTES).
@@ -223,7 +225,7 @@ func secretAssignment(name, value string) bool {
 		return false
 	}
 	written := PyJSONString(name) + ": " + PyJSONString(value)
-	return MaskInlineSecrets(written) != written
+	return redact.Text(written) != written
 }
 
 type secretScan struct {
@@ -261,7 +263,7 @@ func scanConstants(toks []pyTok, lineOffset int, s *secretScan) {
 		if !g.bytes {
 			var lit strings.Builder
 			check := func() {
-				if lit.Len() > 0 && MaskInlineSecrets(lit.String()) != lit.String() {
+				if lit.Len() > 0 && redact.Text(lit.String()) != lit.String() {
 					s.at(line)
 				}
 				lit.Reset()

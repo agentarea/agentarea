@@ -14,6 +14,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/redact"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
@@ -156,8 +157,6 @@ func feedEvent(r feedRow, b *feedBodies) (string, wirejson.Object, bool, error) 
 
 type pgUUID = uuid.UUID
 
-const redacted = "[redacted]"
-
 const nestedOmitted = "[nested value omitted from event log]"
 
 // toolBodies gives a tool call's body (its arguments and output, from the
@@ -194,12 +193,12 @@ func revealToolValue(value any, field string, depth int) any {
 	if depth >= 10 {
 		return nestedOmitted
 	}
-	if field != "" && domain.SecretName(field) {
-		return redacted
+	if field != "" && redact.IsSecretName(field) {
+		return redact.Mark
 	}
 	switch v := value.(type) {
 	case string:
-		return domain.MaskInlineSecrets(v)
+		return redact.Text(v)
 	case wirejson.Object:
 		out := make(wirejson.Object, len(v))
 		for i, m := range v {

@@ -1,8 +1,9 @@
-package domain
+// Package redact masks secrets in text shown to people: task events, stream
+// events, a processor's code. Pure functions on the standard library, so a
+// module's domain may use it too. The log handler has its own (kernel/obs).
+package redact
 
 import (
-	"encoding/json"
-	"fmt"
 	"regexp"
 	"slices"
 	"strings"
@@ -10,7 +11,8 @@ import (
 	"unicode/utf8"
 )
 
-const redacted = "[redacted]"
+// Mark stands where a secret was.
+const Mark = "[redacted]"
 
 // maskValue is redaction._VALUE.
 const maskValue = `(?:"[^"]*"|'[^']*'|[^\s,;&'"}\]]+)`
@@ -86,29 +88,28 @@ func wordRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.I
 
 func maskedValue(v string) string {
 	if len(v) >= 2 && v[0] == v[len(v)-1] && (v[0] == '\'' || v[0] == '"') {
-		return v[:1] + redacted + v[:1]
+		return v[:1] + Mark + v[:1]
 	}
-	return redacted
+	return Mark
 }
 
 // maskNamed is _mask_named: the value group masked when the name group is secret-shaped.
 func maskNamed(s string, m []int, nameGroup, valueGroup int) string {
 	whole := s[m[0]:m[1]]
 	name := strings.ToLower(group(s, m, nameGroup))
-	if !SecretName(name) || strings.HasSuffix(name, "authorization") {
+	if !IsSecretName(name) || strings.HasSuffix(name, "authorization") {
 		return whole
 	}
 	start, end := m[2*valueGroup]-m[0], m[2*valueGroup+1]-m[0]
 	return whole[:start] + maskedValue(whole[start:end]) + whole[end:]
 }
 
-// MaskInlineSecrets is mask_inline_secrets: the secret-shaped parts of a text
-// masked in place, everything else kept.
+// Text is text with its secret-shaped parts masked in place, everything else kept.
 //
 // The expressions read a few megabytes a second and the feed masks every tool
 // body it shows, so each runs only on a text holding a word it cannot match
 // without; most bodies hold none.
-func MaskInlineSecrets(text string) string {
+func Text(text string) string {
 	lower := strings.ToLower(text)
 	has := func(words ...string) bool {
 		return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(lower, w) })
@@ -120,13 +121,13 @@ func MaskInlineSecrets(text string) string {
 			if g := group(s, m, 2); g != "" {
 				scheme = g + " "
 			}
-			return group(s, m, 1) + scheme + redacted
+			return group(s, m, 1) + scheme + Mark
 		})
 	}
 	if has("bearer") {
-		out = replaceAll(maskBearer, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
+		out = replaceAll(maskBearer, out, nil, func(s string, m []int) string { return group(s, m, 1) + Mark })
 	}
-	// What secretWord and SecretName take for a secret's name.
+	// What secretWord and IsSecretName take for a secret's name.
 	if has("authorization", "credential", "passwd", "password", "secret", "token", "apikey") || has("api") && has("key") {
 		if has("-") {
 			out = replaceAll(maskFlag, out, func(before string) bool {
@@ -145,22 +146,22 @@ func MaskInlineSecrets(text string) string {
 		})
 	}
 	if has("://") && has("@") {
-		out = replaceAll(maskURLUserinfo, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted + group(s, m, 3) })
+		out = replaceAll(maskURLUserinfo, out, nil, func(s string, m []int) string { return group(s, m, 1) + Mark + group(s, m, 3) })
 	}
 	if has("-u") {
 		out = replaceAll(maskUserFlag, out, func(before string) bool {
 			r, ok := lastRune(before)
 			return !ok || unicode.IsSpace(r)
-		}, func(s string, m []int) string { return group(s, m, 1) + redacted })
+		}, func(s string, m []int) string { return group(s, m, 1) + Mark })
 	}
 	if has("mysql", "mariadb") {
-		out = replaceAll(maskMySQLPassword, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
+		out = replaceAll(maskMySQLPassword, out, nil, func(s string, m []int) string { return group(s, m, 1) + Mark })
 	}
 	if has("sshpass") {
-		out = replaceAll(maskSSHPass, out, nil, func(s string, m []int) string { return group(s, m, 1) + redacted })
+		out = replaceAll(maskSSHPass, out, nil, func(s string, m []int) string { return group(s, m, 1) + Mark })
 	}
 	if has("sk-", "rk-", "ghp_", "gho_", "ghu_", "ghs_", "ghr_", "xox", "akia") {
-		out = maskTokenShapes.ReplaceAllString(out, redacted)
+		out = maskTokenShapes.ReplaceAllString(out, Mark)
 	}
 	return out
 }
@@ -204,9 +205,9 @@ func nameWords(name string) []string {
 	return words
 }
 
-// SecretName reports a key whose value is a secret, by its words: `token`
+// IsSecretName reports a key whose value is a secret, by its words: `token`
 // and `access_token` are, `max_tokens` and `token_count` are not.
-func SecretName(name string) bool {
+func IsSecretName(name string) bool {
 	words := nameWords(name)
 	for i, w := range words {
 		if secretWord(w) {
@@ -220,40 +221,4 @@ func SecretName(name string) bool {
 		}
 	}
 	return false
-}
-
-// RevealToolValue is reveal_tool_value: the value whole, a secret-shaped key's
-// value and the secrets inside a text masked.
-func RevealToolValue(value any, field string) any {
-	return reveal(value, field, 0)
-}
-
-func reveal(value any, field string, depth int) any {
-	if depth >= 10 {
-		return "[nested value omitted from event log]"
-	}
-	if field != "" && SecretName(field) {
-		return redacted
-	}
-	switch v := value.(type) {
-	case string:
-		return MaskInlineSecrets(v)
-	case []byte:
-		return fmt.Sprintf("[%d bytes]", len(v))
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, x := range v {
-			out[k] = reveal(x, k, depth+1)
-		}
-		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, x := range v {
-			out[i] = reveal(x, "", depth+1)
-		}
-		return out
-	case nil, bool, int, int64, float64, json.Number:
-		return v
-	}
-	return fmt.Sprintf("[%T omitted from event log]", value)
 }
