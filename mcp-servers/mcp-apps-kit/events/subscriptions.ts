@@ -257,11 +257,16 @@ export function recordDeliveries(db: Database, outcomes: readonly Outcome[], now
 type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string }) => Promise<Response>;
 
 /**
- * The webhook-id of one event's delivery to one subscription: the same on every retry, distinct per
- * subscription, and not derived from eventId, which every subscription the event matches shares (SEP-3415).
+ * The webhook-id of one event's delivery to one subscription. SEP-3415 wants it
+ * high-entropy, unique per (event, subscription), the same on every retry, and
+ * not derived from eventId. Retries reread the log rather than carry the id, so
+ * it is an HMAC of the subscription id and log position under the subscription's
+ * secret: stable across retries, distinct per subscription, and unpredictable
+ * without the secret.
  */
-export function webhookMessageId(subscriptionId: string, seq: number): string {
-  return `msg_${createHash("sha256").update(`${subscriptionId}:${seq}`).digest("hex").slice(0, 32)}`;
+export function webhookMessageId(secret: string, subscriptionId: string, seq: number): string {
+  const key = Buffer.from(secret.slice(SECRET_PREFIX.length), "base64");
+  return `msg_${createHmac("sha256", key).update(`${subscriptionId}:${seq}`).digest("hex").slice(0, 32)}`;
 }
 
 /** One signed POST of `body` to a subscription's endpoint. */
@@ -370,7 +375,7 @@ export class EventDispatcher {
       for (const { seq, occurrence: body } of delivery.events) {
         let response: Response | null = null;
         try {
-          response = await post(this.#fetch, delivery, webhookMessageId(delivery.id, seq), body, now);
+          response = await post(this.#fetch, delivery, webhookMessageId(delivery.secret, delivery.id, seq), body, now);
         } catch (error) {
           console.error(`Delivering ${body.eventId} to subscription ${delivery.id} failed:`, error);
         }
