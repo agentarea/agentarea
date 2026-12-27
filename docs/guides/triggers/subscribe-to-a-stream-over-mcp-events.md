@@ -141,9 +141,10 @@ checks the signature and answers `200` with `{"challenge":"<nonce>"}`. Then:
 {"id": "sub_7b16c9a8cec7989cb0cd16f3faaab04d", "refreshBefore": "2026-10-19T13:21:58Z", "cursor": null, "truncated": false}
 ```
 
-Each matching event is then POSTed with the headers `webhook-id` (the event
-id), `webhook-timestamp`, `webhook-signature` (`v1,` and the base64
-HMAC-SHA256 of `webhook-id.webhook-timestamp.body` under your secret) and
+Each matching event is then POSTed with the headers `webhook-id` (this
+delivery's own id, the same on its retries), `webhook-timestamp`,
+`webhook-signature` (`v1,` and the base64 HMAC-SHA256 of
+`webhook-id.webhook-timestamp.body` under your secret) and
 `X-MCP-Subscription-Id`. Verify the signature over the raw body, reject a
 timestamp older than five minutes, and deduplicate on `eventId`.
 
