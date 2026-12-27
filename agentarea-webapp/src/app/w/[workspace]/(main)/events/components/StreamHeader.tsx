@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import type { StreamSourceResponse } from "@/api/client/types.gen";
 import SourceMark from "@/components/SourceMark";
 import { Button } from "@/components/ui/button";
+import { StatusIndicator } from "@/components/ui/status-indicator";
 import WorkspaceLink from "@/components/WorkspaceLink";
 import { EntityIcon } from "@/lib/entity-icons";
 import { feedHref, streamFeedHref, type FeedState } from "@/lib/eventFeed";
@@ -14,6 +15,8 @@ export interface StreamListener {
   id: string;
   kind: "trigger" | "stream";
   name: string;
+  /** Switched off: it is subscribed, but events start nothing. */
+  off: boolean;
 }
 
 const CHIP =
@@ -97,13 +100,18 @@ export default function StreamHeader({
                 ? `/triggers/${listener.id}`
                 : streamFeedHref(listener.id)
             }
-            className={CHIP}
+            className={cn(CHIP, listener.off && "text-muted-foreground")}
           >
             <EntityIcon
               kind={listener.kind}
               className="h-3.5 w-3.5 shrink-0 text-muted-foreground"
             />
             <span className="truncate">{listener.name}</span>
+            {listener.off && (
+              <StatusIndicator kind="off" size="sm" className="shrink-0">
+                {t("listenerOff")}
+              </StatusIndicator>
+            )}
           </WorkspaceLink>
         ))}
         {external > 0 && (

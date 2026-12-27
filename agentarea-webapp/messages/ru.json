@@ -3276,7 +3276,8 @@
       "senders": "Отправители",
       "showItsEvents": "Показать только события этого источника",
       "showAllEvents": "Показать все события",
-      "listeners": "Слушают",
+      "listeners": "Кто реагирует",
+      "listenerOff": "выключен",
       "noListeners": "Никто",
       "sourceSettings": "Настройки источников",
       "externalSubscribers": "{count, plural, one {# внешний подписчик} few {# внешних подписчика} many {# внешних подписчиков} other {# внешних подписчика}}"

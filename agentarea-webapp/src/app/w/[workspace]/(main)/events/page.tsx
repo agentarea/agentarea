@@ -57,18 +57,20 @@ async function streamListeners(
     ])
   );
   const listeners = subscriptions.flatMap((sub): StreamListener[] => {
+    const off = sub.status !== "active";
     if (sub.trigger_id) {
       const name = triggers.get(sub.trigger_id);
-      return name ? [{ id: sub.trigger_id, kind: "trigger", name }] : [];
+      return name ? [{ id: sub.trigger_id, kind: "trigger", name, off }] : [];
     }
     if (sub.kind !== "forward") return [];
     return sub.output_stream_ids.flatMap((id) => {
       const stream = streams.find((s) => s.id === id);
-      return stream ? [{ id, kind: "stream", name: stream.name }] : [];
+      return stream ? [{ id, kind: "stream", name: stream.name, off }] : [];
     });
   });
   return {
-    listeners,
+    // Those that work come first.
+    listeners: listeners.sort((a, b) => Number(a.off) - Number(b.off)),
     processors: subscriptions.filter((sub) => sub.kind === "processor").length,
     external: subscriptions.filter((sub) => sub.kind === "external").length,
   };
