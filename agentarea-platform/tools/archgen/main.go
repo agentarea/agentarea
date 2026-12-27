@@ -9,7 +9,8 @@
 // Rules: 1 a module imports the kernel, itself and other modules' api only;
 // 2 follows from 1 (another module's service or store cannot be imported, so
 // it cannot be constructed); 3 the kernel imports no module, a domain package
-// imports the standard library and its own module only; 4 SQL only in store/
+// imports the standard library, its own module and the pure kernel packages
+// (purePackages) only; 4 SQL only in store/
 // and kernel/db, the Temporal SDK only in kernel/durable and
 // modules/*/workflows (decision 4), OpenFGA only in kernel/authz, Kubernetes
 // only in sandbox/backends; 6 no package-level mutable state, no init.
@@ -32,6 +33,10 @@ func modules() []string {
 		"models", "projects", "runs", "sandbox", "streams", "wallet",
 	}
 }
+
+// purePackages are the kernel packages a domain may import: functions over the
+// standard library, no port and no I/O.
+func purePackages() []string { return []string{"internal/kernel/redact"} }
 
 // schemaPaths hold the migration set and its checker, which run SQL through
 // goose and database/sql by design.
@@ -71,6 +76,10 @@ func lists() []list {
 				allow = append(allow, p("internal/modules/"+x+"/api$"))
 			}
 		}
+		domain := []string{"$gostd", p("internal/modules/" + m + "/api$"), p("internal/modules/" + m + "/domain")}
+		for _, pure := range purePackages() {
+			domain = append(domain, p(pure+"$"))
+		}
 		out = append(out,
 			list{
 				name: "module-" + m, mode: "lax",
@@ -86,9 +95,9 @@ func lists() []list {
 			list{
 				name: "domain-" + m, mode: "strict",
 				files: []string{"**/internal/modules/" + m + "/domain/**"},
-				allow: []string{"$gostd", p("internal/modules/" + m + "/api$"), p("internal/modules/" + m + "/domain")},
+				allow: domain,
 				deny: map[string]string{
-					p("internal/kernel"):                    "rule 3: domain imports no kernel package",
+					p("internal/kernel"):                    "rule 3: domain imports no kernel package but the pure ones (tools/archgen purePackages)",
 					p("internal/modules/" + m + "/service"): "domain is below service",
 					p("internal/modules/" + m + "/store"):   "domain is below store",
 				},

@@ -74,7 +74,9 @@ make down-dev       # Stop containers
 
 ## KEY PATTERNS
 
-**Layering:** a module imports the kernel, itself and other modules' `api` only; SQL lives in a module's `store/` and `internal/kernel/db`, the Temporal SDK in `internal/kernel/durable` and `modules/*/workflows`. `tools/archgen` generates `.golangci.yml` from these rules; `make check` fails on a violation.
+**Layering:** a module imports the kernel, itself and other modules' `api` only (a `domain/`: the standard library, its own module and the kernel's pure packages, `purePackages` in `tools/archgen`); SQL lives in a module's `store/` and `internal/kernel/db`, the Temporal SDK in `internal/kernel/durable` and `modules/*/workflows`. `tools/archgen` generates `.golangci.yml` from these rules; `make check` fails on a violation.
+
+**Shared code:** when a second module needs code that guards something (masking, encoding, validation) or speaks an outside protocol, move it to a small kernel package named for what it does (`redact`, not `utils`) and delete the first copy. A helper of a few lines is copied, not shared.
 
 **Zero Trust:** every read, write and call is decided by the authorization graph (tools: the one PDP) at the point of use. No grant is deny, an unreachable graph is an error, never "allow" or "nothing to show". Code checks a permission, never a role, a membership row or a flag, and reuses no decision beyond its request. Lists select rows in the DB and check each row itself with `authz.ReadableOf` (one `BatchCheck`), never on its workspace's or folder's word (ADR-0070).
 
@@ -94,6 +96,7 @@ make down-dev       # Stop containers
 - **NEVER** query workspace data outside a `db.Session` → workspace-less access goes through `db.Global`
 - **NEVER** publish events to Redis only → must also store in DB
 - **NEVER** edit a migration that has shipped (`00001_baseline.sql` included) → add the next goose file in `internal/schema/migrations/`
+- **NEVER** copy security or protocol code from another module because the linter refuses the import → move it to `internal/kernel/`; copies drift, and a fix reaches only one of them
 - **NEVER** use "SIMPLE" in code/comments
 - **NEVER** commit specs, plans or design notes (a skill's default such as `docs/superpowers/`) → they go to the private wiki (WHERE TO LOOK → Decisions); `docs/` holds published pages only
 - **NEVER** add a frontend test by default → a webapp change gets **no test**. Only two things earn one: a pure `.ts` module (no React, no DOM), or an e2e flow. Never `renderToStaticMarkup` + `expect(markup).toContain(...)`, never a test that mocks the pieces the component is made of and then asserts the markup those mocks produced. If UI logic feels worth testing, that is the signal it is not UI — lift it into a pure function and test the function. Full rule: `agentarea-webapp/AGENTS.md` → "TESTS (THIS DIR)"

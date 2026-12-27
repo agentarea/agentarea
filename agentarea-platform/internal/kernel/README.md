@@ -10,6 +10,7 @@ or `ext` (lint list `kernel`). Adapters live in `internal/profiles/cluster`.
 | `lifecycle` | ordered start, reverse stop with deadlines, background loops that fail the group | implemented |
 | `money` | `Decimal` (Python `str(Decimal)` bytes), currency, billing ports | implemented (ports: adapter in enterprise) |
 | `obs` | log keys, telemetry, redaction | adapter: to implement |
+| `redact` | masks secrets in text shown to people; pure, a module's `domain` may import it | implemented |
 | `httpx` | problem+json, 422 shape, pagination, router, middleware | adapter: to implement |
 | `authn` | principal, caller, credentials, verifiers, turn tokens | adapter: to implement |
 | `authz` | OpenFGA graph: check, list objects, write; workspace authority | adapter: to implement |
