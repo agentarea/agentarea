@@ -438,6 +438,7 @@ type deployChecks interface {
 // bundleShapes are the owners' pure checks a plan applies.
 type bundleShapes interface {
 	SkillProblem(content string) string
+	SkillDescription(content string) string
 	SkillMainFile(paths []string) (string, bool)
 	CarriesSecretRef(v any) bool
 	RuleProblem(r catalogapi.BundleRule) string
@@ -576,12 +577,8 @@ func truncateRunes(s string, n int) string {
 	return string([]rune(s)[:n-3]) + "..."
 }
 
-func skillContentError(shapes bundleShapes, content *string) string {
-	text := ""
-	if content != nil {
-		text = *content
-	}
-	problem := shapes.SkillProblem(text)
+func skillContentError(shapes bundleShapes, content string) string {
+	problem := shapes.SkillProblem(content)
 	if problem == "" {
 		return ""
 	}
@@ -589,10 +586,21 @@ func skillContentError(shapes bundleShapes, content *string) string {
 	return truncateRunes(problem, maxSkillErrorLength) + " (check the frontmatter between the '---' lines)"
 }
 
-func skillProblem(shapes bundleShapes, s BundleSkill) string {
+// skillProblem is why the skill's SKILL.md is refused, "" when it is not, and then whether it lacks the
+// description. A skill the bundle only links to is not read here.
+func skillProblem(shapes bundleShapes, s BundleSkill) (problem string, undescribed bool) {
+	check := func(content string) (string, bool) {
+		if p := skillContentError(shapes, content); p != "" {
+			return p, false
+		}
+		return "", shapes.SkillDescription(content) == ""
+	}
 	switch s.SourceType {
 	case "content":
-		return skillContentError(shapes, s.Content)
+		if s.Content == nil {
+			return check("")
+		}
+		return check(*s.Content)
 	case "files":
 		var files StrPairs
 		if s.Files != nil {
@@ -604,12 +612,12 @@ func skillProblem(shapes bundleShapes, s BundleSkill) string {
 		}
 		main, ok := shapes.SkillMainFile(paths)
 		if !ok || strings.Contains(main, "/") {
-			return "files must include a SKILL.md at the root"
+			return "files must include a SKILL.md at the root", false
 		}
 		content, _ := files.Get(main)
-		return skillContentError(shapes, &content)
+		return check(content)
 	}
-	return ""
+	return "", false
 }
 
 // requiredSetupErrors blocks required setup fields without a value; needed
@@ -1350,7 +1358,11 @@ func (a *bundleAnalyzer) analyzeMCPs(ctx context.Context, b *Bundle, setupKeys m
 
 func (a *bundleAnalyzer) analyzeSkills(ctx context.Context, b *Bundle, entities *[]PreviewEntity, issues *[]PreviewIssue) error {
 	for _, s := range b.Skills {
-		if problem := skillProblem(a.shapes, s); problem != "" {
+		problem, undescribed := skillProblem(a.shapes, s)
+		if undescribed {
+			*issues = append(*issues, warnIssue(s.Key, fmt.Sprintf("skill '%s' has no description: agents choose a skill by it, so say there what the skill does and when to use it", s.Key)))
+		}
+		if problem != "" {
 			*issues = append(*issues, blockIssue(s.Key, fmt.Sprintf("skill '%s' is not a valid SKILL.md: %s", s.Key, problem)))
 		}
 		status, err := a.plan(ctx, KindSkill, s, nil, nil)

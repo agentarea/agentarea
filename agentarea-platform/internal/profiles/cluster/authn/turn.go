@@ -82,6 +82,10 @@ func (t *TurnTokens) Issue(c port.TurnClaims, ttl time.Duration) (string, error)
 	b.WriteString(pyJSONString(c.WorkspaceID))
 	b.WriteString(`,"obo":`)
 	b.WriteString(pyJSONString(c.OnBehalfOf))
+	if c.AgentID != "" {
+		b.WriteString(`,"agent_id":`)
+		b.WriteString(pyJSONString(c.AgentID))
+	}
 	b.WriteString(`}`)
 	enc := base64.RawURLEncoding
 	signingInput := enc.EncodeToString([]byte(turnHeaderJSON)) + "." + enc.EncodeToString([]byte(b.String()))
@@ -160,6 +164,8 @@ func decodeTurn(token string, key []byte, now float64) (port.TurnClaims, bool, e
 	if !hasWS || !hasOBO {
 		return port.TurnClaims{}, false, errors.New("turn token lacks workspace_id or obo")
 	}
+	// Absent in a token issued before it was added.
+	agentID, _ := payload["agent_id"].(string)
 	return port.TurnClaims{
 		TurnID:      payload["jti"].(string),
 		TaskID:      strings.TrimPrefix(audience, turnAudPrefix),
@@ -168,6 +174,7 @@ func decodeTurn(token string, key []byte, now float64) (port.TurnClaims, bool, e
 		ActorType:   port.SubjectKind(actorType),
 		ActorID:     actorID,
 		OnBehalfOf:  pyStr(obo),
+		AgentID:     agentID,
 	}, true, nil
 }
 

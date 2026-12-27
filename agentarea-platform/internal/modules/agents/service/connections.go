@@ -218,6 +218,16 @@ func (b ClientBundles) Bundle(ctx context.Context, ws scope.Workspace, userID, c
 	return out, true, nil
 }
 
+// AgentSkills is what a platform run of the agent is offered.
+func (b ClientBundles) AgentSkills(ctx context.Context, ws scope.Workspace, agentID string) ([]runsapi.Skill, error) {
+	offered, _, err := RunSkills{K: b.Skills}.Offered(ctx, ws, agentID, nil)
+	return offered, err
+}
+
+func (b ClientBundles) AgentSkillMD(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) (string, error) {
+	return RunSkills{K: b.Skills}.ReadSkillMD(ctx, ws, skill)
+}
+
 // SkillFiles signs every file of the skill's package, made immutable first
 // when the skill keeps its files in place (RunSkills.Package).
 func (b ClientBundles) SkillFiles(ctx context.Context, ws scope.Workspace, skillID string, ttl time.Duration) ([]api.SkillFileURL, error) {

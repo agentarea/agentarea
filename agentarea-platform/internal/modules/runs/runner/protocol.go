@@ -17,6 +17,8 @@ import (
 	"github.com/google/uuid"
 
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 )
 
@@ -334,6 +336,14 @@ func clipped(output string) string {
 // shrink a file.
 const outputsLimitNote = "Files you write under outputs/ come back to the task only up to 50 MB each; " +
 	"a larger one does not. Compress or transcode it to fit (for a video, re-encode it with ffmpeg) before you finish."
+
+// skillCatalog is the catalog a platform run reads, and where a CLI finds the tool it names.
+func skillCatalog(skills []api.Skill) string {
+	if len(skills) == 0 {
+		return ""
+	}
+	return domain.SkillCatalog(skills) + "\n\n`activate_skill` is a tool of the `agentarea` MCP server."
+}
 
 // withOutputsLimit is the agent's instructions with what of its outputs/ comes back.
 func withOutputsLimit(instructions string) string {

@@ -1,5 +1,8 @@
 import type { ProjectCreate, ProjectResponse } from "@/api/client/types.gen";
 
+/** The name `instructions` go by on screen: the file agents know such text as. */
+export const AGENTS_FILE = "AGENTS.md";
+
 /** What the project form edits: the project's own text fields, as typed. */
 export type ProjectFormValues = {
   name: string;

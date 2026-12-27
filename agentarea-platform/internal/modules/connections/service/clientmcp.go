@@ -390,8 +390,12 @@ func (b *clientBackend) ListTools(ctx context.Context) ([]mcpserver.Tool, error)
 			out = append(out, t)
 		}
 	}
-	if len(b.skills) > 0 {
-		out = append(out, b.activateSkillTool())
+	skills, err := b.offeredSkills(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if len(skills) > 0 {
+		out = append(out, activateSkillTool(skills))
 	}
 	return out, nil
 }
@@ -422,10 +426,41 @@ func listedMember(m *member, t map[string]any) (mcpserver.Tool, error) {
 	return tool, nil
 }
 
-func (b *clientBackend) activateSkillTool() mcpserver.Tool {
-	names := make([]string, 0, len(b.skills))
-	for _, s := range b.skills {
-		names = append(names, s.Name)
+// offeredSkill is a skill activate_skill serves; content reads its SKILL.md.
+type offeredSkill struct {
+	id, name string
+	content  func(ctx context.Context) (string, error)
+}
+
+// offeredSkills are, in a runner's turn, the skills of the agent whose task it is, then the client's
+// own. The agent's instructions name its skills, so one of the client's with the same name gives way.
+func (b *clientBackend) offeredSkills(ctx context.Context) ([]offeredSkill, error) {
+	var out []offeredSkill
+	taken := map[string]bool{}
+	if b.c.TurnAgentID != "" {
+		skills, err := b.s.d.ClientBundles.AgentSkills(ctx, b.c.Workspace, b.c.TurnAgentID)
+		if err != nil {
+			return nil, fmt.Errorf("the skills of agent %s: %w", b.c.TurnAgentID, err)
+		}
+		for _, sk := range skills {
+			taken[sk.Name] = true
+			out = append(out, offeredSkill{id: sk.ID, name: sk.Name, content: func(ctx context.Context) (string, error) {
+				return b.s.d.ClientBundles.AgentSkillMD(ctx, b.c.Workspace, sk)
+			}})
+		}
+	}
+	for _, sk := range b.skills {
+		if !taken[sk.Name] {
+			out = append(out, offeredSkill{id: sk.ID, name: sk.Name, content: func(context.Context) (string, error) { return sk.Content, nil }})
+		}
+	}
+	return out, nil
+}
+
+func activateSkillTool(skills []offeredSkill) mcpserver.Tool {
+	names := make([]string, 0, len(skills))
+	for _, s := range skills {
+		names = append(names, s.name)
 	}
 	schema, _ := json.Marshal(map[string]any{
 		"type": "object",
@@ -624,14 +659,22 @@ const skillFileTTL = 15 * time.Minute
 // downloads of its whole package: a client runs on its own disk, so it lays
 // the skill out there instead of reading it from a sandbox.
 func (b *clientBackend) activateSkill(ctx context.Context, name string) (mcpserve.Result, error) {
+	skills, err := b.offeredSkills(ctx)
+	if err != nil {
+		return mcpserve.Result{}, err
+	}
 	var names []string
-	for _, s := range b.skills {
-		if s.Name != name {
-			names = append(names, s.Name)
+	for _, s := range skills {
+		if s.name != name {
+			names = append(names, s.name)
 			continue
 		}
-		text := `<skill_content name="` + name + `">` + "\n" + s.Content + "</skill_content>"
-		files, err := b.s.d.ClientBundles.SkillFiles(ctx, b.c.Workspace, s.ID, skillFileTTL)
+		content, err := s.content(ctx)
+		if err != nil {
+			return mcpserve.Result{}, fmt.Errorf("reading skill %q: %w", name, err)
+		}
+		text := `<skill_content name="` + name + `">` + "\n" + content + "</skill_content>"
+		files, err := b.s.d.ClientBundles.SkillFiles(ctx, b.c.Workspace, s.id, skillFileTTL)
 		if err != nil {
 			return mcpserve.Result{}, fmt.Errorf("signing the files of skill %q: %w", name, err)
 		}

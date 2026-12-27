@@ -20,6 +20,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
 	governanceapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance/api"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 const clientWS = "22222222-2222-2222-2222-222222222222"
@@ -27,6 +28,16 @@ const clientWS = "22222222-2222-2222-2222-222222222222"
 type fakeBundles struct {
 	ws     string
 	bundle agentsapi.ClientBundle
+	// agents are the skills each agent is offered.
+	agents map[string][]runsapi.Skill
+}
+
+func (f fakeBundles) AgentSkills(_ context.Context, _ scope.Workspace, agentID string) ([]runsapi.Skill, error) {
+	return f.agents[agentID], nil
+}
+
+func (f fakeBundles) AgentSkillMD(_ context.Context, _ scope.Workspace, skill runsapi.Skill) (string, error) {
+	return "The agent's " + skill.Name + ".", nil
 }
 
 func (f fakeBundles) Locate(_ context.Context, _ string, workspaces []string) (string, bool, error) {
@@ -136,6 +147,9 @@ func newClientFixture(t *testing.T, denied []string) clientFixture {
 				{ID: "s1", Name: "triage", Description: "Triage", Content: "Do triage."},
 				{ID: "s2", Name: "estimate", Description: "Estimate", Content: "Run calc."},
 			},
+		}, agents: map[string][]runsapi.Skill{
+			"writer": {{ID: "a1", Name: "letters"}, {ID: "a2", Name: "triage"}},
+			"other":  {{ID: "a3", Name: "secrets"}},
 		}},
 	})
 	return f
@@ -504,5 +518,37 @@ func TestAMemberListsItsStoredToolsWithoutWakingTheServer(t *testing.T) {
 	tools := b.discover(context.Background(), m)
 	if len(tools) != 1 || tools[0]["name"] != "show_pipeline" {
 		t.Fatalf("got %v", tools)
+	}
+}
+
+func TestARunnersTurnLoadsTheSkillsOfItsAgentOnly(t *testing.T) {
+	f := newClientFixture(t, nil)
+	turn := func(agent string) mcpserver.Backend {
+		return f.backend(t, authn.Principal{UserID: "u1", BoundTaskID: "t1", TurnClientID: f.clientID, TurnAgentID: agent, AccessibleWorkspaces: []string{clientWS}})
+	}
+	for _, tc := range []struct {
+		backend     mcpserver.Backend
+		skill, want string
+	}{
+		{turn("writer"), "letters", "<skill_content name=\"letters\">\nThe agent's letters.</skill_content>"},
+		{turn("writer"), "triage", "<skill_content name=\"triage\">\nThe agent's triage.</skill_content>"},
+		{turn("writer"), "secrets", "Unknown skill 'secrets'. Available: letters, triage, estimate"},
+		{turn(""), "letters", "Unknown skill 'letters'. Available: triage, estimate"},
+		{f.backend(t, workspaceMember()), "letters", "Unknown skill 'letters'. Available: triage, estimate"},
+	} {
+		out, err := tc.backend.CallTool(context.Background(), ActivateSkillTool, json.RawMessage(`{"skill_name":"`+tc.skill+`"}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := out.(mcpserve.Result).Content[0].Text; got != tc.want {
+			t.Errorf("%s: %q, want %q", tc.skill, got, tc.want)
+		}
+	}
+	tools, err := turn("writer").ListTools(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if last := tools[len(tools)-1]; last.Name != ActivateSkillTool || !strings.Contains(string(last.InputSchema), `["letters","triage","estimate"]`) {
+		t.Fatalf("listed %s %s", last.Name, last.InputSchema)
 	}
 }

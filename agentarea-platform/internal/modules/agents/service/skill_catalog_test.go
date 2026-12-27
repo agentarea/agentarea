@@ -498,8 +498,15 @@ func TestABundlesSkillIsReadOnlyToPeopleAndWritableToItsDeploy(t *testing.T) {
 	}
 
 	deploy := BundleAgents{K: k}
-	if err := deploy.ReplaceSkillFiles(ctx, c, id, []catalogapi.BundleFile{{Path: "SKILL.md", Text: helperBody("redeployed")}}); err != nil {
+	redeployed := "---\nname: helper\ndescription: What it does now\n---\nredeployed"
+	if err := deploy.ReplaceSkillFiles(ctx, c, id, []catalogapi.BundleFile{{Path: "SKILL.md", Text: redeployed}}); err != nil {
 		t.Fatalf("deploy replace: %v", err)
+	}
+	if v, err = k.Get(ctx, c, uuid.MustParse(id)); err != nil {
+		t.Fatal(err)
+	}
+	if v.Description == nil || *v.Description != "What it does now" {
+		t.Fatalf("description after a redeploy = %v", v.Description)
 	}
 	if err := deploy.RenameSkill(ctx, c, id, "Renamed by deploy"); err != nil {
 		t.Fatalf("deploy rename: %v", err)

@@ -25,6 +25,7 @@ import (
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -58,6 +59,8 @@ type Deps struct {
 	// Machines authenticates the machine that uploads a turn's files (dataplanes).
 	Machines dataplanesapi.Identities
 	Clients  agentsapi.RunnerClients
+	// Projects is what the projects tell the agents that work in them.
+	Projects projectsapi.RunInstructions
 	// Graph decides, at every use, whether who bound a client to a machine still manages it.
 	Graph    authz.Checker
 	Slugs    identityapi.WorkspaceSlugs

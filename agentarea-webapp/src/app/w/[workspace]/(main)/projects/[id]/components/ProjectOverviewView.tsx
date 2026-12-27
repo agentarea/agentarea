@@ -90,6 +90,7 @@ export default function ProjectOverviewView({
             <ProjectKeyDocsCard
               projectId={project.id}
               paths={files.map((file) => file.path)}
+              instructions={project.instructions?.trim() || null}
             />
           </div>
         </div>

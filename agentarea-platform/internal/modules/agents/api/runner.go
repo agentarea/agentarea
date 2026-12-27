@@ -5,6 +5,7 @@ import (
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // RunnerClient is a client as its runner's socket reads it.
@@ -49,10 +50,11 @@ type PlanWindow struct {
 }
 
 // RunnerAgent is what a runner's turn takes from its agent: the reasoning
-// level and the instructions (the agent's instruction, then each skill's SKILL.md).
+// level, its instruction and the skills it may load, by name and description.
 type RunnerAgent struct {
 	ReasoningEffort string
 	Instructions    string
+	Skills          []runsapi.Skill
 }
 
 // RunnerClients is what the runs module's runner socket reads and writes of clients.

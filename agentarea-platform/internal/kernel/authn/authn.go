@@ -146,6 +146,8 @@ type Principal struct {
 	BoundTaskID string
 	// TurnClientID: the client whose runner holds the turn.
 	TurnClientID string
+	// TurnAgentID: the agent whose task the turn works on; its skills are loadable in the turn.
+	TurnAgentID string
 	// Subject is the turn's agent when a turn acts as it; nil means the user.
 	Subject    *Subject
 	Credential *Credential
@@ -496,6 +498,8 @@ type TurnClaims struct {
 	ActorID     string
 	// OnBehalfOf is the person the task is attributed to.
 	OnBehalfOf string
+	// AgentID is the agent whose task it is, whoever acts.
+	AgentID string
 }
 
 // TurnTokens issues and decodes turn tokens with the same signing key and

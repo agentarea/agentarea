@@ -250,7 +250,7 @@ func calledArgs(asked map[string]json.RawMessage) string {
 }
 
 // WithToolsOnDemand is the conversation as a model with tools on demand reads it: the
-// catalog in its system prompt, and each call of a tool its list does not have made
+// catalog in its system prompt before the agent's role, and each call of a tool its list does not have made
 // through call_tool, whenever and however it was made.
 func WithToolsOnDemand(messages []ModelMessage, tools []api.ToolDefinition, catalog string) []ModelMessage {
 	if catalog == "" {
@@ -277,10 +277,20 @@ func WithToolsOnDemand(messages []ModelMessage, tools []api.ToolDefinition, cata
 		}
 	}
 	if at := slices.IndexFunc(out, func(m ModelMessage) bool { return m.Role == "system" }); at >= 0 {
-		out[at].Content += catalog
+		out[at].Content = withToolCatalog(out[at].Content, catalog)
 		return out
 	}
 	return append([]ModelMessage{{Role: "system", Content: strings.TrimSpace(catalog)}}, out...)
+}
+
+// withToolCatalog puts the catalog where the platform's part of the prompt ends, before the agent's role;
+// a prompt without that heading takes it at its end.
+func withToolCatalog(prompt, catalog string) string {
+	platform, role, ok := strings.Cut(prompt, "\n\n"+roleHeading+"\n\n")
+	if !ok {
+		return prompt + catalog
+	}
+	return platform + catalog + "\n\n" + roleHeading + "\n\n" + role
 }
 
 func callToolArgs(c ToolCall) string {

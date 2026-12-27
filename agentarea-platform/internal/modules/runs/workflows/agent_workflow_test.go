@@ -1013,6 +1013,28 @@ func offeredTools(req LLMCallRequest) []string {
 	return names
 }
 
+func TestTheProjectsInstructionsFollowTheAgentsOwnInThePrompt(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Agent.Instruction = "Sell politely."
+	f.cfg.ProjectInstructions = []string{
+		"<project name=\"Company\">\nWrite in Russian.\n</project>",
+		"<project name=\"Sales\">\nPrices are in prices.md.\n</project>",
+	}
+	f.llm[parentTask] = turns(calls(complete("c1", "done")))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	want := "Sell politely.\n\n<project_instructions>\n<project name=\"Company\">\nWrite in Russian.\n</project>\n" +
+		"<project name=\"Sales\">\nPrices are in prices.md.\n</project>\n</project_instructions>"
+	sys := f.messages(parentTask, "system")
+	if len(sys) != 1 || !strings.Contains(sys[0].Content, want) {
+		t.Fatalf("system rows = %+v", sys)
+	}
+}
+
 func TestAFollowUpTurnRunsOnTheAgentsCurrentConfig(t *testing.T) {
 	f := newFakeRun()
 	var offered [][]string

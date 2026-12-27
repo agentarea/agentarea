@@ -10,8 +10,11 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	kevents "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/governance"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs"
 	clusterauthn "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authn"
 	clusterblob "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/blob"
@@ -44,10 +47,15 @@ func holdMachineHarnesses(dp *dataplanes.Module, d machineHarnessDeps) error {
 	if err != nil {
 		return fmt.Errorf("turn tokens: %w", err)
 	}
-	ag := agents.New(agents.Deps{DB: d.DB, Graph: d.Graph, Blob: d.Blob.Artifacts(), Log: d.Log})
+	ag := agents.New(agents.Deps{DB: d.DB, Graph: d.Graph, Blob: d.Blob.Artifacts(), Log: d.Log, SkillDeps: agents.SkillDeps{
+		// What a turn's agent is offered of its skills is the install policy's to say, here as in the API.
+		CatalogItems:       catalog.New(catalog.Deps{DB: d.DB, Authority: authz.WorkspaceScoped{}, Log: d.Log}).Installs(),
+		SkillInstallPolicy: governance.New(governance.Deps{DB: d.DB, Log: d.Log}).InstallPolicy(),
+	}})
 	dp.UseClients(ag.MachineClients())
 	host := runs.NewRunnerSurface(runs.RunnerDeps{
-		DB: d.DB, Machines: dp.Identities(), Clients: ag.RunnerClients(), Graph: d.Graph, Slugs: identity.New(identity.Deps{DB: d.DB, Log: d.Log}).WorkspaceSlugs(),
+		DB: d.DB, Machines: dp.Identities(), Clients: ag.RunnerClients(),
+		Projects: projects.New(projects.Deps{DB: d.DB, Graph: d.Graph, Log: d.Log}).RunInstructions(), Graph: d.Graph, Slugs: identity.New(identity.Deps{DB: d.DB, Log: d.Log}).WorkspaceSlugs(),
 		Broker: d.Broker, Redis: d.Redis, FileStoreHost: d.Blob.PublicHost(), Workers: d.Durable, Tokens: tokens,
 		Live: clusterauthn.NewLiveTurns(d.Redis), Log: d.Log,
 	}).Host()

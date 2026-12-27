@@ -4515,15 +4515,15 @@
       "nameRequired": "Enter a project name.",
       "description": "Description",
       "descriptionPlaceholder": "What this project is for",
-      "instructions": "Instructions",
-      "instructionsPlaceholder": "Standing instructions for agents working in this project",
+      "instructionsHint": "Every agent reads this at the start of each task in this project and its subprojects.",
+      "instructionsPlaceholder": "Who we are, how we work, where to find what",
       "createFailed": "Could not create project",
       "saveFailed": "Couldn’t save the project"
     },
     "create": {
       "title": "New project",
       "submit": "Create project",
-      "hint": "Agents, connections and instructions are added in the project itself."
+      "hint": "Agents, connections and AGENTS.md are added in the project itself."
     },
     "collapse": "Collapse {name}",
     "expand": "Expand {name}",
@@ -5014,10 +5014,8 @@
     "showMore": "Show more",
     "showLess": "Show less",
     "subProject": "Sub-project",
-    "instructions": "Instructions",
+    "agentsFile": "Every agent here reads it",
     "edit": "Edit",
-    "noInstructions": "No instructions yet — agents here work without standing guidance.",
-    "addInstructions": "Add instructions",
     "agents": "Agents",
     "skills": "Skills",
     "connections": "Connections",
