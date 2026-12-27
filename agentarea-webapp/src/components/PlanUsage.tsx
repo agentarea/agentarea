@@ -1,21 +1,13 @@
 import { Suspense } from "react";
 import { getNow, getTranslations } from "next-intl/server";
-import { PlanWindows } from "@/components/PlanWindows";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PlanWindows, PlanWindowsSkeleton } from "@/components/PlanWindows";
 import { getPlanUsage } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 
 /** What is left of a ChatGPT plan's usage windows, asked of ChatGPT as the page renders. */
 export default function PlanUsage({ configId }: { configId: string }) {
   return (
-    <Suspense
-      fallback={
-        <div className="space-y-3">
-          <Skeleton className="h-6 w-full" />
-          <Skeleton className="h-6 w-full" />
-        </div>
-      }
-    >
+    <Suspense fallback={<PlanWindowsSkeleton />}>
       <PlanUsageWindows configId={configId} />
     </Suspense>
   );

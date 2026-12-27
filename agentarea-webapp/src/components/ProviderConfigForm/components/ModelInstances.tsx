@@ -1,27 +1,19 @@
-import { useEffect, useMemo, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { Brain, Check, Eye, RefreshCw, Wrench } from "lucide-react";
+import { Brain, RefreshCw } from "lucide-react";
+import type { SkippedModelResponse } from "@/api/client";
 import FormLabel from "@/components/FormLabel/FormLabel";
-import { Badge } from "@/components/ui/badge";
-import { ModelKindBadge } from "@/components/ui/model-kind-badge";
-import { ProviderIcon } from "@/components/ui/provider-icon";
 import { Button } from "@/components/ui/button";
+import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import {
   discoverModelsAction,
   discoverModelsPreviewAction,
 } from "@/lib/server-actions";
-import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
-import { ModelSpec, ProviderSpec } from "@/types/provider";
-import type { SkippedModelResponse } from "@/api/client";
+import { ModelSpec, ProviderSpec, SelectedModel } from "@/types/provider";
 import AddModelSpec from "./AddModelSpec";
 import { filterModelsByDiscovery } from "./modelDiscovery";
-
-interface SelectedModel {
-  modelSpecId: string;
-  instanceName: string;
-  description: string;
-  isPublic: boolean;
-}
+import ModelsTable from "./ModelsTable";
+import { toSelectedModel } from "./selectedModel";
 
 type ModelInstancesProps = {
   selectedProvider: ProviderSpec;
@@ -57,34 +49,17 @@ export default function ModelInstances({
   // In edit mode, the existing model instances are the source of truth and
   // should be visible immediately. In create mode, hide the registry-wide
   // model list until the user runs Discover so they only see models they
-  // actually pulled from THIS provider/key.
-  const [hasDiscovered, setHasDiscovered] = useState<boolean>(isEdit);
-  const [filter] = useState<string>("");
-
-  const visibleModels = useMemo(
-    () => filterModelsByDiscovery(availableModels, discoveredModelNames),
-    [availableModels, discoveredModelNames]
+  // actually pulled from THIS provider/key. A ChatGPT subscription has no
+  // discovery: the catalog's list is what the plan offers.
+  const onSubscription = selectedProvider.auth === "chatgpt";
+  const [hasDiscovered, setHasDiscovered] = useState<boolean>(
+    isEdit || onSubscription
   );
 
-  const filteredModels = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    if (!q) return visibleModels;
-    return visibleModels.filter((m) => {
-      const haystack =
-        `${m.display_name ?? ""} ${m.model_name ?? ""} ${m.description ?? ""}`.toLowerCase();
-      return haystack.includes(q);
-    });
-  }, [visibleModels, filter]);
-
-  const formatTokens = (tokens?: number | null) => {
-    if (tokens == null) return "-";
-    return tokens.toLocaleString();
-  };
-
-  const formatCostPerMillion = (costPerToken?: string | null) => {
-    if (costPerToken == null) return "-";
-    return `$${(Number(costPerToken) * 1_000_000).toFixed(2)}`;
-  };
+  const visibleModels = filterModelsByDiscovery(
+    availableModels,
+    discoveredModelNames
+  );
 
   const providerKey: string | undefined = selectedProvider?.provider_key;
 
@@ -97,7 +72,10 @@ export default function ModelInstances({
         return;
       }
       // Keyless proxies (custom endpoint, no auth) can still be discovered.
-      if ((!apiKey || !apiKey.trim()) && (!endpointUrl || !endpointUrl.trim())) {
+      if (
+        (!apiKey || !apiKey.trim()) &&
+        (!endpointUrl || !endpointUrl.trim())
+      ) {
         setDiscoverError(t("enterApiKeyToDiscover"));
         return;
       }
@@ -164,36 +142,15 @@ export default function ModelInstances({
     }
   };
 
-  // Reset discovery state when the provider changes — the previously
-  // discovered list belonged to a different provider and must not bleed in.
-  useEffect(() => {
-    if (!isEdit) {
-      setHasDiscovered(false);
-      setDiscoveredModelNames(null);
-      setSelectedModels([]);
-    }
-  }, [selectedProvider?.id, isEdit, setSelectedModels]);
-
   // Note: we deliberately do NOT auto-select discovered models. Providers like
   // OpenRouter return hundreds of models and selecting them all would create
   // hundreds of ModelInstance rows on submit. The user picks what they need.
 
-  const handleModelToggle = (modelSpec: ModelSpec, checked: boolean) => {
-    if (checked) {
-      const newModel: SelectedModel = {
-        modelSpecId: modelSpec.id,
-        instanceName: `${selectedProvider?.name} ${modelSpec.display_name}`,
-        description: modelSpec.description || "",
-        isPublic: false,
-      };
-      setSelectedModels([...selectedModels, newModel]);
-    } else {
-      setSelectedModels(
-        selectedModels.filter(
-          (m: SelectedModel) => m.modelSpecId !== modelSpec.id
-        )
-      );
-    }
+  const handleModelToggle = (model: ModelSpec, checked: boolean) => {
+    const others = selectedModels.filter((m) => m.modelSpecId !== model.id);
+    setSelectedModels(
+      checked ? [...others, toSelectedModel(selectedProvider, model)] : others
+    );
   };
 
   const handleModelAdded = async (spec: {
@@ -206,7 +163,7 @@ export default function ModelInstances({
     setDiscoveredModelNames((names) =>
       names
         ? new Set([...names, spec.model_name])
-        : isEdit
+        : hasDiscovered
           ? names
           : new Set([spec.model_name])
     );
@@ -214,69 +171,74 @@ export default function ModelInstances({
     if (!selectedModels.some((m) => m.modelSpecId === spec.id)) {
       setSelectedModels([
         ...selectedModels,
-        {
-          modelSpecId: spec.id,
-          instanceName: `${selectedProvider?.name} ${spec.display_name}`,
-          description: "",
-          isPublic: false,
-        },
+        toSelectedModel(selectedProvider, { ...spec, description: null }),
       ]);
     }
     await onModelsDiscovered?.();
   };
 
-  const toRow = (model: ModelSpec): SelectedModel => ({
-    modelSpecId: model.id,
-    instanceName: `${selectedProvider?.name} ${model.display_name}`,
-    description: model.description || "",
-    isPublic: false,
-  });
-
-  // Select-all toggles only what's currently visible (after filter), so users
-  // can narrow the list and bulk-select a subset rather than all 300+ rows.
-  const handleSelectAllToggle = (checked: boolean) => {
-    const filteredIds = new Set(filteredModels.map((m) => m.id));
-    const remaining = selectedModels.filter((m) => !filteredIds.has(m.modelSpecId));
-    if (checked || isIndeterminate) {
-      setSelectedModels([...remaining, ...filteredModels.map(toRow)]);
-    } else {
-      setSelectedModels(remaining);
-    }
+  // Keeps what is already picked, so an existing instance is not renamed.
+  const handleToggleAll = (checked: boolean) => {
+    const visibleIds = new Set(visibleModels.map((m) => m.id));
+    const hidden = selectedModels.filter((m) => !visibleIds.has(m.modelSpecId));
+    setSelectedModels(
+      checked
+        ? [
+            ...selectedModels,
+            ...visibleModels
+              .filter((model) => !selectedIds.has(model.id))
+              .map((model) => toSelectedModel(selectedProvider, model)),
+          ]
+        : hidden
+    );
   };
 
-  const filteredSelectedCount = selectedModels.filter((m) =>
-    filteredModels.some((fm) => fm.id === m.modelSpecId)
-  ).length;
-  const isAllSelected =
-    filteredSelectedCount === filteredModels.length && filteredModels.length > 0;
-  const isIndeterminate =
-    filteredSelectedCount > 0 && filteredSelectedCount < filteredModels.length;
+  const selectedIds = new Set(selectedModels.map((m) => m.modelSpecId));
+  const selectedCount = (
+    <span className="note">
+      {t("selectedModelsCount", {
+        selectedCount: selectedModels.length,
+        totalCount: visibleModels.length,
+      })}
+    </span>
+  );
+  const addModel = (
+    <AddModelSpec
+      providerSpecId={selectedProvider.id}
+      onAdded={handleModelAdded}
+      onPendingChange={onAddPendingChange}
+    />
+  );
 
   return (
     <div className="grid grid-cols-1 gap-4">
       <div className="space-y-1">
         <div className="flex items-center justify-between">
           <FormLabel icon={Brain}>{t("modelInstances")}</FormLabel>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleDiscoverModels}
-            disabled={isDiscovering}
-            className="h-7 gap-1.5 text-caption"
-            title={
-              providerConfigId
-                ? t("discoverModelsTooltip")
-                : t("testAndDiscoverTooltip")
-            }
-          >
-            <RefreshCw className={isDiscovering ? "animate-spin" : ""} />
-            {isDiscovering
-              ? t("discovering")
-              : providerConfigId
-                ? t("discoverModels")
-                : t("testAndDiscover")}
-          </Button>
+          {onSubscription ? (
+            visibleModels.length > 0 && selectedCount
+          ) : (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleDiscoverModels}
+              disabled={isDiscovering}
+              className="h-7 gap-1.5 text-caption"
+              title={
+                providerConfigId
+                  ? t("discoverModelsTooltip")
+                  : t("testAndDiscoverTooltip")
+              }
+            >
+              <RefreshCw className={isDiscovering ? "animate-spin" : ""} />
+              {isDiscovering
+                ? t("discovering")
+                : providerConfigId
+                  ? t("discoverModels")
+                  : t("testAndDiscover")}
+            </Button>
+          )}
         </div>
         {discoverError && (
           <p role="alert" className="form-error">
@@ -284,53 +246,26 @@ export default function ModelInstances({
           </p>
         )}
         {discoverSummary && (
-          <p className="text-caption text-muted-foreground">{discoverSummary}</p>
+          <p className="text-caption text-muted-foreground">
+            {discoverSummary}
+          </p>
         )}
-        <p className="note">
-          {t("selectModelsToCreateInstances", {
-            providerName: selectedProvider.name,
-          })}
-        </p>
-        <AddModelSpec
-          providerSpecId={selectedProvider.id}
-          onAdded={handleModelAdded}
-          onPendingChange={onAddPendingChange}
-        />
+        <p className="note">{t("pickModels")}</p>
+        {!onSubscription && addModel}
       </div>
 
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
-          {hasDiscovered && visibleModels.length > 0 && (
-            <div className="mx-3 flex items-center space-x-2">
-              <button
-                type="button"
-                aria-label={t("selectAllModels")}
-                className="flex h-4 w-4 items-center justify-center rounded-sm border border-primary shadow-sm"
-                onClick={() => handleSelectAllToggle(!isAllSelected || isIndeterminate)}
-              >
-                {(isAllSelected || isIndeterminate) && <Check className="h-3 w-3" />}
-              </button>
-              <span className="note cursor-pointer text-caption font-normal">
-                {t("selectedModelsCount", {
-                  selectedCount: selectedModels.length,
-                  totalCount: visibleModels.length,
-                })}
-              </span>
-            </div>
-          )}
-        </div>
+        {!onSubscription &&
+          hasDiscovered &&
+          visibleModels.length > 0 &&
+          selectedCount}
 
         {!hasDiscovered ? (
           <div className="rounded-lg border border-dashed bg-muted/30 p-6 text-center">
             <Brain className="mx-auto mb-2 h-6 w-6 text-muted-foreground" />
             <p className="text-body font-medium">{t("noModelsLoaded")}</p>
             <p className="mt-1 text-caption text-muted-foreground">
-              {t(
-                selectedProvider.auth === "chatgpt"
-                  ? "noModelsLoadedSignInHint"
-                  : "noModelsLoadedHint",
-                { action: t("testAndDiscover") }
-              )}
+              {t("noModelsLoadedHint", { action: t("testAndDiscover") })}
             </p>
           </div>
         ) : visibleModels.length === 0 ? (
@@ -338,81 +273,16 @@ export default function ModelInstances({
             {t("noModelsAvailableForThisProvider")}
           </div>
         ) : (
-          <div className="overflow-hidden rounded-md border">
-            <div className="grid grid-cols-[32px_1fr_90px_90px_100px_100px_180px] items-center gap-2 border-b bg-muted/40 px-3 py-2 text-meta font-medium uppercase text-muted-foreground">
-              <div className="flex items-center justify-center" />
-              <div>Model</div>
-              <div className="text-right">Context</div>
-              <div className="text-right">Max Out</div>
-              <div className="text-right">Input $/1M</div>
-              <div className="text-right">Output $/1M</div>
-              <div>Capabilities</div>
-            </div>
-
-            {visibleModels.map((model: ModelSpec) => {
-              const isSelected = selectedModels.some((m) => m.modelSpecId === model.id);
-              return (
-                <div
-                  key={model.id}
-                  className="grid cursor-pointer grid-cols-[32px_1fr_90px_90px_100px_100px_180px] items-center gap-2 border-b px-3 py-2 hover:bg-primary/5"
-                  onClick={() => handleModelToggle(model, !isSelected)}
-                >
-                  <div className="flex items-center justify-center">
-                    <div className="flex h-4 w-4 items-center justify-center rounded-sm border border-primary shadow-sm">
-                      {isSelected && <Check className="h-3 w-3" />}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 text-body font-medium">
-                    {selectedProvider?.icon_url && (
-                      <ProviderIcon
-                        iconUrl={selectedProvider.icon_url}
-                        name={selectedProvider?.name || model.display_name}
-                        size="sm"
-                      />
-                    )}
-                    <span className="truncate">{model.display_name}</span>
-                    <ModelKindBadge kind={model.kind} />
-                  </div>
-                  <div className="text-right text-caption text-muted-foreground">
-                    {model.context_window != null &&
-                      formatTokens(model.context_window)}
-                  </div>
-                  <div className="text-right text-caption text-muted-foreground">
-                    {formatTokens(model.max_output_tokens)}
-                  </div>
-                  <div className="text-right text-caption text-muted-foreground">
-                    {formatCostPerMillion(model.input_cost_per_token)}
-                  </div>
-                  <div className="text-right text-caption text-muted-foreground">
-                    {formatCostPerMillion(model.output_cost_per_token)}
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {model.supports_function_calling && (
-                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-meta">
-                        <Wrench className="h-2.5 w-2.5" />
-                        Tools
-                      </Badge>
-                    )}
-                    {model.supports_vision && (
-                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-meta">
-                        <Eye className="h-2.5 w-2.5" />
-                        Vision
-                      </Badge>
-                    )}
-                    {model.supports_reasoning && (
-                      <Badge variant="secondary" className="gap-1 px-1.5 py-0 text-meta">
-                        <Brain className="h-2.5 w-2.5" />
-                        Reasoning
-                      </Badge>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+          <ModelsTable
+            provider={selectedProvider}
+            models={visibleModels}
+            selectedIds={selectedIds}
+            onToggle={handleModelToggle}
+            onToggleAll={handleToggleAll}
+            onSubscription={onSubscription}
+          />
         )}
+        {onSubscription && addModel}
       </div>
     </div>
   );
