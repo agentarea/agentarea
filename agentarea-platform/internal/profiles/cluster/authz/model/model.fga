@@ -11,6 +11,8 @@ type Workspace
     # Who may manage the workspace's own machines (ADR-0075): join tokens, its
     # data planes and whether its workloads run on them.
     define dataplanes_manage: admin
+    # Who may join a machine of their own, for their own turns only: any member.
+    define dataplanes_join_personal: members or admin
 
 type role
   relations
@@ -89,4 +91,13 @@ type resource
 type dataplane
   relations
     define workspace: [Workspace]
-    define can_manage: dataplanes_manage from workspace
+    # A personal machine is one person's own computer. A workspace admin sees
+    # and revokes it like any other; only its owner puts work on it, and only
+    # while they are a member.
+    define personal: [User:*, Agent:*]
+    define owner: [User]
+    define active_owner: owner and dataplanes_join_personal from workspace
+    define can_manage: dataplanes_manage from workspace or active_owner
+    # Who may have work run on the machine: bind a client to it, approve what
+    # a CLI asks there.
+    define can_run: active_owner or (dataplanes_manage from workspace but not personal)

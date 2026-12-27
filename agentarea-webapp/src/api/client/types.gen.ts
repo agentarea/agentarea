@@ -14101,6 +14101,12 @@ export type DataplaneJoinTokenCreate = {
    * Name
    */
   name: string;
+  /**
+   * Personal
+   *
+   * The one machine it admits is the caller's own computer: any member may join one, and only its owner's harness turns run on it.
+   */
+  personal?: boolean;
 };
 
 /**
@@ -14255,6 +14261,12 @@ export type DataplaneResponse = {
    * The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.
    */
   harnesses: Array<string>;
+  /**
+   * Owner Id
+   *
+   * The person whose own machine it is; null for a machine of the workspace.
+   */
+  owner_id: string | null;
 };
 
 /**

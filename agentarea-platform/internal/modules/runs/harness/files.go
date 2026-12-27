@@ -34,6 +34,10 @@ const unjailedRefused = "This machine runs only sandboxed turns, and this CLI ha
 // the machine. Only Codex does: Claude Code and ACP agents run theirs as the machine's user.
 func HasJail(kind string) bool { return kind == kindCodex }
 
+// RunsOnPersonal reports whether a kind without a jail may still run on its owner's own machine:
+// Claude Code, in its own command sandbox, which only its owner's approval lets a command leave.
+func RunsOnPersonal(kind string) bool { return kind == kindClaude }
+
 // requirementsMissing is why a sandboxed Codex turn cannot run: no approval could reach a host off the list.
 const requirementsMissing = codexRequirementsFile + " must turn on Codex's managed network proxy, so a person can allow a host " +
 	"the client does not list; run `agentarea dataplane --setup-codex` on the machine, or turn the client's sandbox off"
@@ -81,6 +85,13 @@ func codexConfig(cfg *Config, home string, clientDomains []string, sandboxed boo
 		}
 	}
 	hidden := append([]string{cfg.Root}, cfg.Hidden...)
+	if cfg.Personal {
+		own, err := ownersSecrets()
+		if err != nil {
+			return "", err
+		}
+		hidden = append(hidden, own...)
+	}
 	if cfg.LoginFrom != "" {
 		hidden = append(hidden, cfg.LoginFrom)
 	}
@@ -89,7 +100,10 @@ func codexConfig(cfg *Config, home string, clientDomains []string, sandboxed boo
 		return "", err
 	}
 	out := append([]string{fmt.Sprintf("default_permissions = %q", permissionProfile), ""}, lines...)
-	out = append(out, "network_proxy = true", "",
+	if !cfg.Personal {
+		out = append(out, "network_proxy = true")
+	}
+	out = append(out, "",
 		"[permissions."+permissionProfile+"]", `extends = ":workspace"`, "",
 		"[permissions."+permissionProfile+".filesystem]")
 	for _, dir := range hidden {
@@ -103,6 +117,9 @@ func codexConfig(cfg *Config, home string, clientDomains []string, sandboxed boo
 	// a "write" rule reopens a path under a denied one.
 	for _, dir := range []string{"tmp", "proxy"} {
 		out = append(out, jsonString(filepath.Join(absHome, dir))+` = "write"`)
+	}
+	if cfg.Personal {
+		return strings.Join(append(out, "", "[permissions."+permissionProfile+".network]", "enabled = false", ""), "\n"), nil
 	}
 	out = append(out, "",
 		"[permissions."+permissionProfile+".network]",
@@ -251,6 +268,50 @@ func taskDir(root, taskID string) (string, error) {
 	return cwd, os.MkdirAll(cwd, 0o700)
 }
 
+// turnDir is the folder a turn works in, and whether it is the owner's own rather than the task's.
+func turnDir(cfg *Config, a *turnAssign) (dir string, own bool, err error) {
+	key := deref(a.Folder)
+	if key == "" {
+		dir, err = taskDir(cfg.Root, a.TaskID)
+		return dir, false, err
+	}
+	if cfg.Folders == "" {
+		return "", false, errors.New("this task works in a folder of another machine")
+	}
+	b, err := os.ReadFile(cfg.Folders)
+	if err != nil {
+		return "", false, fmt.Errorf("read this machine's folders: %w", withoutPath(err))
+	}
+	var folders map[string]string
+	if err := json.Unmarshal(b, &folders); err != nil {
+		return "", false, fmt.Errorf("read this machine's folders: %w", err)
+	}
+	dir, ok := folders[key]
+	if !ok {
+		return "", false, errors.New("this machine does not know the folder this task works in; pick it again")
+	}
+	if !filepath.IsAbs(dir) {
+		return "", false, errors.New("the folder this task works in is not given as an absolute path")
+	}
+	info, err := os.Stat(dir)
+	if err != nil {
+		return "", false, fmt.Errorf("the folder this task works in: %w", withoutPath(err))
+	}
+	if !info.IsDir() {
+		return "", false, errors.New("where this task works is not a folder")
+	}
+	return dir, true, nil
+}
+
+// withoutPath is why err's path could not be used, without the path: the platform is told the
+// error and never the owner's folders.
+func withoutPath(err error) error {
+	if pe := new(fs.PathError); errors.As(err, &pe) {
+		return pe.Err
+	}
+	return err
+}
+
 // privateFile is a file only this user can read; its path goes on a command line instead of its content.
 func privateFile(dir, name, content string) (string, error) {
 	file := filepath.Join(dir, name)
@@ -258,6 +319,27 @@ func privateFile(dir, name, content string) (string, error) {
 		return "", err
 	}
 	return file, os.Chmod(file, 0o600)
+}
+
+// ownersSecrets are the credentials in the owner's home that no turn on their machine needs to
+// read: what a turn reads is in the task, for the workspace to see. Only those that exist, as a
+// sandbox may refuse to start over a path that does not.
+func ownersSecrets() ([]string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, p := range []string{".ssh", ".gnupg", ".aws", ".azure", ".kube", ".config/gcloud", ".config/gh", ".docker/config.json",
+		".netrc", ".git-credentials", ".npmrc", ".pypirc", ".claude.json", ".codex/auth.json", ".claude/.credentials.json"} {
+		full := filepath.Join(home, p)
+		if _, err := os.Stat(full); err == nil {
+			out = append(out, full)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+	}
+	return out, nil
 }
 
 // claudeSettings: Claude Code has no command jail here. Its commands wait for
@@ -287,7 +369,38 @@ func claudeSettings(cfg *Config) (map[string]any, error) {
 	for _, target := range secret {
 		deny = append(deny, "Read(/"+target+")", "Edit(/"+target+")")
 	}
-	return map[string]any{"permissions": map[string]any{"deny": deny}}, nil
+	settings := map[string]any{"permissions": map[string]any{"deny": deny}}
+	if cfg.Personal {
+		hidden := []string{root}
+		for _, dir := range cfg.Hidden {
+			abs, err := filepath.Abs(dir)
+			if err != nil {
+				return nil, err
+			}
+			hidden = append(hidden, abs)
+		}
+		own, err := ownersSecrets()
+		if err != nil {
+			return nil, err
+		}
+		if cfg.LoginFrom != "" {
+			login, err := filepath.Abs(cfg.LoginFrom)
+			if err != nil {
+				return nil, err
+			}
+			own = append(own, login)
+		}
+		hidden = append(hidden, own...)
+		// The sandbox holds commands; Claude's own file tools go by these rules.
+		for _, p := range hidden[1:] {
+			deny = append(deny, "Read(/"+p+")", "Edit(/"+p+")", "Read(/"+p+"/**)", "Edit(/"+p+"/**)")
+		}
+		settings["permissions"] = map[string]any{"deny": deny}
+		settings["sandbox"] = map[string]any{"enabled": true, "failIfUnavailable": true, "autoAllowBashIfSandboxed": true,
+			"filesystem": map[string]any{"denyRead": hidden, "denyWrite": hidden, "allowRead": []string{filepath.Join(root, "tasks")},
+				"allowWrite": []string{}}}
+	}
+	return settings, nil
 }
 
 // apiRoute is a path on the platform's API; it refuses one that would leave its origin.

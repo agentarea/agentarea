@@ -29,6 +29,7 @@ const (
 	// RelInvoker is who may run an agent. Nothing implies it, not managing
 	// the agent nor administering its workspace.
 	RelInvoker        = "invoker"
+	RelOwner          = "owner"
 	RelSecretUser     = "secret_user"
 	RelPersonal       = "personal"
 	RelConnectionUser = "connection_user"
@@ -50,6 +51,10 @@ const (
 
 	// DataplanesManage is who may manage a workspace's own machines: an admin.
 	DataplanesManage = "dataplanes_manage"
+	// DataplanesJoinPersonal is who may join a machine of their own: a member.
+	DataplanesJoinPersonal = "dataplanes_join_personal"
+	// CanRun is who may have work run on a machine: on a personal one its owner alone.
+	CanRun = "can_run"
 )
 
 // Wildcard subjects: every user, every agent.

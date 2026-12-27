@@ -2896,6 +2896,42 @@ export type ChatGptSignInResponse = {
 };
 
 /**
+ * PlanUsageResponse
+ */
+export type PlanUsageResponse = {
+    /**
+     * Windows
+     *
+     * The plan's usage windows, the shorter first
+     */
+    windows: Array<PlanUsageWindow>;
+};
+
+/**
+ * PlanUsageWindow
+ */
+export type PlanUsageWindow = {
+    /**
+     * Used Percent
+     *
+     * Share of the window spent, 0 to 100
+     */
+    used_percent: number;
+    /**
+     * Window Minutes
+     *
+     * Length of the window: 300 is five hours, 10080 a week
+     */
+    window_minutes: number | null;
+    /**
+     * Resets At
+     *
+     * When the window starts over, Unix seconds
+     */
+    resets_at: number | null;
+};
+
+/**
  * CheckRequest
  */
 export type CheckRequest = {
@@ -13965,6 +14001,12 @@ export type DataplaneJoinTokenCreate = {
      * Name
      */
     name: string;
+    /**
+     * Personal
+     *
+     * The one machine it admits is the caller's own computer: any member may join one, and only its owner's harness turns run on it.
+     */
+    personal?: boolean;
 };
 
 /**
@@ -14119,6 +14161,12 @@ export type DataplaneResponse = {
      * The harnesses the machine can run turns with, as it reported: codex, claude, or an ACP command.
      */
     harnesses: Array<string>;
+    /**
+     * Owner Id
+     *
+     * The person whose own machine it is; null for a machine of the workspace.
+     */
+    owner_id: string | null;
 };
 
 /**
@@ -20896,6 +20944,36 @@ export type CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompleteP
 };
 
 export type CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponse = CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponses[keyof CompleteChatgptSignInV1ProviderConfigsConfigIdChatgptSignInCompletePostResponses];
+
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetData = {
+    body?: never;
+    path: {
+        /**
+         * Config Id
+         */
+        config_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/provider-configs/{config_id}/plan-usage';
+};
+
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetError = GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors[keyof GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetErrors];
+
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: PlanUsageResponse;
+};
+
+export type GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponse = GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses[keyof GetPlanUsageV1ProviderConfigsConfigIdPlanUsageGetResponses];
 
 export type ListProviderSpecsV1ProviderSpecsGetData = {
     body?: never;

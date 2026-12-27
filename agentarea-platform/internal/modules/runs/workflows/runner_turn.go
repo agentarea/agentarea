@@ -36,10 +36,12 @@ type runnerTool struct{ itemID, name string }
 
 // runnerState is what the run keeps about its turns on a client's runner.
 type runnerState struct {
-	on           bool
-	clientID     string
-	turnKey      string
-	actor        *RunnerActor
+	on       bool
+	clientID string
+	turnKey  string
+	actor    *RunnerActor
+	// senders wrote what the turn's message says.
+	senders      []RunnerActor
 	updates      []RunnerTurnUpdate
 	lastSeq      int64
 	steering     []QueuedMessage
@@ -88,6 +90,22 @@ func senderActor(queued []QueuedMessage, fallback *RunnerActor) *RunnerActor {
 	return fallback
 }
 
+// sendersOf are whoever wrote the queued messages, each once, but for the platform itself. A
+// message nobody signed (a trigger's follow-up, a stream's event) has an actor of no type,
+// which a personal machine refuses.
+func sendersOf(queued []QueuedMessage) []RunnerActor {
+	var out []RunnerActor
+	for _, m := range queued {
+		if m.Sender["type"] == api.SenderPlatform {
+			continue
+		}
+		if a := (RunnerActor{Type: m.Sender["type"], ID: m.Sender["id"]}); !slices.Contains(out, a) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func joinContents(queued []QueuedMessage) string {
 	parts := make([]string, len(queued))
 	for i, m := range queued {
@@ -101,6 +119,7 @@ func (r *agentRun) executeRunnerTurn(ctx workflow.Context) error {
 	queued := slices.Concat(r.runner.heldBack, r.messageQueue)
 	r.runner.heldBack = nil
 	r.messageQueue = nil
+	r.runner.senders = sendersOf(queued) // the task's own text, put first below, is judged by who wrote the task
 	if !r.conversationSeeded {
 		if r.goal == nil {
 			return nonRetryable("workflow goal is missing from execution state", ErrInvalidExecutionSnapshot)
@@ -159,7 +178,7 @@ func (r *agentRun) runRunnerTurn(ctx workflow.Context, text string, actor *Runne
 		}
 		req := RunnerTurnRequest{
 			TaskID: r.taskID, AgentID: r.principal.AgentID, WorkspaceID: r.principal.WorkspaceID,
-			Iteration: r.iteration, TurnKey: r.runner.turnKey, Message: text, Actor: actor,
+			Iteration: r.iteration, TurnKey: r.runner.turnKey, Message: text, Actor: actor, Senders: r.runner.senders, SendersKnown: true,
 		}
 		actx, cancel := workflow.WithCancel(ctx)
 		fut := workflow.ExecuteActivity(activityCtx(actx, api.ActivityRunRunnerTurn, api.RunnerTaskQueue(r.runner.clientID), 0), api.ActivityRunRunnerTurn, req)
@@ -340,6 +359,7 @@ func (r *agentRun) runnerResumedTurn(actor *RunnerActor) (string, *RunnerActor) 
 	for _, m := range queued {
 		r.messages = append(r.messages, m.message())
 	}
+	r.runner.senders = sendersOf(queued)
 	return joinContents(queued), senderActor(queued, actor)
 }
 
@@ -381,7 +401,8 @@ func (r *agentRun) serveRunnerTurn(ctx workflow.Context, deliver bool) error {
 			m := r.messageQueue[0]
 			r.messageQueue = r.messageQueue[1:]
 			r.runner.steering = append(r.runner.steering, m)
-			if err := r.deliverToRunner(ctx, DeliverToRunnerRequest{Kind: "steer", MessageID: m.ID, Text: m.text()}); err != nil {
+			if err := r.deliverToRunner(ctx, DeliverToRunnerRequest{Kind: "steer", MessageID: m.ID, Text: m.text(),
+				SenderType: m.Sender["type"], SenderID: m.Sender["id"]}); err != nil {
 				return err
 			}
 		}
@@ -455,6 +476,9 @@ func (r *agentRun) settleSteer(s RunnerSteerOutcome) {
 	}
 	m := r.runner.steering[i]
 	r.runner.steering = slices.Delete(r.runner.steering, i, i+1)
+	if s.Refused {
+		return
+	}
 	if s.Accepted {
 		r.messages = append(r.messages, m.message())
 	} else {
@@ -517,7 +541,7 @@ func (r *agentRun) answerRunnerEscalation(ctx workflow.Context, id string, esc *
 		"approved": esc.Approved, "approved_by": nullable(esc.ApprovedBy), "comment": nullable(esc.Comment),
 	})
 	approved := esc.Approved
-	if err := r.deliverToRunner(ctx, DeliverToRunnerRequest{Kind: "decision", RequestID: requestID, Approved: &approved}); err != nil {
+	if err := r.deliverToRunner(ctx, DeliverToRunnerRequest{Kind: "decision", RequestID: requestID, Approved: &approved, ResolvedBy: esc.ApprovedBy}); err != nil {
 		return err
 	}
 	if len(r.escalations) == 0 {

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -28,6 +29,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -71,6 +73,15 @@ func (f *fakeMachines) Machine(_ context.Context, ws, id string) (dataplanesapi.
 	return m, ok && m.WorkspaceID == ws, nil
 }
 
+// own makes the rig's machine user's own.
+func (f *fakeMachines) own(user string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	m := f.machines[machineID]
+	m.OwnerID = user
+	f.machines[machineID] = m
+}
+
 // fakeGraph lets a subject manage the machines it lists; err answers every check.
 type fakeGraph struct {
 	mu     sync.Mutex
@@ -84,7 +95,7 @@ func (g *fakeGraph) Check(_ context.Context, subject, relation, objectType, id s
 	if g.err != nil {
 		return false, g.err
 	}
-	return relation == authz.CanManage && objectType == authz.TypeDataplane && g.manage[subject][id], nil
+	return relation == authz.CanRun && objectType == authz.TypeDataplane && g.manage[subject][id], nil
 }
 
 func (g *fakeGraph) set(subject, machine string, allowed bool, err error) {
@@ -333,7 +344,19 @@ func (f *fakeTasks) TakeLostOutputs(_ context.Context, _ scope.Workspace, id str
 	return out, nil
 }
 
+// writtenBy has user write the rig's task.
+func (f *fakeTasks) writtenBy(user string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	t := f.tasks[turnTaskID]
+	t.Metadata = maps.Clone(t.Metadata)
+	t.Metadata[api.WrittenByMetadataKey] = user
+	f.tasks[turnTaskID] = t
+}
+
 func (f *fakeTasks) Task(_ context.Context, _ scope.Workspace, id string) (store.RunnerTask, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	t, ok := f.tasks[id]
 	if !ok {
 		return store.RunnerTask{}, store.ErrTaskNotFound

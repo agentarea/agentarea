@@ -62,9 +62,9 @@ func encodeNames(v []string) ([]byte, error) {
 }
 
 func token(id uuid.UUID, ws, name, prefix, by string, created, expires, revoked pgtype.Timestamptz,
-	maxUses pgtype.Int4, uses int32) domain.JoinToken {
+	maxUses pgtype.Int4, uses int32, personal bool) domain.JoinToken {
 	t := domain.JoinToken{ID: id.String(), WorkspaceID: ws, Name: name, Prefix: prefix, CreatedBy: by,
-		CreatedAt: created.Time, ExpiresAt: fromTS(expires), RevokedAt: fromTS(revoked), Uses: int(uses)}
+		CreatedAt: created.Time, ExpiresAt: fromTS(expires), RevokedAt: fromTS(revoked), Uses: int(uses), Personal: personal}
 	if maxUses.Valid {
 		n := int(maxUses.Int32)
 		t.MaxUses = &n
@@ -84,7 +84,7 @@ func (Store) InsertJoinToken(ctx context.Context, s db.Session, t domain.JoinTok
 	}
 	return New(s.Q()).InsertJoinToken(ctx, InsertJoinTokenParams{ID: id, WorkspaceID: wsID(s), Name: t.Name,
 		TokenHash: hash, TokenPrefix: t.Prefix, CreatedBy: t.CreatedBy, CreatedAt: ts(t.CreatedAt), ExpiresAt: optTS(t.ExpiresAt),
-		MaxUses: maxUses})
+		MaxUses: maxUses, Personal: t.Personal})
 }
 
 // ListJoinTokens is the workspace's tokens, newest first, revoked ones too.
@@ -95,7 +95,7 @@ func (Store) ListJoinTokens(ctx context.Context, s db.Session) ([]domain.JoinTok
 	}
 	out := make([]domain.JoinToken, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.MaxUses, r.Uses))
+		out = append(out, token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.MaxUses, r.Uses, r.Personal))
 	}
 	return out, nil
 }
@@ -120,7 +120,7 @@ func (Store) JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (do
 	if err != nil {
 		return domain.JoinToken{}, false, err
 	}
-	return token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.MaxUses, r.Uses), true, nil
+	return token(r.ID, r.WorkspaceID, r.Name, r.TokenPrefix, r.CreatedBy, r.CreatedAt, r.ExpiresAt, r.RevokedAt, r.MaxUses, r.Uses, r.Personal), true, nil
 }
 
 // UseJoinToken counts one machine against the token; false when it is
@@ -140,10 +140,10 @@ func (Store) LockJoins(ctx context.Context, s db.Session) error {
 	return New(s.Q()).LockJoins(ctx, wsID(s))
 }
 
-// LiveDataplanes counts the workspace's machines that hold a place under its
-// cap at now (domain.SeenWithin, domain.JoinedWithin).
-func (Store) LiveDataplanes(ctx context.Context, s db.Session, now time.Time) (int, error) {
-	n, err := New(s.Q()).CountLiveDataplanes(ctx, CountLiveDataplanesParams{WorkspaceID: wsID(s),
+// LiveDataplanes counts ownerID's machines, or the workspace's own for "", that hold a
+// place under their cap at now (domain.SeenWithin, domain.JoinedWithin).
+func (Store) LiveDataplanes(ctx context.Context, s db.Session, ownerID string, now time.Time) (int, error) {
+	n, err := New(s.Q()).CountLiveDataplanes(ctx, CountLiveDataplanesParams{WorkspaceID: wsID(s), OwnerID: optText(ownerID),
 		SeenSince: ts(now.Add(-domain.SeenWithin)), JoinedSince: ts(now.Add(-domain.JoinedWithin))})
 	return int(n), err
 }
@@ -159,11 +159,13 @@ func (Store) InsertDataplane(ctx context.Context, s db.Session, d domain.Datapla
 		join = uuid.NullUUID{UUID: u, Valid: true}
 	}
 	return New(s.Q()).InsertDataplane(ctx, InsertDataplaneParams{ID: id, WorkspaceID: wsID(s), JoinTokenID: join, Name: d.Name,
-		KeyHash: keyHash, KeyPrefix: keyPrefix, Version: d.Version, Backend: d.Backend, CreatedAt: ts(d.CreatedAt)})
+		KeyHash: keyHash, KeyPrefix: keyPrefix, Version: d.Version, Backend: d.Backend, CreatedAt: ts(d.CreatedAt), OwnerID: optText(d.OwnerID)})
 }
 
+func optText(v string) pgtype.Text { return pgtype.Text{String: v, Valid: v != ""} }
+
 func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name, version, backend string,
-	created, seen, revoked pgtype.Timestamptz, rawRoles, rawHarnesses []byte) (domain.Dataplane, error) {
+	created, seen, revoked pgtype.Timestamptz, rawRoles, rawHarnesses []byte, owner pgtype.Text) (domain.Dataplane, error) {
 	roles, err := names(rawRoles)
 	if err != nil {
 		return domain.Dataplane{}, fmt.Errorf("decode data plane roles: %w", err)
@@ -173,7 +175,7 @@ func dataplane(id uuid.UUID, ws string, join uuid.NullUUID, name, version, backe
 		return domain.Dataplane{}, fmt.Errorf("decode data plane harnesses: %w", err)
 	}
 	d := domain.Dataplane{ID: id.String(), WorkspaceID: ws, Name: name, Version: version, Backend: backend,
-		Roles: roles, Harnesses: harnesses, CreatedAt: created.Time, LastSeenAt: fromTS(seen), RevokedAt: fromTS(revoked)}
+		Roles: roles, Harnesses: harnesses, CreatedAt: created.Time, LastSeenAt: fromTS(seen), RevokedAt: fromTS(revoked), OwnerID: owner.String}
 	if join.Valid {
 		d.JoinTokenID = join.UUID.String()
 	}
@@ -199,7 +201,7 @@ func (Store) ListDataplanes(ctx context.Context, s db.Session) ([]domain.Datapla
 	}
 	out := make([]domain.Dataplane, 0, len(rows))
 	for _, r := range rows {
-		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+		d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses, r.OwnerID)
 		if err != nil {
 			return nil, err
 		}
@@ -221,7 +223,7 @@ func (Store) Dataplane(ctx context.Context, s db.Session, id string) (domain.Dat
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses, r.OwnerID)
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
@@ -242,7 +244,7 @@ func (Store) LockedDataplane(ctx context.Context, s db.Session, id string) (doma
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses, r.OwnerID)
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
@@ -272,7 +274,7 @@ func (Store) DataplaneByKeyHash(ctx context.Context, q db.Querier, hash string) 
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}
-	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses)
+	d, err := dataplane(r.ID, r.WorkspaceID, r.JoinTokenID, r.Name, r.Version, r.Backend, r.CreatedAt, r.LastSeenAt, r.RevokedAt, r.Roles, r.Harnesses, r.OwnerID)
 	if err != nil {
 		return domain.Dataplane{}, false, err
 	}

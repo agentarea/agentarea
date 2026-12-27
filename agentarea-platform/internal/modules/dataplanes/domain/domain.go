@@ -19,9 +19,15 @@ import (
 // Secret kinds: a join token is pasted into machines, a key is one machine's own.
 const (
 	JoinTokenKind = "aadpj_"
-	KeyKind       = "aadpk_"
-	secretBytes   = 32
-	prefixLength  = 8
+	// PersonalJoinTokenKind is a kind of its own so that a process of a release without
+	// personal machines refuses it, rather than join the workspace's.
+	PersonalJoinTokenKind = "aadpm_"
+	KeyKind               = "aadpk_"
+	// PersonalKeyKind is a personal machine's key: a release that knows no personal machines
+	// refuses it rather than serve the machine as the workspace's.
+	PersonalKeyKind = "aadpo_"
+	secretBytes     = 32
+	prefixLength    = 8
 )
 
 // A machine not revoked holds a place under its workspace's cap while it was
@@ -29,6 +35,13 @@ const (
 const (
 	SeenWithin   = 30 * 24 * time.Hour
 	JoinedWithin = 24 * time.Hour
+)
+
+// PersonalJoinWithin is how long a personal join token admits its one machine, at most;
+// MaxPersonalMachines caps the live machines one member has in a workspace.
+const (
+	PersonalJoinWithin  = 10 * time.Minute
+	MaxPersonalMachines = 5
 )
 
 // InternalSuffix names a machine's host to the control plane's transport.
@@ -79,6 +92,8 @@ type JoinToken struct {
 	// MaxUses caps the machines the token admits; nil: the workspace's cap only.
 	MaxUses *int
 	Uses    int
+	// Personal: the machine it admits is its creator's own.
+	Personal bool
 }
 
 // NewJoinToken is what an admin asks for when creating a join token.
@@ -86,6 +101,7 @@ type NewJoinToken struct {
 	Name      string
 	ExpiresAt *time.Time
 	MaxUses   *int
+	Personal  bool
 }
 
 // Usable refuses a revoked or expired token.
@@ -104,9 +120,11 @@ type Dataplane struct {
 	ID          string
 	WorkspaceID string
 	JoinTokenID string
-	Name        string
-	Version     string
-	Backend     string
+	// OwnerID is the person whose own machine it is; "" for the workspace's.
+	OwnerID string
+	Name    string
+	Version string
+	Backend string
 	// Roles and Harnesses are what the machine reported in its last hello.
 	Roles      []string
 	Harnesses  []string
@@ -138,6 +156,9 @@ type Hello struct {
 	Roles []string `json:"roles,omitempty"`
 	// Harnesses are the kinds of harness client the machine runs turns of.
 	Harnesses []string `json:"harnesses,omitempty"`
+	// Personal: the machine takes itself for its owner's own, and runs CLIs on the ground
+	// that only its owner's turns reach it.
+	Personal bool `json:"personal,omitempty"`
 }
 
 // RolesOrMCP are a machine's roles: the reported ones, or RoleMCP when it named none.
@@ -211,6 +232,9 @@ func HashSecret(secret string) string {
 	sum := sha256.Sum256([]byte(secret))
 	return hex.EncodeToString(sum[:])
 }
+
+// IsKey is whether s is a machine's key, of the workspace's or a person's own.
+func IsKey(s string) bool { return IsSecret(s, KeyKind) || IsSecret(s, PersonalKeyKind) }
 
 // IsSecret reports whether s has the shape of a secret of kind.
 func IsSecret(s, kind string) bool {

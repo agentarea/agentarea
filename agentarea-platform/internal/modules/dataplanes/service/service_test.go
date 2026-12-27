@@ -114,12 +114,12 @@ func (f *fakeStore) UseJoinToken(_ context.Context, s db.Session, id string) (bo
 
 func (*fakeStore) LockJoins(context.Context, db.Session) error { return nil }
 
-func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session, now time.Time) (int, error) {
+func (f *fakeStore) LiveDataplanes(_ context.Context, s db.Session, ownerID string, now time.Time) (int, error) {
 	n := 0
 	for _, r := range f.planes {
 		seen := r.d.LastSeenAt != nil && !r.d.LastSeenAt.Before(now.Add(-domain.SeenWithin))
 		joined := r.d.LastSeenAt == nil && !r.d.CreatedAt.Before(now.Add(-domain.JoinedWithin))
-		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil && (seen || joined) {
+		if r.d.WorkspaceID == s.Workspace().ID() && r.d.RevokedAt == nil && r.d.OwnerID == ownerID && (seen || joined) {
 			n++
 		}
 	}
@@ -215,11 +215,13 @@ type fakeGraph struct {
 	mu     sync.Mutex
 	tuples map[authz.Tuple]bool
 	admins map[string]string // user -> workspace
-	down   bool
+	// members are the workspace's people who are not its admins.
+	members map[string]string
+	down    bool
 }
 
 func newGraph() *fakeGraph {
-	return &fakeGraph{tuples: map[authz.Tuple]bool{}, admins: map[string]string{admin: ws1}}
+	return &fakeGraph{tuples: map[authz.Tuple]bool{}, admins: map[string]string{admin: ws1}, members: map[string]string{}}
 }
 
 func (g *fakeGraph) Check(_ context.Context, subject, relation, objectType, objectID string) (bool, error) {
@@ -232,9 +234,18 @@ func (g *fakeGraph) Check(_ context.Context, subject, relation, objectType, obje
 	switch relation {
 	case authz.DataplanesManage:
 		return objectType == authz.TypeWorkspace && g.admins[userOf(subject)] == objectID, nil
-	case authz.CanManage:
+	case authz.DataplanesJoinPersonal:
+		return objectType == authz.TypeWorkspace && (g.admins[userOf(subject)] == objectID || g.members[userOf(subject)] == objectID), nil
+	case authz.CanManage, authz.CanRun:
+		// model.fga, whose own tests cover it.
 		for t := range g.tuples {
-			if t.Object == obj && t.Relation == authz.RelWorkspace && g.admins[userOf(subject)] == workspaceOf(t.User) {
+			if t.Object != obj || t.Relation != authz.RelWorkspace {
+				continue
+			}
+			ws, user := workspaceOf(t.User), userOf(subject)
+			owner := g.tuples[authz.Tuple{User: subject, Relation: authz.RelOwner, Object: obj}] && (g.members[user] == ws || g.admins[user] == ws)
+			personal := g.tuples[authz.Tuple{User: authz.EveryUser, Relation: authz.RelPersonal, Object: obj}]
+			if owner || (g.admins[user] == ws && (relation == authz.CanManage || !personal)) {
 				return true, nil
 			}
 		}

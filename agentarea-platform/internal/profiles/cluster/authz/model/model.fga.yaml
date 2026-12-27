@@ -167,6 +167,30 @@ tuples:
   - user: Workspace:ws1
     relation: workspace
     object: dataplane:dp1
+  - user: Workspace:ws1
+    relation: workspace
+    object: dataplane:laptop
+  - user: User:*
+    relation: personal
+    object: dataplane:laptop
+  - user: Agent:*
+    relation: personal
+    object: dataplane:laptop
+  - user: User:u1
+    relation: owner
+    object: dataplane:laptop
+  - user: Workspace:ws1
+    relation: workspace
+    object: dataplane:left
+  - user: User:*
+    relation: personal
+    object: dataplane:left
+  - user: Agent:*
+    relation: personal
+    object: dataplane:left
+  - user: User:gone
+    relation: owner
+    object: dataplane:left
 
 tests:
   - name: role_assignment with full role grants all three bits on project
@@ -473,6 +497,40 @@ tests:
         object: dataplane:dp1
         assertions:
           can_manage: false
+
+  - name: only its owner puts work on a personal machine, an admin still revokes it
+    check:
+      - user: User:u1
+        object: dataplane:laptop
+        assertions:
+          can_manage: true
+          can_run: true
+      - user: User:wsadmin
+        object: dataplane:laptop
+        assertions:
+          can_manage: true
+          can_run: false
+      - user: User:ua
+        object: dataplane:laptop
+        assertions:
+          can_manage: false
+          can_run: false
+      - user: User:wsadmin
+        object: dataplane:dp1
+        assertions:
+          can_run: true
+      - user: User:u1
+        object: dataplane:dp1
+        assertions:
+          can_run: false
+
+  - name: a former member runs nothing on the machine they left behind
+    check:
+      - user: User:gone
+        object: dataplane:left
+        assertions:
+          can_manage: false
+          can_run: false
 
   - name: a data plane belongs to its own workspace only
     check:

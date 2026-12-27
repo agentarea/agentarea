@@ -24,6 +24,9 @@ type DataplaneJoinTokenCreate struct {
 	// MaxUses The most machines the token admits; null: no limit but the workspace's.
 	MaxUses *int   `json:"max_uses"`
 	Name    string `json:"name"`
+
+	// Personal The one machine it admits is the caller's own computer: any member may join one, and only its owner's harness turns run on it.
+	Personal *bool `json:"personal,omitempty"`
 }
 
 // DataplaneJoinTokenCreated defines model for DataplaneJoinTokenCreated.
@@ -96,7 +99,10 @@ type DataplaneResponse struct {
 	JoinTokenId *openapi_types.UUID `json:"join_token_id"`
 	LastSeenAt  *time.Time          `json:"last_seen_at"`
 	Name        string              `json:"name"`
-	RevokedAt   *time.Time          `json:"revoked_at"`
+
+	// OwnerId The person whose own machine it is; null for a machine of the workspace.
+	OwnerId   *string    `json:"owner_id"`
+	RevokedAt *time.Time `json:"revoked_at"`
 
 	// Roles What the machine does, as it reported: mcp (it hosts MCP workloads), harness (it runs harness turns).
 	Roles   []string `json:"roles"`

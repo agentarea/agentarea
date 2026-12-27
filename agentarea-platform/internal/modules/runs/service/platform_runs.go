@@ -330,6 +330,9 @@ func (p PlatformRuns) Resume(ctx context.Context, c authn.Caller, runID string) 
 	if err != nil {
 		return false, err
 	}
+	if err := p.s.requireDirects(ctx, c, t); err != nil {
+		return false, err
+	}
 	return p.s.signal(ctx, t.executionID(), api.SignalResume, api.PauseSignal{Reason: "User requested resume"}), nil
 }
 
@@ -347,6 +350,9 @@ func (p PlatformRuns) SendInput(ctx context.Context, c authn.Caller, runID, inpu
 	}
 	t, err := p.mayActOn(ctx, c, runID)
 	if err != nil {
+		return false, err
+	}
+	if err := p.s.requireDirects(ctx, c, t); err != nil {
 		return false, err
 	}
 	if answers == nil {

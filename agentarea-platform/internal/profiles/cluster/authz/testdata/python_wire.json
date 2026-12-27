@@ -1649,6 +1649,22 @@
            "admin": {
             "this": {}
            },
+           "dataplanes_join_personal": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "members"
+               }
+              },
+              {
+               "computedUserset": {
+                "relation": "admin"
+               }
+              }
+             ]
+            }
+           },
            "dataplanes_manage": {
             "computedUserset": {
              "relation": "admin"
@@ -2500,7 +2516,28 @@
           "metadata": {
            "module": "agentarea",
            "relations": {
+            "active_owner": {},
             "can_manage": {},
+            "can_run": {},
+            "owner": {
+             "directly_related_user_types": [
+              {
+               "type": "User"
+              }
+             ]
+            },
+            "personal": {
+             "directly_related_user_types": [
+              {
+               "type": "User",
+               "wildcard": {}
+              },
+              {
+               "type": "Agent",
+               "wildcard": {}
+              }
+             ]
+            },
             "workspace": {
              "directly_related_user_types": [
               {
@@ -2514,15 +2551,83 @@
            }
           },
           "relations": {
-           "can_manage": {
-            "tupleToUserset": {
-             "computedUserset": {
-              "relation": "dataplanes_manage"
-             },
-             "tupleset": {
-              "relation": "workspace"
-             }
+           "active_owner": {
+            "intersection": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "owner"
+               }
+              },
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "dataplanes_join_personal"
+                },
+                "tupleset": {
+                 "relation": "workspace"
+                }
+               }
+              }
+             ]
             }
+           },
+           "can_manage": {
+            "union": {
+             "child": [
+              {
+               "tupleToUserset": {
+                "computedUserset": {
+                 "relation": "dataplanes_manage"
+                },
+                "tupleset": {
+                 "relation": "workspace"
+                }
+               }
+              },
+              {
+               "computedUserset": {
+                "relation": "active_owner"
+               }
+              }
+             ]
+            }
+           },
+           "can_run": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "active_owner"
+               }
+              },
+              {
+               "difference": {
+                "base": {
+                 "tupleToUserset": {
+                  "computedUserset": {
+                   "relation": "dataplanes_manage"
+                  },
+                  "tupleset": {
+                   "relation": "workspace"
+                  }
+                 }
+                },
+                "subtract": {
+                 "computedUserset": {
+                  "relation": "personal"
+                 }
+                }
+               }
+              }
+             ]
+            }
+           },
+           "owner": {
+            "this": {}
+           },
+           "personal": {
+            "this": {}
            },
            "workspace": {
             "this": {}

@@ -605,6 +605,11 @@ type RunnerTurnRequest struct {
 	TurnKey     string       `json:"turn_key"`
 	Message     string       `json:"message"`
 	Actor       *RunnerActor `json:"actor"`
+	// Senders are everyone whose words are in Message; Actor is only the last of them.
+	Senders []RunnerActor `json:"senders,omitempty"`
+	// SendersKnown: the worker filled Senders in. One of a release before it did not, and a
+	// personal machine takes no turn whose writers it cannot tell.
+	SendersKnown bool `json:"senders_known,omitempty"`
 }
 
 // RunnerTurnResult: Status is completed, failed or interrupted.
@@ -640,6 +645,8 @@ type RunnerApprovalAsk struct {
 type RunnerSteerOutcome struct {
 	MessageID string `json:"message_id"`
 	Accepted  bool   `json:"accepted"`
+	// Refused: whoever wrote it may not direct the machine, so it is not sent again.
+	Refused bool `json:"refused,omitempty"`
 }
 
 // RunnerTurnUpdate is the runner_turn_update signal run_runner_turn_activity sends its run.
@@ -662,6 +669,11 @@ type DeliverToRunnerRequest struct {
 	Text      string `json:"text"`
 	RequestID string `json:"request_id"`
 	Approved  *bool  `json:"approved"`
+	// SenderType and SenderID are who wrote a steer's message.
+	SenderType string `json:"sender_type,omitempty"`
+	SenderID   string `json:"sender_id,omitempty"`
+	// ResolvedBy is who answered a decision.
+	ResolvedBy string `json:"resolved_by,omitempty"`
 }
 
 // StartUndispatchedResult is how many tasks with no workflow were started.

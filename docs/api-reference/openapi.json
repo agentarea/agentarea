@@ -24746,6 +24746,12 @@
             "minLength": 1,
             "title": "Name",
             "type": "string"
+          },
+          "personal": {
+            "type": "boolean",
+            "default": false,
+            "title": "Personal",
+            "description": "The one machine it admits is the caller's own computer: any member may join one, and only its owner's harness turns run on it."
           }
         },
         "required": [
@@ -25000,6 +25006,18 @@
             },
             "title": "Harnesses",
             "type": "array"
+          },
+          "owner_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Id",
+            "description": "The person whose own machine it is; null for a machine of the workspace."
           }
         },
         "required": [
@@ -25013,7 +25031,8 @@
           "revoked_at",
           "join_token_id",
           "roles",
-          "harnesses"
+          "harnesses",
+          "owner_id"
         ],
         "title": "DataplaneResponse",
         "type": "object"

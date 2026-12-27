@@ -125,12 +125,21 @@ func TestUnsandboxedTurnsAreAllowedByTheFlagOrTheEnvironment(t *testing.T) {
 	}
 }
 
+func TestOnAPersonalMachineClaudeNeedsNoJailAndOthersStillDo(t *testing.T) {
+	if err := needsNoJail([]string{"codex", "claude"}, false, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := needsNoJail([]string{"opencode"}, false, true); !errors.Is(err, ErrUsage) {
+		t.Fatalf("opencode: %v", err)
+	}
+}
+
 func TestAHarnessWithoutACommandJailNeedsTheMachinesConsent(t *testing.T) {
-	if err := errors.Join(needsNoJail([]string{"codex"}, false), needsNoJail([]string{"codex", "claude", "opencode"}, true)); err != nil {
+	if err := errors.Join(needsNoJail([]string{"codex"}, false, false), needsNoJail([]string{"codex", "claude", "opencode"}, true, false)); err != nil {
 		t.Fatal(err)
 	}
 	for _, kind := range []string{"claude", "acp", "opencode"} {
-		if err := needsNoJail([]string{"codex", kind}, false); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "--allow-unsandboxed") {
+		if err := needsNoJail([]string{"codex", kind}, false, false); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "--allow-unsandboxed") {
 			t.Errorf("%s: %v", kind, err)
 		}
 	}

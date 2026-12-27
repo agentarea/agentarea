@@ -76,7 +76,14 @@ func tokenOut(t domain.JoinToken) gen.DataplaneJoinTokenResponse {
 func machineOut(m service.Machine) gen.DataplaneResponse {
 	return gen.DataplaneResponse{Id: uid(m.ID), Name: m.Name,
 		Version: m.Version, Backend: m.Backend, Connected: m.Connected, CreatedAt: m.CreatedAt, LastSeenAt: m.LastSeenAt,
-		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID), Roles: nonNilNames(m.Roles), Harnesses: nonNilNames(m.Harnesses)}
+		RevokedAt: m.RevokedAt, JoinTokenId: optUID(m.JoinTokenID), Roles: nonNilNames(m.Roles), Harnesses: nonNilNames(m.Harnesses), OwnerId: optString(m.OwnerID)}
+}
+
+func optString(v string) *string {
+	if v == "" {
+		return nil
+	}
+	return &v
 }
 
 func nonNilNames(v []string) []string {
@@ -139,7 +146,8 @@ func (s *Server) CreateDataplaneJoinTokenV1DataplanesJoinTokensPost(ctx context.
 	if req.Body == nil {
 		return nil, errNoBody
 	}
-	spec := domain.NewJoinToken{Name: req.Body.Name, ExpiresAt: req.Body.ExpiresAt, MaxUses: req.Body.MaxUses}
+	spec := domain.NewJoinToken{Name: req.Body.Name, ExpiresAt: req.Body.ExpiresAt, MaxUses: req.Body.MaxUses,
+		Personal: req.Body.Personal != nil && *req.Body.Personal}
 	t, secret, err := s.svc.CreateJoinToken(ctx, c, spec)
 	if err != nil {
 		return nil, err

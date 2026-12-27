@@ -5797,6 +5797,7 @@ export const zDataplaneJoinTokenCreate = z.object({
   expires_at: z.iso.datetime().nullish(),
   max_uses: z.int().gte(1).nullish(),
   name: z.string().min(1).max(255),
+  personal: z.boolean().optional().default(false),
 });
 
 /**
@@ -5845,6 +5846,7 @@ export const zDataplaneResponse = z.object({
   version: z.string(),
   roles: z.array(z.string()),
   harnesses: z.array(z.string()),
+  owner_id: z.string().nullable(),
 });
 
 /**

@@ -25,7 +25,7 @@ func (s *Service) Candidates(ctx context.Context, workspaceID string) ([]api.Can
 	}
 	var ids []string
 	for _, d := range all {
-		if d.Has(api.RoleMCP) {
+		if d.Has(api.RoleMCP) && d.OwnerID == "" {
 			ids = append(ids, d.ID)
 		}
 	}

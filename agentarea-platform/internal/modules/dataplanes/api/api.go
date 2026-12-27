@@ -119,6 +119,8 @@ type Machine struct {
 	// Roles and Harnesses are what the machine reported in its last hello.
 	Roles     []string
 	Harnesses []string
+	// OwnerID is the person whose own machine it is; "" for the workspace's.
+	OwnerID string
 }
 
 // Has reports whether the machine reported role.

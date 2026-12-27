@@ -81,6 +81,9 @@ type SurfaceDeps struct {
 	// ManagesClientMachine is whether c may manage the machine clientID's turns run on, asked of
 	// the graph; false when it runs on none. nil refuses every approval of a harness turn.
 	ManagesClientMachine func(ctx context.Context, c authn.Caller, clientID string) (bool, error)
+	// DirectsClientMachine is whether c may tell the turns on clientID's machine what to do: on
+	// a personal machine its owner alone. The turn asks it again of everyone it speaks for.
+	DirectsClientMachine func(ctx context.Context, c authn.Caller, clientID string) (bool, error)
 	Now                  func() time.Time
 	Log                  *slog.Logger
 }
@@ -349,6 +352,28 @@ func (s *Surface) mayApproveOnMachine(ctx context.Context, c authn.Caller, t Tas
 		return false, errors.New("approving a harness turn needs the machines' managers (dataplanes)")
 	}
 	return s.d.ManagesClientMachine(ctx, c, client)
+}
+
+// ownerOnly is what a caller who may not direct a personal machine is told.
+const ownerOnly = "This task runs on another person's own machine; only they may tell it what to do"
+
+// mayDirectMachine refuses a message to a task on a personal machine from anyone but its owner.
+func (s *Surface) mayDirectMachine(ctx context.Context, c authn.Caller, t Task) (bool, error) {
+	raw, _ := t.Metadata.Get(runnerClientKey)
+	client, _ := raw.(string)
+	if client == "" || s.d.DirectsClientMachine == nil {
+		return true, nil // unwired: the turn itself still refuses
+	}
+	return s.d.DirectsClientMachine(ctx, c, client)
+}
+
+// requireDirects refuses c, who may not tell the task's machine what to do.
+func (s *Surface) requireDirects(ctx context.Context, c authn.Caller, t Task) error {
+	may, err := s.mayDirectMachine(ctx, c, t)
+	if err == nil && !may {
+		err = httpx.HTTPError(http.StatusForbidden, ownerOnly)
+	}
+	return err
 }
 
 // inTurn is a caller acting through a turn's token: the model speaks, even when the turn is a

@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
@@ -34,7 +35,10 @@ const (
 	runnerSessionKey = "runner_session_id"
 	modelParameter   = "model"
 	effortParameter  = "reasoning_effort"
-	eventSource      = "agentarea-worker"
+	// folderParameter names, by a key only a personal machine can resolve, the folder of its
+	// owner that the task works in. The platform never learns the path.
+	folderParameter = "machine_folder"
+	eventSource     = "agentarea-worker"
 )
 
 func effortShape() *regexp.Regexp { return regexp.MustCompile(`^[a-z][a-z_-]{0,15}$`) }
@@ -58,6 +62,7 @@ type conn struct {
 	client    agentsapi.RunnerClient
 	workspace scope.Workspace
 	machineID string
+	owner     atomic.Pointer[string] // machineOwner's answer
 	log       *slog.Logger
 	ctx       context.Context
 
@@ -574,6 +579,19 @@ func (c *conn) onDelivery(fields map[string]string) error {
 		if err != nil {
 			return err
 		}
+		if typ := fields["sender_type"]; typ != api.SenderPlatform {
+			may, err := c.mayDirect(c.ctx, workflows.RunnerActor{Type: typ, ID: fields["sender_id"]})
+			if err != nil {
+				c.log.Error("Could not tell whether a message's writer may direct the machine; the next turn asks again", "task_id", taskID, "error", err.Error())
+			}
+			if !may {
+				c.log.Warn("Refused a message to a turn on another person's machine", "sender_type", typ, "sender_id", fields["sender_id"], "task_id", taskID)
+				t.mu.Lock()
+				t.steers = append(t.steers, workflows.RunnerSteerOutcome{MessageID: messageID, Refused: err == nil})
+				t.mu.Unlock()
+				return nil
+			}
+		}
 		return c.send(map[string]any{"type": "turn.steer", "turn_id": t.id, "message_id": messageID, "text": text})
 	case "pause":
 		return c.send(map[string]any{"type": "turn.cancel", "turn_id": t.id})
@@ -586,7 +604,17 @@ func (c *conn) onDelivery(fields map[string]string) error {
 		if err != nil {
 			return err
 		}
-		return c.send(map[string]any{"type": "approval.decision", "turn_id": t.id, "request_id": requestID, "approved": approved == "true"})
+		yes := approved == "true"
+		if yes {
+			// Asked again here: whoever took the answer may be a release that knows no personal machines.
+			if yes, err = c.mayDirect(c.ctx, workflows.RunnerActor{Type: string(authn.SubjectUser), ID: fields["resolved_by"]}); err != nil {
+				c.log.Error("Could not tell whether an approver may direct the machine; refusing", "task_id", taskID, "error", err.Error())
+			}
+			if !yes {
+				c.log.Warn("Refused an approval on another person's machine", "resolved_by", fields["resolved_by"], "task_id", taskID)
+			}
+		}
+		return c.send(map[string]any{"type": "approval.decision", "turn_id": t.id, "request_id": requestID, "approved": yes})
 	}
 	return fmt.Errorf("unknown delivery %q to a runner", kind)
 }
@@ -806,6 +834,35 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 	if req.Actor != nil {
 		actor = *req.Actor
 	}
+	owner, err := c.machineOwner(ctx)
+	if err != nil {
+		return nil, workflows.RunnerActor{}, "", err
+	}
+	instructions := withOutputsLimit(agent.Instructions)
+	if owner != "" {
+		writtenBy, _ := task.Metadata[api.WrittenByMetadataKey].(string)
+		// A task's steps are other agents' work, whose results the turn would be told.
+		if _, steps := task.Metadata[api.StepsMetadataKey]; writtenBy != owner || steps || !req.SendersKnown {
+			c.log.Warn("Refused a turn not wholly written by its machine's owner", "written_by", writtenBy, "steps", steps, "senders_known", req.SendersKnown, "task_id", req.TaskID)
+			return nil, workflows.RunnerActor{}, "", nonRetryable("MachineNotAllowed", notTheOwners)
+		}
+		// Others may edit the agent, so what it is told is theirs, not the owner's.
+		instructions = ""
+	}
+	for _, who := range append([]workflows.RunnerActor{actor}, req.Senders...) {
+		may, err := c.mayDirect(ctx, who)
+		if err != nil {
+			return nil, workflows.RunnerActor{}, "", err
+		}
+		if !may {
+			c.log.Warn("Refused a turn on another person's machine", "actor_type", who.Type, "actor_id", who.ID, "task_id", req.TaskID)
+			return nil, workflows.RunnerActor{}, "", nonRetryable("MachineNotAllowed", notTheOwners)
+		}
+	}
+	folder, err := machineFolder(task.Parameters[folderParameter])
+	if err != nil {
+		return nil, workflows.RunnerActor{}, "", nonRetryable("ValueError", err.Error())
+	}
 	requestedBy := task.CreatedBy
 	if actor.Type == string(authn.SubjectUser) {
 		requestedBy = actor.ID
@@ -818,10 +875,55 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 		"task_id": task.ID, "agent_id": task.AgentID, "iteration": req.Iteration, "message": req.Message,
 		"session_id": task.Metadata[runnerSessionKey], "requested_by": requestedBy,
 		"actor": map[string]any{"type": actor.Type, "id": actor.ID},
-		"model": nullable(model), "reasoning_effort": nullable(effort), "instructions": withOutputsLimit(agent.Instructions),
-		"allow_domains": domains, "sandbox": client.Sandbox,
+		"model": nullable(model), "reasoning_effort": nullable(effort), "instructions": instructions,
+		"allow_domains": domains, "sandbox": client.Sandbox, "folder": nullable(folder),
 	}, actor, task.CreatedBy, nil
 }
+
+// mayDirect is whether the turns on this socket's machine may do what who says.
+func (c *conn) mayDirect(ctx context.Context, who workflows.RunnerActor) (bool, error) {
+	owner, err := c.machineOwner(ctx)
+	if err != nil || owner == "" {
+		return err == nil, err
+	}
+	if who.Type != string(authn.SubjectUser) || who.ID != owner {
+		return false, nil
+	}
+	return c.d.Graph.Check(ctx, authz.UserSubject(owner), authz.CanRun, authz.TypeDataplane, c.machineID)
+}
+
+const notTheOwners = "This task runs on a person's own machine, which does only what they write to it themselves"
+
+// machineOwner is whose own the machine is, "" for the workspace's. It is read from the
+// machine's row, which a revocation keeps, not from the graph, which forgets it; and once,
+// before the socket's first turn, as it never changes.
+func (c *conn) machineOwner(ctx context.Context) (string, error) {
+	if known := c.owner.Load(); known != nil {
+		return *known, nil
+	}
+	m, found, err := c.d.Machines.Machine(ctx, c.workspace.ID(), c.machineID)
+	if err != nil {
+		return "", err
+	}
+	if !found || m.Revoked {
+		return "", nonRetryable("MachineNotAllowed", "The machine was revoked")
+	}
+	c.owner.Store(&m.OwnerID)
+	return m.OwnerID, nil
+}
+
+func machineFolder(v any) (string, error) {
+	if v == nil || v == "" {
+		return "", nil
+	}
+	s, ok := v.(string)
+	if !ok || !folderKeyShape().MatchString(s) {
+		return "", errors.New(folderParameter + " must be a key the machine gave the folder, not a path")
+	}
+	return s, nil
+}
+
+func folderKeyShape() *regexp.Regexp { return regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`) }
 
 // withLostOutputs fails a turn whose outputs did not all reach the task, naming each one, so
 // whoever reads its result (a delegating agent) does not take it for done.

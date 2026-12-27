@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -124,6 +125,11 @@ func startClaudeTurn(cfg *Config, relayURL string, a *turnAssign, s sink, log *s
 		"--mcp-config", mcpFile, "--settings", settingsFile,
 		// Each call is judged by the platform for the turn's actor.
 		"--allowedTools", "mcp__" + mcpServerName}
+	if cfg.Personal {
+		// The folder's own settings may name hooks, which run outside the sandbox, and rules
+		// that let commands out of it: whoever commits to the project would have them run here.
+		args = append(args, "--setting-sources", "user", "--strict-mcp-config")
+	}
 	if m := deref(a.Model); m != "" {
 		args = append(args, "--model", m)
 	}
@@ -136,11 +142,20 @@ func startClaudeTurn(cfg *Config, relayURL string, a *turnAssign, s sink, log *s
 	if s := deref(a.SessionID); s != "" {
 		args = append(args, "--resume", s)
 	}
-	cwd, err := taskDir(cfg.Root, a.TaskID)
+	cwd, _, err := turnDir(cfg, a)
 	if err != nil {
 		return nil, err
 	}
-	p, err := startProc(kindClaude, args, cwd, cliEnv(home, map[string]string{"CLAUDE_CONFIG_DIR": home}))
+	env := cliEnv(home, map[string]string{"CLAUDE_CONFIG_DIR": home})
+	if cfg.Personal {
+		// Every turn here is the owner's: the CLI is theirs, with their login.
+		own, err := os.UserHomeDir()
+		if err != nil {
+			return nil, err
+		}
+		env = cliEnv(own, nil)
+	}
+	p, err := startProc(kindClaude, args, cwd, env)
 	if err != nil {
 		return nil, err
 	}

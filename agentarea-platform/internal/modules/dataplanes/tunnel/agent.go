@@ -57,7 +57,7 @@ func Enrol(ctx context.Context, c EnrolConfig) (State, error) {
 		if st.API != c.API.String() {
 			return State{}, fmt.Errorf("data plane state %s joined %s, not %s: use another state directory to join another control plane", path, st.API, c.API)
 		}
-		if st.ID == "" || !domain.IsSecret(st.Key, domain.KeyKind) {
+		if st.ID == "" || !domain.IsKey(st.Key) {
 			return State{}, fmt.Errorf("data plane state %s holds no usable key", path)
 		}
 		return st, nil

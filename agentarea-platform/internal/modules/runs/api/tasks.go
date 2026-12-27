@@ -18,6 +18,11 @@ type Tasks interface {
 	Notify(ctx context.Context, ws scope.Workspace, n RunNotice) (NoticeResult, error)
 }
 
+// WrittenByMetadataKey names the person who wrote the task's text themselves. Only a task
+// they created with their own credential has it: not one a trigger, a definition, another
+// agent or the model in one of their turns made in their name. A personal machine runs no other.
+const WrittenByMetadataKey = "written_by_user"
+
 // SenderStream marks a queued message a stream monitor wrote, not a person.
 const SenderStream = "stream"
 

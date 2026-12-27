@@ -47,7 +47,7 @@ type clientMachines struct{ m dataplanesapi.BoundMachines }
 
 func (c clientMachines) Machine(ctx context.Context, s db.Session, id string) (agentsservice.ClientMachine, bool, error) {
 	m, found, err := c.m.LockedMachine(ctx, s, id)
-	return agentsservice.ClientMachine{Revoked: m.Revoked, Harness: m.Has(dataplanesapi.RoleHarness), Harnesses: m.Harnesses}, found, err
+	return agentsservice.ClientMachine{Revoked: m.Revoked, Harness: m.Has(dataplanesapi.RoleHarness), Harnesses: m.Harnesses, OwnerID: m.OwnerID}, found, err
 }
 
 // lateWalletCredentials is wallet's, built after agents.

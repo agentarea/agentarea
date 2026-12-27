@@ -33,6 +33,8 @@ type ClientMachine struct {
 	// Harness: the machine reported the harness role; Harnesses are the kinds it runs.
 	Harness   bool
 	Harnesses []string
+	// OwnerID is the person whose own machine it is; "" for the workspace's.
+	OwnerID string
 }
 
 // ClientMachines reads the machines a client may be bound to (dataplanes module).

@@ -184,12 +184,9 @@ func (s *Surface) Submit(ctx context.Context, ws scope.Workspace, req api.TaskRe
 	if id == "" {
 		id = uuid.NewString()
 	}
-	meta := req.Metadata
-	if len(req.Attachments) > 0 || req.Acceptance != nil || len(req.Steps) > 0 {
-		meta = map[string]any{}
-		for k, v := range req.Metadata {
-			meta[k] = v
-		}
+	meta := map[string]any{}
+	for k, v := range req.Metadata {
+		meta[k] = v
 	}
 	if req.Acceptance != nil {
 		meta[api.AcceptanceMetadataKey] = req.Acceptance.Metadata()

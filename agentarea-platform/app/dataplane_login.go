@@ -38,6 +38,8 @@ type machineLogin struct {
 	API *url.URL
 	// Workspace is the slug of the workspace to join; empty: the person's only one.
 	Workspace string
+	// Personal: the machine is the person's own.
+	Personal bool
 	// Name names the join token after the machine.
 	Name  string
 	HTTP  *http.Client
@@ -223,6 +225,9 @@ func (l machineLogin) workspace(ctx context.Context, access string) (string, err
 
 func (l machineLogin) mint(ctx context.Context, access, slug string) (string, error) {
 	body := map[string]any{"name": "machine " + l.Name, "max_uses": 1, "expires_at": time.Now().UTC().Add(loginJoinExpiry).Format(time.RFC3339)}
+	if l.Personal {
+		body["personal"] = true
+	}
 	var created struct {
 		Token string `json:"token"`
 	}

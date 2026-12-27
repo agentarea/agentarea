@@ -421,8 +421,8 @@ func (s *turnSink) finished(status string, o outcome) {
 // finish uploads the task's files, then reports the turn's end.
 func (r *runner) finish(run *running, status string, o outcome) {
 	a := run.assign
-	cwd, err := taskDir(r.m.cfg.Root, a.TaskID)
-	if err == nil {
+	cwd, own, err := turnDir(&r.m.cfg, a)
+	if err == nil && !own {
 		err = uploadTaskFiles(r.m.ctx, r.m.cfg.HTTP, r.m.cfg.API, r.m.cfg.Key, a.TaskID, cwd, r.log)
 	}
 	if err != nil {
@@ -460,7 +460,7 @@ func (r *runner) start(a *turnAssign) {
 		case !sandboxed(a):
 			go s.finished(statusFailed, failure(unsandboxedRefused))
 			return
-		case !HasJail(r.kind):
+		case !HasJail(r.kind) && (!r.m.cfg.Personal || !RunsOnPersonal(r.kind)):
 			go s.finished(statusFailed, failure(unjailedRefused))
 			return
 		}
@@ -563,7 +563,7 @@ func (r *runner) startClaude(run *running, s *turnSink) {
 
 func (r *runner) startCodex(run *running, s *turnSink) {
 	a := run.assign
-	if sandboxed(a) {
+	if sandboxed(a) && !r.m.cfg.Personal {
 		req, err := codexRequirements(r.m.requirementsFile)
 		if err != nil {
 			s.finished(statusFailed, failure(err.Error()))

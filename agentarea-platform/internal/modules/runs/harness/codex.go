@@ -216,7 +216,7 @@ func (t *codexTurn) decide(requestID string, approved bool) {
 
 func (t *codexTurn) start(cfg *Config, relayURL string) error {
 	a := t.assign
-	cwd, err := taskDir(cfg.Root, a.TaskID)
+	cwd, _, err := turnDir(cfg, a)
 	if err != nil {
 		return err
 	}

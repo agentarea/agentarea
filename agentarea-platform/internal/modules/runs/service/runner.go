@@ -12,6 +12,10 @@ type RunnerDelivery struct {
 	ClientID, TaskID, TurnKey, Kind string
 	MessageID, Text, RequestID      string
 	Approved                        *bool
+	// SenderType and SenderID are who wrote a steer's message.
+	SenderType, SenderID string
+	// ResolvedBy is who answered a decision.
+	ResolvedBy string
 }
 
 // DeliverToRunner broadcasts to the client's runner sockets; the one holding
@@ -27,6 +31,8 @@ func (s *Service) DeliverToRunner(ctx context.Context, d RunnerDelivery) error {
 	for k, v := range map[string]string{
 		"task_id": d.TaskID, "turn_key": d.TurnKey, "kind": d.Kind,
 		"message_id": d.MessageID, "text": d.Text, "request_id": d.RequestID,
+		"sender_type": d.SenderType, "sender_id": d.SenderID,
+		"resolved_by": d.ResolvedBy,
 	} {
 		if v != "" {
 			fields[k] = v

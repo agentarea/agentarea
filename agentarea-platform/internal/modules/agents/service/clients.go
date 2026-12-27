@@ -294,7 +294,7 @@ func (x *Clients) Update(ctx context.Context, c authn.Caller, id uuid.UUID, p Cl
 			if c.Credential != nil && c.Credential.Kind == authn.KindTurn {
 				return ErrClientMachineManage // the model speaks, even in a manager's own turn
 			}
-			may, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, row.DataplaneID.String())
+			may, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanRun, authz.TypeDataplane, row.DataplaneID.String())
 			if err != nil {
 				return err
 			}
@@ -602,7 +602,7 @@ func (x *Clients) HarnessAgent(ctx context.Context, c authn.Caller, id uuid.UUID
 }
 
 // SetDataplane binds the client's harness turns to a machine of its workspace that runs its
-// harness and that the caller may manage, or unbinds them with nil; after the edit check.
+// harness and that the caller may have work run on, or unbinds them with nil; after the edit check.
 // The binding keeps who made it: every use asks the graph again whether they still may.
 func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID, dataplaneID *uuid.UUID) (ClientView, error) {
 	if x.p.Turns == nil {
@@ -612,7 +612,7 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 		if x.p.Machines == nil {
 			return ClientView{}, &UnwiredError{Feature: "binding a client to a machine"}
 		}
-		ok, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, dataplaneID.String())
+		ok, err := x.s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanRun, authz.TypeDataplane, dataplaneID.String())
 		if err != nil {
 			return ClientView{}, err
 		}
@@ -636,6 +636,9 @@ func (x *Clients) SetDataplane(ctx context.Context, c authn.Caller, id uuid.UUID
 			}
 			if !found || m.Revoked || !m.Harness {
 				return ErrClientMachineUnusable
+			}
+			if m.OwnerID != "" && (c.ActsAsAgent() || (c.Credential != nil && c.Credential.Kind == authn.KindTurn)) {
+				return ErrClientMachineUnusable // the model in the owner's turn, not the owner
 			}
 			if !slices.Contains(m.Harnesses, row.Kind) {
 				return ErrClientMachineKind

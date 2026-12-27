@@ -676,8 +676,11 @@ func (s *Surface) Pause(ctx context.Context, agentID, taskID string) (wirejson.O
 
 // Resume is resume_agent_task.
 func (s *Surface) Resume(ctx context.Context, agentID, taskID string) (wirejson.Object, error) {
-	_, t, execID, err := s.runningTask(ctx, agentID, taskID, "resume")
+	c, t, execID, err := s.runningTask(ctx, agentID, taskID, "resume")
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireDirects(ctx, c, t); err != nil {
 		return nil, err
 	}
 	if live := s.liveState(ctx, execID); live != nil && !truthyGo(live["paused"]) && !truthyGo(live["waiting_for_infrastructure"]) {
@@ -740,6 +743,9 @@ func (s *Surface) SendA2UIAction(ctx context.Context, agentID, taskID string, a 
 	}
 	t, err := s.taskOfAgent(ctx, c.Workspace, agentID, taskID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.requireDirects(ctx, c, t); err != nil {
 		return nil, err
 	}
 	execID := t.executionID()
@@ -813,6 +819,9 @@ func (s *Surface) SubmitInput(ctx context.Context, agentID, taskID string, in In
 		return nil, err
 	}
 	if err := s.requireAgent(ctx, c.Workspace, agentID); err != nil {
+		return nil, err
+	}
+	if err := s.requireDirects(ctx, c, t); err != nil {
 		return nil, err
 	}
 	execID := t.executionID()
@@ -1007,6 +1016,9 @@ func messageSender(c authn.Caller) map[string]any {
 func (s *Surface) queueFollowUp(ctx context.Context, c authn.Caller, t Task, message string) (bool, error) {
 	if t.ExecutionID == nil || *t.ExecutionID == "" {
 		return false, nil
+	}
+	if err := s.requireDirects(ctx, c, t); err != nil {
+		return false, err
 	}
 	sender := messageSender(c)
 	if !stoppedStatuses(t.Status) &&

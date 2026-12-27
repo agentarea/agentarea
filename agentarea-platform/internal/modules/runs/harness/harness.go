@@ -103,6 +103,9 @@ type turnAssign struct {
 	// the network only to the allowed hosts; anything beyond waits for a
 	// person's approval. Off, commands run unconfined. Absent counts as on.
 	Sandbox *bool `json:"sandbox"`
+	// Folder is the key of the owner's folder the task works in, on a personal machine;
+	// absent, the task has a folder of its own under the root.
+	Folder *string `json:"folder"`
 	// Token acts for the turn's actor on the client's MCP endpoint until the turn ends.
 	Token string `json:"token"`
 	// MCPPath is the client's MCP endpoint, relative to the platform's API.
@@ -138,6 +141,11 @@ func checkedAssign(frame map[string]any) (*turnAssign, error) {
 	}
 	if _, err := checkedDomains(frame["allow_domains"]); err != nil {
 		return nil, err
+	}
+	if v := frame["folder"]; v != nil {
+		if s, ok := v.(string); !ok || !id.MatchString(s) {
+			return nil, errors.New("turn.assign has an invalid folder")
+		}
 	}
 	raw, err := json.Marshal(frame)
 	if err != nil {

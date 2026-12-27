@@ -33,7 +33,7 @@ type Store interface {
 	JoinTokenByHash(ctx context.Context, q db.Querier, hash string) (domain.JoinToken, bool, error)
 	UseJoinToken(ctx context.Context, s db.Session, id string) (bool, error)
 	LockJoins(ctx context.Context, s db.Session) error
-	LiveDataplanes(ctx context.Context, s db.Session, now time.Time) (int, error)
+	LiveDataplanes(ctx context.Context, s db.Session, ownerID string, now time.Time) (int, error)
 	InsertDataplane(ctx context.Context, s db.Session, d domain.Dataplane, keyHash, keyPrefix string) error
 	ListDataplanes(ctx context.Context, s db.Session) ([]domain.Dataplane, error)
 	Dataplane(ctx context.Context, s db.Session, id string) (domain.Dataplane, bool, error)
@@ -164,9 +164,44 @@ func (s *Service) requireManage(ctx context.Context, c authn.Caller) error {
 	return nil
 }
 
+// requireJoinPersonal refuses a caller who may not have a machine of their own here: one the
+// graph does not let, an agent, or the model speaking through a turn's token.
+func (s *Service) requireJoinPersonal(ctx context.Context, c authn.Caller) error {
+	if c.ActsAsAgent() || (c.Credential != nil && c.Credential.Kind == authn.KindTurn) {
+		return authz.ErrDenied
+	}
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.DataplanesJoinPersonal, authz.TypeWorkspace, c.Workspace.ID())
+	if err != nil {
+		return err
+	}
+	if !ok {
+		s.d.Log.WarnContext(ctx, "joining a personal machine denied", "subject", c.GraphSubject(), "workspace_id", c.Workspace.ID())
+		return authz.ErrDenied
+	}
+	return nil
+}
+
+// machineTuples are what the graph holds of a machine: its workspace, and whose own it is.
+func machineTuples(d domain.Dataplane) []authz.Tuple {
+	out := []authz.Tuple{boundTuple(d.WorkspaceID, d.ID)}
+	if d.OwnerID != "" {
+		obj := authz.ObjectRef(authz.TypeDataplane, d.ID)
+		out = append(out, authz.Tuple{User: authz.EveryUser, Relation: authz.RelPersonal, Object: obj},
+			authz.Tuple{User: authz.EveryAgent, Relation: authz.RelPersonal, Object: obj},
+			authz.Tuple{User: authz.UserSubject(d.OwnerID), Relation: authz.RelOwner, Object: obj})
+	}
+	return out
+}
+
 // CreateJoinToken issues a join token; its secret is returned once.
 func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domain.NewJoinToken) (domain.JoinToken, string, error) {
-	if err := s.requireManage(ctx, c); err != nil {
+	kind := domain.JoinTokenKind
+	if req.Personal {
+		kind = domain.PersonalJoinTokenKind
+		if err := s.requireJoinPersonal(ctx, c); err != nil {
+			return domain.JoinToken{}, "", err
+		}
+	} else if err := s.requireManage(ctx, c); err != nil {
 		return domain.JoinToken{}, "", err
 	}
 	if err := s.off(c.Workspace.ID()); err != nil {
@@ -182,12 +217,22 @@ func (s *Service) CreateJoinToken(ctx context.Context, c authn.Caller, req domai
 	case req.MaxUses != nil && *req.MaxUses < 1:
 		return domain.JoinToken{}, "", &domain.InvalidError{Msg: "a join token admits at least one machine"}
 	}
-	secret, prefix, hash, err := domain.NewSecret(domain.JoinTokenKind)
+	if req.Personal {
+		if req.MaxUses != nil && *req.MaxUses != 1 {
+			return domain.JoinToken{}, "", &domain.InvalidError{Msg: "a personal join token admits one machine"}
+		}
+		one, last := 1, now.Add(domain.PersonalJoinWithin)
+		req.MaxUses = &one
+		if req.ExpiresAt == nil || req.ExpiresAt.After(last) {
+			req.ExpiresAt = &last
+		}
+	}
+	secret, prefix, hash, err := domain.NewSecret(kind)
 	if err != nil {
 		return domain.JoinToken{}, "", err
 	}
 	t := domain.JoinToken{ID: uuid.NewString(), WorkspaceID: c.Workspace.ID(), Name: name, Prefix: prefix,
-		CreatedBy: c.UserID, CreatedAt: now, ExpiresAt: req.ExpiresAt, MaxUses: req.MaxUses}
+		CreatedBy: c.UserID, CreatedAt: now, ExpiresAt: req.ExpiresAt, MaxUses: req.MaxUses, Personal: req.Personal}
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
 		return s.d.Store.InsertJoinToken(ctx, ss, t, hash)
 	}); err != nil {
@@ -226,7 +271,12 @@ func (s *Service) RevokeJoinToken(ctx context.Context, c authn.Caller, id string
 // ListDataplanes is the workspace's machines the caller may manage, each
 // checked on its own (ADR-0070), with whether its socket lives.
 func (s *Service) ListDataplanes(ctx context.Context, c authn.Caller) ([]Machine, error) {
-	if err := s.requireManage(ctx, c); err != nil {
+	// A member who manages none of the workspace's machines lists their own.
+	if err := s.requireManage(ctx, c); errors.Is(err, authz.ErrDenied) {
+		if err := s.requireJoinPersonal(ctx, c); err != nil {
+			return nil, err
+		}
+	} else if err != nil {
 		return nil, err
 	}
 	all, err := s.dataplanes(ctx, c.Workspace)
@@ -280,7 +330,15 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 		return errors.New("revoking a data plane needs the clients it unbinds (agents) and their turns (runs)")
 	}
 	var unbound []string
+	var machine domain.Dataplane
 	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, ss db.Session) error {
+		var ok bool
+		var err error
+		if machine, ok, err = s.d.Store.Dataplane(ctx, ss, id); err != nil {
+			return err
+		} else if !ok {
+			return domain.ErrDataplaneNotFound
+		}
 		found, err := s.d.Store.RevokeDataplane(ctx, ss, id, s.d.Now().UTC())
 		if err == nil && !found {
 			return domain.ErrDataplaneNotFound
@@ -293,13 +351,16 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 	}); err != nil {
 		return err
 	}
-	if _, err := authz.DeleteIdempotent(ctx, s.d.Graph, boundTuple(c.Workspace.ID(), id)); err != nil {
-		return fmt.Errorf("unbind data plane %s from its workspace: %w", id, err)
-	}
-	// The machine is unbound for good now, so a retry finds no clients: do all of it, whatever fails.
+	// The machine is revoked for good now, so a retry finds nothing: do all of it, whatever fails.
 	var failed error
 	if err := s.d.Links.Disconnect(ctx, id); err != nil {
 		failed = fmt.Errorf("drop the socket of data plane %s: %w", id, err)
+	}
+	// The workspace goes first and whose machine it was last: at no point is it anyone else's.
+	for _, t := range machineTuples(machine) {
+		if _, err := authz.DeleteIdempotent(ctx, s.d.Graph, t); err != nil {
+			failed = errors.Join(failed, fmt.Errorf("unbind data plane %s from its workspace: %w", id, err))
+		}
 	}
 	for _, client := range unbound {
 		if err := s.d.Turns.StopClientTurns(ctx, c.Workspace, client, "The machine this client's turns ran on was revoked."); err != nil {
@@ -316,7 +377,7 @@ func (s *Service) RevokeDataplane(ctx context.Context, c authn.Caller, id string
 // Join trades a join token for a new machine's own key. Any token that does
 // not admit is domain.ErrJoinRefused, whatever the reason.
 func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Joined, error) {
-	if !domain.IsSecret(req.Token, domain.JoinTokenKind) {
+	if !domain.IsSecret(req.Token, domain.JoinTokenKind) && !domain.IsSecret(req.Token, domain.PersonalJoinTokenKind) {
 		return domain.Joined{}, domain.ErrJoinRefused
 	}
 	if err := validMachine(req.Name); err != nil {
@@ -339,12 +400,20 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 	if err != nil {
 		return domain.Joined{}, err
 	}
-	key, keyPrefix, keyHash, err := domain.NewSecret(domain.KeyKind)
+	kind := domain.KeyKind
+	if t.Personal {
+		kind = domain.PersonalKeyKind
+	}
+	key, keyPrefix, keyHash, err := domain.NewSecret(kind)
 	if err != nil {
 		return domain.Joined{}, err
 	}
 	d := domain.Dataplane{ID: uuid.NewString(), WorkspaceID: t.WorkspaceID, JoinTokenID: t.ID, Name: strings.TrimSpace(req.Name),
 		Version: req.Version, Backend: req.Backend, CreatedAt: now}
+	limit := s.d.MaxMachines
+	if t.Personal {
+		d.OwnerID, limit = t.CreatedBy, domain.MaxPersonalMachines
+	}
 	if err := s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
 		if err := s.d.Store.LockJoins(ctx, ss); err != nil {
 			return err
@@ -357,12 +426,12 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 			s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "revoked or used up")
 			return domain.ErrJoinRefused
 		}
-		live, err := s.d.Store.LiveDataplanes(ctx, ss, now)
+		live, err := s.d.Store.LiveDataplanes(ctx, ss, d.OwnerID, now)
 		if err != nil {
 			return err
 		}
-		if live >= s.d.MaxMachines {
-			s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "machine cap", "cap", s.d.MaxMachines)
+		if live >= limit {
+			s.d.Log.WarnContext(ctx, "data plane join refused", "join_token_id", t.ID, "workspace_id", t.WorkspaceID, "reason", "machine cap", "cap", limit)
 			return domain.ErrMachineLimit
 		}
 		if err := s.d.Store.InsertDataplane(ctx, ss, d, keyHash, keyPrefix); err != nil {
@@ -370,8 +439,15 @@ func (s *Service) Join(ctx context.Context, req domain.JoinRequest) (domain.Join
 		}
 		// The binding is written before the row commits: a machine the graph
 		// does not bind is never stored.
-		_, err = authz.WriteIdempotent(ctx, s.d.Graph, boundTuple(t.WorkspaceID, d.ID))
-		return err
+		// Whose machine it is goes first: bound to the workspace alone it would be any admin's.
+		tuples := machineTuples(d)
+		slices.Reverse(tuples)
+		for _, t := range tuples {
+			if _, err := authz.WriteIdempotent(ctx, s.d.Graph, t); err != nil {
+				return err
+			}
+		}
+		return nil
 	}); err != nil {
 		return domain.Joined{}, fmt.Errorf("register data plane: %w", err)
 	}
@@ -406,7 +482,7 @@ func (s *Service) joinToken(ctx context.Context, hash string) (domain.JoinToken,
 // a revoked machine's key, domain.ErrKeyRefused for any other that opens no
 // socket.
 func (s *Service) Authenticate(ctx context.Context, key string) (domain.Dataplane, error) {
-	if !domain.IsSecret(key, domain.KeyKind) {
+	if !domain.IsKey(key) {
 		return domain.Dataplane{}, domain.ErrKeyRefused
 	}
 	q, done, err := s.d.DB.Global().Read(ctx)
@@ -427,6 +503,19 @@ func (s *Service) Authenticate(ctx context.Context, key string) (domain.Dataplan
 	return d, nil
 }
 
+// personalHello refuses a machine that does not know whose it is: a personal one runs its
+// owner's turns and nothing of the workspace, and only there may a CLI without a command
+// jail run on the ground that its turns are its owner's.
+func personalHello(d domain.Dataplane, h domain.Hello) error {
+	switch personal := d.OwnerID != ""; {
+	case personal != h.Personal:
+		return &domain.InvalidError{Msg: "the machine joined as personal or as the workspace's and now says otherwise; start it as it joined"}
+	case personal && slices.Contains(h.RolesOrMCP(), api.RoleMCP):
+		return &domain.InvalidError{Msg: "a personal machine runs its owner's harness turns only, no MCP servers"}
+	}
+	return nil
+}
+
 // Hello records what an authenticated machine said when its socket opened.
 func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello) error {
 	ws, err := scope.NewWorkspace(d.WorkspaceID, "")
@@ -436,6 +525,9 @@ func (s *Service) Hello(ctx context.Context, d domain.Dataplane, h domain.Hello)
 	if h.Capacity != nil && !h.Capacity.Sane() {
 		s.d.Log.WarnContext(ctx, "a data plane's hello reports an impossible capacity; keeping none", "dataplane_id", d.ID, "capacity", *h.Capacity)
 		h.Capacity = nil
+	}
+	if err := personalHello(d, h); err != nil {
+		return err
 	}
 	return s.d.DB.Write(ctx, ws, func(ctx context.Context, ss db.Session) error {
 		ok, err := s.d.Store.Seen(ctx, ss, d.ID, h, s.d.Now().UTC())
@@ -464,7 +556,7 @@ func (s *Service) Alive(ctx context.Context, workspaceID, machineID string, c *a
 }
 
 // Choose is nil when c may name machineID for a workload of its workspace
-// (ADR-0077): the graph lets c manage the machine, and it is the
+// (ADR-0077): the graph lets c have work run on the machine, and it is the
 // workspace's and not revoked. Placement asks the graph again on every start.
 func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) error {
 	if err := s.off(c.Workspace.ID()); err != nil {
@@ -473,7 +565,7 @@ func (s *Service) Choose(ctx context.Context, c authn.Caller, machineID string) 
 	if _, err := uuid.Parse(machineID); err != nil {
 		return fmt.Errorf("%w: %q is not a machine id", api.ErrNotChoosable, machineID)
 	}
-	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, machineID)
+	ok, err := s.d.Graph.Check(ctx, c.GraphSubject(), authz.CanRun, authz.TypeDataplane, machineID)
 	if err != nil {
 		return err
 	}
@@ -623,7 +715,7 @@ func (s *Service) UseClients(c agentsapi.MachineClients) { s.d.Clients = c }
 func (s *Service) UseTurns(t runsapi.ClientTurns) { s.d.Turns = t }
 
 func machineOf(d domain.Dataplane) api.Machine {
-	return api.Machine{ID: d.ID, WorkspaceID: d.WorkspaceID, Revoked: d.RevokedAt != nil, Roles: d.Roles, Harnesses: d.Harnesses}
+	return api.Machine{ID: d.ID, WorkspaceID: d.WorkspaceID, Revoked: d.RevokedAt != nil, Roles: d.Roles, Harnesses: d.Harnesses, OwnerID: d.OwnerID}
 }
 
 // Machine is the workspace's machine by id.

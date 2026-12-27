@@ -35,8 +35,15 @@ type Config struct {
 	// AllowUnsandboxed lets a client with its sandbox off run turns here, out of reach of nothing
 	// the machine's user may touch: its key and state included.
 	AllowUnsandboxed bool
-	HTTP             *http.Client // for uploads; nil: a default with a timeout
-	Log              *slog.Logger
+	// Personal: the machine is its owner's own, and the platform gives it no turn but the
+	// owner's. Claude Code may run there in its own command sandbox, which a command leaves
+	// only with the owner's approval, on the owner's own login.
+	Personal bool
+	// Folders is a JSON file of the owner's folders by key: tasks that name one work in it,
+	// and nothing of it is uploaded. Only on a personal machine.
+	Folders string
+	HTTP    *http.Client // for uploads; nil: a default with a timeout
+	Log     *slog.Logger
 }
 
 // Machine serves the sockets of the harness clients bound to this machine,
@@ -63,6 +70,9 @@ func New(cfg Config) (*Machine, error) {
 	}
 	if cfg.Root == "" {
 		return nil, errors.New("harness: a root folder is required")
+	}
+	if cfg.Folders != "" && !cfg.Personal {
+		return nil, errors.New("harness: only a personal machine works in its owner's folders")
 	}
 	if len(cfg.Harnesses) == 0 {
 		return nil, errors.New("harness: the machine runs no harness")
@@ -113,6 +123,9 @@ func (m *Machine) Start(ctx context.Context) error {
 	for _, kind := range m.cfg.Harnesses {
 		switch kind {
 		case kindCodex:
+			if m.cfg.Personal {
+				continue // no managed proxy: a command that needs the network asks to leave the sandbox
+			}
 			req, err := codexRequirements(m.requirementsFile)
 			if err != nil {
 				m.log.Warn("Could not read Codex requirements; sandboxed Codex turns fail", "file", m.requirementsFile, "error", err.Error())

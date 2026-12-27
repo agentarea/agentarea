@@ -54,6 +54,9 @@ func (s *Surface) continueClosed(ctx context.Context, c authn.Caller, t Task, me
 	if v, _ := t.Metadata.Get("created_via"); v == "agent_delegation" || t.ExecutionID == nil || *t.ExecutionID == "" {
 		return false, nil
 	}
+	if err := s.requireDirects(ctx, c, t); err != nil {
+		return false, err
+	}
 	if s.d.Resumer == nil {
 		return false, s.internal(ctx, "Failed to continue the conversation", ErrResumeUnavailable)
 	}
@@ -436,6 +439,9 @@ func (s *Surface) ContinueExecution(ctx context.Context, taskID string, g Contin
 	}
 	if !ok {
 		return nil, notFound("Task not found")
+	}
+	if err := s.requireDirects(ctx, c, t); err != nil {
+		return nil, err
 	}
 	if t.Status != "waiting_for_continuation" {
 		return nil, notAccepted("not_waiting_for_continuation")

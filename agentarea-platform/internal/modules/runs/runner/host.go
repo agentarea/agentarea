@@ -191,12 +191,12 @@ func (h *Host) wanted(ctx context.Context, m dataplanesapi.Held) (map[string]age
 }
 
 // mayRunOn is whether the client's turns run on machineID: it is bound there, and the graph
-// lets whoever bound it manage the machine now.
+// lets whoever bound it have work run on the machine now.
 func mayRunOn(ctx context.Context, g authz.Checker, c agentsapi.RunnerClient, machineID string) (bool, error) {
 	if c.DataplaneID != machineID || c.DataplaneBoundBy == "" {
 		return false, nil
 	}
-	return g.Check(ctx, c.DataplaneBoundBy, authz.CanManage, authz.TypeDataplane, machineID)
+	return g.Check(ctx, c.DataplaneBoundBy, authz.CanRun, authz.TypeDataplane, machineID)
 }
 
 // serveClient dials the client's runner socket on the machine and serves it until it ends;

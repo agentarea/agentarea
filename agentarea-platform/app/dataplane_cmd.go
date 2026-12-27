@@ -56,7 +56,7 @@ func (s *stringList) Set(v string) error {
 // the harness clients bound to it (role harness, the CLIs on this machine). It
 // runs until stopped.
 func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
-	usage := fmt.Errorf("%w: dataplane --api url [--join-file path | --login [--workspace slug]] [--insecure] [--name name] [--state-dir dir] "+
+	usage := fmt.Errorf("%w: dataplane --api url [--join-file path | --login [--workspace slug]] [--personal [--folders file]] [--insecure] [--name name] [--state-dir dir] "+
 		"[--role mcp|harness]... [--harness kind]... [--harness-dir dir] [--login-from dir] [--allow-domain host]... [--allow-unsandboxed] [--capacity turns] [--acp-command cmd] [--pass-env NAME]...\n"+
 		"       dataplane --setup-codex", ErrUsage)
 	fs := flag.NewFlagSet("dataplane", flag.ContinueOnError)
@@ -65,6 +65,8 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	joinFile := fs.String("join-file", "", "a file holding the join token, needed on the first start only; or AGENTAREA_DATAPLANE_JOIN_TOKEN")
 	login := fs.Bool("login", false, "join by signing in through the browser instead of with a join token")
 	workspace := fs.String("workspace", "", "with --login: the slug of the workspace to join, when you are in several")
+	personal := fs.Bool("personal", false, "the machine is your own computer: any member may join one, and it runs only your own harness turns")
+	folders := fs.String("folders", "", "with --personal: a JSON file of your folders by key, for tasks that work in one")
 	insecure := fs.Bool("insecure", false, "allow an http API URL on a host other than localhost")
 	name := fs.String("name", "", "the machine's name (default: the host name)")
 	stateDir := fs.String("state-dir", dataplaneStateDir, "where the machine keeps its key")
@@ -102,7 +104,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if err != nil {
 		return err
 	}
-	hello := domain.Hello{Roles: roles, Harnesses: harnesses}
+	hello := domain.Hello{Roles: roles, Harnesses: harnesses, Personal: *personal}
 	if len(hello.Roles) == 0 {
 		hello.Roles = []string{dataplanesapi.RoleMCP}
 	}
@@ -112,6 +114,9 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	runsMCP, runsHarness := slices.Contains(hello.Roles, dataplanesapi.RoleMCP), slices.Contains(hello.Roles, dataplanesapi.RoleHarness)
 	if runsHarness != (len(harnesses) > 0) {
 		return fmt.Errorf("%w: the harness role and --harness go together", ErrUsage)
+	}
+	if (*personal && (runsMCP || !runsHarness)) || (*folders != "" && !*personal) {
+		return fmt.Errorf("%w: --personal goes with --role harness alone, and --folders with --personal", ErrUsage)
 	}
 	if *name == "" {
 		if *name, err = os.Hostname(); err != nil {
@@ -130,7 +135,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	if allowUnsandboxedTurns && !runsHarness {
 		return fmt.Errorf("%w: --allow-unsandboxed is for the harness role", ErrUsage)
 	}
-	if err := needsNoJail(harnesses, allowUnsandboxedTurns); err != nil {
+	if err := needsNoJail(harnesses, allowUnsandboxedTurns, *personal); err != nil {
 		return err
 	}
 	if *login && join != "" {
@@ -153,7 +158,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 		if _, statErr := os.Stat(filepath.Join(*stateDir, tunnel.StateFile)); statErr == nil {
 			return fmt.Errorf("%w: this machine has joined already (%s); --login joins a new one", ErrUsage, *stateDir)
 		}
-		join, err = machineLogin{API: apiURL, Workspace: *workspace, Name: *name, HTTP: hc, Ports: loginCallbackPorts(),
+		join, err = machineLogin{API: apiURL, Workspace: *workspace, Name: *name, Personal: *personal, HTTP: hc, Ports: loginCallbackPorts(),
 			Open: openBrowser(os.Stderr)}.joinToken(ctx)
 		if err != nil {
 			return err
@@ -181,7 +186,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 	}
 	var turns *harness.Machine
 	if runsHarness {
-		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *turnsAtOnce, *acpCommand, allowUnsandboxedTurns, log); err != nil {
+		if turns, err = machineHarness(apiURL, st.Key, *stateDir, *harnessDir, *loginFrom, harnesses, allowDomains, passEnv, *turnsAtOnce, *acpCommand, allowUnsandboxedTurns, *personal, *folders, log); err != nil {
 			return err
 		}
 		defer func() { err = errors.Join(err, turns.Close()) }()
@@ -231,7 +236,7 @@ func (b *Build) runDataplane(ctx context.Context, args []string) (err error) {
 // machineHarness is the machine's harness role: the CLIs it runs turns of, in dir, with the
 // machine's own state out of every turn's reach.
 func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, allowDomains, passEnv []string, capacity int, acpCommand string,
-	allowUnsandboxed bool, log *slog.Logger) (*harness.Machine, error) {
+	allowUnsandboxed, personal bool, folders string, log *slog.Logger) (*harness.Machine, error) {
 	if dir == "" || (loginFrom == "" && slices.Contains(kinds, "codex")) {
 		home, err := os.UserHomeDir()
 		if err != nil {
@@ -255,15 +260,22 @@ func machineHarness(api *url.URL, key, stateDir, dir, loginFrom string, kinds, a
 	if root == state || strings.HasPrefix(root, state+string(filepath.Separator)) {
 		return nil, fmt.Errorf("%w: --harness-dir %s is inside --state-dir, which holds the machine's key and no turn may read", ErrUsage, root)
 	}
-	return harness.New(harness.Config{API: api, Key: key, Root: root, LoginFrom: loginFrom, Hidden: []string{state},
+	hidden := []string{state}
+	if folders != "" {
+		if folders, err = filepath.Abs(folders); err != nil {
+			return nil, err
+		}
+		hidden = append(hidden, folders)
+	}
+	return harness.New(harness.Config{API: api, Key: key, Root: root, LoginFrom: loginFrom, Hidden: hidden,
 		AllowDomains: splitList(allowDomains), Capacity: capacity, Harnesses: kinds, ACPCommand: strings.Fields(acpCommand),
-		PassEnv: splitList(passEnv), AllowUnsandboxed: allowUnsandboxed, Log: log.With("component", "harness")})
+		PassEnv: splitList(passEnv), AllowUnsandboxed: allowUnsandboxed, Personal: personal, Folders: folders, Log: log.With("component", "harness")})
 }
 
 // needsNoJail refuses a machine that would fail every turn of one of its harnesses.
-func needsNoJail(kinds []string, allowUnsandboxed bool) error {
+func needsNoJail(kinds []string, allowUnsandboxed, personal bool) error {
 	for _, kind := range kinds {
-		if !allowUnsandboxed && !harness.HasJail(kind) {
+		if !allowUnsandboxed && !harness.HasJail(kind) && (!personal || !harness.RunsOnPersonal(kind)) {
 			return fmt.Errorf("%w: %s has no command sandbox, so what it runs may do whatever this machine's user may; start with --allow-unsandboxed to accept that", ErrUsage, kind)
 		}
 	}

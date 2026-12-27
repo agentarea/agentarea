@@ -218,6 +218,9 @@ func (s *Surface) Create(ctx context.Context, req CreateRequest) (Created, error
 		ExecutionTurns: req.ExecutionTurns, Metadata: meta, Provenance: provenanceOf(c), ScheduledAt: req.ScheduledAt,
 		Credential: c.Credential,
 	}
+	if !inTurn(c) {
+		spec.WrittenBy = c.UserID
+	}
 	if err := s.start(ctx, c.Workspace, spec); err != nil {
 		if errors.As(err, &r) {
 			return out, err
@@ -385,8 +388,10 @@ type runSpec struct {
 	TaskPolicy                   *governanceapi.Policy
 	ExecutionTurns               *int64
 	Metadata                     map[string]any
-	Provenance                   api.TaskProvenance
-	ScheduledAt                  *time.Time
+	// WrittenBy is the person whose own words Description is; "" when that is not known.
+	WrittenBy   string
+	Provenance  api.TaskProvenance
+	ScheduledAt *time.Time
 	// Credential is what the caller authenticated with, carried into the audit row.
 	Credential *authn.Credential
 }
@@ -433,6 +438,11 @@ func (s *Surface) start(ctx context.Context, ws scope.Workspace, sp runSpec) err
 	meta := map[string]any{}
 	for k, v := range sp.Metadata {
 		meta[k] = v
+	}
+	// Never from Metadata, which a client or another module may have filled.
+	delete(meta, api.WrittenByMetadataKey)
+	if sp.WrittenBy != "" {
+		meta[api.WrittenByMetadataKey] = sp.WrittenBy
 	}
 	if def.ClientID != "" {
 		meta[runnerKey] = def.ClientID

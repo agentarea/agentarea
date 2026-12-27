@@ -51,7 +51,14 @@ func newRunsSurface(e *edge, d coreDeps, p runsProviders) *runs.Surface {
 				if err != nil || !found || client.DataplaneID == "" {
 					return false, err
 				}
-				return d.Graph.Check(ctx, c.GraphSubject(), authz.CanManage, authz.TypeDataplane, client.DataplaneID)
+				return d.Graph.Check(ctx, c.GraphSubject(), authz.CanRun, authz.TypeDataplane, client.DataplaneID)
+			},
+			DirectsClientMachine: func(ctx context.Context, c authn.Caller, clientID string) (bool, error) {
+				client, found, err := p.Agents.RunnerClients().Client(ctx, c.Workspace, clientID)
+				if err != nil || !found || client.DataplaneID == "" {
+					return err == nil, err // no machine: the run itself says so
+				}
+				return authz.MayDirectMachine(ctx, d.Graph, c, client.DataplaneID)
 			},
 			Steps: func(ctx context.Context, c authn.Caller, raw json.RawMessage) ([]runsapi.TaskStep, error) {
 				defs := p.Agents.TaskDefsToolset()

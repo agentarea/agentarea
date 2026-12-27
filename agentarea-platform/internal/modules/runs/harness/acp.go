@@ -302,7 +302,7 @@ type acpTurn struct {
 }
 
 func startACPTurn(cfg *Config, relayURL string, a *turnAssign, s sink, command []string, log *slog.Logger) (*acpTurn, error) {
-	cwd, err := taskDir(cfg.Root, a.TaskID)
+	cwd, _, err := turnDir(cfg, a)
 	if err != nil {
 		return nil, err
 	}
