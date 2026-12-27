@@ -3275,7 +3275,8 @@
       "senders": "Senders",
       "showItsEvents": "Show only this source's events",
       "showAllEvents": "Show every event",
-      "listeners": "Read by",
+      "listeners": "Who reacts",
+      "listenerOff": "off",
       "noListeners": "No one",
       "sourceSettings": "Source settings",
       "externalSubscribers": "{count, plural, one {# outside subscriber} other {# outside subscribers}}"
