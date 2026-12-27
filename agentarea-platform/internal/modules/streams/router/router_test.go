@@ -3,6 +3,7 @@ package router_test
 import (
 	"context"
 	"errors"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -340,6 +341,29 @@ func TestExternalHandsTheEventToDelivery(t *testing.T) {
 	f := broker.Submitted[0]
 	if f["subscription"] != sub.ID || f["owner"] != "owner" || f["attempt"] != "0" || f["due"] == "" {
 		t.Fatalf("fields = %v", f)
+	}
+}
+
+// Each (event, subscriber) delivery is its own webhook message: SEP-3415 has webhook-id unique per
+// message and never derived from eventId, which every subscriber of the event shares.
+func TestEachSubscriberOfAnEventGetsItsOwnWebhookMessageID(t *testing.T) {
+	broker := &storetest.Broker{}
+	ctx := context.Background()
+	e := domain.Event{ID: uuid.NewString(), Kind: "msg", Source: "agentarea://streams/s", OccurredAt: time.Now(), ReceivedAt: time.Now()}
+	for range 2 {
+		sub := domain.Subscription{ID: uuid.NewString(), WorkspaceID: uuid.NewString(), CreatedBy: "owner", Kind: domain.SubExternal}
+		finish, err := router.NewExternal(router.Deps{Broker: broker}).Prepare(ctx, sub, e)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := finish(ctx, db.Session{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a, b := broker.Submitted[0]["message"], broker.Submitted[1]["message"]
+	valid := regexp.MustCompile(`^msg_[0-9a-f]{32}$`)
+	if !valid.MatchString(a) || !valid.MatchString(b) || a == b || strings.Contains(a, e.ID) {
+		t.Fatalf("message ids = %q, %q (event %s)", a, b, e.ID)
 	}
 }
 

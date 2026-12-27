@@ -20,7 +20,9 @@ const (
 	subID   = "22222222-2222-2222-2222-222222222222"
 	stream  = "33333333-3333-3333-3333-333333333333"
 	eventID = "44444444-4444-4444-4444-444444444444"
-	secret  = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw" // pragma: allowlist secret
+	// What the router draws for one (event, subscriber) delivery: the webhook-id it is sent under.
+	messageID = "msg_5f0c3b7a9d2e4f6a8b1c0d2e4f6a8b1c"
+	secret    = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw" // pragma: allowlist secret
 )
 
 type fakeSubs struct {
@@ -153,6 +155,7 @@ func (h *harness) handOver(t *testing.T, attempt string) events.Message {
 	fields[FieldOwner] = owner
 	fields[FieldAttempt] = attempt
 	fields[FieldDue] = events.PyISO(h.now)
+	fields[FieldMessage] = messageID
 	topic := events.ExternalEvents
 	if attempt != "0" {
 		topic = events.ExternalRetryTopic(len(attempt))
@@ -191,7 +194,7 @@ func TestADeliveryIsTheSignedOccurrenceSentOnce(t *testing.T) {
 		t.Fatalf("posts = %+v", h.ep.posts)
 	}
 	p := h.ep.posts[0]
-	if p.url != "https://hooks.example/cb" || p.secret != secret || p.subscription != "sub_ext" || p.id != eventID {
+	if p.url != "https://hooks.example/cb" || p.secret != secret || p.subscription != "sub_ext" || p.id != messageID {
 		t.Fatalf("post = %+v", p)
 	}
 	raw, _ := EncodeBody(p.body)
@@ -228,13 +231,28 @@ func TestAFailedSendWaitsOnTheNextRetryTopic(t *testing.T) {
 		t.Fatal(err)
 	}
 	retry := h.take(t, events.ExternalRetryTopic(1))
-	if retry.Fields[FieldAttempt] != "1" || retry.Fields[FieldDue] != events.PyISO(h.now.Add(30*time.Second)) {
+	if retry.Fields[FieldAttempt] != "1" || retry.Fields[FieldDue] != events.PyISO(h.now.Add(30*time.Second)) ||
+		retry.Fields[FieldMessage] != messageID {
 		t.Fatalf("retry = %v", retry.Fields)
 	}
 	if h.subs.failed != 0 || h.subs.recorded[0] != "http_5xx" {
 		t.Fatalf("failed = %d, recorded = %v", h.subs.failed, h.subs.recorded)
 	}
 	h.none(t, DeadLetterTopic())
+}
+
+// A delivery queued before the router wrote a message id is sent under the event's id, as it was
+// then, so its own retries keep one webhook-id.
+func TestADeliveryQueuedWithoutAMessageIDKeepsTheEventID(t *testing.T) {
+	h := newHarness(t, true)
+	m := h.handOver(t, "0")
+	delete(m.Fields, FieldMessage)
+	if err := h.x.Handle(context.Background(), events.ExternalEvents, m); err != nil {
+		t.Fatal(err)
+	}
+	if len(h.ep.posts) != 1 || h.ep.posts[0].id != eventID {
+		t.Fatalf("posts = %+v", h.ep.posts)
+	}
 }
 
 func TestTheLastFailedAttemptMarksTheSubscriberFailed(t *testing.T) {

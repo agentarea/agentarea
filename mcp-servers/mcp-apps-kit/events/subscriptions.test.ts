@@ -151,7 +151,8 @@ describe("dispatcher", () => {
     await d.idle();
     expect(endpoint.posted.map((p) => (p.body.data as { key: string }).key)).toEqual(["OPS-1", "OPS-3"]);
     const first = endpoint.posted[0]!;
-    expect(first.headers["webhook-id"]).toBe(first.body.eventId as string);
+    expect(first.headers["webhook-id"]).toMatch(/^msg_[0-9a-f]{32}$/);
+    expect(first.headers["webhook-id"]).not.toBe(first.body.eventId as string);
     expect(first.headers["webhook-signature"]).toBe(
       sign(SECRET, first.headers["webhook-id"]!, Number(first.headers["webhook-timestamp"]), JSON.stringify(first.body)),
     );
@@ -173,6 +174,19 @@ describe("dispatcher", () => {
     expect(endpoint.posted).toHaveLength(2);
     await d.flush();
     expect(endpoint.posted).toHaveLength(2);
+    expect(endpoint.posted[1]!.headers["webhook-id"]).toBe(endpoint.posted[0]!.headers["webhook-id"]!);
+  });
+
+  test("each subscription gets its own webhook-id for the same event", async () => {
+    const endpoint = fakeEndpoint(() => new Response(null, { status: 204 }));
+    await app.transact((db) => subscribe(db, types, params(), now));
+    await app.transact((db) => subscribe(db, types, params({ delivery: { url: `${URL}-b`, secret: SECRET } }), now));
+    await app.transact((db) => appendEvent(db, "task.assigned", { key: "OPS-1" }));
+    await dispatcher(endpoint.fetchFn).flush();
+    expect(endpoint.posted).toHaveLength(2);
+    const [a, b] = endpoint.posted.map((p) => p.headers["webhook-id"]);
+    expect(endpoint.posted[0]!.body.eventId).toBe(endpoint.posted[1]!.body.eventId);
+    expect(a).not.toBe(b);
   });
 
   test("an endpoint that answers 410 loses its subscription", async () => {

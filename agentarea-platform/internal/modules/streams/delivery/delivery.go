@@ -33,6 +33,9 @@ const (
 	FieldOwner        = "owner"
 	FieldAttempt      = "attempt"
 	FieldDue          = "due"
+	// FieldMessage is the webhook-id the delivery is sent under, drawn by the router per
+	// (event, subscriber); a retry's clone of the fields keeps it.
+	FieldMessage = "message"
 )
 
 const (
@@ -205,11 +208,12 @@ func (x *Delivery) waitUntilDue(ctx context.Context, m events.Message) error {
 }
 
 type delivery struct {
-	event   domain.Event
-	subID   string
-	ws      scope.Workspace
-	owner   string
-	attempt int
+	event     domain.Event
+	subID     string
+	ws        scope.Workspace
+	owner     string
+	attempt   int
+	messageID string
 }
 
 func decode(m events.Message) (delivery, error) {
@@ -221,9 +225,13 @@ func decode(m events.Message) (delivery, error) {
 	if err != nil {
 		return delivery{}, err
 	}
-	d := delivery{event: e, subID: m.Fields[FieldSubscription], owner: m.Fields[FieldOwner]}
+	d := delivery{event: e, subID: m.Fields[FieldSubscription], owner: m.Fields[FieldOwner], messageID: m.Fields[FieldMessage]}
 	if d.subID == "" || d.owner == "" {
 		return delivery{}, errors.New("no subscription or owner")
+	}
+	if d.messageID == "" {
+		// Queued before the router drew one: the event's id, as then, so its retries keep one id.
+		d.messageID = e.ID
 	}
 	if d.ws, err = scope.NewWorkspace(m.Fields[FieldWorkspace], ""); err != nil {
 		return delivery{}, err
@@ -294,7 +302,7 @@ func (x *Delivery) deliver(ctx context.Context, d delivery, m events.Message) (b
 	if err != nil {
 		return false, err
 	}
-	out, err := x.d.Endpoint.Post(ctx, deref(sub.CallbackURL), secret, *sub.ExternalID, d.event.ID,
+	out, err := x.d.Endpoint.Post(ctx, deref(sub.CallbackURL), secret, *sub.ExternalID, d.messageID,
 		OccurrenceOf(d.event, EventName(slug, sub.StreamID)))
 	if err != nil {
 		if err := x.d.Subscriptions.MarkFailed(ctx, d.ws, sub.ID); err != nil {

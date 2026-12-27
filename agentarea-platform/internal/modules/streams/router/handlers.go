@@ -2,6 +2,8 @@ package router
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"sort"
@@ -28,6 +30,9 @@ const (
 	externalOwner        = "owner"
 	externalAttempt      = "attempt"
 	externalDue          = "due"
+	// The webhook-id this delivery is sent under, kept by its retries. SEP-3415 has it unique per
+	// (event, subscription) and not derived from eventId, which every subscriber of the event shares.
+	externalMessage = "message"
 )
 
 func settled(r store.Result) Finish {
@@ -434,12 +439,24 @@ func (h *ExternalHandler) Prepare(_ context.Context, sub domain.Subscription, e 
 		fields[externalOwner] = sub.CreatedBy
 		fields[externalAttempt] = "0"
 		fields[externalDue] = events.PyISO(h.d.Now().UTC())
+		if fields[externalMessage], err = webhookMessageID(); err != nil {
+			return store.Result{}, err
+		}
 		if _, err := h.d.Broker.Submit(ctx, events.ExternalEvents, fields, events.BusRetention); err != nil {
 			return store.Result{}, err
 		}
 		reason := HandedOver
 		return store.Result{Verdict: domain.VerdictReacted, Reason: &reason}, nil
 	}, nil
+}
+
+// webhookMessageID is a fresh "msg_" and 32 hex digits: high-entropy and header-safe.
+func webhookMessageID() (string, error) {
+	var b [16]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return "", err
+	}
+	return "msg_" + hex.EncodeToString(b[:]), nil
 }
 
 // NewExternal is the external handler over d.
