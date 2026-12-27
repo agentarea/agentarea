@@ -6,11 +6,10 @@
 package mcpserver
 
 import (
-	"encoding/base64"
 	"encoding/json"
 	"net/http"
-	"strings"
-	"unicode/utf8"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpwire"
 )
 
 // JSON-RPC and MCP error codes.
@@ -20,7 +19,7 @@ const (
 	CodeMethodNotFound         = -32601
 	CodeInvalidParams          = -32602
 	CodeInternalError          = -32603
-	CodeHeaderMismatch         = -32020
+	CodeHeaderMismatch         = mcpwire.CodeHeaderMismatch
 	CodeUnsupportedProtocolVer = -32022
 )
 
@@ -120,21 +119,6 @@ func PeekMethod(body []byte) (string, json.RawMessage) {
 		return "", nil
 	}
 	return r.Method, r.ID
-}
-
-// DecodeHeaderValue is decode_header_value: a "=?base64?...?=" value is
-// decoded as UTF-8; a malformed one is ok false.
-func DecodeHeaderValue(v string) (string, bool) {
-	const pre, suf = "=?base64?", "?="
-	if !strings.HasPrefix(v, pre) || !strings.HasSuffix(v, suf) || len(v) < len(pre)+len(suf) {
-		return v, true
-	}
-	payload := v[len(pre) : len(v)-len(suf)]
-	raw, err := base64.StdEncoding.Strict().DecodeString(payload)
-	if err != nil || base64.StdEncoding.EncodeToString(raw) != payload || !utf8.Valid(raw) {
-		return "", false
-	}
-	return string(raw), true
 }
 
 // httpStatusFor is ERROR_CODE_HTTP_STATUS, consulted on the 2026-07-28 wire.

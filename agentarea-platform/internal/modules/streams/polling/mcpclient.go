@@ -9,7 +9,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,6 +19,8 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpwire"
 )
 
 // MCPProtocolVersion is the MCP revision the events extension is defined for.
@@ -107,6 +108,8 @@ type MCPClient struct {
 	secret string
 	http   *http.Client
 	ids    atomic.Int64
+	// schemas is what each instance's events take, for their Mcp-Param headers.
+	schemas eventSchemas
 }
 
 // NewMCPClient builds a client for the gateway at base (the manager's URL), authorized by
@@ -128,7 +131,7 @@ func NewMCPClient(base, secret string, rt http.RoundTripper) *MCPClient {
 // Poll calls events/poll.
 func (c *MCPClient) Poll(ctx context.Context, instanceID string, req MCPPollRequest) (MCPPollResult, error) {
 	var out MCPPollResult
-	err := c.call(ctx, instanceID, "events/poll", req.Name, req, &out)
+	err := c.callEvent(ctx, instanceID, "events/poll", req.Name, req.Arguments, req, &out)
 	return out, err
 }
 
@@ -136,7 +139,7 @@ func (c *MCPClient) Poll(ctx context.Context, instanceID string, req MCPPollRequ
 func (c *MCPClient) Subscribe(ctx context.Context, instanceID string, req SubscribeRequest) (SubscribeResult, error) {
 	req.Delivery.Mode = "webhook"
 	var out SubscribeResult
-	if err := c.call(ctx, instanceID, "events/subscribe", req.Name, req, &out); err != nil {
+	if err := c.callEvent(ctx, instanceID, "events/subscribe", req.Name, req.Arguments, req, &out); err != nil {
 		return SubscribeResult{}, err
 	}
 	if out.ID == "" {
@@ -148,7 +151,7 @@ func (c *MCPClient) Subscribe(ctx context.Context, instanceID string, req Subscr
 // Unsubscribe calls events/unsubscribe.
 func (c *MCPClient) Unsubscribe(ctx context.Context, instanceID string, req UnsubscribeRequest) error {
 	req.Delivery = Delivery{URL: req.Delivery.URL}
-	return c.call(ctx, instanceID, "events/unsubscribe", req.Name, req, nil)
+	return c.callEvent(ctx, instanceID, "events/unsubscribe", req.Name, req.Arguments, req, nil)
 }
 
 type envelope struct {
@@ -158,7 +161,7 @@ type envelope struct {
 	Error   *RPCError       `json:"error,omitempty"`
 }
 
-func (c *MCPClient) call(ctx context.Context, instanceID, method, name string, params, out any) error {
+func (c *MCPClient) call(ctx context.Context, instanceID, method, name string, params any, extra http.Header, out any) error {
 	body, id, err := c.request(method, params)
 	if err != nil {
 		return err
@@ -173,7 +176,10 @@ func (c *MCPClient) call(ctx context.Context, instanceID, method, name string, p
 	httpReq.Header.Set("MCP-Protocol-Version", MCPProtocolVersion)
 	httpReq.Header.Set("Mcp-Method", method)
 	if name != "" {
-		httpReq.Header.Set("Mcp-Name", EncodeHeaderValue(name))
+		httpReq.Header.Set("Mcp-Name", mcpwire.EncodeHeaderValue(name))
+	}
+	for k, v := range extra {
+		httpReq.Header[k] = v
 	}
 	httpReq.Header.Set(gatewayAuthHeader, "Bearer "+c.secret)
 
@@ -283,20 +289,4 @@ func readAnswer(contentType string, data []byte, id json.RawMessage) (envelope, 
 		return answer, nil
 	}
 	return envelope{}, errors.New("the event stream ended without the answer")
-}
-
-// EncodeHeaderValue carries a name that is not plain printable ASCII in the
-// =?base64?...?= form of the Streamable HTTP transport.
-func EncodeHeaderValue(value string) string {
-	plain := value != "" && value == strings.TrimSpace(value) && !strings.HasPrefix(value, "=?base64?")
-	for _, r := range value {
-		if r < 0x20 || r > 0x7e {
-			plain = false
-			break
-		}
-	}
-	if plain {
-		return value
-	}
-	return "=?base64?" + base64.StdEncoding.EncodeToString([]byte(value)) + "?="
 }

@@ -8,7 +8,6 @@ package mcpclient
 import (
 	"context"
 	"crypto/sha256"
-	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpwire"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 )
 
@@ -464,7 +464,7 @@ func (c *Client) call(ctx context.Context, method string, params map[string]any,
 		h.Set(headerMethod, method)
 		key := map[string]string{"tools/call": "name", "prompts/get": "name", "resources/read": "uri"}[method]
 		if name, ok := params[key].(string); key != "" && ok {
-			h.Set(headerName, EncodeHeaderValue(name))
+			h.Set(headerName, mcpwire.EncodeHeaderValue(name))
 		}
 	}
 	for k, vs := range extra {
@@ -542,22 +542,6 @@ func cloneMap(m map[string]any) map[string]any {
 		out[k] = v
 	}
 	return out
-}
-
-// EncodeHeaderValue wraps a value that would not survive an HTTP field in
-// the =?base64?...?= sentinel (encode_header_value).
-func EncodeHeaderValue(v string) string {
-	safe := v == strings.TrimSpace(v) && (!strings.HasPrefix(v, "=?base64?") || !strings.HasSuffix(v, "?="))
-	for _, r := range v {
-		if r < 0x20 || r > 0x7e {
-			safe = false
-			break
-		}
-	}
-	if safe {
-		return v
-	}
-	return "=?base64?" + base64.StdEncoding.EncodeToString([]byte(v)) + "?="
 }
 
 // invoke runs op; a negotiation error on a connection opened from a cached
@@ -677,7 +661,7 @@ func (c *Client) callTool(ctx context.Context, call Call, retry bool) (*CallResu
 		}
 		headers := call.Headers
 		if c.modern && call.InputSchema != nil {
-			headers = paramHeaders(call.InputSchema, args)
+			headers = mcpwire.ParamHeaders(call.InputSchema, args)
 			for k, vs := range call.Headers {
 				headers[k] = vs
 			}

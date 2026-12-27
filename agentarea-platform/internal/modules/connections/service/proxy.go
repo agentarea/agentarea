@@ -12,6 +12,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpwire"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpserver"
@@ -350,7 +351,7 @@ func headerConsistency(payload any, h http.Header) error {
 	}
 	params, _ := m["params"].(map[string]any)
 	bodyName := params[key]
-	decoded, ok := mcpserver.DecodeHeaderValue(nameHeader)
+	decoded, ok := mcpwire.DecodeHeaderValue(nameHeader)
 	if !ok || decoded != bodyName {
 		return mismatch(id, "Header mismatch: Mcp-Name header value "+pyRepr(nameHeader)+" does not match body value "+pyRepr(bodyName))
 	}

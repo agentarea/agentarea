@@ -20,4 +20,5 @@ or `ext` (lint list `kernel`). Adapters live in `internal/profiles/cluster`.
 | `secrets` | manager, Fernet cipher, references | adapter: to implement |
 | `blob` | object store | adapter: to implement |
 | `netguard` | outbound address policy, pinned dialer, trust | adapter: to implement |
+| `mcpwire` | MCP header encoding and `Mcp-Param-*` headers, pure functions | implemented |
 | `mcpserve` | platform MCP mounts and toolsets | adapter: to implement |
