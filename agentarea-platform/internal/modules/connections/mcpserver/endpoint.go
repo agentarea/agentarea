@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpserve"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/mcpwire"
 )
 
 const maxBody = 16 << 20
@@ -271,7 +272,7 @@ func classify(params map[string]any, method string, h http.Header) *Error {
 	}
 	if key, ok := NameBearingParam(method); ok {
 		if bodyValue, present := params[key]; present && bodyValue != nil {
-			decoded, ok := DecodeHeaderValue(h.Get(HeaderName))
+			decoded, ok := mcpwire.DecodeHeaderValue(h.Get(HeaderName))
 			if !ok || h.Get(HeaderName) == "" || decoded != bodyValue {
 				return &Error{Code: CodeHeaderMismatch, Message: HeaderName + " header does not match the request body's '" + key + "' parameter"}
 			}

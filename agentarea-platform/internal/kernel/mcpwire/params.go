@@ -1,10 +1,11 @@
-package mcpclient
+package mcpwire
 
 import (
 	"encoding/json"
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
 )
 
 const (
@@ -13,11 +14,11 @@ const (
 	maxSafeInteger    = 1<<53 - 1
 )
 
-// paramHeaders mirrors each argument the tool's input schema binds to a
-// header (x-mcp-header, at any depth) as Mcp-Param-<name>: a modern-era
-// server refuses a tools/call that leaves one out. Arguments that are absent,
-// null or not a string, integer or boolean send no header.
-func paramHeaders(schema, args map[string]any) http.Header {
+// ParamHeaders mirrors each argument the input schema binds to a header
+// (x-mcp-header, at any depth) as Mcp-Param-<name>: a server refuses a request
+// that leaves one out. Arguments that are absent, null or not a string, integer
+// or boolean send no header, nor does a binding that is not a header name.
+func ParamHeaders(schema, args map[string]any) http.Header {
 	h := http.Header{}
 	collectParamHeaders(h, schema, args)
 	return h
@@ -31,7 +32,7 @@ func collectParamHeaders(h http.Header, schema, args map[string]any) {
 			continue
 		}
 		arg, present := args[name]
-		if header, _ := prop[schemaHeaderKey].(string); header != "" && present {
+		if header, _ := prop[schemaHeaderKey].(string); validHeaderName(header) && present {
 			if v, ok := headerValue(arg); ok {
 				h.Set(headerParamPrefix+header, v)
 			}
@@ -40,6 +41,19 @@ func collectParamHeaders(h http.Header, schema, args map[string]any) {
 			collectParamHeaders(h, prop, nested)
 		}
 	}
+}
+
+// validHeaderName is an RFC 9110 token: anything else could not be sent.
+func validHeaderName(name string) bool {
+	if name == "" {
+		return false
+	}
+	for _, r := range name {
+		if r > 0x7e || r <= 0x20 || strings.ContainsRune(`"(),/:;<=>?@[\]{}`, r) {
+			return false
+		}
+	}
+	return true
 }
 
 func headerValue(v any) (string, bool) {
