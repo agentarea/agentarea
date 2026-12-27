@@ -29,7 +29,11 @@ import WorkspaceLink from "@/components/WorkspaceLink";
 import { useWorkspacePathname } from "@/hooks/useWorkspaceNavigation";
 import { deterministicHue } from "@/lib/avatar-hue";
 import { EntityIcon, type EntityKind } from "@/lib/entity-icons";
-import { PLATFORM_SOURCE_TYPE, processingProgress } from "@/lib/eventFeed";
+import {
+  PLATFORM_SOURCE_TYPE,
+  processingProgress,
+  streamFeedHref,
+} from "@/lib/eventFeed";
 import { readableBody } from "@/lib/readableBody";
 import { sourceTypeBySlug, type SourceType } from "@/lib/sourceTypes";
 import { getStreamOutcomeStatusPresentation } from "@/lib/status";
@@ -269,11 +273,8 @@ export default function FeedEventPanel({
         <EventBody event={event} folded={readable !== null} />
         <EventHeaders event={event} />
 
-        {/* On its own stream's page the event is already in its stream. */}
-        {pathname !== `/events/${event.stream_id}` && (
-          <ActionLink
-            href={`/events/${event.stream_id}?event=${event.event_id}`}
-          >
+        {searchParams.get("stream") !== event.stream_id && (
+          <ActionLink href={streamFeedHref(event.stream_id, event.event_id)}>
             {t("panel.openInStream")}
           </ActionLink>
         )}

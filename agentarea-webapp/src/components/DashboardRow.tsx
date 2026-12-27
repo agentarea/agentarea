@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { AgentAvatar } from "@/components/AgentAvatar";
+import PeekLink from "@/components/TaskPeek/PeekLink";
 import { CollapsibleGroup } from "@/components/ui/group-header";
 import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
-import PeekLink from "@/components/TaskPeek/PeekLink";
 import type { StatusKind } from "@/lib/status";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,8 @@ export type RowAgentRef = { id: string; name: string };
 /**
  * A dashboard list row on one line, laid out in fixed columns so rows line up:
  * status glyph, title with its detail, agent, time, and — when the list has
- * one — an amount. A missing value keeps its column empty.
+ * one — an amount. A missing value keeps its column empty. On a phone the
+ * detail goes under the title and the agent is its avatar alone.
  */
 export function DashboardRow({
   href,
@@ -42,33 +43,42 @@ export function DashboardRow({
         start={<span className="flex">{status}</span>}
       >
         <div className="flex w-full min-w-0 items-center gap-3 text-caption text-muted-foreground">
-          <span className="flex min-w-0 flex-1 items-center gap-2">
-            <span
-              className={cn(
-                "min-w-0 truncate text-control font-medium text-foreground",
-                detail && "max-w-[70%] shrink-0"
-              )}
-            >
-              {title}
-            </span>
-            {count != null && count > 1 && (
-              <span className="shrink-0 rounded-full bg-muted px-[7px] text-caption tabular-nums">
-                ×{count}
+          <span className="min-w-0 flex-1 items-center gap-2 md:flex">
+            <span className="flex min-w-0 items-center gap-2 md:contents">
+              <span
+                className={cn(
+                  "min-w-0 truncate text-control font-medium text-foreground",
+                  detail && "md:max-w-[70%] md:shrink-0"
+                )}
+              >
+                {title}
               </span>
-            )}
+              {count != null && count > 1 && (
+                <span className="shrink-0 rounded-full bg-muted px-[7px] text-caption tabular-nums">
+                  ×{count}
+                </span>
+              )}
+            </span>
             {detail && (
-              <span className="min-w-0 flex-1 truncate">{detail}</span>
+              <span className="block min-w-0 truncate md:flex-1">{detail}</span>
             )}
           </span>
-          <span className="flex w-[120px] shrink-0 items-center gap-2">
+          <span
+            className={cn(
+              "shrink-0 items-center gap-2 md:flex md:w-[120px]",
+              agent ? "flex" : "hidden"
+            )}
+          >
             {agent && (
               <>
                 <AgentAvatar agent={agent} size="xs" />
-                <span className="truncate font-medium">{agent.name}</span>
+                <span className="hidden truncate font-medium md:block">
+                  {agent.name}
+                </span>
               </>
             )}
           </span>
-          <span className="w-[72px] shrink-0 truncate text-right font-mono">
+          <span className="shrink-0 truncate text-right font-mono md:w-[72px]">
             {time}
           </span>
           {amount !== undefined && (

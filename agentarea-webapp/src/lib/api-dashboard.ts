@@ -6,7 +6,6 @@ import type {
   AgentOverviewResponse,
   BalanceResponse,
   DashboardResponse,
-  StreamResponse,
   WorkspaceSettingsResponse,
 } from "@/api/client";
 import { env } from "@/env";
@@ -75,15 +74,6 @@ async function request<T>(
 export function getDashboard(workspace?: string) {
   return request<DashboardResponse>(
     "/v1/workspaces/{workspace}/dashboard",
-    undefined,
-    workspace
-  );
-}
-
-/** The workspace's streams, each with the newest event it received. */
-export function getStreams(workspace?: string) {
-  return request<StreamResponse[]>(
-    "/v1/workspaces/{workspace}/streams/",
     undefined,
     workspace
   );

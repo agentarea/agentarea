@@ -30,7 +30,7 @@ export async function createStreamSourceAction(
   if (result.error || !result.data) {
     return { error: apiErrorMessage(result, t("createFailed")) };
   }
-  revalidatePath(await requestWorkspacePath(`/events/${streamId}`));
+  revalidatePath(await requestWorkspacePath("/events"));
   return { error: null, source: result.data };
 }
 
@@ -40,7 +40,7 @@ export async function deleteStreamSourceAction(
 ) {
   const result = await deleteStreamSource(streamId, sourceId);
   if (!result.error) {
-    revalidatePath(await requestWorkspacePath(`/events/${streamId}`));
+    revalidatePath(await requestWorkspacePath("/events"));
   }
   return result;
 }
@@ -56,6 +56,6 @@ export async function updateStreamSourceSendersAction(
   if (result.error) {
     return { error: apiErrorMessage(result, t("senders.saveFailed")) };
   }
-  revalidatePath(await requestWorkspacePath(`/events/${streamId}`));
+  revalidatePath(await requestWorkspacePath("/events"));
   return { error: null };
 }

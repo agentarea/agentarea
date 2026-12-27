@@ -1,12 +1,13 @@
 import { redirect } from "next/navigation";
+import { streamFeedHref } from "@/lib/eventFeed";
 import { requestWorkspacePath } from "@/lib/workspace-request";
 
-/** The sources sit beside the stream's events now: an old link lands there. */
+/** The sources open from the stream's feed now: an old link lands there. */
 export default async function StreamSourcesPage({
   params,
 }: {
   params: Promise<{ streamId: string }>;
 }) {
   const { streamId } = await params;
-  redirect(await requestWorkspacePath(`/events/${streamId}`));
+  redirect(await requestWorkspacePath(streamFeedHref(streamId)));
 }

@@ -2,45 +2,29 @@ import { getTranslations } from "next-intl/server";
 import { BoardColumns } from "@/components/board";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import { WorkspaceScope } from "@/hooks/useWorkspaceNavigation";
-import {
-  getDashboard,
-  getPricingCurrency,
-  getStreams,
-} from "@/lib/api-dashboard";
+import { getDashboard, getPricingCurrency } from "@/lib/api-dashboard";
 import { apiErrorMessage } from "@/lib/api-errors";
-import { ActivityPanel } from "./ActivityPanel";
+import { AgentsPanel } from "./AgentsPanel";
 import { AttentionPanel } from "./AttentionPanel";
-import { ScheduleCalendar } from "./ScheduleCalendar";
+import { NextRuns } from "./NextRuns";
 import { SpendCard } from "./SpendCard";
-import { StreamsPanel } from "./StreamsPanel";
 import { WalletAlerts } from "./WalletAlerts";
 
 /**
- * One workspace at a glance. `workspace` names it when the page is not inside
+ * One workspace at a glance: what needs the viewer, what its agents did, what
+ * starts next and what the month cost. `workspace` names it when the page is not inside
  * it (the all-workspaces page); its links then lead into that workspace.
  */
 export async function DashboardData({
   workspace,
 }: { workspace?: string } = {}) {
-  const [result, pricing, streamsResult] = await Promise.all([
+  const [result, pricing] = await Promise.all([
     getDashboard(workspace).catch((e: unknown) => {
       console.error("Failed to load dashboard", e);
       return { data: undefined, error: e, status: undefined };
     }),
     getPricingCurrency(),
-    getStreams(workspace).catch((e: unknown) => ({
-      data: undefined,
-      error: e,
-      status: undefined,
-    })),
   ]);
-  if (streamsResult.error || !streamsResult.data) {
-    console.error(
-      "Failed to load the streams of the dashboard",
-      streamsResult.error
-    );
-  }
-  const streams = streamsResult.data ?? null;
   const currency = pricing.ok ? pricing.currency : null;
   const data = result.data;
 
@@ -64,7 +48,12 @@ export async function DashboardData({
           blockers={data.blockers}
           health={data.health}
         />,
-        <ScheduleCalendar key="schedule" schedule={data.schedule} />,
+        <AgentsPanel
+          key="agents"
+          active={data.active_tasks}
+          recent={data.recent_tasks}
+          blockers={data.blockers}
+        />,
       ]}
       right={[
         <div key="money">
@@ -82,13 +71,7 @@ export async function DashboardData({
             />
           </div>
         </div>,
-        <StreamsPanel key="streams" streams={streams} />,
-        <ActivityPanel
-          key="activity"
-          active={data.active_tasks}
-          recent={data.recent_tasks}
-          currency={currency}
-        />,
+        <NextRuns key="schedule" schedule={data.schedule} />,
       ]}
     />
   );

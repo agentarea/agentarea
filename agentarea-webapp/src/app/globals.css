@@ -181,24 +181,6 @@
       display: none;
     }
   }
-  /* Kept open in a narrow subheader (a desktop with the sidebar open), the
-     filters give up what they can spare so the section tabs keep theirs: the
-     buttons drop their chevrons, a long choice is cut short (the menu shows
-     it in full) and the search keeps a smaller minimum. */
-  @container feed-toolbar (max-width: 879px) {
-    .feed-filters-inline [data-toolbar-label] {
-      max-width: 4.5rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .feed-filters-inline [data-toolbar-chevron] {
-      display: none;
-    }
-    [data-subheader-search] {
-      min-width: 5.5rem;
-    }
-  }
 
   /* ---- Explore subheader (container-query driven) ---- */
   /* Type tabs, search, three connection filters and the display controls

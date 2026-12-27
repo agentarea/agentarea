@@ -1,7 +1,9 @@
 import { getTranslations } from "next-intl/server";
+import ContentBlock from "@/components/ContentBlock";
 import EmptyState from "@/components/EmptyState";
 import ProcessorsScene from "@/components/illustrations/ProcessorsScene";
 import { listStreams, listStreamSubscriptions } from "@/lib/api";
+import { streamFeedHref } from "@/lib/eventFeed";
 import { isPlatformStream } from "@/lib/platformStream";
 import { requireApiData } from "@/lib/server-resource";
 import ProcessorsTable from "../components/ProcessorsTable";
@@ -29,7 +31,18 @@ export default async function StreamProcessorsPage({
   );
 
   return (
-    <div className="min-w-0 flex-1 overflow-y-auto px-4 py-5">
+    <ContentBlock
+      header={{
+        breadcrumb: [
+          { label: t("title"), href: "/events" },
+          {
+            label: streamNames[streamId] ?? t("list.unknownStream"),
+            href: streamFeedHref(streamId),
+          },
+          { label: t("streamPage.processors") },
+        ],
+      }}
+    >
       {processors.length === 0 ? (
         <EmptyState
           title={t("streamPage.noProcessors")}
@@ -41,6 +54,6 @@ export default async function StreamProcessorsPage({
       ) : (
         <ProcessorsTable processors={processors} streamNames={streamNames} />
       )}
-    </div>
+    </ContentBlock>
   );
 }

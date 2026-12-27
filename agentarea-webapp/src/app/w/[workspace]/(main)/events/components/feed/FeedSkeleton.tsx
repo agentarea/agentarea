@@ -4,8 +4,8 @@ import { DAY_CARD, DayDivider } from "./FeedDay";
 
 export function FeedRowsSkeleton({ rows = 12 }: { rows?: number }) {
   return (
-    // The day between its rules, then its rows: FeedRow's time, glyph, what,
-    // where and result.
+    // The day between its rules, then its rows: StoryRow's time, glyph, two
+    // lines and result.
     <div className="min-w-0 space-y-2" aria-hidden="true">
       <DayDivider>
         <Skeleton className="h-3 w-16" />
@@ -13,20 +13,16 @@ export function FeedRowsSkeleton({ rows = 12 }: { rows?: number }) {
       <div className={DAY_CARD}>
         {Array.from({ length: rows }, (_, i) => (
           <div key={i}>
-            <div className="flex items-center gap-3 border-b border-border px-4 py-1.5">
-              <Skeleton className="h-3 w-10" />
-              <span className="ml-6 flex min-w-0 flex-1 items-center gap-3">
-                <Skeleton className="h-5 w-5 shrink-0 rounded-sm" />
+            <div className="flex items-center gap-3 border-b border-border px-4 py-2">
+              <Skeleton className="mr-6 h-3 w-10" />
+              <Skeleton className="h-5 w-5 shrink-0 rounded-sm" />
+              <span className="flex h-9 min-w-0 flex-1 flex-col justify-center gap-2">
                 <Skeleton
                   className={`h-3 ${i % 3 === 0 ? "w-56" : i % 3 === 1 ? "w-40" : "w-48"}`}
                 />
+                <Skeleton className="h-3 w-2/3" />
               </span>
-              <span className="hidden w-48 shrink-0 md:block">
-                <Skeleton className="h-3 w-24" />
-              </span>
-              <span className="hidden w-44 shrink-0 justify-end md:flex">
-                <Skeleton className="h-3 w-16" />
-              </span>
+              <Skeleton className="h-3 w-16" />
             </div>
           </div>
         ))}
@@ -66,6 +62,23 @@ export function FeedEventPanelSkeleton() {
           <Skeleton className="h-40 w-full rounded-md" />
         </div>
       </InfoPanelBody>
+    </div>
+  );
+}
+
+/** The streams beside the feed while they load. */
+export function EventsRailSkeleton() {
+  return (
+    <div
+      aria-hidden="true"
+      className="hidden w-[232px] shrink-0 flex-col gap-0.5 border-r border-border px-2 py-3 md:flex"
+    >
+      {["w-24", "w-28", "w-32", "w-24", "w-36"].map((width, i) => (
+        <div key={i} className="flex items-center gap-2 px-2 py-1.5">
+          <Skeleton className="h-5 w-5 rounded-md" />
+          <Skeleton className={`h-3 ${width}`} />
+        </div>
+      ))}
     </div>
   );
 }

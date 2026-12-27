@@ -9,19 +9,15 @@ import {
   eventFate,
   feedApiQuery,
   feedHref,
-  feedOrigin,
-  foldRuns,
   legacyStreamQuery,
   liveQuery,
   matchesResult,
   neighbourEvent,
-  originPatch,
   parseFeedState,
   platformOutcome,
   processingProgress,
   rowStatusQuiet,
   shortAge,
-  showsPlatform,
   streamFeedHref,
 } from "./eventFeed";
 
@@ -104,32 +100,20 @@ describe("the feed's URL state", () => {
     expect(parseFeedState({ result: "maybe" })).toEqual({});
   });
 
-  it("a stream's feed lives under its page and leaves its stream out", () => {
-    const path = { base: "/events/s1", pinned: ["stream"] as const };
-    expect(feedHref({ stream: "s1" }, { result: "error" }, path)).toBe(
-      "/events/s1?result=error"
-    );
-    expect(feedHref({ stream: "s1" }, {}, path)).toBe("/events/s1");
-    expect(streamFeedHref("s 1", "e1")).toBe("/events/s%201?event=e1");
+  it("a stream's feed is the feed narrowed to it", () => {
+    expect(streamFeedHref("s 1", "e1")).toBe("/events?stream=s+1&event=e1");
+    expect(streamFeedHref("s1")).toBe("/events?stream=s1");
   });
 
-  it("reads the origin it knows; outside, the default, is no origin at all", () => {
-    expect(parseFeedState({ origin: "outside" })).toEqual({});
-    expect(parseFeedState({ origin: "platform" })).toEqual({
-      origin: "platform",
-    });
-    expect(parseFeedState({ origin: "all" })).toEqual({ origin: "all" });
-    expect(parseFeedState({ platform: "0" })).toEqual({});
-    expect(feedHref({ origin: "all" }, { stream: "s1" })).toBe(
-      "/events?stream=s1&origin=all"
-    );
+  it("an old link's origin asks for nothing: the feed holds every event", () => {
+    expect(parseFeedState({ origin: "platform" })).toEqual({});
   });
 
   it("reads a source by its id only", () => {
     const id = "6f1c2a7e-0b7d-4a43-9d55-3d2b8a1c9e10";
     expect(parseFeedState({ source: id })).toEqual({ source: id });
     expect(parseFeedState({ source: "theverge" })).toEqual({});
-    expect(feedApiQuery({ source: id }, false).source_id).toBe(id);
+    expect(feedApiQuery({ source: id }).source_id).toBe(id);
   });
 
   it("writes a link, a patch replacing or removing values", () => {
@@ -155,94 +139,17 @@ describe("the feed's URL state", () => {
       sender: "bob",
       event: "e1",
     };
-    expect(feedApiQuery(state, true)).toEqual({
+    expect(feedApiQuery(state)).toEqual({
       stream_id: "s1",
       source_type: "mail",
       kind: "order.*",
       result: "handled",
       session_key: "x",
       sender: "bob",
-      platform: undefined,
     });
-    expect(liveQuery(state, true)).toBe(
+    expect(liveQuery(state)).toBe(
       "stream_id=s1&source_type=mail&kind=order.*&session_key=x&sender=bob"
     );
-  });
-
-  it("asks without the platform's events unless they are shown, live too", () => {
-    expect(feedApiQuery({}, false)).toMatchObject({ platform: false });
-    expect(liveQuery({ kind: "order.*" }, false)).toBe(
-      "kind=order.*&platform=false"
-    );
-  });
-});
-
-describe("the platform's own events", () => {
-  const platformStreams = ["p1"];
-
-  it("are left out unless the origin asks for them", () => {
-    expect(feedOrigin({}, platformStreams)).toBe("outside");
-    expect(showsPlatform({ stream: "s1" }, platformStreams)).toBe(false);
-    expect(feedOrigin({ origin: "all" }, platformStreams)).toBe("all");
-    expect(showsPlatform({ origin: "all" }, platformStreams)).toBe(true);
-    expect(feedOrigin({ origin: "platform" }, platformStreams)).toBe(
-      "platform"
-    );
-  });
-
-  it("are what the view holds when its filter is the platform's", () => {
-    for (const state of [{ stream: "p1" }, { source_type: "platform" }]) {
-      expect(feedOrigin(state, platformStreams)).toBe("platform");
-      expect(showsPlatform(state, platformStreams)).toBe(true);
-    }
-  });
-
-  it("only the platform's asks the API for its source alone", () => {
-    expect(
-      feedApiQuery({ origin: "platform", source_type: "slack" }, true)
-    ).toMatchObject({ source_type: "platform", platform: undefined });
-    expect(feedApiQuery({ source_type: "slack" }, false).source_type).toBe(
-      "slack"
-    );
-  });
-
-  it("switching origin drops the filters that contradict it", () => {
-    expect(
-      originPatch(
-        { stream: "p1", source_type: "platform" },
-        platformStreams,
-        "outside"
-      )
-    ).toEqual({
-      origin: undefined,
-      stream: undefined,
-      source_type: undefined,
-      source: undefined,
-    });
-    expect(
-      originPatch(
-        { source_type: "slack", source: "src1" },
-        platformStreams,
-        "platform"
-      )
-    ).toEqual({
-      origin: "platform",
-      stream: undefined,
-      source_type: undefined,
-      source: undefined,
-    });
-    expect(
-      originPatch(
-        { stream: "s1", source_type: "slack" },
-        platformStreams,
-        "all"
-      )
-    ).toEqual({
-      origin: "all",
-      stream: "s1",
-      source_type: "slack",
-      source: undefined,
-    });
   });
 });
 
@@ -455,51 +362,5 @@ describe("what a platform event says about a task", () => {
 
   it("is nothing for a kind the platform does not write", () => {
     expect(platformOutcome("webhook")).toBeNull();
-  });
-});
-
-describe("a run of alike events, as the feed folds it", () => {
-  const ids = (items: ReturnType<typeof foldRuns>) =>
-    items.map((i) => [i.event.event_id, i.folded.map((e) => e.event_id)]);
-
-  it("folds neighbours from one stream that say and came to the same", () => {
-    const events = [
-      event(4),
-      event(3),
-      event(2, { kind: "order.refunded" }),
-      event(1),
-    ];
-    expect(ids(foldRuns(events, new Set()))).toEqual([
-      ["e4", ["e3"]],
-      ["e2", []],
-      ["e1", []],
-    ]);
-  });
-
-  it("keeps apart what differs in stream, summary, sender or fate", () => {
-    const events = [
-      event(5),
-      event(4, { stream_id: "s2" }),
-      event(3, { summary: "Disk full" }),
-      event(2, { sender: "ann" }),
-      event(1, { processing: processing({ status: "no_handlers" }) }),
-    ];
-    expect(
-      foldRuns(events, new Set()).every((i) => i.folded.length === 0)
-    ).toBe(true);
-  });
-
-  it("unfolds the run an open event is in", () => {
-    const events = [event(3), event(2), event(1)];
-    expect(foldRuns(events, new Set(["e2"])).length).toBe(3);
-  });
-
-  it("leaves a run unfolded once it is opened", () => {
-    const events = [event(3), event(2), event(1)];
-    expect(ids(foldRuns(events, new Set(["e3"])))).toEqual([
-      ["e3", []],
-      ["e2", []],
-      ["e1", []],
-    ]);
   });
 });

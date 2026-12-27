@@ -31,21 +31,7 @@ export interface FeedState {
   event?: string;
   /** An older page: the sequence it starts before. */
   before?: string;
-  /** Whose events: unset is what arrived from outside. */
-  origin?: Exclude<FeedOrigin, "outside">;
 }
-
-/**
- * Whose events the feed shows: only what arrived from outside (the default),
- * every one's, or only the platform's own (its tasks' outcomes).
- */
-export type FeedOrigin = "outside" | "all" | "platform";
-
-export const FEED_ORIGINS: readonly FeedOrigin[] = [
-  "outside",
-  "all",
-  "platform",
-];
 
 /** The source type of the events the platform writes about its own tasks. */
 export const PLATFORM_SOURCE_TYPE = "platform";
@@ -60,7 +46,6 @@ const KEYS = [
   "sender",
   "event",
   "before",
-  "origin",
 ] as const;
 
 const UUID =
@@ -77,8 +62,6 @@ export function parseFeedState(
     if (key === "result") {
       const result = PROCESSING_RESULTS.find((r) => r === value);
       if (result) state.result = result;
-    } else if (key === "origin") {
-      if (value === "all" || value === "platform") state.origin = value;
     } else if (key === "event" || key === "source") {
       // An event or a source is named by its id; anything else (an old
       // link's sequence) opens nothing rather than failing the read.
@@ -90,41 +73,21 @@ export function parseFeedState(
   return state;
 }
 
-/**
- * Where a feed lives: the workspace's (`/events`) or one stream's, whose page
- * pins the stream, so its URL never carries it.
- */
-export interface FeedPath {
-  base: string;
-  pinned?: readonly (keyof FeedState)[];
-}
-
-export const WORKSPACE_FEED: FeedPath = { base: "/events" };
-
 /** A feed URL; `patch` replaces values, an `undefined` in it removes one. */
-export function feedHref(
-  state: FeedState,
-  patch: Partial<FeedState> = {},
-  path: FeedPath = WORKSPACE_FEED
-) {
+export function feedHref(state: FeedState, patch: Partial<FeedState> = {}) {
   const merged: FeedState = { ...state, ...patch };
   const params = new URLSearchParams();
   for (const key of KEYS) {
-    if (path.pinned?.includes(key)) continue;
     const value = merged[key];
     if (value) params.set(key, value);
   }
   const query = params.toString();
-  return `${path.base}${query ? `?${query}` : ""}`;
+  return `/events${query ? `?${query}` : ""}`;
 }
 
-/** A stream's own feed page, with `event` open in it. */
+/** The feed narrowed to one stream, with `event` open in it. */
 export function streamFeedHref(streamId: string, event?: string): string {
-  return feedHref(
-    { event },
-    {},
-    { base: `/events/${encodeURIComponent(streamId)}` }
-  );
+  return feedHref({ stream: streamId, event });
 }
 
 /** An event by its id, opened in the feed of whichever stream holds it. */
@@ -159,73 +122,16 @@ export function legacyStreamQuery(
   };
 }
 
-/**
- * Whose events the view holds. The other filters can decide it: the
- * platform's stream, or the platform as the source, holds nothing else.
- */
-export function feedOrigin(
-  state: FeedState,
-  platformStreams: readonly string[]
-): FeedOrigin {
-  if (state.origin === "platform") return "platform";
-  if (state.stream !== undefined && platformStreams.includes(state.stream)) {
-    return "platform";
-  }
-  if (state.source_type === PLATFORM_SOURCE_TYPE) return "platform";
-  return state.origin ?? "outside";
-}
-
-/** Whether the feed shows the platform's own events. */
-export function showsPlatform(
-  state: FeedState,
-  platformStreams: readonly string[]
-): boolean {
-  return feedOrigin(state, platformStreams) !== "outside";
-}
-
-/**
- * The patch that switches the view to `origin`, dropping a stream or source
- * filter that would contradict it: the platform's stream away from it, the
- * platform as the source when its events are left out, any other source when
- * only the platform's are wanted.
- */
-export function originPatch(
-  state: FeedState,
-  platformStreams: readonly string[],
-  origin: FeedOrigin
-): Partial<FeedState> {
-  const onPlatformStream =
-    state.stream !== undefined && platformStreams.includes(state.stream);
-  const platformSource = state.source_type === PLATFORM_SOURCE_TYPE;
-  const keepsSource =
-    origin === "all" ||
-    (origin === "platform" ? platformSource : !platformSource);
-  return {
-    origin: origin === "outside" ? undefined : origin,
-    stream:
-      onPlatformStream && origin !== "platform" ? undefined : state.stream,
-    source_type: keepsSource ? state.source_type : undefined,
-    source: origin === "platform" ? undefined : state.source,
-  };
-}
-
-/** The source the API is asked for: only the platform's is its source alone. */
-function apiSourceType(state: FeedState): string | undefined {
-  if (state.origin === "platform") return PLATFORM_SOURCE_TYPE;
-  return state.source_type;
-}
-
 /** The feed's filters as the API names them. */
-export function feedApiQuery(state: FeedState, showPlatform: boolean) {
+export function feedApiQuery(state: FeedState) {
   return {
     stream_id: state.stream,
-    source_type: apiSourceType(state),
+    source_type: state.source_type,
     source_id: state.source,
     kind: state.kind,
     result: state.result,
     session_key: state.session,
     sender: state.sender,
-    platform: showPlatform ? undefined : false,
   };
 }
 
@@ -233,16 +139,13 @@ export function feedApiQuery(state: FeedState, showPlatform: boolean) {
  * The live tail's query: the feed's filters but the result, which changes as
  * an event is handled and is applied here instead (`matchesResult`).
  */
-export function liveQuery(state: FeedState, showPlatform: boolean): string {
-  const { result: _result, ...rest } = feedApiQuery(state, showPlatform);
+export function liveQuery(state: FeedState): string {
+  const { result: _result, ...rest } = feedApiQuery(state);
   return Object.entries(rest)
-    .filter(
-      (entry): entry is [string, string | boolean] =>
-        entry[1] !== undefined && entry[1] !== ""
-    )
+    .filter((entry): entry is [string, string] => Boolean(entry[1]))
     .map(
       ([key, value]) =>
-        `${key}=${encodeURIComponent(String(value)).replace(/%2A/g, "*")}`
+        `${key}=${encodeURIComponent(value).replace(/%2A/g, "*")}`
     )
     .join("&");
 }
@@ -286,46 +189,6 @@ export function eventFate(p: Processing): EventFate {
   const kinds = tasks.map((t) => getTaskStatusPresentation(t.status).kind);
   const status = TASK_URGENCY.find((k) => kinds.includes(k)) ?? "done";
   return { key: "tasks", count: tasks.length, status };
-}
-
-/** An event the feed shows, with the alike events right after it that it stands for. */
-export interface FeedItem {
-  event: FeedEventResponse;
-  folded: FeedEventResponse[];
-}
-
-function runKey(e: FeedEventResponse): string {
-  return JSON.stringify([
-    e.stream_id,
-    e.kind,
-    e.summary,
-    e.sender,
-    eventFate(e.processing),
-  ]);
-}
-
-/**
- * Neighbours from one stream that say and came to the same, as one item: the
- * newest with the rest folded under it. A run with an event in `open` stays
- * unfolded.
- */
-export function foldRuns(
-  events: readonly FeedEventResponse[],
-  open: ReadonlySet<string>
-): FeedItem[] {
-  const runs: FeedEventResponse[][] = [];
-  let key = "";
-  for (const event of events) {
-    const k = runKey(event);
-    if (runs.length > 0 && k === key) runs[runs.length - 1].push(event);
-    else runs.push([event]);
-    key = k;
-  }
-  return runs.flatMap((run) =>
-    run.some((e) => open.has(e.event_id))
-      ? run.map((event) => ({ event, folded: [] }))
-      : [{ event: run[0], folded: run.slice(1) }]
-  );
 }
 
 const PLATFORM_OUTCOMES: Record<
@@ -407,6 +270,11 @@ export interface DayGroup {
 }
 
 const DAY_KEY = { year: "numeric", month: "2-digit", day: "2-digit" } as const;
+
+/** The day an event arrived, in the formatter's zone. */
+export function dayKey(event: FeedEventResponse, format: DateFormatter) {
+  return format.dateTime(new Date(event.received_at), DAY_KEY);
+}
 
 /** The events by the day they arrived in the formatter's zone, in the order given. */
 export function dayGroups(

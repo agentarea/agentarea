@@ -2986,12 +2986,12 @@
   },
   "EventsPage": {
     "title": "События",
-    "description": "Всё, что пришло, и что с этим сделала платформа",
+    "description": "Всё, что происходит в рабочем пространстве",
     "searchPlaceholder": "Поиск потоков",
     "streams": {
       "name": "Поток",
       "created": "Создан",
-      "platformName": "Платформа",
+      "platformName": "Задачи агентов",
       "platformDescription": "Что произошло с задачами рабочего пространства: завершены, упали, отменены или ждут одобрения или ответа. Поставьте на него триггер, чтобы реагировать на исход работы другого агента.",
       "sources": "Источники",
       "platformSources": "Задачи агентов",
@@ -3001,8 +3001,6 @@
       "noEvents": "Событий ещё не было"
     },
     "noStreams": "Потоков пока нет",
-    "noStreamsDescription": "Поток собирает события своих источников. Создайте поток и добавьте в него источник.",
-    "noMatchingStreams": "Нет подходящих потоков",
     "feed": {
       "received": "Получено",
       "kind": "Событие",
@@ -3176,7 +3174,6 @@
       "pollFailed": "Последний опрос не удался",
       "streamLeft": "Поток «{name}», созданный для него, остался; удалите его на странице потоков"
     },
-    "streamsDescription": "Именованные потоки событий, их источники и пересылки",
     "result": {
       "all": "Все",
       "queued": "В очереди",
@@ -3202,7 +3199,7 @@
       "today": "Сегодня",
       "yesterday": "Вчера",
       "newEvents": "{count, plural, one {# новое событие} few {# новых события} many {# новых событий} other {# новых событий}}",
-      "empty": "В это рабочее пространство пока ничего не пришло.",
+      "empty": "В этом рабочем пространстве пока ничего не произошло.",
       "noneMatching": "Нет событий под эти фильтры.",
       "older": "Более ранние события",
       "queuedFor": "в очереди · {age}",
@@ -3212,13 +3209,9 @@
       "skippedOf": "пропущено {done}/{total}",
       "filterSession": "Показать всю сессию",
       "unknownStream": "Удалённый поток",
-      "platformHidden": "События платформы скрыты.",
       "emptyTitle": "Событий пока нет",
       "emptyAction": "Открыть потоки",
       "noneMatchingTitle": "Ничего не найдено",
-      "showPlatformAction": "Показать события платформы",
-      "onlyPlatformTitle": "Внешних событий пока нет",
-      "onlyPlatform": "Пришли только события платформы, а они скрыты из ленты.",
       "loadingOlder": "Загружаю…",
       "unknownSource": "Удалённый источник"
     },
@@ -3233,7 +3226,6 @@
       "task": "Задача",
       "derived": "Переслано как",
       "openInStream": "Открыть в его потоке",
-      "close": "Закрыть",
       "gone": "Это событие больше не хранится.",
       "title": "Событие",
       "processor": "Процессор",
@@ -3258,15 +3250,8 @@
     "toolbar": {
       "kindPlaceholder": "Фильтр по типу: order.* или order.paid",
       "sourcesCount": "{count, plural, one {# источник} few {# источника} many {# источников} other {# источника}}",
-      "origin": "Откуда",
-      "origins": {
-        "outside": "Внешние события",
-        "all": "Все события",
-        "platform": "События платформы"
-      },
       "anyResult": "Любой статус",
-      "allStreams": "Все потоки",
-      "allSources": "Все источники"
+      "allStreams": "Все потоки"
     },
     "streamPage": {
       "label": "Разделы потока",
@@ -3290,12 +3275,16 @@
       "state": "Состояние",
       "senders": "Отправители",
       "showItsEvents": "Показать только события этого источника",
-      "showAllEvents": "Показать все события"
+      "showAllEvents": "Показать все события",
+      "listeners": "Слушают",
+      "noListeners": "Никто",
+      "sourceSettings": "Настройки источников",
+      "externalSubscribers": "{count, plural, one {# внешний подписчик} few {# внешних подписчика} many {# внешних подписчиков} other {# внешних подписчика}}"
     },
     "row": {
       "attachments": "Есть вложения",
       "task": {
-        "completed": "Завершил задачу",
+        "completed": "Готово",
         "failed": "Задача упала",
         "cancelled": "Задача отменена",
         "approval": "Ждёт одобрения",
@@ -3314,7 +3303,7 @@
         "queued": "в очереди",
         "scheduled": "по расписанию",
         "running": "в работе",
-        "attention": "ждёт тебя",
+        "attention": "ждёт вас",
         "paused": "на паузе",
         "active": "в работе",
         "off": "остановлена",
@@ -3322,7 +3311,22 @@
         "failed": "упала",
         "cancelled": "отменена"
       },
-      "agent": "Агент"
+      "agent": "Агент",
+      "tasks": "{count, plural, one {# задача} few {# задачи} many {# задач} other {# задачи}}",
+      "events": "{count, plural, one {# событие} few {# события} many {# событий} other {# события}}",
+      "ended": {
+        "failed": "{count, plural, one {# упала} few {# упали} many {# упали} other {# упали}}",
+        "attention": "{count, plural, one {# ждёт вас} few {# ждут вас} many {# ждут вас} other {# ждут вас}}",
+        "done": "{count, plural, one {# готова} few {# готовы} many {# готовы} other {# готовы}}",
+        "cancelled": "{count, plural, one {# отменена} few {# отменены} many {# отменены} other {# отменены}}"
+      }
+    },
+    "rail": {
+      "label": "Потоки событий",
+      "all": "Все события",
+      "streams": "Потоки",
+      "quiet": "Без событий",
+      "add": "Новый поток"
     }
   },
   "NetworkPage": {
@@ -3914,13 +3918,12 @@
     "relDays": "{count} д",
     "allTasks": "Все задачи",
     "runningNow": "Выполняются",
-    "recentlyFinished": "Недавно завершённые",
     "untitledTask": "Задача без названия",
     "noTasks": "Задач пока нет.",
     "noTasksHint": "Запустите задачу или настройте триггер — она появится здесь.",
     "noTasksAction": "Выбрать агента",
     "schedule": "Расписание",
-    "nothingScheduled": "Ничего не запланировано — добавьте триггер",
+    "nothingScheduled": "Ничего не запланировано",
     "throughoutTheDay": "Весь день:",
     "perDay": "×{count}/день",
     "fromDate": "с {date}",
@@ -3955,8 +3958,11 @@
     "nextRun": "Следующий запуск: {title}, {when}",
     "nothingInView": "{view, select, upcoming {Ближайших запусков нет} today {На сегодня ничего не запланировано} week {На этой неделе ничего не запланировано} other {В этом месяце ничего не запланировано}}",
     "streams": "Стримы",
-    "allStreams": "Все стримы",
-    "streamsLoadFailed": "Стримы не загрузились."
+    "streamsLoadFailed": "Стримы не загрузились.",
+    "agentsWork": "Что делали агенты",
+    "nextRuns": "Дальше по расписанию",
+    "allRuns": "Всё расписание",
+    "lastDone": "Последняя задача"
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Не удалось загрузить данные бюджета",

@@ -26,12 +26,13 @@ import {
 } from "@/components/Overview/OverviewCard";
 import { OverviewHero } from "@/components/Overview/OverviewHero";
 import { TableDateDisplay } from "@/components/Table/TableDateDisplay";
-import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import PeekLink from "@/components/TaskPeek/PeekLink";
+import { InteractiveListRow } from "@/components/ui/interactive-list-row";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
 import { getPricingCurrency } from "@/lib/api-dashboard";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
+import { streamFeedHref } from "@/lib/eventFeed";
 import type { SourceDisplay } from "@/lib/sourceDisplay";
 import { DEFAULT_SESSION_IDLE_TIMEOUT } from "@/lib/sourceTypes";
 import {
@@ -223,7 +224,7 @@ export async function TriggerOverviewView({
             {model.isStream && model.stream?.name && (
               <HeroMeta icon={<ENTITY_ICONS.stream />}>
                 <Link
-                  href={`/events/${model.stream.id}`}
+                  href={streamFeedHref(model.stream.id)}
                   className="font-medium text-muted-foreground underline-offset-2 hover:underline"
                 >
                   {model.stream.name}
@@ -438,7 +439,7 @@ export async function TriggerOverviewView({
                 sub={
                   model.isStream && model.stream?.name ? (
                     <Link
-                      href={`/events/${model.stream.id}`}
+                      href={streamFeedHref(model.stream.id)}
                       className="hover:text-foreground hover:underline"
                     >
                       {model.stream.name}
@@ -466,7 +467,7 @@ export async function TriggerOverviewView({
                   title={t("lastEvent")}
                   trailing={
                     <Link
-                      href={`/events/${model.stream.id}`}
+                      href={streamFeedHref(model.stream.id)}
                       className="text-link hover:underline"
                     >
                       {model.stream.lastEventAt ? (

@@ -187,7 +187,7 @@ export function AttentionPanel({
           pill={total}
         />
       </div>
-      <div className={cn(total > 0 && "lg:h-[264px] lg:overflow-y-auto")}>
+      <div className={cn(total > 0 && "lg:max-h-[264px] lg:overflow-y-auto")}>
         {body}
       </div>
     </div>
