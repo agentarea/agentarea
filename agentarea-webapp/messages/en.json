@@ -1114,9 +1114,6 @@
       "changeAccess": "Change",
       "accessManaged": "Provided by the platform: everyone in the workspace can use it.",
       "technical": "Addresses and ID",
-      "events": "Events it sends",
-      "toStreams": "Open streams",
-      "noEvents": "No events yet",
       "lastCallFailed": "The last call failed",
       "openSettings": "Open settings",
       "lastCall": "last call {when}"
@@ -1421,6 +1418,7 @@
         "label": "Connection sections",
         "overview": "Overview",
         "tools": "Tools",
+        "events": "Events",
         "activity": "Activity",
         "access": "Access",
         "settings": "Settings"
@@ -1457,6 +1455,13 @@
       },
       "authorization": {
         "title": "Authorization"
+      },
+      "events": {
+        "event": "Event",
+        "when": "When it comes",
+        "howToReceive": "To receive these events, add the connection as a source of a <link>stream</link>.",
+        "empty": "No events yet",
+        "emptyDescription": "The server can send events but has not named any yet."
       }
     },
     "table": {

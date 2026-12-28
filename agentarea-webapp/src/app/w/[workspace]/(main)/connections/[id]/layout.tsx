@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import ContentBlock from "@/components/ContentBlock";
+import { mcpEventsServers } from "../../events/[streamId]/mcpEventsSource";
 import ConnectionDetailTabs from "../components/ConnectionDetailTabs";
 import { mcpInstanceOf, openApiConnectionOf } from "../connection-item";
 import { getMCPInstanceToolCount } from "../utils";
@@ -25,15 +26,18 @@ export default async function ConnectionLayout({ params, children }: Props) {
   const connection = await getConnectionCached(id);
 
   // A managed connection's access is its manager's: no Access tab. An API
-  // connection's changes are not audited: no Activity tab.
-  const without: ("activity" | "access")[] = [
+  // connection's changes are not audited: no Activity tab. Only a server that
+  // offers events has them.
+  const instance = connection.kind === "mcp" ? mcpInstanceOf(connection) : null;
+  const [offered] = instance ? mcpEventsServers([instance]) : [];
+  const without: ("activity" | "access" | "events")[] = [
+    ...(offered ? [] : (["events"] as const)),
     ...(connection.kind === "openapi" ? (["activity"] as const) : []),
     ...(connection.managed_by ? (["access"] as const) : []),
   ];
-  const toolCount =
-    connection.kind === "mcp"
-      ? getMCPInstanceToolCount(mcpInstanceOf(connection))
-      : openApiConnectionOf(connection).available_tools.length;
+  const toolCount = instance
+    ? getMCPInstanceToolCount(instance)
+    : openApiConnectionOf(connection).available_tools.length;
 
   return (
     <ContentBlock
@@ -55,7 +59,7 @@ export default async function ConnectionLayout({ params, children }: Props) {
       subheader={
         <ConnectionDetailTabs
           basePath={`/connections/${id}`}
-          toolCount={toolCount}
+          counts={{ tools: toolCount, events: offered?.events.length }}
           without={without}
         />
       }

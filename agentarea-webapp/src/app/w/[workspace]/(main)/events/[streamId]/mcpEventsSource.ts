@@ -5,6 +5,7 @@ import type { SourceFormValues, SourceKind } from "./sourceRequest";
 /** One event an MCP server lists (MCP Events, SEP-3415). */
 export interface McpEvent {
   name: string;
+  title?: string;
   description?: string;
   delivery: string[];
   inputSchema?: Record<string, unknown>;
@@ -58,6 +59,7 @@ function parseEvent(raw: unknown): McpEvent[] {
   return [
     {
       name,
+      title: text(entry.title),
       description: text(entry.description),
       delivery: Array.isArray(entry.delivery)
         ? entry.delivery.filter((d): d is string => typeof d === "string")
@@ -88,6 +90,12 @@ export function mcpEventsServers(
       },
     ];
   });
+}
+
+/** What an event is, without what a subscriber needs to know after it: the first sentence of its description. */
+export function eventSummary(event: McpEvent): string {
+  const description = event.description ?? "";
+  return /^[\s\S]*?[.!?](?=\s+\p{Lu})/u.exec(description)?.[0] ?? description;
 }
 
 /** The ways a source can receive `event`: those it lists that a source can be. */
