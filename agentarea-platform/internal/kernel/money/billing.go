@@ -196,8 +196,9 @@ func (USDAtProviderCost) Currency() Currency { return "USD" }
 // AccountBalance is the payer's balance as the caller may see it
 // (extensions/account_balance.py). Amount is nil when the caller is not the
 // payer. RunwayDays is nil when nothing was debited in the window. Locked:
-// billing refuses every run until the payer settles it on the billing page,
-// whatever the balance holds.
+// billing refuses every model call until the payer settles it on the billing
+// page, whatever the balance holds; what bills nothing, such as a connection
+// on the workspace's own key, still works.
 type AccountBalance struct {
 	Currency      Currency
 	Exhausted     bool

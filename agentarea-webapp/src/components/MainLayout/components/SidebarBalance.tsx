@@ -20,7 +20,8 @@ const LOW_RUNWAY_DAYS = 3;
  * The balance as a sidebar row above Help: the amount, and a dot on the icon
  * when it runs low (amber) or is out (red). While it needs money the row leads
  * to top-up, otherwise to Budgets. A member who does not pay sees the row only
- * once the balance is out. Nothing on a deployment that sells none.
+ * once the balance is out. A workspace nobody pays for says it is free instead
+ * of an amount. Nothing on a deployment that sells none.
  */
 export function SidebarBalance() {
   const t = useTranslations("Balance");
@@ -31,15 +32,19 @@ export function SidebarBalance() {
   if (state.status !== "ready") return null;
   const balance = state.balance;
   const payer = balance.viewer_is_payer;
-  if (!payer && !balance.exhausted) return null;
+  const free = balance.locked;
+  if (!payer && !balance.exhausted && !free) return null;
 
   const days = balance.runway_days != null ? Number(balance.runway_days) : null;
-  const low = !balance.exhausted && days != null && days < LOW_RUNWAY_DAYS;
-  const alert = balance.exhausted || low;
-  const href = alert && payer && billingUrl ? billingUrl : "/budgets";
+  const exhausted = balance.exhausted && !free;
+  const low =
+    !balance.exhausted && !free && days != null && days < LOW_RUNWAY_DAYS;
+  const alert = exhausted || low;
+  const href = (alert || free) && payer && billingUrl ? billingUrl : "/budgets";
 
-  const amount =
-    payer && balance.amount !== null
+  const amount = free
+    ? t("free")
+    : payer && balance.amount !== null
       ? formatMoney(
           Math.floor(Number(balance.amount)),
           balance.currency,
@@ -67,7 +72,7 @@ export function SidebarBalance() {
                   aria-hidden
                   className={cn(
                     "absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
-                    balance.exhausted ? "bg-status-danger" : "bg-primary"
+                    exhausted ? "bg-status-danger" : "bg-primary"
                   )}
                 />
               )}
@@ -77,7 +82,7 @@ export function SidebarBalance() {
               <span
                 className={cn(
                   "ml-auto tabular-nums",
-                  balance.exhausted
+                  exhausted
                     ? "font-medium text-status-danger"
                     : "text-muted-foreground"
                 )}

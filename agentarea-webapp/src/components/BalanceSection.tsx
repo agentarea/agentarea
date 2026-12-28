@@ -29,6 +29,9 @@ export function BalanceSection({ className }: { className?: string }) {
   let hint: string | null = null;
   if (!balance) {
     value = t("unavailable");
+  } else if (balance.locked) {
+    value = t("free");
+    hint = t(balance.viewer_is_payer ? "freePayer" : "freeMember");
   } else if (balance.amount === null) {
     value = balance.exhausted ? t("exhaustedShort") : t("paidByOwner");
   } else {
@@ -40,7 +43,8 @@ export function BalanceSection({ className }: { className?: string }) {
   if (
     balance?.runway_days != null &&
     balance.spend_per_day != null &&
-    !balance.exhausted
+    !balance.exhausted &&
+    !balance.locked
   ) {
     const days = Number(balance.runway_days);
     const perDay = formatMoney(
@@ -71,7 +75,9 @@ export function BalanceSection({ className }: { className?: string }) {
         meta={
           canTopUp && billingUrl ? (
             <Button asChild size="sm">
-              <Link href={billingUrl}>{t("topUp")}</Link>
+              <Link href={billingUrl}>
+                {t(balance?.locked ? "subscribe" : "topUp")}
+              </Link>
             </Button>
           ) : undefined
         }
@@ -80,7 +86,7 @@ export function BalanceSection({ className }: { className?: string }) {
         <span
           className={cn(
             "tabular-nums",
-            balance?.amount != null
+            balance?.amount != null && !balance.locked
               ? "text-page-title font-semibold leading-none tracking-[-0.03em]"
               : "text-body text-muted-foreground"
           )}
