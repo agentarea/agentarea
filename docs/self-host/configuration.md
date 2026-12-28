@@ -356,6 +356,7 @@ are not rendered into environment variables.
 | `AGENTAREA_MCP_LEASE_TTL` | `mcpManager.serverless.requestLeaseTTL` | `90s` |
 | `AGENTAREA_MCP_STARTUP_TIMEOUT` | `mcpManager.serverless.startupTimeout` | `5m` |
 | `AGENTAREA_MCP_GATEWAY_SECRET` | required, at least 32 characters; `global.runtimeCredentials` `mcp-gateway-token`. Shared with the API and worker: the gateway and the manager's instance, monitoring and container inspection routes reject requests without it | none |
+| `AGENTAREA_MCP_APPS_IMAGE` | `mcpManager.mcpApps.image` | `agentarea/agentarea-mcp-apps-runtime:<appVersion>` |
 | `AGENTAREA_MCP_PACKAGE_REPO` | `mcpManager.packageImages.repository` | `""` |
 | `AGENTAREA_MCP_IMPORT_TIMEOUT` | `mcpManager.packageImages.importTimeout` | `15m` |
 | `AGENTAREA_MCP_TUNNEL_SECRET` | optional, at least 32 characters when set; `global.runtimeCredentials` `mcp-tunnel-token`. Turns on workspaces' own machines (see Workspace machines below); unset, the deployment has none. Shared with the API and worker: a process forwarding a request for a workspace's own machine to the process that holds its socket sends it, and only it opens the forward. Separate from `AGENTAREA_MCP_GATEWAY_SECRET`, so nothing that holds the gateway secret can run workloads on customers' machines | none |

@@ -44,6 +44,7 @@ by the namespace.
 | `agentarea/messages` | operate | Write first to a workspace member through a messenger stream |
 | `agentarea/mcp_servers` | build | Register and manage MCP server specs, the definitions connections are made from |
 | `agentarea/connections` | build | List, create, change and delete connections, MCP servers and API connections alike, and discover their tools |
+| `agentarea/apps` | build | Build apps from files, change them and go back to an earlier version |
 | `agentarea/providers` | build | Manage LLM provider configurations |
 | `agentarea/models` | build | Inspect model specifications and model instances |
 | `agentarea/secrets` | build | Manage workspace secrets, by name |

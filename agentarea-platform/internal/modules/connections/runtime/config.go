@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
 
 // Backends a deployment runs MCP workloads on (AGENTAREA_MCP_BACKEND).
@@ -24,6 +25,7 @@ const (
 
 const (
 	defaultBaseImage = "agentarea/agentarea-mcp-base:latest"
+	defaultAppsImage = domain.AppImage + ":latest"
 	minSecretLength  = 32
 )
 
@@ -42,6 +44,8 @@ type Config struct {
 	SweepInterval time.Duration
 	// BaseImage runs command instances (npx/uvx) on mcp-base.
 	BaseImage string
+	// AppsImage runs the apps built from files (domain.AppImage).
+	AppsImage string
 }
 
 // LoadConfig reads AGENTAREA_MCP_*: the lease, startup, idle and sweep
@@ -55,6 +59,7 @@ func LoadConfig(l *config.Loader) Config {
 		IdleTimeout:    requiredDuration(l, "AGENTAREA_MCP_IDLE_TIMEOUT", true),
 		SweepInterval:  requiredDuration(l, "AGENTAREA_MCP_SWEEP_INTERVAL", false),
 		BaseImage:      l.StringEnv("AGENTAREA_MCP_BASE_IMAGE", defaultBaseImage),
+		AppsImage:      l.StringEnv("AGENTAREA_MCP_APPS_IMAGE", defaultAppsImage),
 	}
 	switch {
 	case c.GatewaySecret != "" && len(c.GatewaySecret) < minSecretLength:

@@ -1,0 +1,286 @@
+package service
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	"go.yaml.in/yaml/v3"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
+)
+
+// AppGuide is what whoever writes an app's files reads first.
+//
+//go:embed app_guide.md
+var AppGuide string
+
+// The build tools of the app runtime (mcp-servers/mcp-apps-runtime), served
+// only to a call whose caller context carries manage.
+const (
+	appToolPublish    = "app_publish"
+	appToolSource     = "app_source"
+	appToolVersions   = "app_versions"
+	appToolUseVersion = "app_use_version"
+
+	maxAppName = 60
+)
+
+// ErrNotAnApp is a connection that is not an app built from files.
+var ErrNotAnApp = &domain.Invalid{Msg: "This connection is not an app built from files; only apps_publish makes one"}
+
+// AppFiles are the files an app is made of, and what changed in them.
+type AppFiles struct {
+	AppYAML    string `json:"app_yaml"`
+	ScreenHTML string `json:"screen_html"`
+	Note       string `json:"note"`
+}
+
+// PublishedApp is an app after a publish.
+type PublishedApp struct {
+	ID      string
+	Name    string
+	Version int
+}
+
+// person is c as the person themselves: for a run, whoever it works for.
+func person(c authn.Caller) authn.Caller {
+	c.Subject = nil
+	return c
+}
+
+// PublishApp publishes files as the app id's new version, or, with no id, as
+// a new app: a connection on the app runtime, the person's own until they
+// share it, also when an agent built it for them. A new app whose files are
+// refused leaves no connection behind.
+func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID, files AppFiles) (PublishedApp, error) {
+	args, err := json.Marshal(files)
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	if id != nil {
+		inst, err := s.editableApp(ctx, c, *id)
+		if err != nil {
+			return PublishedApp{}, err
+		}
+		version, err := s.publishVersion(ctx, c, inst, args)
+		if err != nil {
+			return PublishedApp{}, err
+		}
+		return s.published(ctx, c, inst, version, "mcp_instance.app_publish")
+	}
+	name, err := appName(files.AppYAML)
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	v, err := s.CreateInstance(ctx, c, InstanceCreate{
+		Name: name, JSONSpec: map[string]any{
+			"type": domain.TransportDocker, "image": domain.AppImage,
+			domain.StorageSpecKey: map[string]any{"enabled": true}, domain.ContextSpecKey: map[string]any{"enabled": true},
+		},
+		// An empty app has no tools yet; published verifies it once it has.
+		VerifiedByCaller: true, OwnedByPerson: true,
+	})
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	version, err := s.publishVersion(ctx, c, v.Instance, args)
+	if err == nil && c.ActsAsAgent() {
+		err = s.letAgentEdit(ctx, c, v.Instance.ID)
+	}
+	if err != nil {
+		if derr := s.dropApp(context.WithoutCancel(ctx), person(c), v.Instance); derr != nil {
+			s.d.Log.ErrorContext(ctx, "an app whose first publish failed was not deleted", "instance_id", v.Instance.ID, "error", derr)
+		}
+		return PublishedApp{}, err
+	}
+	return s.published(ctx, c, v.Instance, version, "mcp_instance.app_publish")
+}
+
+// letAgentEdit lets the agent that built an app publish its next versions. It
+// gives no use of the app: anyone who may run the agent would reach the
+// person's data through it.
+func (s *Service) letAgentEdit(ctx context.Context, c authn.Caller, id string) error {
+	w, err := s.instanceGraphWriter()
+	if err != nil {
+		return err
+	}
+	return authz.GrantResourceOwner(ctx, w, id, c.Workspace.ID(), c.GraphSubject(), []string{authz.RelReader, authz.RelWriter})
+}
+
+// dropApp deletes a connection PublishApp made and the server it made for it.
+func (s *Service) dropApp(ctx context.Context, c authn.Caller, inst domain.Instance) error {
+	if err := s.DeleteInstance(ctx, c, uuid.MustParse(inst.ID)); err != nil {
+		return err
+	}
+	return s.DeleteSpec(ctx, c, inst.ServerSpecID)
+}
+
+func (s *Service) publishVersion(ctx context.Context, c authn.Caller, inst domain.Instance, args json.RawMessage) (int, error) {
+	raw, err := s.buildTool(ctx, c, inst, appToolPublish, args)
+	if err != nil {
+		return 0, err
+	}
+	var out struct {
+		Version int `json:"version"`
+	}
+	if err := json.Unmarshal(raw, &out); err != nil {
+		return 0, fmt.Errorf("read the app runtime's answer: %w", err)
+	}
+	return out.Version, nil
+}
+
+// UseAppVersion publishes an earlier version of the app again.
+func (s *Service) UseAppVersion(ctx context.Context, c authn.Caller, id uuid.UUID, version int) (PublishedApp, error) {
+	inst, err := s.editableApp(ctx, c, id)
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	args, err := json.Marshal(map[string]int{"version": version})
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	if _, err := s.buildTool(ctx, c, inst, appToolUseVersion, args); err != nil {
+		return PublishedApp{}, err
+	}
+	return s.published(ctx, c, inst, version, "mcp_instance.app_use_version")
+}
+
+// AppSource is the app's published files and version, as its runtime answers.
+func (s *Service) AppSource(ctx context.Context, c authn.Caller, id uuid.UUID) (json.RawMessage, error) {
+	return s.readApp(ctx, c, id, appToolSource)
+}
+
+// AppVersions is the app's versions, newest first, as its runtime answers.
+func (s *Service) AppVersions(ctx context.Context, c authn.Caller, id uuid.UUID) (json.RawMessage, error) {
+	return s.readApp(ctx, c, id, appToolVersions)
+}
+
+func (s *Service) readApp(ctx context.Context, c authn.Caller, id uuid.UUID, tool string) (json.RawMessage, error) {
+	inst, err := s.editableApp(ctx, c, id)
+	if err != nil {
+		return nil, err
+	}
+	return s.buildTool(ctx, c, inst, tool, json.RawMessage(`{}`))
+}
+
+// editableApp is the app id, which the caller must be able to edit: its files
+// decide what everyone who opens it sees and runs. An agent edits it only for
+// a person who may edit it themselves.
+func (s *Service) editableApp(ctx context.Context, c authn.Caller, id uuid.UUID) (domain.Instance, error) {
+	it, err := s.readableItem(ctx, c, id)
+	if err != nil {
+		return domain.Instance{}, err
+	}
+	if err := s.RequireConnectionEdit(ctx, c, id); err != nil {
+		return domain.Instance{}, err
+	}
+	if c.ActsAsAgent() {
+		if err := s.RequireConnectionEdit(ctx, person(c), id); err != nil {
+			return domain.Instance{}, err
+		}
+	}
+	if it.Instance == nil {
+		return domain.Instance{}, ErrNotAnApp
+	}
+	inst := it.Instance.Instance
+	spec, ok, err := s.serverSpec(ctx, c.Workspace, inst)
+	if err != nil {
+		return domain.Instance{}, err
+	}
+	if !ok || inst.Transport != domain.TransportDocker || transportSpec(spec, inst)["image"] != domain.AppImage {
+		return domain.Instance{}, ErrNotAnApp
+	}
+	return inst, nil
+}
+
+// buildTool calls one of the app runtime's build tools for a caller who may
+// edit the app, and returns its structured answer.
+func (s *Service) buildTool(ctx context.Context, c authn.Caller, inst domain.Instance, tool string, args json.RawMessage) (json.RawMessage, error) {
+	up, err := s.UpstreamFor(ctx, c.Workspace, inst, &CallerContext{UserID: c.UserID, UserEmail: c.Email, ClientID: c.ClientID, Tool: tool, Manage: true})
+	if err != nil {
+		return nil, err
+	}
+	var arguments map[string]any
+	if err := decodeUseNumber(args, &arguments); err != nil {
+		return nil, err
+	}
+	res, err := withClient(ctx, up, func(cl *mcpclient.Client) (*mcpclient.CallResult, error) {
+		return cl.CallTool(ctx, mcpclient.Call{Name: tool, Arguments: arguments})
+	})
+	if err != nil {
+		return nil, fmt.Errorf("the app runtime did not answer: %w", err)
+	}
+	if res.IsError {
+		return nil, &domain.Invalid{Msg: contentText(res.Content)}
+	}
+	return json.Marshal(res.StructuredContent)
+}
+
+// published records that version of the app is live and stores the tools it serves now.
+func (s *Service) published(ctx context.Context, c authn.Caller, inst domain.Instance, version int, action string) (PublishedApp, error) {
+	if err := s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, tx db.Session) error {
+		return s.auditWrite(ctx, tx, c, action, "mcp_instance", inst.ID)
+	}); err != nil {
+		return PublishedApp{}, err
+	}
+	_, v, err := s.DiscoverInstanceTools(ctx, c.Workspace, uuid.MustParse(inst.ID))
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	if v.Status != domain.VerifySucceeded {
+		msg := "not verified"
+		if v.Error != nil {
+			msg = v.Error.Message
+		}
+		return PublishedApp{}, &domain.Invalid{Msg: fmt.Sprintf("Version %d of the app %s is published, but its tools could not be read: %s", version, inst.ID, msg)}
+	}
+	return PublishedApp{ID: inst.ID, Name: inst.Name, Version: version}, nil
+}
+
+func contentText(content []map[string]any) string {
+	var parts []string
+	for _, block := range content {
+		if t, ok := block["text"].(string); ok && t != "" {
+			parts = append(parts, t)
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+// appName is the name app.yaml gives the app, for its new connection. The
+// runtime checks the rest of the file.
+func appName(appYAML string) (string, error) {
+	var head struct {
+		Name string `yaml:"name"`
+	}
+	if err := yaml.Unmarshal([]byte(appYAML), &head); err != nil {
+		return "", &domain.Invalid{Msg: "app.yaml is not YAML: " + err.Error()}
+	}
+	name := strings.TrimSpace(head.Name)
+	if name == "" {
+		return "", &domain.Invalid{Msg: "app.yaml: name is missing"}
+	}
+	if utf8.RuneCountInString(name) > maxAppName {
+		return "", &domain.Invalid{Msg: fmt.Sprintf("app.yaml: name is longer than %d characters", maxAppName)}
+	}
+	return name, nil
+}
+
+// AppURL is the page the app opens on.
+func (s *Service) AppURL(slug, id string) (string, error) {
+	base := strings.TrimRight(s.d.AppURL, "/")
+	if base == "" {
+		return "", errors.New("AGENTAREA_APP_URL is not set: an app's link has no page to point at")
+	}
+	return base + "/w/" + slug + "/apps/" + id + "/open", nil
+}

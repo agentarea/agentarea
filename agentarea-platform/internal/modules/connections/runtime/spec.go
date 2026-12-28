@@ -230,6 +230,9 @@ func (r *Runtime) applyTransport(spec *workload.Spec, js map[string]any) error {
 	if image, ok := js["image"].(string); ok {
 		spec.Image = image
 	}
+	if spec.Image == domain.AppImage {
+		spec.Image = r.d.Config.AppsImage
+	}
 	port, err := instancePort(js)
 	if err != nil {
 		return err

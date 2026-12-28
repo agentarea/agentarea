@@ -15,8 +15,8 @@ Do this when people need to look at current numbers, and an agent should not
 rebuild the report every time. An agent, or you, writes the HTML once. Opening
 or refreshing it runs the page's own code, not a model.
 
-Build an MCP App instead when the tool has data of its own to keep or change. A
-live page only reads.
+[Build an app](/guides/mcp/build-an-app) instead when the tool has data of its
+own to keep or change. A live page only reads.
 
 ## Prerequisites
 

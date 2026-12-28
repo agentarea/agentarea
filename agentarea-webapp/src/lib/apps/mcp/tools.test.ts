@@ -90,6 +90,7 @@ describe("mcpAppEntries", () => {
         resourceUri: "ui://charts/app.html",
         requiresInput: false,
         standalone: false,
+        builtFromFiles: false,
       },
     ]);
   });
@@ -115,6 +116,17 @@ describe("mcpAppEntries", () => {
       ["show-region", false],
       ["show-other", false],
     ]);
+  });
+
+  it("tells an app published from files by its server's mark", () => {
+    const built = {
+      ...entryTool,
+      _meta: { ...entryTool._meta, "ai.agentarea/built-from-files": true },
+    };
+    const entries = mcpAppEntries([
+      instance([built, { ...entryTool, name: "show-other" }]),
+    ]);
+    expect(entries.map((entry) => entry.builtFromFiles)).toEqual([true, false]);
   });
 
   it("skips bundles and connections that are not verified", () => {

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { Plus } from "lucide-react";
 import type { McpServerInstanceResponse } from "@/api/client/types.gen";
 import ContentBlock from "@/components/ContentBlock";
 import EmptyState from "@/components/EmptyState/EmptyState";
@@ -15,6 +16,8 @@ import {
   type SkeletonColumn,
 } from "@/components/Skeleton";
 import SubheaderToolbar from "@/components/SubheaderToolbar";
+import { Button } from "@/components/ui/button";
+import WorkspaceLink from "@/components/WorkspaceLink";
 import { getMCPServer, listMCPServerInstances } from "@/lib/api";
 import type { ApiResultLike } from "@/lib/api-errors";
 import {
@@ -53,6 +56,7 @@ type AppsLabels = {
   emptyTitle: string;
   emptyDescription: string;
   connectAction: string;
+  newApp: string;
 };
 
 function AppCardSkeleton() {
@@ -84,10 +88,12 @@ async function AppsList({
   instancesPromise,
   viewMode,
   labels,
+  newAppHref,
 }: {
   instancesPromise: AppsInstancesResult;
   viewMode: string;
   labels: AppsLabels;
+  newAppHref: string;
 }) {
   const result = await instancesPromise;
   if ("exception" in result) throw result.exception;
@@ -174,7 +180,8 @@ async function AppsList({
           title={labels.emptyTitle}
           visual={<AppsScene />}
           description={labels.emptyDescription}
-          action={{ label: labels.connectAction, href: "/connections" }}
+          action={{ label: labels.newApp, href: newAppHref }}
+          additionAction={{ label: labels.connectAction, href: "/connections" }}
         />
       }
       cardContent={(app) => (
@@ -230,7 +237,10 @@ export default async function AppsPage({
     emptyTitle: t("emptyTitle"),
     emptyDescription: t("emptyDescription"),
     connectAction: t("connectAction"),
+    newApp: t("newApp"),
   };
+  // An agent builds the app; the person finishes the sentence.
+  const newAppHref = `/workplace?prompt=${encodeURIComponent(t("newAppPrompt"))}`;
   const skeletonColumns: SkeletonColumn[] = [
     {
       header: labels.title,
@@ -247,6 +257,14 @@ export default async function AppsPage({
       header={{
         breadcrumb: [{ label: labels.title }],
         description: labels.description,
+        controls: (
+          <Button asChild className="shrink-0" size="xs">
+            <WorkspaceLink href={newAppHref}>
+              <Plus />
+              {labels.newApp}
+            </WorkspaceLink>
+          </Button>
+        ),
       }}
       subheader={
         <SubheaderToolbar controls={<ViewModeTabs currentTab={viewMode} />} />
@@ -261,6 +279,7 @@ export default async function AppsPage({
           instancesPromise={instancesPromise}
           viewMode={viewMode}
           labels={labels}
+          newAppHref={newAppHref}
         />
       </Suspense>
     </ContentBlock>

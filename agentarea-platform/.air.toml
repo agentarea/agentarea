@@ -14,7 +14,7 @@ cmd = "cd agentarea/agentarea-platform && go build -o /tmp/agentarea ./cmd/agent
 entrypoint = ["/tmp/agentarea", "all"]
 include_dir = ["agentarea/agentarea-platform"]
 # Go sources and the files go:embed puts in the binary.
-include_ext = ["go", "sql", "json", "yaml", "html", "txt", "svg", "png"]
+include_ext = ["go", "sql", "json", "yaml", "html", "md", "txt", "svg", "png"]
 exclude_dir = [
   "agentarea/agentarea-platform/test",
   "agentarea/agentarea-platform/tools",

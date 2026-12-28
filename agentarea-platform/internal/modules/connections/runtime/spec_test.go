@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/runtime/workload"
 )
 
@@ -40,6 +41,18 @@ func TestDockerInstanceRunsItsImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	if s.Image != "ghcr.io/acme/mcp:1" || s.Port != 9000 || !slices.Equal(s.Command, []string{"serve", "--http"}) {
+		t.Fatalf("spec = %+v", s)
+	}
+}
+
+// Every app built from files names the runtime without a tag, so the
+// deployment's image runs them all.
+func TestAppRunsOnTheDeploymentsAppImage(t *testing.T) {
+	s, err := build(t, testDeps(&fakeBackend{}, time.Second), map[string]any{"type": "docker", "image": domain.AppImage})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.Image != "registry.example/apps:test" || s.Port != 8000 {
 		t.Fatalf("spec = %+v", s)
 	}
 }

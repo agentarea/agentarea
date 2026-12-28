@@ -33,7 +33,7 @@ func everyProvider() Providers {
 		Inbox: struct{ runsapi.PlatformInbox }{}, Messages: struct{ streamsapi.PlatformMessages }{},
 		Connections: struct {
 			connectionsapi.PlatformConnectionTools
-		}{}, MCPServers: struct {
+		}{}, Apps: struct{ connectionsapi.PlatformApps }{}, MCPServers: struct {
 			connectionsapi.PlatformMCPServers
 		}{}, ConnectorTools: struct {
 			connectionsapi.PlatformConnectorTools
@@ -137,7 +137,7 @@ func TestRegistryMatchesContract(t *testing.T) {
 		server   contract.MCPServer
 		spanning bool
 		count    int
-	}{{c.PlatformSpanning, true, 137}, {c.PlatformPinned, false, 134}} {
+	}{{c.PlatformSpanning, true, 142}, {c.PlatformPinned, false, 139}} {
 		if len(mount.server.Tools) != mount.count {
 			t.Fatalf("%s: contract lists %d tools, want %d", mount.server.Mount, len(mount.server.Tools), mount.count)
 		}

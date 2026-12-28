@@ -44,6 +44,7 @@ type Providers struct {
 	Messages        streamsapi.PlatformMessages
 	MCPServers      connectionsapi.PlatformMCPServers
 	Connections     connectionsapi.PlatformConnectionTools
+	Apps            connectionsapi.PlatformApps
 	ConnectorTools  connectionsapi.PlatformConnectorTools
 	LLMProviders    modelsapi.PlatformProviders
 	Models          modelsapi.PlatformModels
@@ -111,6 +112,8 @@ func (p Providers) specs(apiURL string) []toolsetSpec {
 			p.Messages != nil && p.Members != nil, func() map[string]toolDef { return messageTools(p.Messages, p.Members) }},
 		{"connections", "Connections", "Manage connections, MCP servers and API connections alike: list, create, change, delete them and discover their tools.", "build", false,
 			p.Connections != nil, func() map[string]toolDef { return connectionTools(p.Connections) }},
+		{"apps", "Apps", "Build apps from files and change them: a screen for people, records and tools for agents.", "build", false,
+			p.Apps != nil, func() map[string]toolDef { return appTools(p.Apps) }},
 		{"mcp_servers", "MCP Server Specs", "Register and manage MCP server specs, the definitions connections are made from.", "build", false,
 			p.MCPServers != nil, func() map[string]toolDef { return mcpServerTools(p.MCPServers) }},
 		{"tools", "Connector Tools", "Search the tools of the workspace's connectors and call them.", "operate", false,

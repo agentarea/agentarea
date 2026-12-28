@@ -1,5 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { Bot } from "lucide-react";
 import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod.gen";
 import ContentBlock from "@/components/ContentBlock";
 import EntityMark from "@/components/EntityMark";
@@ -82,6 +83,22 @@ export default async function McpAppPage({ params }: Props) {
         ],
         controls: (
           <div className="flex shrink-0 items-center gap-2">
+            {app.builtFromFiles && (
+              <Button asChild variant="outline" size="xs">
+                <WorkspaceLink
+                  href={`/workplace?prompt=${encodeURIComponent(
+                    t("changeAppPrompt", {
+                      name: displayTitle,
+                      id: app.instanceId,
+                    })
+                  )}`}
+                  aria-label={t("changeApp")}
+                >
+                  <Bot />
+                  <span className="hidden sm:inline">{t("changeApp")}</span>
+                </WorkspaceLink>
+              </Button>
+            )}
             <Button asChild variant="outline" size="xs">
               <WorkspaceLink
                 href={`/connections/${encodeURIComponent(app.instanceId)}`}
@@ -91,7 +108,7 @@ export default async function McpAppPage({ params }: Props) {
                   identity={mcpIdentity(instance, serverSpec, endpointUrl)}
                   className="h-3.5 w-3.5 rounded-[3px]"
                 />
-                {t("connection")}
+                <span className="hidden sm:inline">{t("connection")}</span>
               </WorkspaceLink>
             </Button>
             <PinButton pin={appPin(app)} />

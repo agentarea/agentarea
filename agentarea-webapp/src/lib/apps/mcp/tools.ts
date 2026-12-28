@@ -35,6 +35,12 @@ export type McpAppCaller = "host" | "app" | "link";
  */
 export const STANDALONE_META_KEY = "ai.agentarea/standalone";
 
+/**
+ * The `_meta` key of an app published from files (`agentarea/apps`): an agent
+ * can read those files and publish a new version of it.
+ */
+export const BUILT_FROM_FILES_META_KEY = "ai.agentarea/built-from-files";
+
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
   instanceId: string;
@@ -46,6 +52,8 @@ export type McpAppEntry = {
   requiresInput: boolean;
   /** Marked with STANDALONE_META_KEY and callable without arguments. */
   standalone: boolean;
+  /** Marked with BUILT_FROM_FILES_META_KEY. */
+  builtFromFiles: boolean;
 };
 
 export type McpAppUiResource = {
@@ -141,6 +149,7 @@ export function mcpAppEntries(
           requiresInput,
           standalone:
             tool._meta?.[STANDALONE_META_KEY] === true && !requiresInput,
+          builtFromFiles: tool._meta?.[BUILT_FROM_FILES_META_KEY] === true,
         },
       ];
     });

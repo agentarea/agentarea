@@ -344,6 +344,8 @@ The following table lists configurable parameters of the chart and their default
 | mcpManager.serverless.startupTimeout | string | `"5m"` |  |
 | mcpManager.mcpBase.image.repository | string | `"agentarea/agentarea-mcp-base"` |  |
 | mcpManager.mcpBase.image.tag | string | `""` |  |
+| mcpManager.mcpApps.image.repository | string | `"agentarea/agentarea-mcp-apps-runtime"` |  |
+| mcpManager.mcpApps.image.tag | string | `""` |  |
 | mcpManager.packageImages.repository | required | `""` | Registry repository where immutable images built from npm/PyPI packages are stored, e.g. `registry.example.com/agentarea/mcp-packages`. The chart runs the Kubernetes or data-plane backend, which pull these images from a registry: with it empty the backend, worker and mcp-manager refuse to start. Only the Docker backend (compose) keeps them in the local daemon. |
 | mcpManager.packageImages.registrySecret | string | `""` | Existing dockerconfigjson Secret used to authenticate package-image registry lookups and pushes. The Secret is mounted read-only in the manager. |
 | mcpManager.packageImages.importTimeout | string | `"15m"` | Maximum time allowed for one package-image import. |
