@@ -66,18 +66,20 @@ describe("what is pinned in the sidebar", () => {
 
   it("shows an app by its small view, a pinned screen by itself, the rest by name", () => {
     const app = { resourceUri: "ui://app/index.html", standalone: true };
-    const pageVersion = "3";
-    expect(
-      tileOf({ ...app, pageVersion, tileUri: "ui://app/tile.html" })
-    ).toEqual({ uri: "ui://app/tile.html", version: "3", tall: false });
+    const page = { id: "a", version: "3" };
+    expect(tileOf({ ...app, page, tileUri: "ui://app/tile.html" })).toEqual({
+      uri: "ui://app/tile.html",
+      page,
+      tall: false,
+    });
     expect(
       tileOf({
         resourceUri: "ui://app/week.html",
         standalone: false,
-        pageVersion,
+        page,
       })
-    ).toEqual({ uri: "ui://app/week.html", version: "3", tall: true });
-    expect(tileOf({ ...app, pageVersion })).toBeNull();
+    ).toEqual({ uri: "ui://app/week.html", page, tall: true });
+    expect(tileOf({ ...app, page })).toBeNull();
     expect(tileOf(app)).toBeNull();
   });
 

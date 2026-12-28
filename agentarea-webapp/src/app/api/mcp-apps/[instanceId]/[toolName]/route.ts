@@ -41,7 +41,7 @@ export async function GET(
   try {
     const body: ChatMcpAppResource = {
       title: entry.title || entry.toolName,
-      pageVersion: entry.pageVersion,
+      page: entry.page,
       resource: await readMcpAppUiResource(entry.instanceId, entry.resourceUri),
     };
     return NextResponse.json(body, {

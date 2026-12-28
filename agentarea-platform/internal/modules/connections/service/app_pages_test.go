@@ -52,7 +52,7 @@ func TestAnAppWithoutTablesIsServedByThePlatform(t *testing.T) {
 		meta, _ := tool["_meta"].(map[string]any)
 		tools[tool["name"].(string)] = meta
 	}
-	if open := tools["open"]; open[mcpclient.StandaloneMetaKey] != true || open[mcpclient.TileMetaKey] != "ui://app/tile.html" || open[mcpclient.PageMetaKey] != "1" {
+	if open := tools["open"]; open[mcpclient.StandaloneMetaKey] != true || open[mcpclient.TileMetaKey] != "ui://app/tile.html" || open[mcpclient.PageMetaKey] != "1" || open[mcpclient.PageAuthorMetaKey] != f.c.UserID {
 		t.Fatalf("open: %v", open)
 	}
 	if week := tools["week"]; week == nil || week[mcpclient.StandaloneMetaKey] != nil || len(tools) != 2 {

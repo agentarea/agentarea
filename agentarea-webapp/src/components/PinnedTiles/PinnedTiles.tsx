@@ -12,6 +12,7 @@ import {
   mcpAppEntries,
   type McpAppEntry,
   type McpAppInstance,
+  type PageApp,
 } from "@/lib/apps/mcp/tools";
 import {
   pinnedItems,
@@ -29,8 +30,7 @@ type Tile = {
   workspace?: Workspace;
   name: string;
   view: {
-    instanceId: string;
-    version: string;
+    page: PageApp;
     tall: boolean;
     html: string | null;
     error: string | null;
@@ -76,7 +76,7 @@ async function tilesOf(
       const app = item.kind === "app" ? byRef.get(item.ref) : undefined;
       const tile = app && tileOf(app);
       const name =
-        app && !app.standalone && app.pageVersion
+        app && !app.standalone && app.page
           ? `${app.instanceName}: ${item.title}`
           : item.title;
       if (!app || !tile) return { item, workspace, name, view: null };
@@ -95,8 +95,7 @@ async function tilesOf(
         workspace,
         name,
         view: {
-          instanceId: app.instanceId,
-          version: tile.version,
+          page: tile.page,
           tall: tile.tall,
           html,
           error,
@@ -141,7 +140,7 @@ function PinnedTile({
             <HtmlPreview
               html={view.html}
               title={name}
-              app={{ id: view.instanceId, version: view.version }}
+              app={view.page}
               compact={!view.tall}
             />
           ) : (

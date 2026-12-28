@@ -106,7 +106,7 @@ type InstanceStore interface {
 
 // AppVersionStore is the app_versions repository (store.AppVersions).
 type AppVersionStore interface {
-	Publish(ctx context.Context, s db.Session, id uuid.UUID, files map[string]string, note, by string, now time.Time) (int, error)
+	Publish(ctx context.Context, s db.Session, id uuid.UUID, files map[string]string, note, by, author string, now time.Time) (int, error)
 	Use(ctx context.Context, s db.Session, id uuid.UUID, version int32) (bool, error)
 	Live(ctx context.Context, s db.Session, id uuid.UUID) (domain.AppVersion, bool, error)
 	List(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.AppVersion, error)

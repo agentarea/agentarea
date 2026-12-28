@@ -204,16 +204,16 @@ function ChatMcpAppView({ app, folded }: { app: ChatMcpApp; folded: boolean }) {
           <p className="mt-1 break-words text-muted-foreground">{view.error}</p>
         </div>
       )}
-      {open && !linked && view.phase === "ready" && view.app.pageVersion && (
+      {open && !linked && view.phase === "ready" && view.app.page && (
         <div className="h-[480px] overflow-hidden rounded-xl border border-border">
           <HtmlPreview
             html={view.app.resource.html}
             title={view.app.title}
-            app={{ id: app.instanceId, version: view.app.pageVersion }}
+            app={view.app.page}
           />
         </div>
       )}
-      {open && !linked && view.phase === "ready" && !view.app.pageVersion && (
+      {open && !linked && view.phase === "ready" && !view.app.page && (
         <McpAppFrame
           instanceId={app.instanceId}
           toolName={app.toolName}

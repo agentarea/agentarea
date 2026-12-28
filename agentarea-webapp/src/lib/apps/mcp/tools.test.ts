@@ -135,13 +135,19 @@ describe("mcpAppEntries", () => {
       _meta: {
         ...entryTool._meta,
         "ai.agentarea/page": "3",
+        "ai.agentarea/page-author": "u1",
         "ai.agentarea/tile": "ui://app/tile.html",
       },
     };
     const [own] = mcpAppEntries([instance([page], { transport: "page" })]);
-    expect([own.pageVersion, own.tileUri]).toEqual(["3", "ui://app/tile.html"]);
+    expect(own.page).toEqual({
+      id: own.instanceId,
+      version: "3",
+      authorId: "u1",
+    });
+    expect(own.tileUri).toBe("ui://app/tile.html");
     const [foreign] = mcpAppEntries([instance([page])]);
-    expect(foreign.pageVersion).toBeUndefined();
+    expect(foreign.page).toBeUndefined();
     expect(foreign.tileUri).toBeUndefined();
   });
 

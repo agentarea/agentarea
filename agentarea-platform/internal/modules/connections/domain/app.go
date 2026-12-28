@@ -9,6 +9,8 @@ type AppVersion struct {
 	Files       map[string]string
 	Note        string
 	PublishedBy string
-	At          time.Time
-	Live        bool
+	// AuthorID is the user who published it, or whose agent did.
+	AuthorID string
+	At       time.Time
+	Live     bool
 }

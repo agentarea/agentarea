@@ -328,9 +328,11 @@ func (e *Endpoint) capabilities() map[string]any {
 	return caps
 }
 
-// cacheable are the methods whose results say how long they may be kept
+// cacheable reports whether a method's result says how long it may be kept
 // (2026-07-28, CacheableResult): a client refuses one that does not.
-var cacheable = []string{"server/discover", "tools/list", "resources/list", "resources/templates/list", "resources/read"}
+func cacheable(method string) bool {
+	return slices.Contains([]string{"server/discover", "tools/list", "resources/list", "resources/templates/list", "resources/read"}, method)
+}
 
 func (e *Endpoint) stamp(method string, result any) any {
 	raw, err := json.Marshal(result)
@@ -344,7 +346,7 @@ func (e *Endpoint) stamp(method string, result any) any {
 	if _, ok := m["resultType"]; !ok {
 		m["resultType"] = "complete"
 	}
-	if slices.Contains(cacheable, method) {
+	if cacheable(method) {
 		// What a caller sees depends on who they are, and may change any time.
 		if _, ok := m["ttlMs"]; !ok {
 			m["ttlMs"] = 0

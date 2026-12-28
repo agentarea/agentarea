@@ -39,7 +39,7 @@ func (s *Service) publishPage(ctx context.Context, c authn.Caller, inst domain.I
 	version := 0
 	err := s.changePage(ctx, c, inst, func(ctx context.Context, tx db.Session, id uuid.UUID) error {
 		var err error
-		version, err = s.d.AppVersions.Publish(ctx, tx, id, files.Files, files.Note, by, s.d.Now())
+		version, err = s.d.AppVersions.Publish(ctx, tx, id, files.Files, files.Note, by, c.UserID, s.d.Now())
 		return err
 	})
 	return version, err
@@ -143,7 +143,7 @@ var _ mcpserver.ResourceBackend = appPages{}
 func (a appPages) ListTools(context.Context) ([]mcpserver.Tool, error) {
 	tool := func(name, title, page string, extra map[string]any) mcpserver.Tool {
 		meta := map[string]any{
-			"ui": map[string]any{"resourceUri": appPageURI + page}, mcpclient.BuiltFromFilesMetaKey: true, mcpclient.PageMetaKey: strconv.Itoa(a.live.Version),
+			"ui": map[string]any{"resourceUri": appPageURI + page}, mcpclient.BuiltFromFilesMetaKey: true, mcpclient.PageMetaKey: strconv.Itoa(a.live.Version), mcpclient.PageAuthorMetaKey: a.live.AuthorID,
 		}
 		for k, v := range extra {
 			meta[k] = v

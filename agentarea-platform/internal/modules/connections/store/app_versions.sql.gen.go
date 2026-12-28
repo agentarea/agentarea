@@ -13,9 +13,9 @@ import (
 )
 
 const insertAppVersion = `-- name: InsertAppVersion :one
-INSERT INTO app_versions (instance_id, version, workspace_id, files, note, published_by, created_at, live)
+INSERT INTO app_versions (instance_id, version, workspace_id, files, note, published_by, author_id, created_at, live)
 VALUES ($1, (SELECT COALESCE(max(v.version), 0) + 1 FROM app_versions v WHERE v.instance_id = $1),
-        $2, $3, $4, $5, $6, true)
+        $2, $3, $4, $5, $6, $7, true)
 RETURNING version
 `
 
@@ -25,6 +25,7 @@ type InsertAppVersionParams struct {
 	Files       []byte
 	Note        string
 	PublishedBy string
+	AuthorID    string
 	Now         pgtype.Timestamp
 }
 
@@ -35,6 +36,7 @@ func (q *Queries) InsertAppVersion(ctx context.Context, arg InsertAppVersionPara
 		arg.Files,
 		arg.Note,
 		arg.PublishedBy,
+		arg.AuthorID,
 		arg.Now,
 	)
 	var version int32
@@ -88,7 +90,7 @@ func (q *Queries) ListAppVersions(ctx context.Context, arg ListAppVersionsParams
 }
 
 const liveAppVersion = `-- name: LiveAppVersion :one
-SELECT version, files, note FROM app_versions
+SELECT version, files, note, author_id FROM app_versions
 WHERE instance_id = $1 AND workspace_id = $2 AND live
 `
 
@@ -98,15 +100,21 @@ type LiveAppVersionParams struct {
 }
 
 type LiveAppVersionRow struct {
-	Version int32
-	Files   []byte
-	Note    string
+	Version  int32
+	Files    []byte
+	Note     string
+	AuthorID string
 }
 
 func (q *Queries) LiveAppVersion(ctx context.Context, arg LiveAppVersionParams) (LiveAppVersionRow, error) {
 	row := q.db.QueryRow(ctx, liveAppVersion, arg.InstanceID, arg.WorkspaceID)
 	var i LiveAppVersionRow
-	err := row.Scan(&i.Version, &i.Files, &i.Note)
+	err := row.Scan(
+		&i.Version,
+		&i.Files,
+		&i.Note,
+		&i.AuthorID,
+	)
 	return i, err
 }
 

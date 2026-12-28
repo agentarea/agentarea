@@ -48,10 +48,14 @@ No model runs when somebody opens the app or works in it.
 
 ## Allow an app to read connections
 
-An app names the connections it reads and why. The first time you open it, it
-asks you: select **Allow** if you agree. It then reads as you, only with tools
-that change nothing, and shows you only what your own access reaches. A new
-version of the app asks again.
+An app names the connections it reads and why. It can also read the workspace
+itself: its tasks, schedules, streams and inbox. It reads as whoever opens it, only
+with tools that change nothing, and shows only what that person's own access
+reaches.
+
+An app you published, or an agent built for you, opens at once. An app somebody
+else published asks you the first time: select **Allow** if you agree. When they
+publish a new version, it asks again.
 
 ## Pin it
 

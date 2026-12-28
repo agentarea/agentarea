@@ -68,7 +68,7 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {entry.pageVersion && entries.length > 1 && (
+      {entry.page && entries.length > 1 && (
         <div className="shrink-0 border-b border-border/60 px-3 py-1">
           <AppViews
             views={entries.map((view) => ({
@@ -103,12 +103,12 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
             </p>
           </div>
         </div>
-      ) : resource?.resource && entry.pageVersion ? (
+      ) : resource?.resource && entry.page ? (
         <HtmlPreview
-          key={`${entry.toolName}@${entry.pageVersion}`}
+          key={`${entry.toolName}@${entry.page.version}`}
           html={resource.resource.html}
           title={entry.title || entry.toolName}
-          app={{ id: entry.instanceId, version: entry.pageVersion }}
+          app={entry.page}
         />
       ) : resource?.resource ? (
         <McpAppWorkspace

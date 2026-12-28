@@ -20,7 +20,7 @@ lang: en                          # the language of the pages
 ```yaml
 uses:
   github:                         # the connection's name or id, as tools_search shows it
-    why: Show releases and open pull requests   # people read this before they allow the app
+    why: Show releases and open pull requests   # whoever opens another person's app reads this before allowing it
     read: [list_releases, list_pull_requests]   # only tools marked read-only
 views:                            # optional: other screens, each opened and pinned on its own
   - { page: week.html, title: By week }
@@ -28,6 +28,12 @@ tile: tile.html                   # optional: a small view for a dashboard
 ```
 
 Find the tools with `tools_search` and call them with `tools_call_read` first: the page gets the same answer, so write it for what you really saw. A tool that is not marked read-only cannot be used.
+
+`agentarea` in `uses` is the workspace itself: `runs_list`, `inbox_list`, `task_definitions_list`, `triggers_list`, `agents_list`, `projects_list`, `streams_list`, `streams_list_events`, `stream_events_read_stream` and the other tools of those toolsets that only read. Call them without `workspace`. A list comes as `{ result: [...] }`, events as `{ events: [...], facets }`.
+
+```js
+const { events, facets } = await tools.agentarea.streams_list_events({ since, limit: 50 });
+```
 
 A page calls them as `tools[connection][tool](arguments)`:
 
@@ -85,4 +91,4 @@ Colors: `var(--foreground)`, `--muted-foreground`, `--background`, `--muted`, `-
 
 # Publishing
 
-`apps_publish` without `app_id` makes a new app and answers with its `app_id` and `url`: give the person the link. To change an app, read its files with `apps_source`, then publish all of them with its `app_id`; the data stays. The app belongs to the person you build it for and is private until they share it: to give a project's members access, add it to the project with `projects_add_connection`. An app with `uses` shows each of them only what their own access reaches. The tools of an app's tables are the person's too: to fill or read it yourself, ask them to give you access to the app's connection. The person pins the app to the sidebar, the dashboard or the overview of all workspaces with the pin above it.
+`apps_publish` without `app_id` makes a new app and answers with its `app_id` and `url`: give the person the link. To change an app, read its files with `apps_source`, then publish all of them with its `app_id`; the data stays. The app belongs to the person you build it for and is private until they share it: to give a project's members access, add it to the project with `projects_add_connection`. An app with `uses` shows each of them only what their own access reaches, and asks everyone but the person who published it to allow the reads first. The tools of an app's tables are the person's too: to fill or read it yourself, ask them to give you access to the app's connection. The person pins the app to the sidebar, the dashboard or the overview of all workspaces with the pin above it.

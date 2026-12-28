@@ -18,6 +18,7 @@ CREATE TABLE public.app_versions (
     files jsonb NOT NULL,
     note text NOT NULL,
     published_by character varying(255) NOT NULL,
+    author_id character varying(255) NOT NULL,
     created_at timestamp without time zone NOT NULL,
     live boolean NOT NULL,
     PRIMARY KEY (instance_id, version)

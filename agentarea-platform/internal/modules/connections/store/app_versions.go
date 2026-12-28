@@ -15,7 +15,7 @@ import (
 type AppVersions struct{}
 
 // Publish makes files the app's next version and the live one; the caller holds the instance's lock.
-func (AppVersions) Publish(ctx context.Context, s db.Session, id uuid.UUID, files map[string]string, note, by string, now time.Time) (int, error) {
+func (AppVersions) Publish(ctx context.Context, s db.Session, id uuid.UUID, files map[string]string, note, by, author string, now time.Time) (int, error) {
 	raw, err := json.Marshal(files)
 	if err != nil {
 		return 0, err
@@ -24,7 +24,7 @@ func (AppVersions) Publish(ctx context.Context, s db.Session, id uuid.UUID, file
 	if err := q.RetireAppVersion(ctx, RetireAppVersionParams{InstanceID: id, WorkspaceID: ws}); err != nil {
 		return 0, err
 	}
-	n, err := q.InsertAppVersion(ctx, InsertAppVersionParams{InstanceID: id, WorkspaceID: ws, Files: raw, Note: note, PublishedBy: by, Now: naive(now)})
+	n, err := q.InsertAppVersion(ctx, InsertAppVersionParams{InstanceID: id, WorkspaceID: ws, Files: raw, Note: note, PublishedBy: by, AuthorID: author, Now: naive(now)})
 	return int(n), err
 }
 
@@ -47,7 +47,7 @@ func (AppVersions) Live(ctx context.Context, s db.Session, id uuid.UUID) (domain
 	if err != nil {
 		return domain.AppVersion{}, false, err
 	}
-	v := domain.AppVersion{Version: int(r.Version), Note: r.Note, Live: true}
+	v := domain.AppVersion{Version: int(r.Version), Note: r.Note, AuthorID: r.AuthorID, Live: true}
 	return v, true, json.Unmarshal(r.Files, &v.Files)
 }
 

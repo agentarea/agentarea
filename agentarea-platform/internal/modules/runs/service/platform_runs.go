@@ -201,6 +201,10 @@ func agentOf(t Task) *string {
 	return &id
 }
 
+// maxListedTitle is how much of what each run was asked runs_list shows: an
+// app's prompt can be tens of kilobytes.
+const maxListedTitle = 300
+
 func (p PlatformRuns) List(ctx context.Context, c authn.Caller, agentID string, limit int) ([]api.RunSummary, error) {
 	var agent uuid.UUID
 	if agentID != "" {
@@ -245,7 +249,7 @@ func (p PlatformRuns) List(ctx context.Context, c authn.Caller, agentID string, 
 		if err != nil {
 			return nil, err
 		}
-		out = append(out, api.RunSummary{RunID: t.ID, Title: t.Description, Status: t.Status, AgentID: agentOf(t)})
+		out = append(out, api.RunSummary{RunID: t.ID, Title: truncateRunes(t.Description, maxListedTitle), Status: t.Status, AgentID: agentOf(t), CreatedAt: PyISO(t.CreatedAt, false)})
 	}
 	return out, nil
 }
@@ -256,7 +260,7 @@ func (p PlatformRuns) Get(ctx context.Context, c authn.Caller, runID string) (ap
 		return api.RunDetail{}, err
 	}
 	return api.RunDetail{
-		RunSummary: api.RunSummary{RunID: t.ID, Title: t.Description, Status: t.Status, AgentID: agentOf(t)},
+		RunSummary: api.RunSummary{RunID: t.ID, Title: t.Description, Status: t.Status, AgentID: agentOf(t), CreatedAt: PyISO(t.CreatedAt, false)},
 		Query:      t.Description, Provenance: provenanceJSON(t.Provenance),
 	}, nil
 }

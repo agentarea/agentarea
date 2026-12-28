@@ -13,6 +13,12 @@ const zPageNeeds = z.strictObject({
   why: z.record(zName, z.string().max(1000)).optional(),
 });
 
+/**
+ * The name a page declares to read the workspace itself: its runs, saved tasks,
+ * streams and inbox. A connection of the same name goes by its id.
+ */
+export const WORKSPACE_SOURCE = "agentarea";
+
 /** What a page declares it needs; it gets nothing it did not declare. */
 export type PageNeeds = z.infer<typeof zPageNeeds>;
 

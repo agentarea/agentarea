@@ -1,4 +1,5 @@
 import type { SidebarPin } from "@/api/client/types.gen";
+import type { McpAppEntry, PageApp } from "@/lib/apps/mcp/tools";
 
 /** An app as a person pins it: its connection and its tool. */
 export type PinnableApp = {
@@ -63,19 +64,13 @@ export function pinsOf<T extends SidebarPin>(
  * What a pinned app shows on a dashboard: its small view, or a screen of it
  * that was pinned by itself. Null for an app with neither: it goes as a name.
  */
-export function tileOf(app: {
-  resourceUri: string;
-  standalone: boolean;
-  pageVersion?: string;
-  tileUri?: string;
-}): { uri: string; version: string; tall: boolean } | null {
-  if (!app.pageVersion) return null;
-  if (app.tileUri) {
-    return { uri: app.tileUri, version: app.pageVersion, tall: false };
-  }
-  return app.standalone
-    ? null
-    : { uri: app.resourceUri, version: app.pageVersion, tall: true };
+export function tileOf(
+  app: Pick<McpAppEntry, "resourceUri" | "standalone" | "page" | "tileUri">
+): { uri: string; page: PageApp; tall: boolean } | null {
+  const { page, tileUri } = app;
+  if (!page) return null;
+  if (tileUri) return { uri: tileUri, page, tall: false };
+  return app.standalone ? null : { uri: app.resourceUri, page, tall: true };
 }
 
 /** Where an app opens on its own. */

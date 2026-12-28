@@ -72,7 +72,7 @@ export default async function McpAppPage({ params }: Props) {
     typeof instance.json_spec?.endpoint_url === "string"
       ? instance.json_spec.endpoint_url
       : serverSpec?.remote_url;
-  const displayTitle = app.pageVersion
+  const displayTitle = app.page
     ? connectionTitle
     : mcpAppName(app, connectionTitle, entries);
 
@@ -80,7 +80,7 @@ export default async function McpAppPage({ params }: Props) {
     <ContentBlock
       className="p-0 overflow-hidden"
       subheader={
-        app.pageVersion && entries.length > 1 ? (
+        app.page && entries.length > 1 ? (
           <AppViews
             views={entries.map((entry) => ({
               value: entry.toolName,
@@ -155,12 +155,12 @@ export default async function McpAppPage({ params }: Props) {
               </p>
             </div>
           </div>
-        ) : resource && app.pageVersion ? (
+        ) : resource && app.page ? (
           <HtmlPreview
-            key={`${app.toolName}@${app.pageVersion}`}
+            key={`${app.toolName}@${app.page.version}`}
             html={resource.html}
             title={displayTitle}
-            app={{ id: app.instanceId, version: app.pageVersion }}
+            app={app.page}
           />
         ) : resource ? (
           <McpAppWorkspace

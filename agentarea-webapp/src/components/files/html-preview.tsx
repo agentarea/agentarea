@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { useUser } from "@/hooks/useUser";
 import { useWorkspaceSlug } from "@/hooks/useWorkspaceNavigation";
 import { formatApiError } from "@/lib/api-errors";
+import type { PageApp } from "@/lib/apps/mcp/tools";
 import { hasConsented, rememberConsent } from "@/lib/pages/consent";
 import { limiter } from "@/lib/pages/limiter";
 import {
@@ -98,7 +99,8 @@ async function digest(text: string): Promise<string | null> {
  * they allowed it. One content per mount: the parent remounts it for another.
  *
  * `app` makes it a screen of a published app: a version never changes, so what
- * was allowed on one of its screens holds for them all, in any browser.
+ * was allowed on one of its screens holds for them all, in any browser. The
+ * person who published it is not asked: it is their own code.
  */
 export function HtmlPreview({
   html,
@@ -108,7 +110,7 @@ export function HtmlPreview({
 }: {
   html: string;
   title: string;
-  app?: { id: string; version: string };
+  app?: PageApp;
   /** A small view on a dashboard: the question takes the place of the page. */
   compact?: boolean;
 }) {
@@ -163,9 +165,10 @@ export function HtmlPreview({
   // In a browser that lets a page send data out, nothing is remembered for a
   // file: each opening is a decision about whoever could have changed it.
   const remembers = () => version !== null || sandboxHoldsData();
+  const own = user !== null && app?.authorId === user.id;
   const allowed =
     decision ??
-    (consentTo !== null && remembers() && hasConsented(consentTo)
+    (own || (consentTo !== null && remembers() && hasConsented(consentTo))
       ? true
       : null);
   const decide = (allow: boolean) => {
