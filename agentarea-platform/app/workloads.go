@@ -62,11 +62,15 @@ func attachWorkloads(ctx context.Context, hooks []ext.WorkloadHooks, w ext.Workl
 	return nil
 }
 
-// sandboxHooks attaches the overlays' sandbox observers to the provider runtime.
+// sandboxHooks attaches the overlays' sandbox observers and start checks to the provider runtime.
 func sandboxHooks(hooks []ext.WorkloadHooks) []plane.Hook {
 	var sessions sessionObservers
 	var pods taskPodObservers
+	var checks []func(ctx context.Context, workspaceID, taskID string) error
 	for _, h := range hooks {
+		if h.SandboxStart != nil {
+			checks = append(checks, h.SandboxStart)
+		}
 		if h.Sandboxes != nil {
 			sessions = append(sessions, h.Sandboxes)
 		}
@@ -74,7 +78,7 @@ func sandboxHooks(hooks []ext.WorkloadHooks) []plane.Hook {
 			pods = append(pods, h.TaskPods)
 		}
 	}
-	if len(sessions) == 0 && len(pods) == 0 {
+	if len(sessions) == 0 && len(pods) == 0 && len(checks) == 0 {
 		return nil
 	}
 	return []plane.Hook{func(rt sandboxruntime.ManagedRuntime, _ string) error {
@@ -87,6 +91,18 @@ func sandboxHooks(hooks []ext.WorkloadHooks) []plane.Hook {
 			SetTaskLifecycleObserver(warmpool.LifecycleObserver)
 		}); ok && len(pods) > 0 {
 			o.SetTaskLifecycleObserver(pods)
+		}
+		if o, ok := rt.(interface {
+			SetStartCheck(func(ctx context.Context, workspaceID, taskID string) error)
+		}); ok && len(checks) > 0 {
+			o.SetStartCheck(func(ctx context.Context, workspaceID, taskID string) error {
+				for _, check := range checks {
+					if err := check(ctx, workspaceID, taskID); err != nil {
+						return err
+					}
+				}
+				return nil
+			})
 		}
 		return nil
 	}}

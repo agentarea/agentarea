@@ -3722,6 +3722,21 @@
       "createAgentPlaceholder": "Create an agent to start…",
       "noAgent": "No agent"
     },
+    "start": {
+      "title": "Where shall we start?",
+      "connect": "Connect a service",
+      "connectHint": "Mail, spreadsheets, messengers",
+      "connectAction": "Choose",
+      "connected": "{count, plural, one {# service connected} other {# services connected}}",
+      "connectMore": "Add more",
+      "chat": "Connect your Claude or ChatGPT",
+      "chatHint": "Paste this address in its settings, under Connectors",
+      "model": "Give your agents a model",
+      "modelHint": "A ChatGPT subscription or your own key will do",
+      "modelAction": "Connect a model",
+      "agentHint": "The model is connected, now create an agent",
+      "agentAction": "Create agent"
+    },
     "policiesLoadFailed": "Couldn't load task policies"
   },
   "BuiltinToolIconGrid": {
@@ -5499,7 +5514,13 @@
     "runwayUnderDay": "Enough for less than a day at {perDay}/day",
     "lockedTitle": "Payment is not set up for this workspace",
     "lockedPayer": "Agents here do not run until payment is set up.",
-    "lockedMember": "Agents here do not run until the workspace owner sets up payment."
+    "lockedMember": "Agents here do not run until the workspace owner sets up payment.",
+    "free": "Free limit",
+    "freeTitle": "Free limit: {percent}%",
+    "freeBody": "Renews on {date}",
+    "freeUsedTitle": "You've used up the free limit",
+    "freeShare": "of the free limit",
+    "choosePlan": "Choose a plan"
   },
   "ChannelsPage": {
     "title": "Channels",

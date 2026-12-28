@@ -127,8 +127,9 @@ connection, or one tool of a connection with `client_id`, `connection_id` and `t
 in its params, and to one run with `period: run`; see
 [spend caps by kind](/reference/policy-syntax#spend-caps-by-kind). A cap already
 reached refuses the call before the vendor is called, and the model is told why. It
-does not refuse AgentArea's own tools that call no model, or a call declared `free`, which then cannot pay
-from the agent's wallet either; a call with no declared cost counts as paid. A
+does not refuse AgentArea's own tools that call no model, a call declared `free`, or
+a call on the workspace's own key that declares no cost. The last two then cannot
+pay from the agent's wallet either. A
 cap on LLM spend (`category: llm`) never refuses a tool call.
 
 Nothing is converted. Without a billing extension a tool line keeps its vendor's

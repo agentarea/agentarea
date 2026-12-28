@@ -48,6 +48,7 @@ type (
 
 	AccountBalance       = money.AccountBalance
 	AccountBalanceSource = money.BalanceSource
+	FreeCompute          = money.FreeCompute
 	WorkspaceUsage       = money.WorkspaceUsage
 	WorkspaceUsageSource = money.UsageSource
 )
@@ -278,6 +279,11 @@ type WorkloadHooks struct {
 	// MCPState keeps the files an MCP server has between runs; at most one
 	// overlay sets it. Without it no server keeps any.
 	MCPState MCPStateStore
+	// SandboxStart is asked before an external sandbox provider creates a task's
+	// sandbox or resumes a paused one for work; an error refuses it. The agent is
+	// told the error's FailureReason, when it has one, and the command is not
+	// tried again.
+	SandboxStart func(ctx context.Context, workspaceID, taskID string) error
 	// Sandboxes sees an external sandbox provider's sessions.
 	Sandboxes SandboxObserver
 	// TaskPods sees the Kubernetes built-in sandbox's task pods.

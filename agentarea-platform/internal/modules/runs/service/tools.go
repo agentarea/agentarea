@@ -26,12 +26,13 @@ import (
 )
 
 const (
-	payerPlatform = "platform"
-	payerPerCall  = "per_call"
-	sourceRate    = "rate"
-	sourceReport  = "reported"
-	settleVendor  = "vendor"
-	walletCurr    = "USD"
+	payerWorkspace = "workspace"
+	payerPlatform  = "platform"
+	payerPerCall   = "per_call"
+	sourceRate     = "rate"
+	sourceReport   = "reported"
+	settleVendor   = "vendor"
+	walletCurr     = "USD"
 	// toolProgressInterval: at most two progress events a second per call; completion always goes out.
 	toolProgressInterval = 500 * time.Millisecond
 )
@@ -84,7 +85,7 @@ func connectionOf(b api.ToolBinding) *connection {
 	default:
 		return nil
 	}
-	c.payer = "workspace"
+	c.payer = payerWorkspace
 	if b.Cost != nil {
 		c.cost, c.connector = b.Cost, b.Cost.Connector
 		if b.Cost.Payer != "" {
@@ -419,12 +420,19 @@ func (s *Service) toolSpendRefusal(ctx context.Context, ws scope.Workspace, p Pr
 		return refusal, false, err
 	case conn == nil && (in.Binding.Source == "code" || in.Binding.Source == "") && !callsModels(in.Binding):
 		return "", false, nil
-	case conn != nil && b.model != nil && b.model.source == sourceFree:
+	case conn != nil && chargesNothing(conn, b.model):
 		return "", true, nil
-	case conn != nil && (b.model == nil || b.model.source == sourceUnknown):
-		refusal += "; " + conn.tool + " declares no cost, so it counts as paid"
 	}
 	return refusal, false, nil
+}
+
+// chargesNothing is whether no cap can count the call: it is declared free, or runs on the workspace's
+// own key and declares no cost, so nothing is billed for it here and no line is written.
+func chargesNothing(conn *connection, m *costModel) bool {
+	if m != nil && m.source == sourceFree {
+		return true
+	}
+	return conn.payer == payerWorkspace && (m == nil || m.source == sourceUnknown)
 }
 
 // callsModels is whether a platform tool calls another model. The model gate counts neither the run's

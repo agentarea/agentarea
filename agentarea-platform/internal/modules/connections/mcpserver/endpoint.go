@@ -176,7 +176,7 @@ func (e *Endpoint) answer(w http.ResponseWriter, r *http.Request, req Request, p
 			return
 		}
 		if modern {
-			result = e.stamp(result)
+			result = e.stamp(req.Method, result)
 		}
 		done <- answer{http.StatusOK, response{JSONRPC: "2.0", ID: idOrNull(req.ID), Result: result}}
 	}()
@@ -328,7 +328,11 @@ func (e *Endpoint) capabilities() map[string]any {
 	return caps
 }
 
-func (e *Endpoint) stamp(result any) any {
+// cacheable are the methods whose results say how long they may be kept
+// (2026-07-28, CacheableResult): a client refuses one that does not.
+var cacheable = []string{"server/discover", "tools/list", "resources/list", "resources/templates/list", "resources/read"}
+
+func (e *Endpoint) stamp(method string, result any) any {
 	raw, err := json.Marshal(result)
 	if err != nil {
 		return result
@@ -339,6 +343,15 @@ func (e *Endpoint) stamp(result any) any {
 	}
 	if _, ok := m["resultType"]; !ok {
 		m["resultType"] = "complete"
+	}
+	if slices.Contains(cacheable, method) {
+		// What a caller sees depends on who they are, and may change any time.
+		if _, ok := m["ttlMs"]; !ok {
+			m["ttlMs"] = 0
+		}
+		if _, ok := m["cacheScope"]; !ok {
+			m["cacheScope"] = "private"
+		}
 	}
 	meta, _ := m["_meta"].(map[string]any)
 	if meta == nil {

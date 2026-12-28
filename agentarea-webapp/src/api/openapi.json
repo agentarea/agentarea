@@ -2299,6 +2299,17 @@
             "title": "Exhausted",
             "type": "boolean"
           },
+          "free_compute": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeComputeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Money given each month that pays for compute only; null when the payer gets none."
+          },
           "locked": {
             "title": "Locked",
             "type": "boolean"
@@ -26231,6 +26242,30 @@
           "truncated",
           "missing"
         ]
+      },
+      "FreeComputeResponse": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "renews_at": {
+            "format": "date-time",
+            "title": "Renews At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "monthly",
+          "renews_at"
+        ],
+        "title": "FreeComputeResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {

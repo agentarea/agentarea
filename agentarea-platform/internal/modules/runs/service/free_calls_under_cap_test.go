@@ -35,7 +35,7 @@ func TestAReachedCapRefusesPaidModelCallsOnly(t *testing.T) {
 	}
 }
 
-func TestAReachedCapRefusesToolCallsThatMayCostMoney(t *testing.T) {
+func TestAReachedCapRefusesToolCallsWithAKnownCost(t *testing.T) {
 	d := openDB(t)
 	p, _ := seed(t, d)
 	declared := func(c map[string]any) *api.ToolCost {
@@ -52,8 +52,10 @@ func TestAReachedCapRefusesToolCallsThatMayCostMoney(t *testing.T) {
 		"a connection declared free": {binding: mcp, cost: declared(map[string]any{"source": "free"})},
 		"a priced connection": {binding: mcp, cost: declared(map[string]any{"source": "rate", "rate": map[string]any{"amount": "0.3", "currency": "EUR"}}),
 			refused: "workspace monthly spend cap of 0 EUR reached"},
-		"a connection with no declared cost": {binding: mcp, cost: declared(map[string]any{"source": "unknown"}),
-			refused: "; search declares no cost, so it counts as paid"},
+		"a connection on the workspace's key with no declared cost": {binding: mcp, cost: declared(map[string]any{"source": "unknown"})},
+		"a connection that declares nothing":                        {binding: mcp},
+		"a connection whose cost is read later": {binding: mcp, cost: declared(map[string]any{"source": "reported",
+			"reported": map[string]any{"path": "$.cost", "currency": "EUR"}}), refused: "workspace monthly spend cap of 0 EUR reached"},
 		"a platform tool that calls a model": {binding: api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: mediaToolset, Method: "generate_image"}},
 			refused: "workspace monthly spend cap of 0 EUR reached"},
 		"a remote agent": {binding: api.ToolBinding{Source: "remote_agent"}, refused: "workspace monthly spend cap of 0 EUR reached"},

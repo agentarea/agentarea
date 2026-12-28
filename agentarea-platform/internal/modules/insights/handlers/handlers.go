@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -128,6 +129,10 @@ func (s *Server) GetBalanceV1BalanceGet(ctx context.Context, _ gen.GetBalanceV1B
 
 // balanceJSON is BalanceResponse in its field order.
 func balanceJSON(b domain.Balance) wirejson.Object {
+	var free any
+	if f := b.FreeCompute; f != nil {
+		free = wirejson.Object{{Key: "left", Value: f.Left}, {Key: "monthly", Value: f.Monthly}, {Key: "renews_at", Value: f.RenewsAt.UTC().Format(time.RFC3339)}}
+	}
 	return wirejson.Object{
 		{Key: "currency", Value: b.Currency},
 		{Key: "exhausted", Value: b.Exhausted},
@@ -136,6 +141,7 @@ func balanceJSON(b domain.Balance) wirejson.Object {
 		{Key: "amount", Value: b.Amount},
 		{Key: "spend_per_day", Value: b.SpendPerDay},
 		{Key: "runway_days", Value: b.RunwayDays},
+		{Key: "free_compute", Value: free},
 	}
 }
 

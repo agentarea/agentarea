@@ -363,6 +363,11 @@ func TestModernLadder(t *testing.T) {
 		t.Fatalf("no serverInfo meta: %v", res)
 	}
 
+	r = call(t, h, "/mcp/w/acme", "user", `{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{`+envelope+`}}`, modernHeaders("tools/list", ""))
+	if res, _ := r.body["result"].(map[string]any); res["ttlMs"] != float64(0) || res["cacheScope"] != "private" {
+		t.Fatalf("a list does not say how long to keep it: %d %v", r.status, r.body)
+	}
+
 	cases := []struct {
 		name    string
 		body    string

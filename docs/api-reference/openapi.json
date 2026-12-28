@@ -2299,6 +2299,17 @@
             "title": "Exhausted",
             "type": "boolean"
           },
+          "free_compute": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeComputeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Money given each month that pays for compute only; null when the payer gets none."
+          },
           "locked": {
             "title": "Locked",
             "type": "boolean"
@@ -10228,7 +10239,8 @@
           "url",
           "docker",
           "command",
-          "bundle"
+          "bundle",
+          "page"
         ],
         "title": "MCPTransport",
         "type": "string"
@@ -24526,7 +24538,7 @@
       },
       "SidebarPin": {
         "additionalProperties": false,
-        "description": "Something a person keeps in their sidebar.",
+        "description": "Something kept at hand: an app or a page, in one place.",
         "properties": {
           "kind": {
             "enum": [
@@ -24540,6 +24552,17 @@
             "description": "For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.",
             "maxLength": 512,
             "title": "Ref",
+            "type": "string"
+          },
+          "place": {
+            "default": "sidebar",
+            "description": "Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.",
+            "enum": [
+              "sidebar",
+              "dashboard",
+              "overview"
+            ],
+            "title": "Place",
             "type": "string"
           }
         },
@@ -26219,6 +26242,30 @@
           "truncated",
           "missing"
         ]
+      },
+      "FreeComputeResponse": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "renews_at": {
+            "format": "date-time",
+            "title": "Renews At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "monthly",
+          "renews_at"
+        ],
+        "title": "FreeComputeResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -49763,6 +49810,128 @@
           }
         ],
         "summary": "Set My Pins",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/pins": {
+      "get": {
+        "description": "What the workspace keeps at hand for every member, in order.",
+        "operationId": "list_workspace_pins_v1_pins_get",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidebarPins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An agent's turn has no pins"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Workspace Pins",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      },
+      "put": {
+        "description": "Replace what the workspace keeps at hand for every member; for an administrator.",
+        "operationId": "set_workspace_pins_v1_pins_put",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SidebarPins"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidebarPins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not an administrator, or an agent's turn"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Workspace Pins",
         "tags": [
           "v1",
           "protected",

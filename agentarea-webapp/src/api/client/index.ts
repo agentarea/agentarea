@@ -1100,6 +1100,7 @@ export type {
   FolderPermissionSubjectInput,
   FolderPermissionUpdate,
   ForwardCreate,
+  FreeComputeResponse,
   FrequentSchedule,
   FundWalletRequest,
   FundWalletV1AgentsAgentIdWalletFundPostData,

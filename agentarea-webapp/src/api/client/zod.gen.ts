@@ -340,22 +340,6 @@ export const zAuditLogListResponse = z.object({
 });
 
 /**
- * BalanceResponse
- */
-export const zBalanceResponse = z.object({
-  amount: z.string().nullable(),
-  currency: z.string(),
-  exhausted: z.boolean(),
-  locked: z.boolean(),
-  runway_days: z
-    .string()
-    .regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)
-    .nullish(),
-  spend_per_day: z.string().nullish(),
-  viewer_is_payer: z.boolean(),
-});
-
-/**
  * BlockedTaskBlocker
  */
 export const zBlockedTaskBlocker = z.object({
@@ -6265,6 +6249,32 @@ export const zMyAlertList = z.object({
   alerts: z.array(zMyAlert),
   truncated: z.boolean(),
   missing: z.array(zMissingWorkspace),
+});
+
+/**
+ * FreeComputeResponse
+ */
+export const zFreeComputeResponse = z.object({
+  left: z.string(),
+  monthly: z.string(),
+  renews_at: z.iso.datetime(),
+});
+
+/**
+ * BalanceResponse
+ */
+export const zBalanceResponse = z.object({
+  amount: z.string().nullable(),
+  currency: z.string(),
+  exhausted: z.boolean(),
+  free_compute: zFreeComputeResponse.nullish(),
+  locked: z.boolean(),
+  runway_days: z
+    .string()
+    .regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)
+    .nullish(),
+  spend_per_day: z.string().nullish(),
+  viewer_is_payer: z.boolean(),
 });
 
 /**
