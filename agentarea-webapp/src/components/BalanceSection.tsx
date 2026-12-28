@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { CreditCard } from "lucide-react";
 import { BoardSectionHeader } from "@/components/board";
+import { CapMeter } from "@/components/CapMeter";
 import { Button } from "@/components/ui/button";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
@@ -30,22 +31,21 @@ export function BalanceSection({ className }: { className?: string }) {
 
   let value: string;
   let hint: string | null = null;
+  let freeNote: string | null = null;
   if (!balance) {
     value = t("unavailable");
   } else if (free) {
     const money = (amount: number) =>
-      formatMoney(amount, balance.currency, locale);
-    value = free.used
-      ? t("freeUsedTitle")
-      : t("freeTitle", {
-          left: money(free.left),
-          monthly: money(free.monthly),
-        });
-    hint = free.used
+      formatMoney(amount, balance.currency, locale, { compact: true });
+    const monthly = money(free.monthly);
+    const date = renewalDay(free.renewsAt, locale);
+    value = money(free.left);
+    hint = t("freeLeftOf", { monthly });
+    freeNote = free.used
       ? t(balance.viewer_is_payer ? "freeUsedPayer" : "freeUsedMember", {
-          date: renewalDay(free.renewsAt, locale),
+          date,
         })
-      : t("freeBody");
+      : t("freeBody", { date });
   } else if (balance.amount === null) {
     value = balance.exhausted ? t("exhaustedShort") : t("paidByOwner");
   } else {
@@ -97,7 +97,7 @@ export function BalanceSection({ className }: { className?: string }) {
         <span
           className={cn(
             "tabular-nums",
-            balance?.amount != null && !free
+            free || balance?.amount != null
               ? "text-page-title font-semibold leading-none tracking-[-0.03em]"
               : "text-body text-muted-foreground"
           )}
@@ -108,6 +108,17 @@ export function BalanceSection({ className }: { className?: string }) {
           <span className="text-compact text-muted-foreground">{hint}</span>
         ) : null}
       </div>
+      {free ? (
+        <>
+          <CapMeter
+            pct={(1 - free.left / free.monthly) * 100}
+            className="mt-3 h-[7px]"
+          />
+          <p className="mt-2.5 text-compact text-muted-foreground">
+            {freeNote}
+          </p>
+        </>
+      ) : null}
       {runway ? (
         <div className="mt-1.5 text-compact tabular-nums text-muted-foreground">
           {runway.low ? (

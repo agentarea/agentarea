@@ -22,18 +22,17 @@ export function FreeComputeNotice({ className }: { className?: string }) {
   if (!free) return null;
 
   const money = (amount: number) =>
-    formatMoney(amount, balance.currency, locale);
+    formatMoney(amount, balance.currency, locale, { compact: true });
+  const monthly = money(free.monthly);
+  const date = renewalDay(free.renewsAt, locale);
   const payer = balance.viewer_is_payer;
 
   return (
     <NoticeBanner
       title={
         free.used
-          ? t("freeUsedTitle")
-          : t("freeTitle", {
-              left: money(free.left),
-              monthly: money(free.monthly),
-            })
+          ? t("freeUsedTitle", { monthly })
+          : t("freeTitle", { left: money(free.left), monthly })
       }
       className={className}
       action={
@@ -45,10 +44,8 @@ export function FreeComputeNotice({ className }: { className?: string }) {
       }
     >
       {free.used
-        ? t(payer ? "freeUsedPayer" : "freeUsedMember", {
-            date: renewalDay(free.renewsAt, locale),
-          })
-        : t("freeBody")}
+        ? t(payer ? "freeUsedPayer" : "freeUsedMember", { date })
+        : t("freeBody", { date })}
     </NoticeBanner>
   );
 }

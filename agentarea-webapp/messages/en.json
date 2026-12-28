@@ -5484,11 +5484,12 @@
     "lockedPayer": "Agents here do not run until payment is set up.",
     "lockedMember": "Agents here do not run until the workspace owner sets up payment.",
     "free": "Free",
-    "freeTitle": "Free: {left} of {monthly} left",
-    "freeBody": "Your MCP servers and agents spend them while they run on AgentArea's machines. AgentArea models and paid tools are paid for separately.",
-    "freeUsedTitle": "This month's free credits are used up",
-    "freeUsedPayer": "Agents and connections work again on {date}, or as soon as you pay.",
-    "freeUsedMember": "Agents and connections work again on {date}, or when the workspace owner sets up payment.",
+    "freeTitle": "{left} of your free {monthly} left",
+    "freeLeftOf": "left of your free {monthly}",
+    "freeBody": "For running your MCP servers and agents, not for models or paid tools. Renews on {date}.",
+    "freeUsedTitle": "This month's free {monthly} is used up",
+    "freeUsedPayer": "It renews on {date}. To run agents and MCP servers now, choose a plan.",
+    "freeUsedMember": "It renews on {date}. Agents and MCP servers run sooner if the workspace owner chooses a plan.",
     "choosePlan": "Choose a plan"
   },
   "ChannelsPage": {
