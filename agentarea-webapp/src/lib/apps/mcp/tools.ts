@@ -41,6 +41,20 @@ export const STANDALONE_META_KEY = "ai.agentarea/standalone";
  */
 export const BUILT_FROM_FILES_META_KEY = "ai.agentarea/built-from-files";
 
+/**
+ * The `_meta` keys of an app the platform serves itself (transport "page").
+ * Its screens are live pages: they read connections through HtmlPreview. The
+ * first two are the app's version and who published it (a user id), on each
+ * screen's tool; the third is the resource of its small view, on the tool that
+ * opens the app.
+ */
+export const PAGE_META_KEY = "ai.agentarea/page";
+export const PAGE_AUTHOR_META_KEY = "ai.agentarea/page-author";
+export const TILE_META_KEY = "ai.agentarea/tile";
+
+/** A published version of an app whose screens are live pages. */
+export type PageApp = { id: string; version: string; authorId?: string };
+
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
   instanceId: string;
@@ -54,6 +68,10 @@ export type McpAppEntry = {
   standalone: boolean;
   /** Marked with BUILT_FROM_FILES_META_KEY. */
   builtFromFiles: boolean;
+  /** Set when the app's screens are live pages. */
+  page?: PageApp;
+  /** The app's small view, for a dashboard. */
+  tileUri?: string;
 };
 
 export type McpAppUiResource = {
@@ -127,6 +145,23 @@ function unavailableReason(instance: McpAppInstance): string | null {
   return null;
 }
 
+// Only the platform serves live pages, so from any other server the marks mean nothing.
+function pageMarks(
+  instance: McpAppInstance,
+  tool: Tool
+): Pick<McpAppEntry, "page" | "tileUri"> {
+  const mark = (key: string) => {
+    const value = tool._meta?.[key];
+    return typeof value === "string" ? value : undefined;
+  };
+  const version = mark(PAGE_META_KEY);
+  if (instance.transport !== "page" || !version) return {};
+  return {
+    page: { id: instance.id, version, authorId: mark(PAGE_AUTHOR_META_KEY) },
+    tileUri: mark(TILE_META_KEY),
+  };
+}
+
 /** Apps a workspace can open: model-visible tools with a UI resource. */
 export function mcpAppEntries(
   instances: readonly McpAppInstance[]
@@ -150,6 +185,7 @@ export function mcpAppEntries(
           standalone:
             tool._meta?.[STANDALONE_META_KEY] === true && !requiresInput,
           builtFromFiles: tool._meta?.[BUILT_FROM_FILES_META_KEY] === true,
+          ...pageMarks(instance, tool),
         },
       ];
     });

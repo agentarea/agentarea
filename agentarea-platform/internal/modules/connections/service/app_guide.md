@@ -1,11 +1,53 @@
-An app is two files, passed as text to `apps_publish`. The platform runs the server, the database, access, history and versions.
+An app is a few files, passed as text to `apps_publish` by name. The platform decides from app.yaml how to run it, and keeps access and versions.
+
+There are two kinds, by where the data lives:
+
+- **The data is in connections** (GitHub, analytics, a CRM): declare them in `uses`. Nothing runs and nothing is stored; every opening reads the data afresh, as whoever is looking.
+- **The app keeps the data itself**: declare `tables`. It gets a database, a history and tools agents use.
+
+One app is one of them, from its first version.
 
 # app.yaml
 
 ```yaml
-name: Books                       # the name in the list of apps
-about: Who borrowed which book    # one sentence, read by people and agents
-lang: en                          # the language of the screen
+name: Releases                    # the name in the list of apps
+about: What came out this week    # one sentence, read by people and agents
+lang: en                          # the language of the pages
+```
+
+## uses: read connections
+
+```yaml
+uses:
+  github:                         # the connection's name or id, as tools_search shows it
+    why: Show releases and open pull requests   # whoever opens another person's app reads this before allowing it
+    read: [list_releases, list_pull_requests]   # only tools marked read-only
+views:                            # optional: other screens, each opened and pinned on its own
+  - { page: week.html, title: By week }
+tile: tile.html                   # optional: a small view for a dashboard
+```
+
+Find the tools with `tools_search` and call them with `tools_call_read` first: the page gets the same answer, so write it for what you really saw. A tool that is not marked read-only cannot be used.
+
+`agentarea` in `uses` is the workspace itself: `runs_list`, `inbox_list`, `task_definitions_list`, `triggers_list`, `agents_list`, `projects_list`, `streams_list`, `streams_list_events`, `stream_events_read_stream` and the other tools of those toolsets that only read. Call them without `workspace`. A list comes as `{ result: [...] }`, events as `{ events: [...], facets }`.
+
+```js
+const { events, facets } = await tools.agentarea.streams_list_events({ since, limit: 50 });
+```
+
+A page calls them as `tools[connection][tool](arguments)`:
+
+```js
+const releases = await tools["github"].list_releases({ owner, repo, perPage: 10 });
+```
+
+It gets the tool's structured content, or its text parsed as JSON, or the text. A refusal is thrown with a clear text: show it where the data would be. One answer is at most 64 KB: ask for few rows and few fields. Read things at once with `Promise.allSettled`, so one connection that does not answer does not empty the page. `window.app` is not there.
+
+`tile.html` is about 180 px high and as wide as a third of a dashboard: one or two numbers and what changed, no buttons. An app without a tile is placed as its name. Give an app that answers "how are things" a tile.
+
+## tables: keep data
+
+```yaml
 tables:
   books:                          # keys are a-z, 0-9 and _
     title: Books
@@ -22,10 +64,6 @@ Field types: `text`, `long` (multi-line text), `number`, `money`, `date` (YYYY-M
 
 Every table gets the tools `list_`, `add_`, `change_` and `remove_`, which agents use too. Reminders whose day has come are in the tool `due_reminders`, which a stream can poll. A field can be added at any time; earlier records stay.
 
-# screen.html
-
-A piece of HTML without `<html>`, `<head>` or `<body>`: markup, `<style>` and `<script>`. Draw anything: a table, a board, charts in SVG or canvas. There is no network: no CDN, no outside images or fonts.
-
 Data comes through `window.app`, as whoever is looking:
 
 ```js
@@ -40,13 +78,17 @@ await app.saveFile(file)                     // an id for a file field, up to 1.
 await app.fileUrl(id)                        // a data: URL
 ```
 
-Leave empty fields out of `add`. Put data on the screen with `textContent`, never `innerHTML`.
+Leave empty fields out of `add`. An app with tables has one screen, index.html.
+
+# index.html
+
+The main screen, a piece of HTML without `<html>`, `<head>` or `<body>`: markup, `<style>` and `<script>`. Every other page is written the same way. Draw anything: a table, a board, charts in SVG or canvas. There is no network: no CDN, no outside images or fonts. Put data on the screen with `textContent`, never `innerHTML`.
 
 Styling is there already: the font, light and dark theme, `button` (`class="main"` for the main one, `"plain"` for no border), `input`, `select`, `textarea`, `label`, `table`, `dialog`.
 Classes: `.card`, `.row`, `.grow`, `.muted`, `.bad`, `.good`, `.warn`, `.chip`, `.num` (a large number), `.empty`.
 Colors: `var(--foreground)`, `--muted-foreground`, `--background`, `--muted`, `--border`, `--danger`, `--success`, `--warning`, `--info`. Do not invent colors of your own.
-`alert`, `confirm` and `prompt` do not work: ask in a `<dialog>`. The screen is opened on phones too, from 360 px wide, without sideways scrolling.
+`alert`, `confirm` and `prompt` do not work: ask in a `<dialog>`. The screen is opened on phones too, from 360 px wide, without sideways scrolling. Set event handlers in the script, not as attributes.
 
 # Publishing
 
-`apps_publish` without `app_id` makes a new app and answers with its `app_id` and `url`: give the person the link. To change an app, read its files with `apps_source`, then publish both files with its `app_id`; the data stays. The app belongs to the person you build it for and is private until they share it: to give a project's members access, add it to the project with `projects_add_connection`. Its tables' tools are theirs too: to fill or read it yourself, ask them to give you access to the app's connection.
+`apps_publish` without `app_id` makes a new app and answers with its `app_id` and `url`: give the person the link. To change an app, read its files with `apps_source`, then publish all of them with its `app_id`; the data stays. The app belongs to the person you build it for and is private until they share it: to give a project's members access, add it to the project with `projects_add_connection`. An app with `uses` shows each of them only what their own access reaches, and asks everyone but the person who published it to allow the reads first. The tools of an app's tables are the person's too: to fill or read it yourself, ask them to give you access to the app's connection. The person pins the app to the sidebar, the dashboard or the overview of all workspaces with the pin above it.

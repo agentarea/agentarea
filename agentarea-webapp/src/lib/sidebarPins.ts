@@ -1,4 +1,5 @@
 import type { SidebarPin } from "@/api/client/types.gen";
+import type { McpAppEntry, PageApp } from "@/lib/apps/mcp/tools";
 
 /** An app as a person pins it: its connection and its tool. */
 export type PinnableApp = {
@@ -7,8 +8,17 @@ export type PinnableApp = {
   title?: string;
 };
 
-/** Something pinned, as the sidebar draws it. */
+/** Where a pin is shown. */
+export type PinPlace = NonNullable<SidebarPin["place"]>;
+
+export const PIN_PLACES = ["sidebar", "dashboard", "overview"] as const;
+
+/** Something pinned, with its name and link. */
 export type PinnedItem = SidebarPin & { title: string; url: string };
+
+export function pinPlace(pin: SidebarPin): PinPlace {
+  return pin.place ?? "sidebar";
+}
 
 /** How the API names a pinned app: "<connection id>/<tool name>". */
 export function appPin(app: PinnableApp): SidebarPin {
@@ -35,7 +45,37 @@ export function pageUrl(path: string): string {
 }
 
 export function samePin(a: SidebarPin, b: SidebarPin): boolean {
-  return a.kind === b.kind && a.ref === b.ref;
+  return a.kind === b.kind && a.ref === b.ref && pinPlace(a) === pinPlace(b);
+}
+
+/** The pins of one place, what everyone sees first; nothing twice. */
+export function pinsOf<T extends SidebarPin>(
+  place: PinPlace,
+  shared: readonly T[],
+  mine: readonly T[]
+): T[] {
+  const all = [...shared, ...mine].filter((pin) => pinPlace(pin) === place);
+  return all.filter(
+    (pin, i) => all.findIndex((other) => samePin(other, pin)) === i
+  );
+}
+
+/**
+ * What a pinned app shows on a dashboard: its small view, or a screen of it
+ * that was pinned by itself. Null for an app with neither: it goes as a name.
+ */
+export function tileOf(
+  app: Pick<McpAppEntry, "resourceUri" | "standalone" | "page" | "tileUri">
+): { uri: string; page: PageApp; tall: boolean } | null {
+  const { page, tileUri } = app;
+  if (!page) return null;
+  if (tileUri) return { uri: tileUri, page, tall: false };
+  return app.standalone ? null : { uri: app.resourceUri, page, tall: true };
+}
+
+/** Where an app opens on its own. */
+export function appUrl({ instanceId, toolName }: PinnableApp): string {
+  return `/apps/${encodeURIComponent(instanceId)}/${encodeURIComponent(toolName)}`;
 }
 
 /**
@@ -57,7 +97,7 @@ export function pinnedItems(
       {
         ...pin,
         title: app.title || app.toolName,
-        url: `/apps/${encodeURIComponent(app.instanceId)}/${encodeURIComponent(app.toolName)}`,
+        url: appUrl(app),
       },
     ];
   });
@@ -69,6 +109,10 @@ export function togglePin(
   pin: SidebarPin
 ): SidebarPin[] {
   const kept = pins.filter((other) => !samePin(other, pin));
-  const bare = kept.map(({ kind, ref }) => ({ kind, ref }));
-  return kept.length < pins.length ? bare : [...bare, pin];
+  const next = kept.length < pins.length ? kept : [...kept, pin];
+  return next.map((each) => ({
+    kind: each.kind,
+    ref: each.ref,
+    place: pinPlace(each),
+  }));
 }

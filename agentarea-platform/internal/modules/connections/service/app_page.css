@@ -1,0 +1,63 @@
+:root {
+  color-scheme: light dark;
+
+  --background: var(--color-background-primary, light-dark(#ffffff, #0b0b0d));
+  --foreground: var(--color-text-primary, light-dark(#0a0a0b, #f5f5f6));
+  --card: var(--color-background-primary, light-dark(#ffffff, #0b0b0d));
+  --card-foreground: var(--foreground);
+  --popover: var(--color-background-primary, light-dark(#ffffff, #121215));
+  --popover-foreground: var(--foreground);
+  --primary: var(--color-background-inverse, light-dark(#18181b, #fafafa));
+  --primary-foreground: var(--color-text-inverse, light-dark(#fafafa, #18181b));
+  --secondary: var(--color-background-tertiary, light-dark(#f4f4f5, #232327));
+  --secondary-foreground: var(--foreground);
+  --muted: var(--color-background-secondary, light-dark(#f7f7f8, #151518));
+  --muted-foreground: var(--color-text-secondary, light-dark(#6b6b73, #a0a0a8));
+  --subtle-foreground: var(--color-text-tertiary, light-dark(#a1a1aa, #6b6b73));
+  --accent: var(--color-background-tertiary, light-dark(#f4f4f5, #232327));
+  --accent-foreground: var(--foreground);
+  --destructive: var(--color-text-danger, light-dark(#dc2626, #f87171));
+  --border: var(--color-border-primary, light-dark(#e7e7ea, #26262b));
+  --input: var(--color-border-secondary, light-dark(#d9d9de, #34343a));
+  --ring: var(--color-ring-primary, light-dark(#18181b, #d4d4d8));
+
+  /* Status colors: text on a tinted surface, straight from the host palette. */
+  --info: var(--color-text-info, light-dark(#2252b3, #6b93f0));
+  --info-surface: var(--color-background-info, light-dark(rgb(34 82 179 / 0.08), rgb(68 115 218 / 0.16)));
+  --success: var(--color-text-success, light-dark(#15803d, #4ade80));
+  --success-surface: var(--color-background-success, light-dark(#f0fdf4, rgb(22 163 74 / 0.16)));
+  --warning: var(--color-text-warning, light-dark(#c2410c, #fb923c));
+  --warning-surface: var(--color-background-warning, light-dark(#fff7ed, rgb(234 88 12 / 0.16)));
+  --danger: var(--color-text-danger, light-dark(#dc2626, #f87171));
+  --danger-surface: var(--color-background-danger, light-dark(#fef2f2, rgb(127 29 29 / 0.35)));
+
+  /* Progress, people and label colors. Hosts have no palette for these, so
+     they are the kit's own, anchored on the host's semantic colors where one fits. */
+  --progress: light-dark(#ca8a04, #facc15);
+  --complete: light-dark(#5e6ad2, #8f98f3);
+  --priority-urgent: var(--warning);
+  --agent: light-dark(#7c3aed, #a78bfa);
+
+  --label-red: light-dark(#dc2626, #f87171);
+  --label-orange: light-dark(#ea580c, #fb923c);
+  --label-yellow: light-dark(#ca8a04, #facc15);
+  --label-green: light-dark(#16a34a, #4ade80);
+  --label-teal: light-dark(#0d9488, #2dd4bf);
+  --label-blue: light-dark(#2563eb, #60a5fa);
+  --label-purple: light-dark(#7c3aed, #a78bfa);
+  --label-pink: light-dark(#db2777, #f472b6);
+  --label-gray: light-dark(#71717a, #a1a1aa);
+
+  --radius: var(--border-radius-lg, 0.625rem);
+}
+*{box-sizing:border-box}
+html{color-scheme:light dark}html[data-theme=light]{color-scheme:light}html[data-theme=dark]{color-scheme:dark}
+body{margin:0;padding:16px;background:var(--background);color:var(--foreground);font:14px/1.45 var(--font-sans,system-ui,sans-serif)}
+h1{font-size:18px;margin:0 0 12px}h2{font-size:15px;margin:20px 0 8px}p{margin:6px 0}
+button{font:inherit;color:inherit;background:var(--background);border:1px solid var(--border);border-radius:8px;padding:6px 12px;min-height:34px;cursor:pointer}button:hover{background:var(--muted)}button.main{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}button.plain{border-color:transparent;background:none}button:disabled{opacity:.5;cursor:default}
+input,select,textarea{font:inherit;color:inherit;background:var(--background);border:1px solid var(--input);border-radius:8px;padding:6px 10px;min-height:34px;width:100%;min-width:0}input[type=checkbox]{width:18px;min-height:18px;accent-color:var(--primary)}textarea{min-height:72px;resize:vertical}
+:focus-visible{outline:2px solid var(--ring);outline-offset:1px}label{display:block;font-size:13px;color:var(--muted-foreground);margin:10px 0}label>input,label>select,label>textarea{margin-top:4px;color:var(--foreground);font-size:14px}
+table{width:100%;border-collapse:collapse}th{text-align:left;font-weight:500;font-size:12.5px;color:var(--muted-foreground)}th,td{padding:9px 12px 9px 0;border-bottom:1px solid var(--border);vertical-align:top}
+.card{border:1px solid var(--border);border-radius:12px;padding:14px;background:var(--card);overflow-x:auto}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1;min-width:0}.muted{color:var(--muted-foreground)}.bad{color:var(--danger)}.good{color:var(--success)}.warn{color:var(--warning)}
+.chip{display:inline-block;font-size:12px;border-radius:99px;padding:2px 9px;background:var(--muted)}.chip.bad{background:var(--danger-surface)}.chip.good{background:var(--success-surface)}.chip.warn{background:var(--warning-surface)}.num{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}.empty{padding:36px 0;text-align:center;color:var(--muted-foreground)}
+dialog{border:1px solid var(--border);border-radius:14px;padding:18px;background:var(--popover);color:var(--foreground);width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto}dialog::backdrop{background:rgb(0 0 0/.4)}

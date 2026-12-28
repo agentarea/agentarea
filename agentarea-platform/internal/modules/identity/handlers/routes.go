@@ -63,6 +63,8 @@ func MountRest(r chi.Router, errs *httpx.Errors, edge Edge, svc *service.Service
 	w.Delete(ws+"/api-keys/{token_id}", h(s.revokeAPIKey))
 	w.Get(ws+"/me/pins", h(s.listPins))
 	w.Put(ws+"/me/pins", h(s.setPins))
+	w.Get(ws+"/pins", h(s.listWorkspacePins))
+	w.Put(ws+"/pins", h(s.setWorkspacePins))
 	w.Get(ws+"/principals", h(s.resolvePrincipals))
 	w.Post(ws+"/access-control/sync", h(s.sync))
 	if f.Explorer {

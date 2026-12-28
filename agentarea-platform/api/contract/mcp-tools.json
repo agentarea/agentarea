@@ -4992,7 +4992,7 @@
    },
    {
     "name": "apps_guide",
-    "description": "Read this before you publish an app: the format of app.yaml and screen.html, and what the screen can call.",
+    "description": "Read this before you publish an app: the format of app.yaml and the pages, and what a page can call.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -5011,7 +5011,7 @@
    },
    {
     "name": "apps_publish",
-    "description": "Publish an app from its two files, app.yaml and screen.html: a new one, or with `app_id` the next version of one you may edit. Read `apps_guide` first. Answers with `app_id` and the `url` it opens on; the data of an app stays when its files change.",
+    "description": "Publish an app from its files, app.yaml and its pages: a new one, or with `app_id` the next version of one you may edit. Read `apps_guide` first. Answers with `app_id` and the `url` it opens on; the data of an app stays when its files change.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -5019,15 +5019,13 @@
        "title": "Workspace",
        "type": "string"
       },
-      "app_yaml": {
-       "description": "The whole app.yaml, as text.",
-       "title": "App Yaml",
-       "type": "string"
-      },
-      "screen_html": {
-       "description": "The whole screen.html, as text.",
-       "title": "Screen Html",
-       "type": "string"
+      "files": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "Every file of the app as text, by its name: app.yaml, index.html and the other pages app.yaml names.",
+       "title": "Files",
+       "type": "object"
       },
       "note": {
        "description": "What changed, in one line, for the list of versions.",
@@ -5043,8 +5041,7 @@
      },
      "required": [
       "workspace",
-      "app_yaml",
-      "screen_html",
+      "files",
       "note"
      ],
      "title": "publishArguments",
@@ -5054,7 +5051,7 @@
    },
    {
     "name": "apps_source",
-    "description": "The published app.yaml and screen.html of an app you may edit.",
+    "description": "The published files of an app you may edit.",
     "inputSchema": {
      "properties": {
       "workspace": {
@@ -10422,7 +10419,7 @@
    },
    {
     "name": "apps_guide",
-    "description": "Read this before you publish an app: the format of app.yaml and screen.html, and what the screen can call.",
+    "description": "Read this before you publish an app: the format of app.yaml and the pages, and what a page can call.",
     "inputSchema": {
      "properties": {},
      "title": "guideArguments",
@@ -10432,18 +10429,16 @@
    },
    {
     "name": "apps_publish",
-    "description": "Publish an app from its two files, app.yaml and screen.html: a new one, or with `app_id` the next version of one you may edit. Read `apps_guide` first. Answers with `app_id` and the `url` it opens on; the data of an app stays when its files change.",
+    "description": "Publish an app from its files, app.yaml and its pages: a new one, or with `app_id` the next version of one you may edit. Read `apps_guide` first. Answers with `app_id` and the `url` it opens on; the data of an app stays when its files change.",
     "inputSchema": {
      "properties": {
-      "app_yaml": {
-       "description": "The whole app.yaml, as text.",
-       "title": "App Yaml",
-       "type": "string"
-      },
-      "screen_html": {
-       "description": "The whole screen.html, as text.",
-       "title": "Screen Html",
-       "type": "string"
+      "files": {
+       "additionalProperties": {
+        "type": "string"
+       },
+       "description": "Every file of the app as text, by its name: app.yaml, index.html and the other pages app.yaml names.",
+       "title": "Files",
+       "type": "object"
       },
       "note": {
        "description": "What changed, in one line, for the list of versions.",
@@ -10458,8 +10453,7 @@
       }
      },
      "required": [
-      "app_yaml",
-      "screen_html",
+      "files",
       "note"
      ],
      "title": "publishArguments",
@@ -10469,7 +10463,7 @@
    },
    {
     "name": "apps_source",
-    "description": "The published app.yaml and screen.html of an app you may edit.",
+    "description": "The published files of an app you may edit.",
     "inputSchema": {
      "properties": {
       "app_id": {

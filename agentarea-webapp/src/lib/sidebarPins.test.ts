@@ -4,6 +4,8 @@ import {
   isPagePath,
   pagePin,
   pinnedItems,
+  pinsOf,
+  tileOf,
   togglePin,
 } from "./sidebarPins";
 
@@ -45,10 +47,40 @@ describe("what is pinned in the sidebar", () => {
   });
 
   it("pins at the end and unpins in place, sending only what the API keeps", () => {
-    const a = appPin(board);
-    const b = pagePin("Пульт.html");
-    expect(togglePin([a], b)).toEqual([a, b]);
-    expect(togglePin(pinnedItems([a, b], [board]), a)).toEqual([b]);
+    const a = { ...appPin(board), place: "sidebar" as const };
+    const b = { ...pagePin("Пульт.html"), place: "sidebar" as const };
+    expect(togglePin([appPin(board)], b)).toEqual([a, b]);
+    expect(togglePin(pinnedItems([a, b], [board]), appPin(board))).toEqual([b]);
+  });
+
+  it("keeps each place apart and shows nothing twice in one", () => {
+    const inMenu = appPin(board);
+    const onDashboard = { ...appPin(board), place: "dashboard" as const };
+    expect(togglePin([inMenu], onDashboard)).toHaveLength(2);
+    const page = { ...pagePin("a.html"), place: "dashboard" as const };
+    expect(
+      pinsOf("dashboard", [onDashboard], [inMenu, page, onDashboard])
+    ).toEqual([onDashboard, page]);
+    expect(pinsOf("sidebar", [], [inMenu, onDashboard])).toEqual([inMenu]);
+  });
+
+  it("shows an app by its small view, a pinned screen by itself, the rest by name", () => {
+    const app = { resourceUri: "ui://app/index.html", standalone: true };
+    const page = { id: "a", version: "3" };
+    expect(tileOf({ ...app, page, tileUri: "ui://app/tile.html" })).toEqual({
+      uri: "ui://app/tile.html",
+      page,
+      tall: false,
+    });
+    expect(
+      tileOf({
+        resourceUri: "ui://app/week.html",
+        standalone: false,
+        page,
+      })
+    ).toEqual({ uri: "ui://app/week.html", page, tall: true });
+    expect(tileOf({ ...app, page })).toBeNull();
+    expect(tileOf(app)).toBeNull();
   });
 
   it("takes only HTML files for pages", () => {

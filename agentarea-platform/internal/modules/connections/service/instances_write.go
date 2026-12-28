@@ -40,6 +40,8 @@ type InstanceCreate struct {
 	DataplaneID *string
 	// VerifiedByCaller leaves the first verification to whoever creates it.
 	VerifiedByCaller bool
+	// Page makes an app the platform serves itself (domain.TransportPage).
+	Page bool
 	// OwnedByPerson makes the person a run works for the owner, not its agent.
 	OwnedByPerson bool
 }
@@ -67,7 +69,7 @@ type InstancePatchIn struct {
 func autoSpec(in InstanceCreate) (catalogapi.MCPSpecNew, error) {
 	spec := domain.NormalizeURLKeys(in.JSONSpec)
 	t, _ := spec["type"].(string)
-	if t != domain.TransportURL && t != domain.TransportDocker && t != domain.TransportCommand {
+	if t != domain.TransportURL && t != domain.TransportDocker && t != domain.TransportCommand && (!in.Page || t != domain.TransportPage) {
 		return catalogapi.MCPSpecNew{}, domain.Refused("json_spec.type must be one of: url, docker, command")
 	}
 	transport := map[string]any{}

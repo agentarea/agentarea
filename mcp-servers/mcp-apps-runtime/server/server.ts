@@ -67,7 +67,7 @@ function registerBuildTools(server: McpServer, store: AppStore, who: () => strin
     },
     async (files) => {
       parseManifest(files.app_yaml);
-      if (!/<\w/.test(files.screen_html)) throw new Error("screen.html has no markup");
+      if (!/<\w/.test(files.screen_html)) throw new Error("index.html has no markup");
       const by = who();
       const version = await store.transact((d) => db.publishVersion(d, { ...files, who: by }));
       return answer(`Published version ${version}`, { version });
@@ -75,7 +75,7 @@ function registerBuildTools(server: McpServer, store: AppStore, who: () => strin
   );
   server.registerTool(
     "app_source",
-    { description: "The app's published app.yaml and screen.html.", inputSchema: z.object({}), annotations: READ },
+    { description: "The app's published app.yaml and its screen.", inputSchema: z.object({}), annotations: READ },
     async () => {
       const live = await store.read(db.currentVersion);
       if (!live) return answer("Nothing is published yet");

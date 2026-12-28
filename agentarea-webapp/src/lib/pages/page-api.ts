@@ -66,9 +66,15 @@ const PAGE_API = `(() => {
  */
 const NO_INLINE_HANDLERS = `<meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'">`;
 
-/** `html` with the API in place before any script of its own runs. */
-export function withPageApi(html: string): string {
-  const added = `${NO_INLINE_HANDLERS}<script>${PAGE_API}</script>`;
+/**
+ * `html` with the API in place before any script of its own runs, and the
+ * viewer's theme as `data-theme` on its root.
+ */
+export function withPageApi(html: string, theme?: "light" | "dark"): string {
+  const themed = theme
+    ? `document.documentElement.dataset.theme="${theme}";`
+    : "";
+  const added = `${NO_INLINE_HANDLERS}<script>${themed}${PAGE_API}</script>`;
   const at =
     afterTag(html, /<head(?=[\s>])/i) ??
     afterTag(html, /<html(?=[\s>])/i) ??

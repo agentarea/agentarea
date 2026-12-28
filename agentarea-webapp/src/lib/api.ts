@@ -1611,7 +1611,24 @@ export const resolvePrincipals = async (ids: string[]) => {
   return { data, error };
 };
 
-/** What the caller keeps in their own sidebar of the workspace, in their order. */
+/** What the workspace's administrators pinned for all its members. */
+export const listWorkspacePins = async () => {
+  const { data, error } = await sdk.listWorkspacePinsV1PinsGet({
+    client: serverClient,
+  });
+  return { data, error };
+};
+
+/** Replaces the pins every member sees; for administrators. */
+export const setWorkspacePins = async (pins: SidebarPin[]) => {
+  const { data, error } = await sdk.setWorkspacePinsV1PinsPut({
+    client: serverClient,
+    body: { pins },
+  });
+  return { data, error };
+};
+
+/** What the caller pinned for themselves in the workspace, in their order. */
 export const listMyPins = async () => {
   const { data, error } = await sdk.listMyPinsV1MePinsGet({
     client: serverClient,

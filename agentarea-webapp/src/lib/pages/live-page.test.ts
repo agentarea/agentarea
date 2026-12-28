@@ -22,6 +22,8 @@ describe("pageNeeds", () => {
       )
     );
     expect(needs).toEqual({ reads: { CRM: ["listOrders"] } });
+    const app = { reads: { CRM: ["listOrders"] }, why: { CRM: "Sales" } };
+    expect(pageNeeds(page(JSON.stringify(app)))).toEqual(app);
   });
 
   it("reads a page made to be slow as fast as any other", () => {

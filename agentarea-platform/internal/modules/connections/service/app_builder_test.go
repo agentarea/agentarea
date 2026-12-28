@@ -19,7 +19,12 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 )
 
-const goodApp = "name: Suppliers\n"
+const goodApp = "name: Suppliers\nabout: Who supplies what\ntables:\n  suppliers: { title: Suppliers, fields: {} }\n"
+
+// appOf is an app of app.yaml and one page.
+func appOf(manifest, index string) AppFiles {
+	return AppFiles{Files: map[string]string{AppManifestFile: manifest, AppIndexFile: index}}
+}
 
 // appRuntimeFake answers as mcp-apps-runtime does: the build tools, and the
 // app's own tools once a version is published. Files whose screen says
@@ -102,7 +107,7 @@ func (f *instFixture) instanceCount(t *testing.T) int {
 func TestPublishAppMakesAConnectionAndThenItsVersions(t *testing.T) {
 	f, fake := newAppFixture(t)
 	ctx := context.Background()
-	app, err := f.svc.PublishApp(ctx, f.c, nil, AppFiles{AppYAML: goodApp, ScreenHTML: "<p>1</p>"})
+	app, err := f.svc.PublishApp(ctx, f.c, nil, appOf(goodApp, "<p>1</p>"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +136,7 @@ func TestPublishAppMakesAConnectionAndThenItsVersions(t *testing.T) {
 	if claims["manage"] != true || claims["user_id"] != "owner" || claims["tool"] != appToolPublish {
 		t.Fatalf("claims %v", claims)
 	}
-	if again, err := f.svc.PublishApp(ctx, f.c, &id, AppFiles{AppYAML: goodApp, ScreenHTML: "<p>2</p>"}); err != nil || again.ID != app.ID || again.Version != 2 {
+	if again, err := f.svc.PublishApp(ctx, f.c, &id, appOf(goodApp, "<p>2</p>")); err != nil || again.ID != app.ID || again.Version != 2 {
 		t.Fatalf("second publish %+v, %v", again, err)
 	}
 	if n := f.instanceCount(t); n != 1 {
@@ -141,7 +146,7 @@ func TestPublishAppMakesAConnectionAndThenItsVersions(t *testing.T) {
 
 func TestRefusedFilesLeaveNoAppBehind(t *testing.T) {
 	f, _ := newAppFixture(t)
-	_, err := f.svc.PublishApp(context.Background(), f.c, nil, AppFiles{AppYAML: goodApp, ScreenHTML: "broken"})
+	_, err := f.svc.PublishApp(context.Background(), f.c, nil, appOf(goodApp, "<p>broken</p>"))
 	var inv *domain.Invalid
 	if !errors.As(err, &inv) || inv.Msg != "screen.html: broken" {
 		t.Fatalf("err = %v", err)
@@ -152,7 +157,7 @@ func TestRefusedFilesLeaveNoAppBehind(t *testing.T) {
 	if len(f.specs.specs) != 0 {
 		t.Fatalf("servers left: %v", f.specs.specs)
 	}
-	if _, err := f.svc.PublishApp(context.Background(), f.c, nil, AppFiles{AppYAML: "description: x\n"}); !errors.As(err, &inv) {
+	if _, err := f.svc.PublishApp(context.Background(), f.c, nil, appOf("description: x\n", "<p></p>")); !errors.As(err, &inv) {
 		t.Fatalf("an app without a name: %v", err)
 	}
 }
@@ -162,7 +167,7 @@ func TestRefusedFilesLeaveNoAppBehind(t *testing.T) {
 func TestAppFilesNeedTheRightToEdit(t *testing.T) {
 	f, fake := newAppFixture(t)
 	ctx := context.Background()
-	app, err := f.svc.PublishApp(ctx, f.c, nil, AppFiles{AppYAML: goodApp})
+	app, err := f.svc.PublishApp(ctx, f.c, nil, appOf(goodApp, "<p></p>"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +175,10 @@ func TestAppFilesNeedTheRightToEdit(t *testing.T) {
 	before := len(fake.calls)
 	f.graph.denied = map[string]bool{app.ID: true}
 	for name, call := range map[string]func() error{
-		"publish":     func() error { _, err := f.svc.PublishApp(ctx, f.c, &id, AppFiles{AppYAML: goodApp}); return err },
+		"publish": func() error {
+			_, err := f.svc.PublishApp(ctx, f.c, &id, appOf(goodApp, "<p></p>"))
+			return err
+		},
 		"use version": func() error { _, err := f.svc.UseAppVersion(ctx, f.c, id, 1); return err },
 		"source":      func() error { _, err := f.svc.AppSource(ctx, f.c, id); return err },
 		"versions":    func() error { _, err := f.svc.AppVersions(ctx, f.c, id); return err },
@@ -232,7 +240,7 @@ func TestAnAppAnAgentBuildsBelongsToThePerson(t *testing.T) {
 	agent := f.c
 	agentID := uuid.NewString()
 	agent.Subject = &authn.Subject{Kind: authn.SubjectAgent, ID: agentID}
-	app, err := f.svc.PublishApp(ctx, agent, nil, AppFiles{AppYAML: goodApp})
+	app, err := f.svc.PublishApp(ctx, agent, nil, appOf(goodApp, "<p></p>"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -249,7 +257,7 @@ func TestAnAppAnAgentBuildsBelongsToThePerson(t *testing.T) {
 		t.Errorf("the agent holds %v, want %v", got[agent.GraphSubject()], want)
 	}
 	id := uuid.MustParse(app.ID)
-	if _, err := f.svc.PublishApp(ctx, agent, &id, AppFiles{AppYAML: goodApp}); err != nil {
+	if _, err := f.svc.PublishApp(ctx, agent, &id, appOf(goodApp, "<p></p>")); err != nil {
 		t.Fatalf("the agent's next version: %v", err)
 	}
 	before := len(fake.calls)

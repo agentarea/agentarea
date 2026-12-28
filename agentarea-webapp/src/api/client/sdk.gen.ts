@@ -786,6 +786,9 @@ import type {
   ListWorkspaceFilesV1FilesGetData,
   ListWorkspaceFilesV1FilesGetErrors,
   ListWorkspaceFilesV1FilesGetResponses,
+  ListWorkspacePinsV1PinsGetData,
+  ListWorkspacePinsV1PinsGetErrors,
+  ListWorkspacePinsV1PinsGetResponses,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetData,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetErrors,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetResponses,
@@ -1000,6 +1003,9 @@ import type {
   SetMyPinsV1MePinsPutData,
   SetMyPinsV1MePinsPutErrors,
   SetMyPinsV1MePinsPutResponses,
+  SetWorkspacePinsV1PinsPutData,
+  SetWorkspacePinsV1PinsPutErrors,
+  SetWorkspacePinsV1PinsPutResponses,
   ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutData,
   ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors,
   ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses,
@@ -12438,6 +12444,68 @@ export const setMyPinsV1MePinsPut = <ThrowOnError extends boolean = false>(
       },
     ],
     url: "/v1/workspaces/{workspace}/me/pins",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
+ * List Workspace Pins
+ *
+ * What the workspace keeps at hand for every member, in order.
+ */
+export const listWorkspacePinsV1PinsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<ListWorkspacePinsV1PinsGetData, ThrowOnError>
+): RequestResult<
+  ListWorkspacePinsV1PinsGetResponses,
+  ListWorkspacePinsV1PinsGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListWorkspacePinsV1PinsGetResponses,
+    ListWorkspacePinsV1PinsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/pins",
+    ...options,
+  });
+
+/**
+ * Set Workspace Pins
+ *
+ * Replace what the workspace keeps at hand for every member; for an administrator.
+ */
+export const setWorkspacePinsV1PinsPut = <ThrowOnError extends boolean = false>(
+  options: Options<SetWorkspacePinsV1PinsPutData, ThrowOnError>
+): RequestResult<
+  SetWorkspacePinsV1PinsPutResponses,
+  SetWorkspacePinsV1PinsPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetWorkspacePinsV1PinsPutResponses,
+    SetWorkspacePinsV1PinsPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/pins",
     ...options,
     headers: {
       "Content-Type": "application/json",

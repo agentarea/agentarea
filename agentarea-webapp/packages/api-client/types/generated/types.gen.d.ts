@@ -5717,7 +5717,7 @@ export type McpServerUpdate = {
  *
  * How a connection is reached: the instance's ``transport`` column, set once at creation.
  */
-export type McpTransport = 'url' | 'docker' | 'command' | 'bundle';
+export type McpTransport = 'url' | 'docker' | 'command' | 'bundle' | 'page';
 /**
  * ConnectionsToolPolicies
  */
@@ -13431,7 +13431,7 @@ export type MyInboxResponse = {
 /**
  * SidebarPin
  *
- * Something a person keeps in their sidebar.
+ * Something kept at hand: an app or a page, in one place.
  */
 export type SidebarPin = {
     /**
@@ -13444,6 +13444,12 @@ export type SidebarPin = {
      * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
      */
     ref: string;
+    /**
+     * Place
+     *
+     * Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.
+     */
+    place?: 'sidebar' | 'dashboard' | 'overview';
 };
 /**
  * SidebarPins
@@ -23967,6 +23973,54 @@ export type SetMyPinsV1MePinsPutResponses = {
     200: SidebarPins;
 };
 export type SetMyPinsV1MePinsPutResponse = SetMyPinsV1MePinsPutResponses[keyof SetMyPinsV1MePinsPutResponses];
+export type ListWorkspacePinsV1PinsGetData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/v1/workspaces/{workspace}/pins';
+};
+export type ListWorkspacePinsV1PinsGetErrors = {
+    /**
+     * An agent's turn has no pins
+     */
+    403: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ListWorkspacePinsV1PinsGetError = ListWorkspacePinsV1PinsGetErrors[keyof ListWorkspacePinsV1PinsGetErrors];
+export type ListWorkspacePinsV1PinsGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: SidebarPins;
+};
+export type ListWorkspacePinsV1PinsGetResponse = ListWorkspacePinsV1PinsGetResponses[keyof ListWorkspacePinsV1PinsGetResponses];
+export type SetWorkspacePinsV1PinsPutData = {
+    body: SidebarPins;
+    path?: never;
+    query?: never;
+    url: '/v1/workspaces/{workspace}/pins';
+};
+export type SetWorkspacePinsV1PinsPutErrors = {
+    /**
+     * Not an administrator, or an agent's turn
+     */
+    403: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type SetWorkspacePinsV1PinsPutError = SetWorkspacePinsV1PinsPutErrors[keyof SetWorkspacePinsV1PinsPutErrors];
+export type SetWorkspacePinsV1PinsPutResponses = {
+    /**
+     * Successful Response
+     */
+    200: SidebarPins;
+};
+export type SetWorkspacePinsV1PinsPutResponse = SetWorkspacePinsV1PinsPutResponses[keyof SetWorkspacePinsV1PinsPutResponses];
 export type ListConnectionsV1ConnectionsGetData = {
     body?: never;
     path?: never;

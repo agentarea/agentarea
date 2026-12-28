@@ -104,6 +104,14 @@ type InstanceStore interface {
 	SetImportedSpec(ctx context.Context, q db.Querier, id uuid.UUID, spec map[string]any, transport string, now time.Time) error
 }
 
+// AppVersionStore is the app_versions repository (store.AppVersions).
+type AppVersionStore interface {
+	Publish(ctx context.Context, s db.Session, id uuid.UUID, files map[string]string, note, by, author string, now time.Time) (int, error)
+	Use(ctx context.Context, s db.Session, id uuid.UUID, version int32) (bool, error)
+	Live(ctx context.Context, s db.Session, id uuid.UUID) (domain.AppVersion, bool, error)
+	List(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.AppVersion, error)
+}
+
 // Specs is catalog's MCP server specs (catalog/api.MCPSpecs): mcp_servers is catalog's table.
 type Specs = catalogapi.MCPSpecs
 

@@ -73,6 +73,8 @@
     "pageGone": "This page is no longer in the files",
     "showSource": "Show source",
     "pageReadAsk": "The page needs data on your behalf",
+    "pageReadAskShort": "Wants to read as you: {names}",
+    "pageReadWhy": "What for: {why}",
     "pageReadAllow": "Allow",
     "pageReadRefuse": "Don't allow",
     "pageReadRefused": "You did not let the page read this data",
@@ -4283,8 +4285,17 @@
     "back": "Back",
     "folderAppEmptyTitle": "No app to open",
     "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet.",
-    "pin": "Pin to sidebar",
-    "unpin": "Unpin"
+    "mainView": "Main",
+    "pin": "Pin",
+    "pinFor": {
+      "mine": "Pin for me",
+      "shared": "Pin for everyone"
+    },
+    "pinPlace": {
+      "sidebar": "In the sidebar",
+      "dashboard": "On the dashboard",
+      "overview": "In the overview of all workspaces"
+    }
   },
   "AdminOnly": {
     "membersLink": "See who administers this workspace",

@@ -1,7 +1,32 @@
 import { NextResponse } from "next/server";
 import { formatApiError } from "@/lib/api-errors";
-import { pageAnswer, zPageRead, type PageAnswer } from "@/lib/pages/live-page";
-import { withViewerTools } from "@/lib/pages/viewer-tools";
+import {
+  pageAnswer,
+  WORKSPACE_SOURCE,
+  zPageRead,
+  type PageAnswer,
+  type PageRead,
+} from "@/lib/pages/live-page";
+import { withViewerTools, withWorkspaceReads } from "@/lib/pages/viewer-tools";
+
+async function read(
+  request: Request,
+  { connector, tool, args }: PageRead
+): Promise<PageAnswer> {
+  if (connector === WORKSPACE_SOURCE) {
+    const { text, structured, isError } = await withWorkspaceReads(
+      request,
+      (_, call) => call(tool, args)
+    );
+    return isError
+      ? { ok: false, error: text }
+      : { ok: true, data: structured ?? JSON.parse(text) };
+  }
+  const { text, isError } = await withViewerTools(request, (call) =>
+    call("tools_call_read", { connector, tool, arguments: args })
+  );
+  return pageAnswer(text, isError);
+}
 
 /**
  * Reads for a live page as the person looking at it; tools_call_read refuses a
@@ -16,11 +41,7 @@ export async function POST(request: Request) {
   }
   let body: PageAnswer;
   try {
-    const { connector, tool, args } = asked.data;
-    const { text, isError } = await withViewerTools(request, (call) =>
-      call("tools_call_read", { connector, tool, arguments: args })
-    );
-    body = pageAnswer(text, isError);
+    body = await read(request, asked.data);
   } catch (error) {
     console.error("A page's read failed", error);
     body = { ok: false, error: formatApiError(error) };

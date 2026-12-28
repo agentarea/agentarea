@@ -129,6 +129,28 @@ describe("mcpAppEntries", () => {
     expect(entries.map((entry) => entry.builtFromFiles)).toEqual([true, false]);
   });
 
+  it("takes live pages from the platform's own apps alone", () => {
+    const page = {
+      ...entryTool,
+      _meta: {
+        ...entryTool._meta,
+        "ai.agentarea/page": "3",
+        "ai.agentarea/page-author": "u1",
+        "ai.agentarea/tile": "ui://app/tile.html",
+      },
+    };
+    const [own] = mcpAppEntries([instance([page], { transport: "page" })]);
+    expect(own.page).toEqual({
+      id: own.instanceId,
+      version: "3",
+      authorId: "u1",
+    });
+    expect(own.tileUri).toBe("ui://app/tile.html");
+    const [foreign] = mcpAppEntries([instance([page])]);
+    expect(foreign.page).toBeUndefined();
+    expect(foreign.tileUri).toBeUndefined();
+  });
+
   it("skips bundles and connections that are not verified", () => {
     expect(
       mcpAppEntries([

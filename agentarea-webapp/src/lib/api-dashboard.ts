@@ -5,7 +5,9 @@ import { cache } from "react";
 import type {
   AgentOverviewResponse,
   BalanceResponse,
+  ConnectionResponse,
   DashboardResponse,
+  SidebarPins,
   WorkspaceSettingsResponse,
 } from "@/api/client";
 import { env } from "@/env";
@@ -74,6 +76,23 @@ async function request<T>(
 export function getDashboard(workspace?: string) {
   return request<DashboardResponse>(
     "/v1/workspaces/{workspace}/dashboard",
+    undefined,
+    workspace
+  );
+}
+
+/** What is pinned in a workspace: by the caller, and for every member. */
+export function getPins(whose: "mine" | "shared", workspace?: string) {
+  return request<SidebarPins>(
+    `/v1/workspaces/{workspace}/${whose === "mine" ? "me/pins" : "pins"}`,
+    undefined,
+    workspace
+  );
+}
+
+export function getConnectionIn(connectionId: string, workspace?: string) {
+  return request<ConnectionResponse>(
+    `/v1/workspaces/{workspace}/connections/${encodeURIComponent(connectionId)}`,
     undefined,
     workspace
   );

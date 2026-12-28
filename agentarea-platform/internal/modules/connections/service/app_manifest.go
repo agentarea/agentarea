@@ -1,0 +1,207 @@
+package service
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"html"
+	"io"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"go.yaml.in/yaml/v3"
+
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
+)
+
+// The files every app has.
+const (
+	AppManifestFile = "app.yaml"
+	AppIndexFile    = "index.html"
+)
+
+const (
+	maxAppName      = 60
+	maxAppAbout     = 300
+	maxAppBytes     = 400_000
+	maxAppUses      = 10
+	maxAppUsesTools = 20
+	maxAppViews     = 10
+)
+
+// AppUse is a connection an app reads, by the connection's name or id: the
+// read-only tools it calls as whoever is looking, and why.
+type AppUse struct {
+	Why  string   `yaml:"why"`
+	Read []string `yaml:"read"`
+}
+
+// AppView is another screen of an app, opened and placed on its own.
+type AppView struct {
+	Page  string `yaml:"page"`
+	Title string `yaml:"title"`
+}
+
+// AppManifest is app.yaml: who the app is and what it needs. How it runs
+// follows from it: with Tables it keeps data and gets a server of its own,
+// without them it is only screens, which the platform serves itself.
+type AppManifest struct {
+	Name  string            `yaml:"name"`
+	About string            `yaml:"about"`
+	Lang  string            `yaml:"lang"`
+	Uses  map[string]AppUse `yaml:"uses"`
+	Views []AppView         `yaml:"views"`
+	Tile  string            `yaml:"tile"`
+	// Tables and Reminders are the app runtime's to read.
+	Tables    yaml.Node `yaml:"tables"`
+	Reminders yaml.Node `yaml:"reminders"`
+}
+
+// KeepsData reports whether the app has tables of its own.
+func (m AppManifest) KeepsData() bool { return !m.Tables.IsZero() }
+
+var (
+	appLang     = regexp.MustCompile(`^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$`)
+	appViewPage = regexp.MustCompile(`^[a-z][a-z0-9_]{0,30}\.html$`)
+	markup      = regexp.MustCompile(`<\w`)
+)
+
+func badApp(format string, a ...any) error {
+	return &domain.Invalid{Msg: fmt.Sprintf(format, a...)}
+}
+
+// ParseApp reads and checks an app's files. Of an app that keeps data it
+// checks only what the app runtime does not.
+func ParseApp(files map[string]string) (AppManifest, error) {
+	var m AppManifest
+	dec := yaml.NewDecoder(bytes.NewReader([]byte(files[AppManifestFile])))
+	dec.KnownFields(true)
+	if err := dec.Decode(&m); errors.Is(err, io.EOF) {
+		return m, badApp("app.yaml is missing or empty")
+	} else if err != nil {
+		return m, badApp("app.yaml: %v", err)
+	}
+	m.Name, m.About = strings.TrimSpace(m.Name), strings.TrimSpace(m.About)
+	switch {
+	case m.Name == "":
+		return m, badApp("app.yaml: name is missing")
+	case utf8.RuneCountInString(m.Name) > maxAppName:
+		return m, badApp("app.yaml: name is longer than %d characters", maxAppName)
+	case m.About == "":
+		return m, badApp("app.yaml: about is missing: say in one sentence what the app shows")
+	case utf8.RuneCountInString(m.About) > maxAppAbout:
+		return m, badApp("app.yaml: about is longer than %d characters", maxAppAbout)
+	}
+	if m.Lang == "" {
+		m.Lang = "en"
+	}
+	if !appLang.MatchString(m.Lang) {
+		return m, badApp("app.yaml: lang %q is not a language code", m.Lang)
+	}
+	if m.KeepsData() && (len(m.Uses) > 0 || len(m.Views) > 0 || m.Tile != "") {
+		return m, badApp("app.yaml: an app with tables has one screen, index.html; uses, views and tile are for an app without tables")
+	}
+	if !m.KeepsData() && !m.Reminders.IsZero() {
+		return m, badApp("app.yaml: reminders need tables")
+	}
+	if err := m.checkUses(); err != nil {
+		return m, err
+	}
+	return m, m.checkFiles(files)
+}
+
+func (m AppManifest) checkUses() error {
+	if len(m.Uses) > maxAppUses {
+		return badApp("app.yaml: uses names more than %d connections", maxAppUses)
+	}
+	for _, name := range slices.Sorted(maps.Keys(m.Uses)) {
+		use := m.Uses[name]
+		switch {
+		case strings.TrimSpace(use.Why) == "":
+			return badApp("app.yaml: uses.%s.why is missing: people read it before they allow the app", name)
+		case len(use.Read) == 0:
+			return badApp("app.yaml: uses.%s.read lists no tools", name)
+		case len(use.Read) > maxAppUsesTools:
+			return badApp("app.yaml: uses.%s.read lists more than %d tools", name, maxAppUsesTools)
+		}
+	}
+	return nil
+}
+
+// checkFiles holds the files to what app.yaml names: each page is there, and nothing else is.
+func (m AppManifest) checkFiles(files map[string]string) error {
+	pages := map[string]bool{AppIndexFile: true}
+	name := func(page, field string) error {
+		switch {
+		case !appViewPage.MatchString(page):
+			return badApp("app.yaml: %s: %q is not a page name such as week.html: a-z, 0-9 and _", field, page)
+		case pages[page]:
+			return badApp("app.yaml: %s: %s is already a screen of the app", field, page)
+		}
+		pages[page] = true
+		return nil
+	}
+	if m.Tile != "" {
+		if err := name(m.Tile, "tile"); err != nil {
+			return err
+		}
+	}
+	if len(m.Views) > maxAppViews {
+		return badApp("app.yaml: more than %d views", maxAppViews)
+	}
+	for _, v := range m.Views {
+		if err := name(v.Page, "views"); err != nil {
+			return err
+		}
+		if v.Tool() == AppOpenTool {
+			return badApp("app.yaml: views: open.html is taken by index.html; name the page something else")
+		}
+		if strings.TrimSpace(v.Title) == "" {
+			return badApp("app.yaml: views: %s has no title", v.Page)
+		}
+	}
+	size := 0
+	for _, page := range slices.Sorted(maps.Keys(pages)) {
+		if !markup.MatchString(files[page]) {
+			return badApp("%s is missing or has no markup", page)
+		}
+	}
+	for _, f := range slices.Sorted(maps.Keys(files)) {
+		if f != AppManifestFile && !pages[f] {
+			return badApp("%s is not a file app.yaml names", f)
+		}
+		size += len(files[f])
+	}
+	if size > maxAppBytes {
+		return badApp("The app's files are %d KB together, over %d KB", size/1000, maxAppBytes/1000)
+	}
+	return nil
+}
+
+// Tool is the name of the tool that opens the view.
+func (v AppView) Tool() string { return strings.TrimSuffix(v.Page, ".html") }
+
+// AppOpenTool opens an app's main screen.
+const AppOpenTool = "open"
+
+// Page is one of the app's pages as a whole document: css, then what the app
+// reads, in the declaration a live page carries (webapp lib/pages/live-page.ts),
+// then the page itself.
+func (m AppManifest) Page(css, body string) string {
+	reads := make(map[string][]string, len(m.Uses))
+	why := make(map[string]string, len(m.Uses))
+	for name, use := range m.Uses {
+		reads[name], why[name] = use.Read, use.Why
+	}
+	needs, err := json.Marshal(map[string]any{"reads": reads, "why": why})
+	if err != nil {
+		panic(err) // a map of strings always marshals
+	}
+	return `<!doctype html><html lang="` + html.EscapeString(m.Lang) + `"><head><meta charset="utf-8">` +
+		`<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light dark">` +
+		`<script type="application/json" id="agentarea">` + string(needs) + `</script><style>` + css + `</style></head><body>` + body + `</body></html>`
+}

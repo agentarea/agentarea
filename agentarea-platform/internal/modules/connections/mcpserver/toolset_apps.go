@@ -3,6 +3,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
+	"slices"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	connectionsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/api"
@@ -14,6 +15,27 @@ type appIDArgs struct {
 
 func appJSON(a connectionsapi.PublishedApp) map[string]any {
 	return map[string]any{"app_id": a.ID, "name": a.Name, "version": a.Version, "url": a.URL}
+}
+
+// appToolsets are what of the workspace itself an app may read: its work, not
+// its rules, people or keys. The screen that runs apps mounts the same ones
+// (WORKSPACE_TOOLSETS in the webapp's lib/pages/viewer-tools.ts).
+//
+//nolint:gochecknoglobals // a fixed list
+var appToolsets = []string{"agents", "runs", "task_definitions", "projects", "triggers", "streams", "stream_events", "inbox"}
+
+// AppReads are the tools of appToolsets, by whether each only reads.
+func (p Providers) AppReads() map[string]bool {
+	out := map[string]bool{}
+	for _, s := range p.specs("") {
+		if !s.on || !slices.Contains(appToolsets, s.Name) {
+			continue
+		}
+		for method, d := range s.defs() {
+			out[s.Name+"_"+method] = d.effect == effectRead
+		}
+	}
+	return out
 }
 
 // appRead is a tool that answers with what p reads of one app.

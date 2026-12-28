@@ -1823,7 +1823,13 @@ export const zMcpServerUpdate = z.object({
  *
  * How a connection is reached: the instance's ``transport`` column, set once at creation.
  */
-export const zMcpTransport = z.enum(["url", "docker", "command", "bundle"]);
+export const zMcpTransport = z.enum([
+  "url",
+  "docker",
+  "command",
+  "bundle",
+  "page",
+]);
 
 /**
  * MCPServerInstanceResponse
@@ -5564,11 +5570,15 @@ export const zMyInboxResponse = z.object({
 /**
  * SidebarPin
  *
- * Something a person keeps in their sidebar.
+ * Something kept at hand: an app or a page, in one place.
  */
 export const zSidebarPin = z.object({
   kind: z.enum(["app", "page"]),
   ref: z.string().max(512),
+  place: z
+    .enum(["sidebar", "dashboard", "overview"])
+    .optional()
+    .default("sidebar"),
 });
 
 /**
@@ -9857,6 +9867,18 @@ export const zSetMyPinsV1MePinsPutBody = zSidebarPins;
  * Successful Response
  */
 export const zSetMyPinsV1MePinsPutResponse = zSidebarPins;
+
+/**
+ * Successful Response
+ */
+export const zListWorkspacePinsV1PinsGetResponse = zSidebarPins;
+
+export const zSetWorkspacePinsV1PinsPutBody = zSidebarPins;
+
+/**
+ * Successful Response
+ */
+export const zSetWorkspacePinsV1PinsPutResponse = zSidebarPins;
 
 export const zListConnectionsV1ConnectionsGetQuery = z.object({
   kind: z.enum(["mcp", "openapi"]).nullish(),
