@@ -1418,6 +1418,7 @@
         "label": "Connection sections",
         "overview": "Overview",
         "tools": "Tools",
+        "events": "Events",
         "activity": "Activity",
         "access": "Access",
         "settings": "Settings"
@@ -1454,6 +1455,13 @@
       },
       "authorization": {
         "title": "Authorization"
+      },
+      "events": {
+        "event": "Event",
+        "when": "When it comes",
+        "howToReceive": "To receive these events, add the connection as a source of a <link>stream</link>.",
+        "empty": "No events yet",
+        "emptyDescription": "The server can send events but has not named any yet."
       }
     },
     "table": {

@@ -43,6 +43,7 @@ export const PAGE_ROUTES = [
   "/connections/*",
   "/connections/*/access",
   "/connections/*/activity",
+  "/connections/*/events",
   "/connections/*/settings",
   "/connections/*/tools",
   "/connections/add",
