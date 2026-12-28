@@ -22,6 +22,7 @@ import { getEgressExits, type EgressExitsState } from "@/lib/egress-exits";
 // session helper comes from there. main still imported the package path; the
 // billing-URL fix below is main's and is kept.
 import { getServerSession } from "@/lib/ory";
+import { payerLabel } from "@/lib/payer";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
 import { getWorkspaceContext } from "@/lib/workspace-context";
 
@@ -166,6 +167,11 @@ export default async function RootLayout({
     }
   }
 
+  const payer =
+    session && active && balance.status === "ready"
+      ? await payerLabel(active.owner_user_id, session)
+      : null;
+
   return (
     <html lang={locale} suppressHydrationWarning className={inter.variable}>
       <head>
@@ -183,7 +189,7 @@ export default async function RootLayout({
             <NextIntlClientProvider>
               <TimeZoneSync />
               <NuqsAdapter>
-                <BalanceProvider balance={balance}>
+                <BalanceProvider balance={balance} payer={payer}>
                   {/* A failed list still shows the entry: the page reports it. */}
                   <EgressExitsOfferedProvider
                     offered={egressExits.status !== "none"}

@@ -5515,6 +5515,8 @@
     "exhaustedShort": "Баланс закончился",
     "exhaustedHint": "Агенты на моделях AgentArea не запускаются",
     "paidByOwner": "Оплачивает владелец",
+    "paidBy": "Платит {account}",
+    "paidFrom": "Платёжный аккаунт: {account}",
     "unavailable": "Недоступен",
     "topUp": "Пополнить",
     "runway": "Хватит примерно на {days, plural, one {# день} few {# дня} many {# дней} other {# дня}} при расходе {perDay} в день",
