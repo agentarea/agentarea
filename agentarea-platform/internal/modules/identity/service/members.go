@@ -300,6 +300,9 @@ func (s *Service) PreviewInvitation(ctx context.Context, p authn.Principal, toke
 		s.log.ErrorContext(ctx, "Invitation points at missing workspace", "invitation_id", inv.ID, "workspace_id", inv.WorkspaceID)
 		return InvitationPreview{}, domain.ErrInvitationWorkspace
 	}
+	if w.ArchivedAt != nil {
+		return InvitationPreview{}, domain.ErrInvitationArchived
+	}
 	known, err := s.identities(ctx, []string{inv.InvitedBy})
 	if err != nil {
 		return InvitationPreview{}, err

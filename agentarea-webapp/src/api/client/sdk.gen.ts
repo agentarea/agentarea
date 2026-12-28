@@ -49,6 +49,9 @@ import type {
   AnalyzeBundleV1BundlesAnalyzePostData,
   AnalyzeBundleV1BundlesAnalyzePostErrors,
   AnalyzeBundleV1BundlesAnalyzePostResponses,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostData,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses,
   BrowseCatalogV1RegistriesCatalogBrowseGetData,
   BrowseCatalogV1RegistriesCatalogBrowseGetErrors,
   BrowseCatalogV1RegistriesCatalogBrowseGetResponses,
@@ -790,6 +793,7 @@ import type {
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetErrors,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetResponses,
   ListWorkspacesV1WorkspacesGetData,
+  ListWorkspacesV1WorkspacesGetErrors,
   ListWorkspacesV1WorkspacesGetResponses,
   MemberWorkV1MembersUserIdWorkGetData,
   MemberWorkV1MembersUserIdWorkGetErrors,
@@ -930,6 +934,9 @@ import type {
   RestoreWorkspaceFileV1FilesRestoreFilePathPostData,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostErrors,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostResponses,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostData,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostData,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostErrors,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostResponses,
@@ -2228,11 +2235,11 @@ export const uploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut = <
 /**
  * List Workspaces
  *
- * List every workspace the current user can reach (personal + joined).
+ * List every workspace the current user can reach (owned + joined), archived ones left out.
  *
- * Provisions the caller's personal workspace on first call, so a brand
- * new user always gets at least one entry. Baseline governance policies are
- * seeded by the workspace-creation hook (see ``get_workspace_service``).
+ * Someone in no workspace, not even an archived one, gets a personal workspace here, so a brand
+ * new user always gets at least one entry. With archived=true, the archived workspaces the user
+ * may restore instead.
  */
 export const listWorkspacesV1WorkspacesGet = <
   ThrowOnError extends boolean = false,
@@ -2240,12 +2247,12 @@ export const listWorkspacesV1WorkspacesGet = <
   options?: Options<ListWorkspacesV1WorkspacesGetData, ThrowOnError>
 ): RequestResult<
   ListWorkspacesV1WorkspacesGetResponses,
-  unknown,
+  ListWorkspacesV1WorkspacesGetErrors,
   ThrowOnError
 > =>
   (options?.client ?? client).get<
     ListWorkspacesV1WorkspacesGetResponses,
-    unknown,
+    ListWorkspacesV1WorkspacesGetErrors,
     ThrowOnError
   >({
     security: [
@@ -5557,6 +5564,77 @@ export const revokeInvitationV1InvitationsInvitationIdDelete = <
       },
     ],
     url: "/v1/workspaces/{workspace}/invitations/{invitation_id}",
+    ...options,
+  });
+
+/**
+ * Archive Workspace
+ *
+ * Archive a workspace the caller administers.
+ *
+ * Nobody enters it until it is restored: its runs are cancelled, its triggers and stream sources
+ * stop, and its API keys and MCP address are refused. Nothing is deleted.
+ */
+export const archiveWorkspaceV1WorkspacesWorkspaceArchivePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses,
+    ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/archive",
+    ...options,
+  });
+
+/**
+ * Restore Workspace
+ *
+ * Restore an archived workspace the caller administers, with everything it had.
+ *
+ * Runs cancelled by archiving stay cancelled.
+ */
+export const restoreWorkspaceV1WorkspacesWorkspaceRestorePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/restore",
     ...options,
   });
 

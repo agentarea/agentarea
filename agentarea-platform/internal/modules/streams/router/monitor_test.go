@@ -162,7 +162,7 @@ func (statuses) Costs(context.Context, scope.Workspace, []string) (map[string]ap
 func TestATaskThatHasEndedCannotMonitor(t *testing.T) {
 	g := newRig(t, nil)
 	task := uuid.NewString()
-	g.svc = service.New(service.Deps{DB: g.db, Graph: &storetest.Graph{AllowAll: true}, Tasks: g.tasks, TaskReads: statuses{task: "cancelled"}, Settings: service.DefaultSettings()})
+	g.svc = service.New(service.Deps{Archives: storetest.Archives{}, DB: g.db, Graph: &storetest.Graph{AllowAll: true}, Tasks: g.tasks, TaskReads: statuses{task: "cancelled"}, Settings: service.DefaultSettings()})
 	none, _ := domain.ParseEventFilter(nil)
 	if _, err := g.svc.CreateMonitor(g.ctx, task, g.stream, none); err == nil || !strings.Contains(err.Error(), "already ended") {
 		t.Fatalf("monitor of an ended task: %v", err)

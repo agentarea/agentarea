@@ -1639,7 +1639,8 @@
                "type": "Agent"
               }
              ]
-            }
+            },
+            "workspaces_archive": {}
            },
            "source_info": {
             "file": "model.fga"
@@ -1656,6 +1657,11 @@
            },
            "members": {
             "this": {}
+           },
+           "workspaces_archive": {
+            "computedUserset": {
+             "relation": "admin"
+            }
            }
           },
           "type": "Workspace"

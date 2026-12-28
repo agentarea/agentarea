@@ -132,6 +132,18 @@ func (s *Store) OwnedOrNamed(ctx context.Context, userID, slug, id string) ([]au
 
 func nullable(s string) pgtype.Text { return pgtype.Text{String: s, Valid: s != ""} }
 
+// ArchivedWorkspaces implements kernel authn.Archives; the identity module writes archived_at.
+func (s *Store) ArchivedWorkspaces(ctx context.Context, ids []string) ([]string, error) {
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	rows, err := s.q.Query(ctx, "SELECT id FROM workspaces WHERE id = ANY($1::text[]) AND archived_at IS NOT NULL", ids)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowTo[string])
+}
+
 // Blocked reads blocked_users, which the identity module writes.
 func (s *Store) Blocked(ctx context.Context, userID string) (bool, error) {
 	var blocked bool

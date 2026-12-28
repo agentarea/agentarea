@@ -191,7 +191,7 @@ func newDoorOf(t *testing.T, slug, token, allow string) door {
 		DB: storetest.DB{Pool: pool}, Graph: d.graph, SourceTypes: storetest.ShippedSourceTypes(t),
 		Secrets: secrets, SecretCatalog: secrets.Catalog, Blob: &storetest.Blob{}, Bus: &storetest.Bus{},
 		Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{}, Out: d.bot, APIURL: "https://api.example.test",
-		Links: d.links, Blocks: d.blocks, Owners: owners{owner: "owner"}, Notices: d.notices, AppURL: "https://app.example.test/",
+		Links: d.links, Blocks: d.blocks, Archives: storetest.Archives{}, Owners: owners{owner: "owner"}, Notices: d.notices, AppURL: "https://app.example.test/",
 	})
 	st, err := d.svc.CreateStream(ctx, slug+"-"+uuid.NewString()[:8], "")
 	if err != nil {

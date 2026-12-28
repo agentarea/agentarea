@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import { SparkBars } from "@/components/charts/SparkBars";
 import { TaskOutcomesChart } from "@/components/charts/TaskOutcomesChart";
-import EmptyState from "@/components/EmptyState";
 import RetryEmptyState from "@/components/EmptyState/RetryEmptyState";
 import {
   SectionCard,
@@ -28,6 +27,7 @@ import { formatMoney } from "@/lib/money";
 import { getWorkspaces } from "@/lib/workspace-context";
 import { ALL_WORKSPACES_PATH } from "@/lib/workspace-routes";
 import type { Workspace } from "@/lib/workspaces";
+import { NoWorkspaces } from "./NoWorkspaces";
 import {
   byAttention,
   notableWeekChange,
@@ -61,13 +61,7 @@ export async function AllWorkspacesOverview() {
     getPricingCurrency(),
   ]);
   if (workspaces.length === 0) {
-    return (
-      <EmptyState
-        title={t("overviewEmpty")}
-        description={t("overviewEmptyDescription")}
-        iconsType="tasks"
-      />
-    );
+    return <NoWorkspaces />;
   }
 
   const now = new Date();

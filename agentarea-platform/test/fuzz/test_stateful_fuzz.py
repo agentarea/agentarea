@@ -39,6 +39,9 @@ try:
             r"|^/oauth2/"
             r"|/oauth/"
             r"|/asyncapi"
+            # Every call goes to the caller's own workspace: once it is archived, the
+            # rest of the run is answered 403 and checks nothing.
+            r"|^/v1/workspaces/\{workspace\}/archive$"
             # .../agents and .../agents/ are duplicates in the spec; schemathesis
             # can't disambiguate. Keep the trailing-slash variant (canonical) only.
             r"|^/v1/workspaces/\{workspace\}/agents$"

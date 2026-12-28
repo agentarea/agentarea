@@ -648,7 +648,13 @@
       "logoRemoveFailed": "Could not remove the logo",
       "logoDrop": "Drop an image or <browse>browse</browse>",
       "logoFormats": "PNG, JPEG or WebP · up to 1 MB · square works best",
-      "logoUnsupported": "Unsupported format — use PNG, JPEG or WebP."
+      "logoUnsupported": "Unsupported format — use PNG, JPEG or WebP.",
+      "archiveTitle": "Archive workspace",
+      "archiveDescription": "Closes the workspace for everyone in it. Nothing is deleted, and you can restore it.",
+      "archive": "Archive",
+      "archiveFailed": "Could not archive the workspace",
+      "archiveConfirmTitle": "Archive {name}?",
+      "archiveConfirmDescription": "Everyone in it loses access, running tasks are cancelled, and triggers and API keys stop working. The data stays: restore the workspace from “All workspaces” at any time."
     },
     "security": {
       "title": "Security",
@@ -5605,7 +5611,19 @@
     "lastResult": "Last result",
     "spendMtd": "Spend this month",
     "overviewEmpty": "No workspaces yet",
-    "overviewEmptyDescription": "Create a workspace and it shows up here."
+    "overviewEmptyDescription": "Create a workspace, and its agents and tasks show up here.",
+    "create": "New workspace",
+    "archived": "Archived",
+    "archivedFailed": "Couldn't load the archived workspaces",
+    "restore": "Restore",
+    "restoreFailed": "Could not restore the workspace"
+  },
+  "CreateWorkspace": {
+    "title": "New workspace",
+    "description": "A workspace has its own members, budgets, policies and model providers. Invite people into it from its Members page.",
+    "name": "Name",
+    "create": "Create",
+    "creating": "Creating…"
   },
   "MarkdownEditor": {
     "placeholder": "Write, or press / for a block",

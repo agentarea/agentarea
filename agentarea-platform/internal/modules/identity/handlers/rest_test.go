@@ -65,6 +65,14 @@ func (m members) Check(_ context.Context, subject, _, _, workspace string) (bool
 	return m[workspace+":"+user], nil
 }
 
+func (m members) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		out[i], _ = m.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID)
+	}
+	return out, nil
+}
+
 func (r *rows) ExternalIdentityHolder(_ context.Context, _ db.Querier, _, id string) (string, bool, error) {
 	u, ok := r.holders[id]
 	return u, ok, nil
@@ -230,6 +238,10 @@ func TestRestValidationAndRefusals(t *testing.T) {
 		{member, "GET", "/v1/workspaces/acme/invitations", "", 403, authz.NotAdminDetail},
 		{member, "DELETE", "/v1/workspaces/acme/invitations/nope", "", 403, authz.NotAdminDetail},
 		{session, "DELETE", "/v1/workspaces/acme/invitations/nope", "", 422, `"loc":["path","invitation_id"]`},
+		{session, "GET", "/v1/workspaces?archived=maybe", "", 422, `"loc":["query","archived"]`},
+		{key, "POST", "/v1/workspaces/acme/archive", "", 403, "This credential cannot archive workspaces"},
+		{key, "POST", "/v1/workspaces/acme/restore", "", 403, "This credential cannot restore workspaces"},
+		{session, "POST", "/v1/workspaces/Not_A_Slug/archive", "", 422, `"loc":["path","workspace"]`},
 		{session, "POST", "/v1/invitations/preview", `{}`, 422, `"loc":["body","token"]`},
 		{key, "POST", "/v1/me/external-identities/telegram/link", `{"bot":"x"}`, 403, "This credential cannot link a messenger account"},
 		{session, "POST", "/v1/me/external-identities/telegram/link", `{"bot":"bad-bot"}`, 422, `"type":"string_pattern_mismatch"`},

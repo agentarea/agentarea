@@ -54,6 +54,7 @@ type Store interface {
 	// RecordAPIKeyUse adds uses to access_count and stamps last_accessed_at.
 	RecordAPIKeyUse(ctx context.Context, keyID string, uses int, at time.Time) error
 	port.Blocks
+	port.Archives
 	WorkspaceByID(ctx context.Context, id string) (Workspace, bool, error)
 	WorkspaceBySlug(ctx context.Context, slug string) (Workspace, bool, error)
 	// OwnedOrNamed is the workspaces userID owns plus the one slug or id
@@ -196,6 +197,9 @@ func (g *Gate) Verify(ctx context.Context, token string) (port.Principal, error)
 		httpx.NoteActor(ctx, by)
 		err = g.refuseBlocked(ctx, p.UserID)
 	}
+	if err == nil && p.BoundWorkspaceID != "" {
+		err = g.refuseArchived(ctx, p.BoundWorkspaceID)
+	}
 	if err != nil {
 		if refused, ok := errors.AsType[*port.Error](err); ok {
 			httpx.NoteRefused(ctx, refused.Detail)
@@ -216,6 +220,22 @@ func (g *Gate) refuseBlocked(ctx context.Context, userID string) error {
 		return g.unauthorized(port.DetailBlocked)
 	}
 	return nil
+}
+
+// refuseArchived refuses a credential bound to an archived workspace.
+func (g *Gate) refuseArchived(ctx context.Context, workspaceID string) error {
+	archived, err := port.Archived(ctx, g.store, workspaceID)
+	if err != nil {
+		return fmt.Errorf("is the workspace archived: %w", err)
+	}
+	if archived {
+		return workspaceArchived()
+	}
+	return nil
+}
+
+func workspaceArchived() error {
+	return &port.Error{Status: http.StatusForbidden, Detail: port.DetailWorkspaceArchived, Code: port.CodeWorkspaceArchived}
 }
 
 func (g *Gate) verify(ctx context.Context, token string) (port.Principal, error) {
@@ -454,7 +474,8 @@ func (g *Gate) ownedAndNamed(ctx context.Context, userID, slug, id string) ([]Wo
 
 // resolveAccess is _resolve_access: fills p's reach and returns the
 // workspace slug or id names, reachable or not. A member who does not read the
-// workspace's root project reaches it by folders only (FolderWorkspaces); a
+// workspace's root project reaches it by folders only (FolderWorkspaces); an
+// archived workspace is reached by nobody, and naming one of p's is refused; a
 // graph that cannot say fails the request, never admits the workspace.
 func (g *Gate) resolveAccess(ctx context.Context, p *port.Principal, slug, id string) (*Workspace, error) {
 	if p.BoundTaskID != "" {
@@ -535,7 +556,18 @@ func (g *Gate) resolveAccess(ctx context.Context, p *port.Principal, slug, id st
 	if p.BoundAgentID != "" {
 		accessible, administered = []string{}, []string{}
 	}
-	p.AccessibleWorkspaces, p.AdminWorkspaces, p.FolderWorkspaces = accessible, administered, folders
+	reached := slices.Concat(accessible, folders)
+	archived, err := g.store.ArchivedWorkspaces(ctx, reached)
+	if err != nil {
+		return nil, fmt.Errorf("which workspaces are archived: %w", err)
+	}
+	if named != nil && slices.Contains(archived, named.ID) {
+		return nil, workspaceArchived()
+	}
+	gone := func(id string) bool { return slices.Contains(archived, id) }
+	p.AccessibleWorkspaces = slices.DeleteFunc(accessible, gone)
+	p.AdminWorkspaces = slices.DeleteFunc(administered, gone)
+	p.FolderWorkspaces = slices.DeleteFunc(folders, gone)
 	return named, nil
 }
 

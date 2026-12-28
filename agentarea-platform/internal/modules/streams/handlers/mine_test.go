@@ -20,7 +20,7 @@ import (
 
 // meRouter serves the /v1/me routes to u1, who reads g's workspace; without an edge they have none.
 func meRouter(g *streamRig, edge bool) http.Handler {
-	svc := service.New(service.Deps{DB: g.db, Graph: g.graph, Agents: storetest.Agents{}, Members: storetest.Members{}, Blocks: storetest.Blocks{}})
+	svc := service.New(service.Deps{DB: g.db, Graph: g.graph, Agents: storetest.Agents{}, Members: storetest.Members{}, Blocks: storetest.Blocks{}, Archives: storetest.Archives{}})
 	p := authn.Principal{UserID: "u1", AccessibleWorkspaces: []string{g.ws.ID()}}
 	pass := func(next http.Handler) http.Handler { return next }
 	principal := func(next http.Handler) http.Handler {

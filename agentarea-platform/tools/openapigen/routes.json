@@ -556,6 +556,14 @@
   "router_file": "workspace_invitations"
  },
  {
+  "operation_id": "archive_workspace_v1_workspaces__workspace__archive_post",
+  "router_file": "workspaces"
+ },
+ {
+  "operation_id": "restore_workspace_v1_workspaces__workspace__restore_post",
+  "router_file": "workspaces"
+ },
+ {
   "operation_id": "delete_workspace_logo_v1_logo_delete",
   "router_file": "workspaces"
  },

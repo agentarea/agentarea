@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isPersonalWorkspace,
-  personalWorkspace,
+  landingWorkspace,
   withWorkspaceQuery,
   type Workspace,
 } from "./workspaces";
@@ -40,13 +40,23 @@ describe("isPersonalWorkspace", () => {
   });
 });
 
-describe("personalWorkspace", () => {
-  it("returns the workspace whose id is its owner's", () => {
-    expect(personalWorkspace([acme, personal, globex])).toBe(personal);
+describe("landingWorkspace", () => {
+  const folders: Workspace = { ...globex, access: "selected" };
+
+  it("is the personal workspace when there is one", () => {
+    expect(landingWorkspace([acme, personal, globex])).toBe(personal);
   });
 
-  it("returns null when the user has no personal workspace", () => {
-    expect(personalWorkspace([acme, globex])).toBeNull();
+  it("without one is the first workspace the caller reads whole", () => {
+    expect(landingWorkspace([folders, acme, globex])).toBe(acme);
+  });
+
+  it("is a workspace with shared folders when that is all there is", () => {
+    expect(landingWorkspace([folders])).toBe(folders);
+  });
+
+  it("is null for someone in no workspace", () => {
+    expect(landingWorkspace([])).toBeNull();
   });
 });
 

@@ -1,6 +1,7 @@
 package handlers
 
 import (
+	"context"
 	"errors"
 	"io"
 	"mime"
@@ -37,6 +38,8 @@ func MountRest(r chi.Router, errs *httpx.Errors, edge Edge, svc *service.Service
 	}
 	p := r.With(edge.Principal)
 	p.Get("/v1/workspaces", h(s.listWorkspaces))
+	p.Post(httpx.WorkspacePrefix+"/archive", h(s.archiveWorkspace))
+	p.Post(httpx.WorkspacePrefix+"/restore", h(s.restoreWorkspace))
 	p.Post("/v1/invitations/preview", h(s.previewInvitation))
 	p.Get("/v1/me/external-identities", h(s.listLinks))
 	p.Post("/v1/me/external-identities/telegram/link", h(s.startTelegramLink))
@@ -127,6 +130,7 @@ func workspaceObject(v service.WorkspaceView) wirejson.Object {
 		{Key: "id", Value: v.ID}, {Key: "slug", Value: v.Slug}, {Key: "name", Value: v.Name},
 		{Key: "owner_user_id", Value: v.OwnerUserID}, {Key: "can_administer", Value: v.CanAdminister},
 		{Key: "logo_url", Value: strOrNil(v.LogoURL)}, {Key: "access", Value: v.Access},
+		{Key: "archived_at", Value: utcISOPtr(v.ArchivedAt)},
 	}
 }
 
@@ -135,7 +139,18 @@ func (s *Server) listWorkspaces(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	views, err := s.svc.ListWorkspaces(r.Context(), p)
+	var archived bool
+	if vs := httpx.Query(r.URL.RawQuery)["archived"]; len(vs) > 0 {
+		var ok bool
+		if archived, ok = httpx.ParseBool(vs[len(vs)-1]); !ok {
+			return httpx.Validation(httpx.BoolParsing("query", "archived"))
+		}
+	}
+	list := s.svc.ListWorkspaces
+	if archived {
+		list = s.svc.ArchivedWorkspaces
+	}
+	views, err := list(r.Context(), p)
 	if err != nil {
 		return err
 	}
@@ -144,6 +159,32 @@ func (s *Server) listWorkspaces(w http.ResponseWriter, r *http.Request) error {
 		out = append(out, workspaceObject(v))
 	}
 	return writeList(w, out)
+}
+
+func (s *Server) archiveWorkspace(w http.ResponseWriter, r *http.Request) error {
+	return s.setArchived(w, r, s.svc.ArchiveWorkspace)
+}
+
+func (s *Server) restoreWorkspace(w http.ResponseWriter, r *http.Request) error {
+	return s.setArchived(w, r, s.svc.RestoreWorkspace)
+}
+
+// setArchived serves archive and restore, which act on no workspace the caller entered: an
+// archived one admits nobody, so the service asks the graph about the one the path names.
+func (s *Server) setArchived(w http.ResponseWriter, r *http.Request, set func(context.Context, authn.Principal, string) (service.WorkspaceView, error)) error {
+	p, err := principal(r.Context())
+	if err != nil {
+		return err
+	}
+	ref := chi.URLParam(r, httpx.WorkspaceParam)
+	if fe := httpx.ValidateWorkspacePath(ref); fe != nil {
+		return httpx.Validation(*fe)
+	}
+	v, err := set(r.Context(), p, ref)
+	if err != nil {
+		return err
+	}
+	return writeJSON(w, http.StatusOK, workspaceObject(v))
 }
 
 // logoFile is FastAPI's File(...) for "file": the last part of that name,

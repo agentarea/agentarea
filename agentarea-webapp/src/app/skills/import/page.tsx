@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { deepLinkPath } from "@/lib/deep-link";
 import { SKILL_IMPORT_QUERY_PARAM } from "@/lib/skill-import";
-import { getPersonalWorkspacePath } from "@/lib/workspace-context";
+import { getLandingWorkspacePath } from "@/lib/workspace-context";
 
 /**
  * Where the landing's "Install in AgentArea" sends someone. The landing cannot
@@ -14,7 +14,7 @@ export default async function SkillImportPage({
 }) {
   const value = (await searchParams)[SKILL_IMPORT_QUERY_PARAM];
   redirect(
-    await getPersonalWorkspacePath(
+    await getLandingWorkspacePath(
       deepLinkPath("/skills/create", SKILL_IMPORT_QUERY_PARAM, value)
     )
   );

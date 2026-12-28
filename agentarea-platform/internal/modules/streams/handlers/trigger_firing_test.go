@@ -36,7 +36,8 @@ func newFiringRig(t *testing.T, withTasks bool) *firingRig {
 	agent := uuid.NewString()
 	g := &firingRig{t: t, ws: wsv.ID(), graph: &storetest.Graph{AllowAll: true}, tasks: &storetest.Tasks{}}
 	deps := service.Deps{
-		DB: storetest.DB{Pool: pool}, Graph: g.graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}},
+		Archives: storetest.Archives{},
+		DB:       storetest.DB{Pool: pool}, Graph: g.graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}},
 		Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules", FiringTasks: &storetest.FiringTasks{},
 		Broker: &storetest.Broker{}, Settings: service.DefaultSettings(),
 	}

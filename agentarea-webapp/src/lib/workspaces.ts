@@ -21,11 +21,19 @@ export function isPersonalWorkspace(workspace: Workspace): boolean {
   return workspace.id === workspace.owner_user_id;
 }
 
-/** The workspace `/` and a fresh sign-in land in. */
-export function personalWorkspace<T extends Workspace>(
+/**
+ * The workspace `/` and a fresh sign-in land in: the personal one, else the
+ * first the caller reads whole, else the first with folders shared with them.
+ */
+export function landingWorkspace<T extends Workspace>(
   workspaces: T[]
 ): T | null {
-  return workspaces.find(isPersonalWorkspace) ?? null;
+  return (
+    workspaces.find(isPersonalWorkspace) ??
+    workspaces.find((workspace) => workspace.access !== "selected") ??
+    workspaces[0] ??
+    null
+  );
 }
 
 /** Append the workspace to a same-origin API URL as a query parameter. */

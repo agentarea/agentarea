@@ -4,15 +4,7 @@ import * as React from "react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter } from "next/navigation";
 import { Check, ChevronsUpDown, Layers, Plus } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+import CreateWorkspaceDialog from "@/components/CreateWorkspaceDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -21,8 +13,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -32,10 +22,8 @@ import {
 import { WorkspaceIcon } from "@/components/WorkspaceIcon";
 import { resetCurrencyCache } from "@/hooks/useCurrency";
 import { useWorkspaceSlug } from "@/hooks/useWorkspaceNavigation";
-import { createWorkspaceAction } from "@/lib/workspace-actions";
 import {
   ALL_WORKSPACES_PATH,
-  WORKSPACE_HOME,
   workspacePath,
   workspaceSection,
 } from "@/lib/workspace-routes";
@@ -50,10 +38,7 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
   const pathname = usePathname();
   const tAll = useTranslations("AllWorkspacesPage");
   const activeSlug = useWorkspaceSlug();
-  const [isPending, startTransition] = React.useTransition();
   const [createOpen, setCreateOpen] = React.useState(false);
-  const [name, setName] = React.useState("");
-  const [error, setError] = React.useState<string | null>(null);
 
   const active =
     workspaces.find((workspace) => workspace.slug === activeSlug) ?? null;
@@ -68,24 +53,6 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
     // workspace's cached currency.
     resetCurrencyCache();
     router.push(workspacePath(slug, workspaceSection(pathname)));
-  };
-
-  const create = () => {
-    setError(null);
-    startTransition(async () => {
-      const result = await createWorkspaceAction(name);
-      if (result.error !== undefined) {
-        setError(result.error);
-        return;
-      }
-      setName("");
-      setCreateOpen(false);
-      // Creating a workspace also makes it the active one — same
-      // currency-staleness risk as switchTo above.
-      resetCurrencyCache();
-      router.push(workspacePath(result.data.slug, WORKSPACE_HOME));
-      router.refresh();
-    });
   };
 
   // Before the first /v1/workspaces response there is nothing to switch
@@ -126,7 +93,6 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
                 <DropdownMenuItem
                   key={workspace.id}
                   onClick={() => switchTo(workspace.slug)}
-                  disabled={isPending}
                   className={workspaceMenuItemClassName}
                 >
                   <div className="flex size-6 items-center justify-center">
@@ -149,62 +115,20 @@ export function TeamSwitcher({ workspaces }: { workspaces: Workspace[] }) {
               </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
-                onSelect={() => {
-                  setError(null);
-                  setCreateOpen(true);
-                }}
+                onSelect={() => setCreateOpen(true)}
                 className={workspaceMenuItemClassName}
               >
                 <div className="flex size-6 items-center justify-center rounded-md border bg-muted">
                   <Plus className="size-4 text-muted-foreground" />
                 </div>
-                <span className="text-body font-medium">Add workspace</span>
+                <span className="text-body font-medium">{tAll("create")}</span>
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
         </SidebarMenuItem>
       </SidebarMenu>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>New workspace</DialogTitle>
-            <DialogDescription>
-              A workspace is an isolation boundary: its own members, budgets,
-              policies and provider credentials. You can invite people into it
-              from the Members page.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="workspace-name">Name</Label>
-            <Input
-              id="workspace-name"
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter" && name.trim() && !isPending) {
-                  create();
-                }
-              }}
-              placeholder="Acme Inc"
-              autoFocus
-            />
-            {error && <p className="text-body text-status-danger">{error}</p>}
-          </div>
-          <DialogFooter>
-            <Button
-              variant="ghost"
-              onClick={() => setCreateOpen(false)}
-              disabled={isPending}
-            >
-              Cancel
-            </Button>
-            <Button onClick={create} disabled={isPending || !name.trim()}>
-              {isPending ? "Creating…" : "Create"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <CreateWorkspaceDialog open={createOpen} onOpenChange={setCreateOpen} />
     </>
   );
 }

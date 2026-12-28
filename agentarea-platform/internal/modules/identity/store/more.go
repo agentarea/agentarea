@@ -14,8 +14,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/domain"
 )
 
-func workspace(id, slug, name, owner string, logo pgtype.Text) domain.Workspace {
-	return domain.Workspace{ID: id, Slug: slug, Name: name, OwnerUserID: owner, LogoKey: textPtr(logo)}
+func workspace(id, slug, name, owner string, logo pgtype.Text, archived pgtype.Timestamptz) domain.Workspace {
+	return domain.Workspace{ID: id, Slug: slug, Name: name, OwnerUserID: owner, LogoKey: textPtr(logo), ArchivedAt: zonedPtr(archived)}
 }
 
 // GetWorkspace reads a workspace by id.
@@ -27,11 +27,42 @@ func (Store) GetWorkspace(ctx context.Context, q db.Querier, id string) (domain.
 	if err != nil {
 		return domain.Workspace{}, false, err
 	}
-	return workspace(r.ID, r.Slug, r.Name, r.OwnerUserID, r.LogoKey), true, nil
+	return workspace(r.ID, r.Slug, r.Name, r.OwnerUserID, r.LogoKey, r.ArchivedAt), true, nil
+}
+
+// WorkspaceByRef reads the workspace whose id or slug is ref; an id wins.
+func (Store) WorkspaceByRef(ctx context.Context, q db.Querier, ref string) (domain.Workspace, bool, error) {
+	r, err := New(q).WorkspaceByRef(ctx, ref)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return domain.Workspace{}, false, nil
+	}
+	if err != nil {
+		return domain.Workspace{}, false, err
+	}
+	return workspace(r.ID, r.Slug, r.Name, r.OwnerUserID, r.LogoKey, r.ArchivedAt), true, nil
+}
+
+// SetArchived archives the session's workspace at at, or restores it when at is nil. It returns
+// the workspace as it is now and whether this call changed it.
+func (st Store) SetArchived(ctx context.Context, s db.Session, at *time.Time, by string, now time.Time) (domain.Workspace, bool, error) {
+	p := SetWorkspaceArchivedParams{ID: s.Workspace().ID(), Now: naive(now)}
+	if at != nil {
+		p.ArchivedAt = pgtype.Timestamptz{Time: *at, Valid: true}
+		p.ArchivedBy = pgtype.Text{String: by, Valid: true}
+	}
+	n, err := New(s.Q()).SetWorkspaceArchived(ctx, p)
+	if err != nil {
+		return domain.Workspace{}, false, err
+	}
+	w, ok, err := st.GetWorkspace(ctx, s.Q(), s.Workspace().ID())
+	if err == nil && !ok {
+		err = domain.ErrWorkspaceNotFound
+	}
+	return w, n > 0, err
 }
 
 // ListWorkspacesForUser is the workspaces userID owns or is a member of,
-// oldest first.
+// archived ones included, oldest first.
 func (Store) ListWorkspacesForUser(ctx context.Context, q db.Querier, userID string, memberIDs []string) ([]domain.Workspace, error) {
 	if memberIDs == nil {
 		memberIDs = []string{}
@@ -42,7 +73,7 @@ func (Store) ListWorkspacesForUser(ctx context.Context, q db.Querier, userID str
 	}
 	out := make([]domain.Workspace, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, workspace(r.ID, r.Slug, r.Name, r.OwnerUserID, r.LogoKey))
+		out = append(out, workspace(r.ID, r.Slug, r.Name, r.OwnerUserID, r.LogoKey, r.ArchivedAt))
 	}
 	return out, nil
 }

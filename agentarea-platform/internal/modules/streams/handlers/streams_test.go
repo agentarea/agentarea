@@ -39,7 +39,7 @@ func newStreamRig(t *testing.T) *streamRig {
 	pool := storetest.Pool(t)
 	ws := storetest.Workspace(t, pool)
 	graph := &storetest.Graph{AllowAll: true}
-	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{}, Members: storetest.Members{}, Blocks: storetest.Blocks{}})
+	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{}, Members: storetest.Members{}, Blocks: storetest.Blocks{}, Archives: storetest.Archives{}})
 	errs := httpx.NewErrors("http://api.test", slog.Default(), handlers.MapError)
 	r := chi.NewRouter()
 	caller := func(next http.Handler) http.Handler {
