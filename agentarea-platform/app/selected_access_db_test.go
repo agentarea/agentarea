@@ -365,8 +365,16 @@ func names(r reply) []string {
 
 var pathParam = regexp.MustCompile(`\{[a-z_]+\}`)
 
+// decidesItself are the workspace routes the caller does not enter the workspace for: an archived
+// one admits nobody, so their service asks the graph about the workspace the path names.
+var decidesItself = []string{
+	"POST /v1/workspaces/{workspace}/archive",
+	"POST /v1/workspaces/{workspace}/restore",
+}
+
 // refuseEveryOtherRoute calls every workspace route that is not on the
-// per-object table as the user, and wants each one refused as workspace_scope.
+// per-object table as the user, and wants each one refused: as workspace_scope,
+// or by the route itself when it is one of decidesItself.
 func (a *access) refuseEveryOtherRoute(token string) {
 	a.t.Helper()
 	var tried int
@@ -386,7 +394,8 @@ func (a *access) refuseEveryOtherRoute(token string) {
 		}
 		r := a.call(token, method, path, body)
 		tried++
-		if r.status != http.StatusForbidden || !strings.Contains(r.body, `"code":"workspace_scope"`) {
+		atTheDoor := strings.Contains(r.body, `"code":"workspace_scope"`)
+		if r.status != http.StatusForbidden || !atTheDoor && !slices.Contains(decidesItself, method+" "+route) {
 			a.t.Errorf("%s %s: %d %s", method, route, r.status, r.body)
 		}
 		return nil

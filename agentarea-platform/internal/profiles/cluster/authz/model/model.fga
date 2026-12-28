@@ -11,6 +11,8 @@ type Workspace
     # Who may manage the workspace's own machines (ADR-0075): join tokens, its
     # data planes and whether its workloads run on them.
     define dataplanes_manage: admin
+    # Who may archive the workspace and restore it.
+    define workspaces_archive: admin
 
 type role
   relations

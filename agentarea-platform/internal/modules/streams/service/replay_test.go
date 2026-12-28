@@ -21,7 +21,7 @@ func TestAReplayedEventArrivesAgainAsItCame(t *testing.T) {
 	ws := storetest.Workspace(t, pool)
 	ctx, c := storetest.Caller(context.Background(), ws, "owner")
 	graph, bus := &storetest.Graph{AllowAll: true}, &storetest.Bus{}
-	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: graph, Bus: bus, Dedup: &storetest.Dedup{},
+	svc := service.New(service.Deps{Archives: storetest.Archives{}, DB: storetest.DB{Pool: pool}, Graph: graph, Bus: bus, Dedup: &storetest.Dedup{},
 		Quota: &storetest.Quota{}, Settings: service.DefaultSettings(), Owners: owners{owner: "owner"}})
 	st, err := svc.CreateStream(ctx, "tg-"+uuid.NewString()[:8], "")
 	if err != nil {
@@ -72,7 +72,7 @@ func TestOnlyItsSenderOrTheOwnerReplaysAnEvent(t *testing.T) {
 	ownerCtx, _ := storetest.Caller(context.Background(), ws, "owner")
 	bobCtx, _ := storetest.Caller(context.Background(), ws, "bob")
 	secrets, lk := storetest.NewSecrets(), &links{holders: map[string]string{}}
-	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true},
+	svc := service.New(service.Deps{Archives: storetest.Archives{}, DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true},
 		SourceTypes: storetest.ShippedSourceTypes(t), Secrets: secrets, SecretCatalog: secrets.Catalog, Blob: &storetest.Blob{},
 		Bus: &storetest.Bus{}, Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{}, Out: &botAPI{}, APIURL: "https://api.example.test",
 		Links: lk, Owners: owners{owner: "owner"}, Notices: &storetest.Dedup{}, Settings: service.DefaultSettings()})

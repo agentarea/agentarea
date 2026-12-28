@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import type { OryPageParams } from "@/lib/ory";
-import { getPersonalWorkspacePath } from "@/lib/workspace-context";
+import { getLandingWorkspacePath } from "@/lib/workspace-context";
 
 export default async function SettingsRedirect(props: OryPageParams) {
   const params = await props.searchParams;
@@ -13,6 +13,6 @@ export default async function SettingsRedirect(props: OryPageParams) {
   }
 
   redirect(
-    await getPersonalWorkspacePath(`/settings${query.size ? `?${query}` : ""}`)
+    await getLandingWorkspacePath(`/settings${query.size ? `?${query}` : ""}`)
   );
 }

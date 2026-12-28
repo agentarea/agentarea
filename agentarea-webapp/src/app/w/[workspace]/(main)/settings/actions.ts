@@ -1,13 +1,28 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { getTranslations } from "next-intl/server";
+import { revalidatePath } from "next/cache";
 import {
+  archiveWorkspace,
   deleteWorkspaceLogo,
   exportWorkspaceConfig,
   uploadWorkspaceLogo,
 } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { getLandingWorkspacePath } from "@/lib/workspace-context";
+import { WORKSPACE_HOME } from "@/lib/workspace-routes";
+
+/** Archives the page's workspace; `path` is where the caller goes from it. */
+export async function archiveWorkspaceAction(): Promise<
+  { path: string; error?: never } | { path?: never; error: string }
+> {
+  const result = await archiveWorkspace();
+  if (result.error || !result.data) {
+    const t = await getTranslations("SettingsPage.workspace");
+    return { error: apiErrorMessage(result, t("archiveFailed")) };
+  }
+  return { path: await getLandingWorkspacePath(WORKSPACE_HOME) };
+}
 
 export async function exportWorkspaceAction(): Promise<
   { data: string; error?: never } | { data?: never; error: string }

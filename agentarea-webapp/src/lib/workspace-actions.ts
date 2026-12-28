@@ -1,12 +1,14 @@
 "use server";
 
+import { getTranslations } from "next-intl/server";
 import { revalidatePath } from "next/cache";
 import {
   acceptWorkspaceInvitation,
   createWorkspace,
   previewWorkspaceInvitation,
+  restoreWorkspace,
 } from "@/lib/api";
-import { formatApiError } from "@/lib/api-errors";
+import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import {
   classifyInvitationError,
   type InvitationFailure,
@@ -28,6 +30,19 @@ export async function createWorkspaceAction(name: string) {
   // The switcher in the root layout lists workspaces.
   revalidatePath("/", "layout");
   return { data };
+}
+
+export async function restoreWorkspaceAction(
+  slug: string
+): Promise<{ error?: string }> {
+  const result = await restoreWorkspace(slug);
+  if (result.error || !result.data) {
+    const t = await getTranslations("AllWorkspacesPage");
+    return { error: apiErrorMessage(result, t("restoreFailed")) };
+  }
+  // The root layout lists workspaces.
+  revalidatePath("/", "layout");
+  return {};
 }
 
 const MISSING_TOKEN: InvitationFailure = {

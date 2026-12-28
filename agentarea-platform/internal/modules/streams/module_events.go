@@ -70,7 +70,7 @@ func (m *Module) pollingDeps(p PollerDeps, log *slog.Logger) polling.Deps {
 	caller := polling.NewCaller(m.d.Out)
 	return polling.Deps{
 		Sources: polling.StoredSources{
-			DB: m.d.DB, Entries: polling.CatalogEntries(m.d.SourceTypes, log), Instances: p.Instances, Now: m.d.Now, Log: log,
+			DB: m.d.DB, Archives: m.d.Archives, Entries: polling.CatalogEntries(m.d.SourceTypes, log), Instances: p.Instances, Now: m.d.Now, Log: log,
 		},
 		Credentials: m.svc.SourceCredentials,
 		Intake:      intake{m.svc},

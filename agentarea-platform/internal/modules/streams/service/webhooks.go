@@ -12,6 +12,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/domain"
@@ -128,6 +129,14 @@ func (s *Service) HandleWebhook(ctx context.Context, d WebhookDelivery) (Webhook
 	ws, err := workspaceOf(src)
 	if err != nil {
 		return WebhookAnswer{}, err
+	}
+	archived, err := authn.Archived(ctx, s.d.Archives, ws.ID())
+	if err != nil {
+		return WebhookAnswer{}, err
+	}
+	if archived {
+		// A success keeps the webhook registered with its provider for when the workspace is restored.
+		return WebhookAnswer{Status: http.StatusOK, Body: map[string]any{"status": "ignored", "reason": ReasonWorkspaceArchived}}, nil
 	}
 	var answer WebhookAnswer
 	var notices []quotaNotice

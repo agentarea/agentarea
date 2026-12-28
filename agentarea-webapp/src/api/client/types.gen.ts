@@ -13200,6 +13200,12 @@ export type WorkspaceResponse = {
    */
   access?: "all" | "selected";
   /**
+   * Archived At
+   *
+   * When the workspace was archived; null for one in use.
+   */
+  archived_at?: string | null;
+  /**
    * Can Administer
    */
   can_administer: boolean;
@@ -16349,9 +16355,26 @@ export type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse =
 export type ListWorkspacesV1WorkspacesGetData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * Archived
+     *
+     * List the archived workspaces the user may restore instead of those in use.
+     */
+    archived?: boolean;
+  };
   url: "/v1/workspaces";
 };
+
+export type ListWorkspacesV1WorkspacesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListWorkspacesV1WorkspacesGetError =
+  ListWorkspacesV1WorkspacesGetErrors[keyof ListWorkspacesV1WorkspacesGetErrors];
 
 export type ListWorkspacesV1WorkspacesGetResponses = {
   /**
@@ -19614,6 +19637,60 @@ export type RevokeInvitationV1InvitationsInvitationIdDeleteResponses = {
 
 export type RevokeInvitationV1InvitationsInvitationIdDeleteResponse =
   RevokeInvitationV1InvitationsInvitationIdDeleteResponses[keyof RevokeInvitationV1InvitationsInvitationIdDeleteResponses];
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/archive";
+};
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostError =
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors[keyof ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors];
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkspaceResponse;
+};
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse =
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses[keyof ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses];
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/restore";
+};
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostError =
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors[keyof RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors];
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkspaceResponse;
+};
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse =
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses[keyof RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses];
 
 export type DeleteWorkspaceLogoV1LogoDeleteData = {
   body?: never;

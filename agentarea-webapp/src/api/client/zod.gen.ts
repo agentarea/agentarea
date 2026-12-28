@@ -5116,6 +5116,7 @@ export const zWorkspaceRegistryUpdate = z.object({
  */
 export const zWorkspaceResponse = z.object({
   access: z.enum(["all", "selected"]).optional().default("all"),
+  archived_at: z.iso.datetime().nullish(),
   can_administer: z.boolean(),
   id: z.string(),
   logo_url: z.string().nullish(),
@@ -6632,6 +6633,10 @@ export const zUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutPath = z.object({
 export const zUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse =
   z.void();
 
+export const zListWorkspacesV1WorkspacesGetQuery = z.object({
+  archived: z.boolean().optional().default(false),
+});
+
 /**
  * Response List Workspaces V1 Workspaces Get
  *
@@ -7576,6 +7581,18 @@ export const zRevokeInvitationV1InvitationsInvitationIdDeletePath = z.object({
  */
 export const zRevokeInvitationV1InvitationsInvitationIdDeleteResponse =
   z.void();
+
+/**
+ * Successful Response
+ */
+export const zArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse =
+  zWorkspaceResponse;
+
+/**
+ * Successful Response
+ */
+export const zRestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse =
+  zWorkspaceResponse;
 
 /**
  * Successful Response

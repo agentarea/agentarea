@@ -48,6 +48,8 @@ type Store interface {
 
 	GetWorkspace(ctx context.Context, q db.Querier, id string) (domain.Workspace, bool, error)
 	ListWorkspacesForUser(ctx context.Context, q db.Querier, userID string, memberIDs []string) ([]domain.Workspace, error)
+	WorkspaceByRef(ctx context.Context, q db.Querier, ref string) (domain.Workspace, bool, error)
+	SetArchived(ctx context.Context, s db.Session, at *time.Time, by string, now time.Time) (domain.Workspace, bool, error)
 	SetLogoKey(ctx context.Context, q db.Querier, id string, key *string, now time.Time) error
 	ListPendingInvitations(ctx context.Context, s db.Session) ([]domain.Invitation, error)
 	InvitationByID(ctx context.Context, q db.Querier, id uuid.UUID) (domain.Invitation, bool, error)
@@ -76,6 +78,7 @@ type Store interface {
 type GraphReader interface {
 	authz.Reader
 	authz.Checker
+	authz.BatchChecker
 }
 
 // Directory resolves user ids to identities (auth/identity_directory.py);

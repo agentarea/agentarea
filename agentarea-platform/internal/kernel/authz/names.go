@@ -59,6 +59,8 @@ const (
 
 	// DataplanesManage is who may manage a workspace's own machines: an admin.
 	DataplanesManage = "dataplanes_manage"
+	// WorkspacesArchive is who may archive a workspace and restore it: an admin.
+	WorkspacesArchive = "workspaces_archive"
 )
 
 // Wildcard subjects: every user, every agent.

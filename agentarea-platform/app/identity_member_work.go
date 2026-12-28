@@ -33,6 +33,15 @@ func (w lateMemberWork) Choose(ctx context.Context, s db.Session, userID, by, wo
 	return w.m.streams.MemberWork().RecordRemovalChoice(ctx, s, userID, by, work)
 }
 
+// outboxHandlers are the outbox relay's handlers by event type.
+func (m *moduleSet) outboxHandlers() map[string][]kevents.OutboxHandler {
+	name, onRemoval := m.membershipEndedHandlers()
+	return map[string][]kevents.OutboxHandler{
+		name:                               onRemoval,
+		identityapi.WorkspaceArchivedEvent: {m.runsSurface.WorkspaceArchivedHandler(m.identity.WorkspaceArchive())},
+	}
+}
+
 // membershipEndedHandlers are the outbox relay's handlers of a removal, in order: identity takes
 // the membership out of the graph, then streams, connections and runs keep or stop the member's work.
 func (m *moduleSet) membershipEndedHandlers() (string, []kevents.OutboxHandler) {

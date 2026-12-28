@@ -58,7 +58,7 @@ func newRemovalRig(t *testing.T) *removalRig {
 	g := &removalRig{ctx: ctx, ws: ws, db: storetest.DB{Pool: pool}, graph: &storetest.Graph{AllowAll: true},
 		members: storetest.Members{Gone: map[string]bool{}, Latest: map[string]string{}}, sched: &storetest.Schedules{}, tasks: &storetest.Tasks{},
 		batches: &cancelled{}, audit: &fakeAudit{}, agent: uuid.NewString()}
-	g.svc = service.New(service.Deps{
+	g.svc = service.New(service.Deps{Archives: storetest.Archives{},
 		DB: g.db, Graph: g.graph, Agents: storetest.Agents{Known: map[string]bool{g.agent: true}},
 		Schedules: g.sched, TriggerQueue: "trigger-schedules", Tasks: g.tasks, FiringTasks: &storetest.FiringTasks{},
 		Members: g.members, Broker: &storetest.Broker{}, Executor: g.batches, Audit: g.audit, Settings: service.DefaultSettings(),

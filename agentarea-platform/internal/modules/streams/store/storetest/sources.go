@@ -340,6 +340,20 @@ func (b *Blob) Keys() []string {
 	return out
 }
 
+// Archives are the archived workspaces.
+type Archives map[string]bool
+
+// ArchivedWorkspaces implements authn.Archives.
+func (a Archives) ArchivedWorkspaces(_ context.Context, ids []string) ([]string, error) {
+	var out []string
+	for _, id := range ids {
+		if a[id] {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 // Blocks are the people an operator shut out.
 type Blocks map[string]bool
 

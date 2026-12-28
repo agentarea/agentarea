@@ -1,9 +1,9 @@
 import { cache } from "react";
 import { listWorkspacesV1WorkspacesGet } from "@/api/client/sdk.gen";
 import type { WorkspaceAccess } from "@/lib/workspace-access";
-import { workspacePath } from "@/lib/workspace-routes";
+import { ALL_WORKSPACES_PATH, workspacePath } from "@/lib/workspace-routes";
 import {
-  personalWorkspace,
+  landingWorkspace,
   WORKSPACE_REFERENCE_HEADER,
   type Workspace,
 } from "@/lib/workspaces";
@@ -114,13 +114,16 @@ async function getViewerCapabilitiesImpl(): Promise<ViewerCapabilities> {
 export const getViewerCapabilities = cache(getViewerCapabilitiesImpl);
 
 /**
- * `path` inside the caller's personal workspace: where `/`, a fresh sign-in
- * and links from outside any workspace (invitations, Ory settings) land.
+ * `path` inside the workspace the caller lands in from `/`, a fresh sign-in
+ * and links from outside any workspace (invitations, Ory settings). Someone in
+ * no workspace, who archived or left every one, lands on the page that lists,
+ * restores and creates them; the query is kept, as an invitation is in it.
  */
-export async function getPersonalWorkspacePath(path: string): Promise<string> {
-  const personal = personalWorkspace(await getWorkspaces());
-  if (!personal) {
-    throw new Error("The caller has no personal workspace to land in");
+export async function getLandingWorkspacePath(path: string): Promise<string> {
+  const landing = landingWorkspace(await getWorkspaces());
+  if (!landing) {
+    const query = path.split("#", 1)[0].split("?")[1];
+    return `${ALL_WORKSPACES_PATH}/overview${query ? `?${query}` : ""}`;
   }
-  return workspacePath(personal.slug, path);
+  return workspacePath(landing.slug, path);
 }

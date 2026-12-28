@@ -71,6 +71,8 @@ import type {
   ProviderSpecResponse,
   ProviderSpecWithModelsResponse,
   RemoveMemberV1MembersUserIdDeleteData,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
   ScheduleTaskCreate,
   SidebarPin,
   SkillContentResponse,
@@ -1912,6 +1914,35 @@ export const createWorkspace = async (name: string) => {
     body: { name },
   });
   return { data, error };
+};
+
+/** The archived workspaces the caller may restore. */
+export const listArchivedWorkspaces = async () => {
+  const result = await sdk.listWorkspacesV1WorkspacesGet({
+    client: serverClient,
+    query: { archived: true },
+  });
+  return withStatus(result);
+};
+
+/** Archives the page's workspace. */
+export const archiveWorkspace = async () => {
+  const result = await sdk.archiveWorkspaceV1WorkspacesWorkspaceArchivePost({
+    client: serverClient,
+  });
+  return withStatus(result);
+};
+
+/**
+ * Restores the workspace `slug` names. An archived workspace has no page, so
+ * its slug goes into the URL instead of the page's.
+ */
+export const restoreWorkspace = async (slug: string) => {
+  const result = await serverClient.post<
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors
+  >({ url: `/v1/workspaces/${encodeURIComponent(slug)}/restore` });
+  return withStatus(result);
 };
 
 export const uploadWorkspaceLogo = async (file: File) => {
