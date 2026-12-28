@@ -4,6 +4,7 @@ import { useOptimistic, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { Eye, Lock, Users } from "lucide-react";
 import FormError from "@/components/FormError";
+import { PersonAvatar } from "@/components/PersonAvatar";
 import {
   SectionCard,
   SectionCardHead,
@@ -71,17 +72,77 @@ export function ReadOnlyBadge({ platform }: { platform: boolean }) {
   );
 }
 
+/** A member of the workspace, and whether they may use the connection. */
+export interface ConnectionPerson {
+  id: string;
+  name: string;
+  email: string | null;
+  lent: boolean;
+}
+
+function PersonRow({
+  person,
+  onLend,
+}: {
+  person: ConnectionPerson;
+  onLend: (userId: string, lent: boolean) => Promise<ApiResultLike>;
+}) {
+  const t = useTranslations("MCPServersPage.sharing");
+  const [error, setError] = useState<string | null>(null);
+  const [saving, startSaving] = useTransition();
+  const [lent, setLent] = useOptimistic(person.lent);
+
+  const change = (next: boolean) =>
+    startSaving(async () => {
+      setLent(next);
+      const result = await onLend(person.id, next);
+      setError(result?.error ? apiErrorMessage(result, t("saveFailed")) : null);
+    });
+
+  return (
+    <li className="space-y-2 px-[15px] py-2.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="flex min-w-0 items-center gap-2.5">
+          <PersonAvatar id={person.id} name={person.name} size={28} />
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate text-compact">{person.name}</span>
+            {person.email && person.email !== person.name && (
+              <span className="truncate text-caption text-muted-foreground">
+                {person.email}
+              </span>
+            )}
+          </span>
+        </span>
+        <Switch
+          size="xs"
+          checked={lent}
+          onCheckedChange={change}
+          disabled={saving}
+          aria-label={t("giveTo", { name: person.name })}
+        />
+      </div>
+      {error && <FormError>{error}</FormError>}
+    </li>
+  );
+}
+
 /**
  * Who may call through a connection. Its creator shares it with the workspace
- * or takes it back with the switch in the card head; anyone else only reads it.
+ * or takes it back with the switch in the card head, and gives a personal one
+ * to members one by one; anyone else only reads it.
  */
 export function ConnectionSharingSection({
   personal,
   isOwner,
+  people,
   onShare,
+  onLend,
 }: {
   personal: boolean;
   isOwner: boolean;
+  /** The other members; empty when the viewer may not choose among them. */
+  people: ConnectionPerson[];
+  onLend: (userId: string, lent: boolean) => Promise<ApiResultLike>;
   onShare: (shared: boolean) => Promise<ApiResultLike>;
 }) {
   const t = useTranslations("MCPServersPage.sharing");
@@ -95,6 +156,8 @@ export function ConnectionSharingSection({
       const result = await onShare(next);
       setError(result?.error ? apiErrorMessage(result, t("saveFailed")) : null);
     });
+
+  const choosing = !shared && isOwner && people.length > 0;
 
   return (
     <SectionCard>
@@ -120,12 +183,19 @@ export function ConnectionSharingSection({
           {shared
             ? t("shared")
             : isOwner
-              ? t("personalOwn")
+              ? t(choosing ? "personalPeople" : "personalOwn")
               : t("personalOther")}
         </p>
         {!shared && !isOwner && <p className="note">{t("ownerOnly")}</p>}
         {error && <FormError>{error}</FormError>}
       </div>
+      {choosing && (
+        <ul className="max-h-[420px] divide-y divide-border overflow-y-auto border-t border-border">
+          {people.map((person) => (
+            <PersonRow key={person.id} person={person} onLend={onLend} />
+          ))}
+        </ul>
+      )}
     </SectionCard>
   );
 }

@@ -1,17 +1,21 @@
 import type { ReactNode } from "react";
 import type { ApiResultLike } from "@/lib/api-errors";
-import { ConnectionSharingSection } from "./ConnectionSharing";
+import { ConnectionSharingSection, type ConnectionPerson } from "./ConnectionSharing";
 
 /** A connection's Access tab: who may call through it, and through whose account. */
 export default function ConnectionAccess({
   personal,
   isOwner,
+  people,
   onShare,
+  onLend,
   children,
 }: {
   personal: boolean;
   isOwner: boolean;
+  people: ConnectionPerson[];
   onShare: (shared: boolean) => Promise<ApiResultLike>;
+  onLend: (userId: string, lent: boolean) => Promise<ApiResultLike>;
   children?: ReactNode;
 }) {
   return (
@@ -20,7 +24,9 @@ export default function ConnectionAccess({
         <ConnectionSharingSection
           personal={personal}
           isOwner={isOwner}
+          people={people}
           onShare={onShare}
+          onLend={onLend}
         />
         {children}
       </div>

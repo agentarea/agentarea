@@ -98,3 +98,35 @@ func TestPersonalInstanceCredentialIsTheCreators(t *testing.T) {
 	w.Owner.Patch(t, path, map[string]any{"mcp": map[string]any{"json_spec": map[string]any{"headers": map[string]any{"X-Region": "eu"}}}}).Expect(http.StatusOK)
 	w.Owner.Post(t, path+"/test-auth", nil).Expect(http.StatusBadRequest)
 }
+
+// A personal connection is lent member by member, by whoever added it alone.
+func TestPersonalConnectionIsLentToOneMember(t *testing.T) {
+	w := h.NewWorkspace(t)
+	base := w.Path("/connections/")
+	id := str(t, w.Member.Post(t, base, apiConnection("CRM", map[string]any{"base_url": publicBase, "spec_content": petstore()})).
+		Expect(http.StatusCreated).Object(), "id")
+	path := base + id
+	person := path + "/people/" + w.People.Owner.ID
+	people := func(want ...any) {
+		t.Helper()
+		if want == nil {
+			want = []any{}
+		}
+		w.Member.Get(t, path+"/people").Expect(http.StatusOK).Match(map[string]any{"user_ids": want})
+	}
+	people()
+
+	notOwner := refused("Only whoever added this connection can change who may use it.")
+	w.Owner.Get(t, path+"/people").Expect(http.StatusForbidden).Match(notOwner)
+	w.Owner.Put(t, person, nil).Expect(http.StatusForbidden).Match(notOwner)
+	w.Member.Put(t, path+"/people/nobody", nil).Expect(http.StatusNotFound)
+
+	w.Member.Put(t, person, nil).Expect(http.StatusNoContent)
+	w.Member.Put(t, person, nil).Expect(http.StatusNoContent)
+	people(w.People.Owner.ID)
+	w.Owner.Post(t, path+"/discover-tools", nil).Expect(http.StatusOK)
+
+	w.Member.Delete(t, person).Expect(http.StatusNoContent)
+	people()
+	w.Owner.Post(t, path+"/discover-tools", nil).Expect(http.StatusForbidden).Match(refused(notCredentialUser))
+}

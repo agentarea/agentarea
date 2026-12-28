@@ -63,6 +63,56 @@ func (s *Service) isPersonal(ctx context.Context, id string) (bool, error) {
 	return ok, nil
 }
 
+// ErrNotAMember refuses to lend a connection to someone outside its workspace (404).
+var ErrNotAMember = &domain.NotFound{Msg: "This person is not a member of the workspace."}
+
+// People are the members a connection is lent to besides its owner, who alone
+// may see and change them.
+func (s *Service) People(ctx context.Context, c authn.Caller, id string) ([]string, error) {
+	if err := s.requireOwner(ctx, c, id); err != nil {
+		return nil, err
+	}
+	return authz.ConnectionPeople(ctx, s.d.Graph, id)
+}
+
+// SetPerson lends a connection to a member of its workspace or takes it back.
+// The loan decides only while the connection is personal: one shared with the
+// workspace is every member's.
+func (s *Service) SetPerson(ctx context.Context, c authn.Caller, id, userID string, lent bool) error {
+	if err := s.requireOwner(ctx, c, id); err != nil {
+		return err
+	}
+	w, err := s.graphWriter()
+	if err != nil {
+		return err
+	}
+	loan := authz.PersonLoan(id, userID)
+	if !lent {
+		_, err := authz.DeleteIdempotent(ctx, w, loan)
+		return err
+	}
+	member, err := authz.IsWorkspaceMember(ctx, s.d.Graph, c.Workspace.ID(), userID)
+	if err != nil {
+		return err
+	}
+	if !member {
+		return ErrNotAMember
+	}
+	_, err = authz.WriteIdempotent(ctx, w, loan)
+	return err
+}
+
+func (s *Service) requireOwner(ctx context.Context, c authn.Caller, id string) error {
+	owner, err := authz.IsConnectionOwner(ctx, s.d.Graph, c.GraphSubject(), id)
+	if err != nil {
+		return err
+	}
+	if !owner {
+		return ErrNotConnectionOwner
+	}
+	return nil
+}
+
 // SharingOf is sharing_of: personal from the graph, owned when the caller added it.
 func (s *Service) SharingOf(ctx context.Context, c authn.Caller, ids []string, createdBy map[string]string) (map[string]domain.Sharing, error) {
 	personal, err := authz.PersonalConnectionIDs(ctx, s.d.Graph, ids)
@@ -81,12 +131,8 @@ func (s *Service) SharingOf(ctx context.Context, c authn.Caller, ids []string, c
 // workspace or take it back; making it personal first lends it to every agent
 // whose saved tools name it.
 func (s *Service) SetSharing(ctx context.Context, c authn.Caller, id string, shared bool) error {
-	owner, err := authz.IsConnectionOwner(ctx, s.d.Graph, c.GraphSubject(), id)
-	if err != nil {
+	if err := s.requireOwner(ctx, c, id); err != nil {
 		return err
-	}
-	if !owner {
-		return ErrNotConnectionOwner
 	}
 	w, ok := s.d.Graph.(authz.Writer)
 	if !ok {

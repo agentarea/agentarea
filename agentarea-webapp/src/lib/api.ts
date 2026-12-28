@@ -861,6 +861,36 @@ export const setConnectionSharing = async (
   return withStatus(result);
 };
 
+/** Who a personal connection is lent to; only its owner may ask. */
+export const listConnectionPeople = async (connectionId: string) =>
+  withStatus(
+    await sdk.listConnectionPeopleV1ConnectionsConnectionIdPeopleGet({
+      client: serverClient,
+      path: { connection_id: connectionId },
+    })
+  );
+
+/** Lends a personal connection to one member, or takes it back from them. */
+export const lendConnection = async (
+  connectionId: string,
+  userId: string,
+  lent: boolean
+) => {
+  const request = {
+    client: serverClient,
+    path: { connection_id: connectionId, user_id: userId },
+  };
+  return withStatus(
+    lent
+      ? await sdk.lendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(
+          request
+        )
+      : await sdk.withdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(
+          request
+        )
+  );
+};
+
 export const setConnectionAccounts = async (
   connectionId: string,
   accounts: ConnectionAccountsRequest["accounts"]

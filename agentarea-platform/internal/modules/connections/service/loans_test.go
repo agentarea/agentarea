@@ -35,6 +35,18 @@ func (n namedStore) CreatedBy(_ context.Context, _ db.Session, userID string, _ 
 	return out, nil
 }
 
+func (n namedStore) ConnectionRefs(_ context.Context, _ db.Session, ids []uuid.UUID) (map[uuid.UUID]store.ConnectionRef, error) {
+	out := map[uuid.UUID]store.ConnectionRef{}
+	for name, rows := range n {
+		for _, r := range rows {
+			if slices.Contains(ids, r.ID) {
+				out[r.ID] = store.ConnectionRef{Name: name}
+			}
+		}
+	}
+	return out, nil
+}
+
 type tupleLog struct{ writes, deletes, held []authz.Tuple }
 
 func (t *tupleLog) Write(_ context.Context, w, d []authz.Tuple) error {
@@ -49,7 +61,8 @@ func (t *tupleLog) Write(_ context.Context, w, d []authz.Tuple) error {
 func (t *tupleLog) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
 	var out []authz.Tuple
 	for _, h := range t.held {
-		if h.Object == authz.ObjectRef(q.Type, q.ID) && (q.Relation == "" || h.Relation == q.Relation) {
+		if (q.ID == "" || h.Object == authz.ObjectRef(q.Type, q.ID)) && (q.Relation == "" || h.Relation == q.Relation) &&
+			(q.User == "" || h.User == q.User) {
 			out = append(out, h)
 		}
 	}
@@ -135,5 +148,19 @@ func TestLendAndWithdrawWriteTheLoan(t *testing.T) {
 	want := authz.Tuple{User: "Agent:a1", Relation: "connection_user", Object: "resource:c1"}
 	if len(g.writes) != 1 || g.writes[0] != want || len(g.deletes) != 1 || g.deletes[0] != want {
 		t.Fatalf("writes %+v deletes %+v", g.writes, g.deletes)
+	}
+}
+
+func TestWithdrawFromTakesBackWhatThisWorkspaceLentThePerson(t *testing.T) {
+	ws, _ := scope.NewWorkspace(uuid.NewString(), "w")
+	here, elsewhere := uuid.New(), uuid.New()
+	kept := []authz.Tuple{authz.PersonLoan(elsewhere.String(), "bob"), authz.PersonLoan(here.String(), "carol"), authz.ConnectionLoan(here.String(), "a1")}
+	g := &tupleLog{held: append(slices.Clone(kept), authz.PersonLoan(here.String(), "bob"))}
+	l := Loans{DB: memDB{}, Graph: g, Store: namedStore{"p": {{ID: here, CreatedBy: "alice"}}}}
+	if n, err := l.WithdrawFrom(context.Background(), db.NewSession(ws, nil), "bob"); err != nil || n != 1 {
+		t.Fatalf("withdrew %d %v, want one", n, err)
+	}
+	if !slices.Equal(g.held, kept) {
+		t.Fatalf("held = %v, want %v", g.held, kept)
 	}
 }

@@ -652,6 +652,18 @@
   "router_file": "mcp_server_instances"
  },
  {
+  "operation_id": "withdraw_connection_from_person_v1_connections__connection_id__people__user_id__delete",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "lend_connection_to_person_v1_connections__connection_id__people__user_id__put",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "list_connection_people_v1_connections__connection_id__people_get",
+  "router_file": "mcp_server_instances"
+ },
+ {
   "operation_id": "test_connection_auth_v1_connections__connection_id__test_auth_post",
   "router_file": "mcp_server_instances"
  },
