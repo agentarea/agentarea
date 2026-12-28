@@ -120,10 +120,11 @@ func TestBalanceWithoutSourceIsNull(t *testing.T) {
 
 func TestBalanceForPayerShowsAmounts(t *testing.T) {
 	amt, spend, runway := money.MustParse("42.00"), money.MustParse("2.10"), money.MustParse("20")
-	src := fakeBalance{b: money.AccountBalance{Currency: "USD", ViewerIsPayer: true, Amount: &amt, SpendPerDay: &spend, RunwayDays: &runway}}
+	src := fakeBalance{b: money.AccountBalance{Currency: "USD", ViewerIsPayer: true, Amount: &amt, SpendPerDay: &spend, RunwayDays: &runway,
+		FreeCompute: &money.FreeCompute{Left: money.MustParse("0.63"), Monthly: money.MustParse("1.00"), RenewsAt: time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC)}}}
 	srv := server(t, svc(service.Deps{Balance: src}))
 	code, body := get(t, srv, "/v1/workspaces/acme/balance")
-	want := `{"currency":"USD","exhausted":false,"locked":false,"viewer_is_payer":true,"amount":"42.00","spend_per_day":"2.10","runway_days":"20"}`
+	want := `{"currency":"USD","exhausted":false,"locked":false,"viewer_is_payer":true,"amount":"42.00","spend_per_day":"2.10","runway_days":"20","free_compute":{"left":"0.63","monthly":"1.00","renews_at":"2027-01-01T00:00:00Z"}}`
 	if code != http.StatusOK || body != want {
 		t.Fatalf("got %d %s", code, body)
 	}

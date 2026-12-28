@@ -26,6 +26,14 @@ type Balance struct {
 	Amount        *string
 	SpendPerDay   *string
 	RunwayDays    *string
+	FreeCompute   *FreeCompute
+}
+
+// FreeCompute is what is left of the month's free compute, for the payer and members alike.
+type FreeCompute struct {
+	Left     string
+	Monthly  string
+	RenewsAt time.Time
 }
 
 // Installation is the installation row as the pulse reads it; LastPulse is nil before the first.

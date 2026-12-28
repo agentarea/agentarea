@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/sidebar";
 import Link from "@/components/WorkspaceLink";
 import { useBalance } from "@/hooks/useBalance";
+import { freeCompute, onlyOwnModelsRun } from "@/lib/free-compute";
 import { formatMoney } from "@/lib/money";
 import { useWorkspaceBillingUrl } from "@/lib/use-billing-url";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,8 @@ const LOW_RUNWAY_DAYS = 3;
  * The balance as a sidebar row above Help: the amount, and a dot on the icon
  * when it runs low (amber) or is out (red). While it needs money the row leads
  * to top-up, otherwise to Budgets. A member who does not pay sees the row only
- * once the balance is out. Nothing on a deployment that sells none.
+ * once the balance is out. On free compute alone the row is the share used.
+ * Nothing on a deployment that sells none.
  */
 export function SidebarBalance() {
   const t = useTranslations("Balance");
@@ -31,29 +33,34 @@ export function SidebarBalance() {
   if (state.status !== "ready") return null;
   const balance = state.balance;
   const payer = balance.viewer_is_payer;
-  if (!payer && !balance.exhausted) return null;
+  const free = onlyOwnModelsRun(balance) ? freeCompute(balance) : null;
+  const exhausted = free ? free.used : balance.exhausted;
+  if (!payer && !exhausted) return null;
 
   const days = balance.runway_days != null ? Number(balance.runway_days) : null;
-  const low = !balance.exhausted && days != null && days < LOW_RUNWAY_DAYS;
-  const alert = balance.exhausted || low;
+  const low = !free && !exhausted && days != null && days < LOW_RUNWAY_DAYS;
+  const alert = exhausted || low;
   const href = alert && payer && billingUrl ? billingUrl : "/budgets";
 
-  const amount =
-    payer && balance.amount !== null
-      ? formatMoney(
-          Math.floor(Number(balance.amount)),
-          balance.currency,
-          locale,
-          { compact: true }
-        )
-      : null;
+  let amount: string | null = null;
+  if (free) {
+    amount = `${free.percent}%`;
+  } else if (payer && balance.amount !== null) {
+    amount = formatMoney(
+      Math.floor(Number(balance.amount)),
+      balance.currency,
+      locale,
+      { compact: true }
+    );
+  }
+  const label = t(free ? "free" : "label");
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton
           asChild
-          tooltip={[t("label"), amount].filter(Boolean).join(" ")}
+          tooltip={[label, amount].filter(Boolean).join(" ")}
           className={navItemClassName}
         >
           <Link href={href}>
@@ -67,17 +74,17 @@ export function SidebarBalance() {
                   aria-hidden
                   className={cn(
                     "absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2 ring-sidebar",
-                    balance.exhausted ? "bg-status-danger" : "bg-primary"
+                    exhausted ? "bg-status-danger" : "bg-primary"
                   )}
                 />
               )}
             </span>
-            <span>{t("label")}</span>
+            <span>{label}</span>
             {amount && (
               <span
                 className={cn(
                   "ml-auto tabular-nums",
-                  balance.exhausted
+                  exhausted
                     ? "font-medium text-status-danger"
                     : "text-muted-foreground"
                 )}

@@ -216,6 +216,21 @@ func TestACommandThatNeverStartedFailsRetryablyAsSandboxUnavailable(t *testing.T
 	}
 }
 
+type refusedStart struct{}
+
+func (refusedStart) Error() string         { return "refused" }
+func (refusedStart) FailureReason() string { return "the free compute of this month is used up" }
+
+func TestARefusedSandboxIsAnAnswerWithItsReasonNotARetry(t *testing.T) {
+	r := newRig(t, func(context.Context, sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
+		return nil, fmt.Errorf("%w: %w", sandboxcontract.ErrNotStarted, refusedStart{})
+	})
+	res, err := run(t, r, newEnv(), request())
+	if err != nil || res.Success || !strings.Contains(res.Error, "the free compute of this month is used up") {
+		t.Fatalf("answered %+v, %v", res, err)
+	}
+}
+
 func TestAnyFailureBeforeTheSandboxStartsTheCommandIsRetryable(t *testing.T) {
 	r := newRig(t, func(context.Context, sandboxcontract.ExecutionRequest) (*warmpool.ExecuteResponse, error) {
 		return nil, errors.New("resume sandbox: provider answered 503")
