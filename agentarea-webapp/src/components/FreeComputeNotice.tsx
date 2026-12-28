@@ -31,7 +31,7 @@ export function FreeComputeNotice({ className }: { className?: string }) {
         ) : undefined
       }
     >
-      {t("freeUsedBody", { date: renewalDay(free.renewsAt, locale) })}
+      {t("freeBody", { date: renewalDay(free.renewsAt, locale) })}
     </NoticeBanner>
   );
 }

@@ -126,7 +126,7 @@ export function BalanceSection({ className }: { className?: string }) {
           )}
           <CapMeter pct={free.percent} className="mt-3 h-[7px]" />
           <p className="mt-2.5 text-compact text-muted-foreground">
-            {t(free.used && freeOnly ? "freeUsedBody" : "freeBody", {
+            {t("freeBody", {
               date: renewalDay(free.renewsAt, locale),
             })}
           </p>
