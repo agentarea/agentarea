@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"slices"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
@@ -73,7 +74,7 @@ func mountConnections(g group) {
 	}
 	route(request{query: itemsQuery}, http.MethodGet, p+"/", listItems)
 	route(request{}, http.MethodPost, p+"/", createItem)
-	route(request{pathUUIDs: id}, http.MethodGet, p+"/{connection_id}", getItem)
+	route(request{}, http.MethodGet, p+"/{connection_id}", getItem)
 	route(request{pathUUIDs: id}, http.MethodPatch, p+"/{connection_id}", updateItem)
 	route(request{pathUUIDs: id}, http.MethodDelete, p+"/{connection_id}", deleteItem)
 }
@@ -117,7 +118,7 @@ func getItem(w http.ResponseWriter, r *http.Request, svc *service.Service) error
 	if err != nil {
 		return err
 	}
-	it, err := svc.Item(r.Context(), c, pathID(r, "connection_id"))
+	it, err := svc.ItemRef(r.Context(), c, chi.URLParam(r, "connection_id"))
 	if err != nil {
 		return err
 	}

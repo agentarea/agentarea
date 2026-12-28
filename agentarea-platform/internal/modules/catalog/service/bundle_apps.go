@@ -79,7 +79,7 @@ func (a BundleApp) detail() *string {
 // spec is the app as its owner publishes it; id is the connection behind a
 // key of the bundle, "" for one that is not there yet.
 func (a BundleApp) spec(b *Bundle, id func(entityRef) string) catalogapi.BundleAppSpec {
-	out := catalogapi.BundleAppSpec{Files: map[string]string{}, Connections: map[string]string{}, Note: "Deployed with " + b.Name}
+	out := catalogapi.BundleAppSpec{Key: a.Key, Files: map[string]string{}, Connections: map[string]string{}, Note: "Deployed with " + b.Name}
 	for _, f := range a.Files {
 		out.Files[f.Key] = f.Value
 	}

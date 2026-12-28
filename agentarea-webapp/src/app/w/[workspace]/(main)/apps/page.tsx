@@ -27,6 +27,7 @@ import {
 } from "@/lib/apps/mcp/tools";
 import { mcpIdentity, type EntityIdentity } from "@/lib/entity-identity";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
+import { appUrl } from "@/lib/sidebarPins";
 import { readUiPrefs } from "@/lib/ui-prefs-server";
 import { getMCPConnectionTitle } from "../connections/utils";
 
@@ -135,9 +136,6 @@ async function AppsList({
     };
   });
 
-  const appLink = (app: AppListItem) =>
-    `/apps/${encodeURIComponent(app.instanceId)}/${encodeURIComponent(app.toolName)}`;
-
   const columns = [
     {
       header: labels.title,
@@ -173,7 +171,7 @@ async function AppsList({
       data={items}
       columns={columns}
       gridClassName={APPS_GRID_CLASS}
-      itemLink={appLink}
+      itemLink={appUrl}
       wrapCardContent={false}
       emptyState={
         <EmptyState
@@ -186,7 +184,7 @@ async function AppsList({
       }
       cardContent={(app) => (
         <LinkedCard
-          href={appLink(app)}
+          href={appUrl(app)}
           title={app.name}
           icon={
             <EntityMark
@@ -196,7 +194,9 @@ async function AppsList({
           }
           subtitle={
             app.name === app.connectionTitle ? undefined : (
-              <span className="truncate text-caption">{app.connectionTitle}</span>
+              <span className="truncate text-caption">
+                {app.connectionTitle}
+              </span>
             )
           }
         >

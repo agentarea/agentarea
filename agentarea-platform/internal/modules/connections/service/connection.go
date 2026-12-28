@@ -176,6 +176,26 @@ func (s *Service) Item(ctx context.Context, c authn.Caller, id uuid.UUID) (Item,
 	return items[0], nil
 }
 
+// ItemRef is the connection ref names, by its id or an app's slug.
+func (s *Service) ItemRef(ctx context.Context, c authn.Caller, ref string) (Item, error) {
+	id, err := uuid.Parse(ref)
+	if err == nil {
+		return s.Item(ctx, c, id)
+	}
+	found := false
+	if err := s.read(ctx, c, func(sess db.Session) error {
+		var err error
+		id, found, err = s.d.Instances.IDBySlug(ctx, sess, ref)
+		return err
+	}); err != nil {
+		return Item{}, err
+	}
+	if !found {
+		return Item{}, errConnectionNotFound
+	}
+	return s.Item(ctx, c, id)
+}
+
 // readableItem is the connection id when the caller may read it, else "not
 // found", as a folder app the caller cannot see is. A connection the platform
 // manages is readable by every workspace.

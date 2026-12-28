@@ -13,6 +13,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/mcpclient"
 )
@@ -35,9 +36,11 @@ const (
 var ErrNotAnApp = &domain.Invalid{Msg: "This connection is not an app built from files; only apps_publish makes one"}
 
 // AppFiles are the files an app is made of, by name, and what changed in them.
+// Slug is what a new app is called in its links; empty takes it from its name.
 type AppFiles struct {
 	Files map[string]string
 	Note  string
+	Slug  string
 }
 
 // runtimeFiles are the files as the app runtime names them.
@@ -50,6 +53,7 @@ type runtimeFiles struct {
 // PublishedApp is an app after a publish.
 type PublishedApp struct {
 	ID      string
+	Slug    *string
 	Name    string
 	Version int
 }
@@ -71,6 +75,9 @@ func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID,
 		return PublishedApp{}, err
 	}
 	if id != nil {
+		if files.Slug != "" {
+			return PublishedApp{}, &domain.Invalid{Msg: "slug is for a new app: the links of a published one do not change"}
+		}
 		inst, err := s.editableApp(ctx, c, *id)
 		if err != nil {
 			return PublishedApp{}, err
@@ -103,7 +110,7 @@ func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID,
 	v, err := s.CreateInstance(ctx, c, InstanceCreate{
 		Name: m.Name, JSONSpec: spec, Page: !m.KeepsData(),
 		// An empty app has no tools yet; published verifies it once it has.
-		VerifiedByCaller: true, OwnedByPerson: true,
+		VerifiedByCaller: true, OwnedByPerson: true, SlugBase: appSlug(files.Slug, m.Name),
 	})
 	if err != nil {
 		return PublishedApp{}, err
@@ -119,6 +126,23 @@ func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID,
 		return PublishedApp{}, err
 	}
 	return s.published(ctx, c, v.Instance, version, "mcp_instance.app_publish")
+}
+
+// appSlug is what a new app is called in its links: asked, or its name when
+// nothing is asked. "app" when neither has a Latin letter or a digit, and never
+// what /connections/{id} reads as something else: an id, or its own route.
+func appSlug(asked, name string) string {
+	if asked == "" {
+		asked = name
+	}
+	slug := scope.EntitySlug(asked)
+	switch {
+	case slug == scope.EntitySlugFallback:
+		return "app"
+	case scope.IsUUIDShaped(slug), slug == "tool-policies":
+		return "app-" + slug
+	}
+	return slug
 }
 
 // appName is the name the app's live version gives itself.
@@ -338,7 +362,7 @@ func (s *Service) published(ctx context.Context, c authn.Caller, inst domain.Ins
 		}
 		return PublishedApp{}, &domain.Invalid{Msg: fmt.Sprintf("Version %d of the app %s is published, but its tools could not be read: %s", version, inst.ID, msg)}
 	}
-	return PublishedApp{ID: inst.ID, Name: inst.Name, Version: version}, nil
+	return PublishedApp{ID: inst.ID, Slug: inst.Slug, Name: inst.Name, Version: version}, nil
 }
 
 func contentText(content []map[string]any) string {
@@ -351,11 +375,15 @@ func contentText(content []map[string]any) string {
 	return strings.Join(parts, "\n")
 }
 
-// AppURL is the page the app opens on.
-func (s *Service) AppURL(slug, id string) (string, error) {
+// AppURL is the page the app opens on, in the workspace of that slug.
+func (s *Service) AppURL(workspace string, a PublishedApp) (string, error) {
 	base := strings.TrimRight(s.d.AppURL, "/")
 	if base == "" {
 		return "", errors.New("AGENTAREA_APP_URL is not set: an app's link has no page to point at")
 	}
-	return base + "/w/" + slug + "/apps/" + id + "/open", nil
+	ref := a.ID
+	if a.Slug != nil {
+		ref = *a.Slug
+	}
+	return base + "/w/" + workspace + "/apps/" + ref + "/open", nil
 }

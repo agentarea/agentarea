@@ -9924,6 +9924,18 @@
             "title": "Server Spec Id",
             "type": "string"
           },
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An app's name in its links; null for a connection that opens by its id only.",
+            "title": "Slug"
+          },
           "tools": {
             "anyOf": [
               {
@@ -50327,10 +50339,10 @@
             "name": "connection_id",
             "required": true,
             "schema": {
-              "format": "uuid",
               "title": "Connection Id",
               "type": "string"
-            }
+            },
+            "description": "The connection's id, or an app's slug"
           },
           {
             "description": "Slug of the workspace the request acts in",

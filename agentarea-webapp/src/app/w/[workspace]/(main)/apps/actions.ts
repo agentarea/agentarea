@@ -2,10 +2,7 @@
 
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { z } from "zod";
-import {
-  zGetConnectionV1ConnectionsConnectionIdGetPath,
-  zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath,
-} from "@/api/client/zod.gen";
+import { zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath } from "@/api/client/zod.gen";
 import { getFolderApp, getMCPServerInstance } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import {
@@ -25,7 +22,7 @@ import {
 // (a governance denial, a tool the app may not call) is what the user needs.
 
 const zInstanceId =
-  zGetConnectionV1ConnectionsConnectionIdGetPath.shape.connection_id;
+  zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath.shape.instance_id;
 
 const zProjectId =
   zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath.shape.project_id.optional();

@@ -17,6 +17,7 @@ Stay up to date with the latest AgentArea releases, bug fixes, and new features.
 ## [Unreleased]
 
 ### Added
+- **An app has a readable link.** `/w/<workspace>/apps/shop-pulse/open` in place of an id: from the directory's name with `agentarea deploy`, else from the app's name, or `slug` in `apps_publish`. It does not change when the app is renamed, and links by id keep working. `GET /v1/workspaces/{workspace}/connections/{id}` takes the slug too, and an MCP connection's answer has `slug`. See [Build an app](/guides/mcp/build-an-app).
 - **`agentarea deploy` publishes apps.** The section `apps` of a folder takes directories with `app.yaml` and its pages. Their `uses` name the bundle's connections, so one folder gives the same app to several businesses, each with its own accounts. A redeploy publishes a new version only when something changed, and a project's `apps` open it to the project's members. See [Deploy from a folder](/guides/agents/deploy-from-a-folder#apps).
 - **A personal connection is given to people one by one.** Its **Access** tab lists the members of the workspace, and whoever added the connection turns it on for some of them; everyone else still cannot use it. Removing a person from the workspace takes back what they were given. `PUT` and `DELETE /v1/workspaces/{workspace}/connections/{id}/people/{user_id}`.
 - **A connection lists the events it sends.** An MCP server that offers MCP Events shows them on the **Events** tab: what each one is and when it comes. Add the connection as a source of a stream to receive them.

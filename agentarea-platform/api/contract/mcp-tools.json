@@ -5037,6 +5037,12 @@
        "description": "The app to change (UUID); empty makes a new app.",
        "title": "App Id",
        "type": "string"
+      },
+      "slug": {
+       "default": "",
+       "description": "A new app's name in its link: Latin letters, digits and hyphens. Empty makes it from the app's name. Not with app_id: a published app's link stays.",
+       "title": "Slug",
+       "type": "string"
       }
      },
      "required": [
@@ -10449,6 +10455,12 @@
        "default": "",
        "description": "The app to change (UUID); empty makes a new app.",
        "title": "App Id",
+       "type": "string"
+      },
+      "slug": {
+       "default": "",
+       "description": "A new app's name in its link: Latin letters, digits and hyphens. Empty makes it from the app's name. Not with app_id: a published app's link stays.",
+       "title": "Slug",
        "type": "string"
       }
      },
