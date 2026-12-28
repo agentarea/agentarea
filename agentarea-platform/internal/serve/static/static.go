@@ -7,10 +7,10 @@ import (
 	"io/fs"
 )
 
-//go:embed icons
+//go:embed icons favicon.ico
 var files embed.FS
 
-// FS is the tree served at /static: icons/... .
+// FS is the tree served at /static: icons/... and favicon.ico, which the root serves too.
 func FS() fs.FS { return files }
 
 // ProviderIcons is icons/providers.
