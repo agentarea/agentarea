@@ -86,6 +86,8 @@ type InstanceStore interface {
 	GetMany(ctx context.Context, s db.Session, ids []uuid.UUID) (map[string]domain.Instance, error)
 	Lock(ctx context.Context, s db.Session, id uuid.UUID) (domain.Instance, bool, error)
 	Insert(ctx context.Context, s db.Session, n store.InstanceNew) (domain.Instance, error)
+	SlugTaken(ctx context.Context, s db.Session, slug string) (bool, error)
+	IDBySlug(ctx context.Context, s db.Session, slug string) (uuid.UUID, bool, error)
 	Update(ctx context.Context, s db.Session, id uuid.UUID, p store.InstancePatch) (bool, error)
 	SetJSONSpec(ctx context.Context, s db.Session, id uuid.UUID, spec map[string]any, now time.Time) (bool, error)
 	SetAuthConfig(ctx context.Context, s db.Session, id uuid.UUID, authConfig *uuid.UUID, now time.Time) (bool, error)

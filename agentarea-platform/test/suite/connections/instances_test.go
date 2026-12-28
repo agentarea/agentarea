@@ -100,7 +100,7 @@ func TestInstanceMissingAndForeignAre404(t *testing.T) {
 	w.Owner.Get(t, w.Path("/connections/"+missing)).Expect(http.StatusNotFound)
 	w.Outsider.Get(t, w.OutsiderPath("/connections/"+id)).Expect(http.StatusNotFound)
 	w.Outsider.Get(t, w.Path("/connections/")).Expect(http.StatusForbidden, http.StatusNotFound)
-	w.Owner.Get(t, w.Path("/connections/not-a-uuid")).Expect(http.StatusUnprocessableEntity)
+	w.Owner.Get(t, w.Path("/connections/no-such-app")).Expect(http.StatusNotFound)
 }
 
 func TestInstanceAdminRoutes(t *testing.T) {

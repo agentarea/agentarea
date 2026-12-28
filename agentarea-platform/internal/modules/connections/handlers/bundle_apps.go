@@ -92,7 +92,11 @@ func (b BundleApps) publish(ctx context.Context, c authn.Caller, id *uuid.UUID, 
 	if err != nil {
 		return "", appRefusal(err)
 	}
-	out, err := b.T().Svc.PublishApp(ctx, c, id, service.AppFiles{Files: files, Note: spec.Note})
+	in := service.AppFiles{Files: files, Note: spec.Note}
+	if id == nil {
+		in.Slug = spec.Key
+	}
+	out, err := b.T().Svc.PublishApp(ctx, c, id, in)
 	return out.ID, appRefusal(err)
 }
 

@@ -40,6 +40,14 @@ describe("what is pinned in the sidebar", () => {
     ]);
   });
 
+  it("opens an app that has a slug by it, and pins it by its id", () => {
+    const named = { ...board, slug: "our-board" };
+    expect(appPin(named)).toEqual(appPin(board));
+    expect(pinnedItems([appPin(board)], [named])[0].url).toBe(
+      "/apps/our-board/show_board"
+    );
+  });
+
   it("leaves out an app that is gone", () => {
     expect(
       pinnedItems([appPin(board), { kind: "app", ref: "gone/app" }], [board])

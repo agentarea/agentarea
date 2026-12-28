@@ -244,3 +244,61 @@ func TestAppPagesLookAsTheRuntimesScreens(t *testing.T) {
 		t.Fatal("app_page.css is not the :root block of mcp-apps-kit/theme.css followed by mcp-apps-runtime/browser/base.css")
 	}
 }
+
+func TestAnAppOpensByItsSlug(t *testing.T) {
+	f, _ := newAppFixture(t)
+	f.svc.d.AppURL = "https://app.example.com/"
+	ctx := context.Background()
+	publish := func(name, slug string) PublishedApp {
+		t.Helper()
+		app, err := f.svc.PublishApp(ctx, f.c, nil, AppFiles{Slug: slug, Files: map[string]string{
+			AppManifestFile: "name: " + name + "\nabout: b\n", AppIndexFile: "<p></p>",
+		}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return app
+	}
+	first := publish("Shop pulse", "")
+	for want, app := range map[string]PublishedApp{
+		"shop-pulse": first, "shop-pulse-2": publish("Shop pulse", ""), "app": publish("Пульт", ""), "pult": publish("Пульт", "Pult"),
+	} {
+		if app.Slug == nil || *app.Slug != want {
+			t.Errorf("%s: slug %v, want %s", app.Name, app.Slug, want)
+		}
+	}
+	if url, err := f.svc.AppURL("ws", first); err != nil || url != "https://app.example.com/w/ws/apps/shop-pulse/open" {
+		t.Fatalf("url %s, %v", url, err)
+	}
+	id := uuid.MustParse(first.ID)
+	renamed := AppFiles{Files: map[string]string{AppManifestFile: "name: Pulse\nabout: b\n", AppIndexFile: "<p></p>"}}
+	if app, err := f.svc.PublishApp(ctx, f.c, &id, renamed); err != nil || app.Name != "Pulse" || *app.Slug != "shop-pulse" {
+		t.Fatalf("renamed %+v, %v", app, err)
+	}
+	renamed.Slug = "pulse"
+	var inv *domain.Invalid
+	if _, err := f.svc.PublishApp(ctx, f.c, &id, renamed); !errors.As(err, &inv) {
+		t.Fatalf("a published app took a new slug: %v", err)
+	}
+	for _, ref := range []string{"shop-pulse", first.ID} {
+		if it, err := f.svc.ItemRef(ctx, f.c, ref); err != nil || it.Instance.Instance.ID != first.ID {
+			t.Fatalf("%s: %+v, %v", ref, it, err)
+		}
+	}
+	var gone *domain.NotFound
+	if _, err := f.svc.ItemRef(ctx, f.c, "nothing"); !errors.As(err, &gone) {
+		t.Fatalf("an unknown slug: %v", err)
+	}
+	f.graph.denied = map[string]bool{first.ID: true}
+	if _, err := f.svc.ItemRef(ctx, f.c, "shop-pulse"); !errors.As(err, &gone) {
+		t.Fatalf("an app the caller may not read: %v", err)
+	}
+}
+
+func TestAnAppSlugNeverReadsAsSomethingElse(t *testing.T) {
+	for _, name := range []string{"0b6d3c1e-2f4a-4c8e-9d7b-1a2b3c4d5e6f", "tool-policies"} {
+		if got := appSlug("", name); got != "app-"+name {
+			t.Errorf("slug %s", got)
+		}
+	}
+}

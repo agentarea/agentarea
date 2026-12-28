@@ -412,10 +412,12 @@ type BundleTasks interface {
 	DeleteTask(ctx context.Context, c authn.Caller, id string) error
 }
 
-// BundleAppSpec is an app as a deploy publishes it: its files by name, the id
+// BundleAppSpec is an app as a deploy publishes it: its key in the bundle,
+// which a new app is called by in its links, its files by name, the id
 // of the connection behind each name in its uses ("" for one the deploy has
 // yet to make), and what the version's note says.
 type BundleAppSpec struct {
+	Key         string
 	Files       map[string]string
 	Connections map[string]string
 	Note        string

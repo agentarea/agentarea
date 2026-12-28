@@ -42,6 +42,9 @@ type InstanceCreate struct {
 	VerifiedByCaller bool
 	// Page makes an app the platform serves itself (domain.TransportPage).
 	Page bool
+	// SlugBase makes the connection an app that opens by a slug: this one, or
+	// the next free one after it.
+	SlugBase string
 	// OwnedByPerson makes the person a run works for the owner, not its agent.
 	OwnedByPerson bool
 }
@@ -455,9 +458,19 @@ func (s *Service) createInstance(ctx context.Context, c authn.Caller, in Instanc
 				return err
 			}
 		}
+		var slug *string
+		if in.SlugBase != "" {
+			free, err := scope.UniqueSlug(in.SlugBase, func(candidate string) (bool, error) {
+				return s.d.Instances.SlugTaken(ctx, tx, candidate)
+			})
+			if err != nil {
+				return err
+			}
+			slug = &free
+		}
 		inst, err := s.d.Instances.Insert(ctx, tx, store.InstanceNew{ID: id, CreatedBy: c.UserID, Name: in.Name,
 			Description: in.Description, ServerSpecID: spec.ID, Transport: plan.transport, JSONSpec: plan.stored,
-			AuthConfigID: authID, RunOn: plan.placement.runOn, DataplaneID: plan.placement.machine, Now: s.d.Now()})
+			AuthConfigID: authID, RunOn: plan.placement.runOn, DataplaneID: plan.placement.machine, Slug: slug, Now: s.d.Now()})
 		if err != nil {
 			return err
 		}

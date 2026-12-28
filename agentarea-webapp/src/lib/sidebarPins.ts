@@ -4,6 +4,7 @@ import type { McpAppEntry, PageApp } from "@/lib/apps/mcp/tools";
 /** An app as a person pins it: its connection and its tool. */
 export type PinnableApp = {
   instanceId: string;
+  slug?: string | null;
   toolName: string;
   title?: string;
 };
@@ -74,8 +75,8 @@ export function tileOf(
 }
 
 /** Where an app opens on its own. */
-export function appUrl({ instanceId, toolName }: PinnableApp): string {
-  return `/apps/${encodeURIComponent(instanceId)}/${encodeURIComponent(toolName)}`;
+export function appUrl({ instanceId, slug, toolName }: PinnableApp): string {
+  return `/apps/${encodeURIComponent(slug || instanceId)}/${encodeURIComponent(toolName)}`;
 }
 
 /**

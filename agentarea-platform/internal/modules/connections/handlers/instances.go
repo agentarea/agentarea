@@ -64,6 +64,7 @@ func instanceJSON(v service.InstanceView) wirejson.Object {
 	return wirejson.Object{
 		{Key: "id", Value: i.ID},
 		{Key: "name", Value: i.Name},
+		{Key: "slug", Value: orNil(i.Slug)},
 		{Key: "description", Value: orNil(i.Description)},
 		{Key: "server_spec_id", Value: i.ServerSpecID},
 		{Key: "transport", Value: i.Transport},

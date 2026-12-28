@@ -1,7 +1,6 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { Bot } from "lucide-react";
-import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod.gen";
 import { AppViews } from "@/components/AppViews";
 import ContentBlock from "@/components/ContentBlock";
 import EntityMark from "@/components/EntityMark";
@@ -23,18 +22,15 @@ import { appPin, appUrl } from "@/lib/sidebarPins";
 import { getMCPConnectionTitle } from "../../../connections/utils";
 
 interface Props {
+  /** instanceId is the connection's id or the app's slug. */
   params: Promise<{ instanceId: string; toolName: string }>;
 }
 
 export default async function McpAppPage({ params }: Props) {
   const { instanceId, toolName } = await params;
   const t = await getTranslations("AppsPage");
-  const path = zGetConnectionV1ConnectionsConnectionIdGetPath.safeParse({
-    connection_id: instanceId,
-  });
-  if (!path.success) notFound();
   const instance = requireApiData(
-    await getMCPServerInstance(path.data.connection_id),
+    await getMCPServerInstance(instanceId),
     "MCP connection"
   );
   const decodedToolName = decodeURIComponent(toolName);

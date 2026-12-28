@@ -185,7 +185,7 @@ func TestBundleDeploysAnApp(t *testing.T) {
 			appID = m["id"].(string)
 		}
 	}
-	if app := w.Owner.Get(t, w.Path("/connections/"+appID)).Expect(http.StatusOK).Object(); app["name"] != "Pulse" {
+	if app := w.Owner.Get(t, w.Path("/connections/pulse")).Expect(http.StatusOK).Object(); app["name"] != "Pulse" || app["id"] != appID {
 		t.Fatalf("app = %v", app)
 	}
 	again := analyze(t, w.Owner, w, map[string]any{"files": files("<p>1</p>"), "into": result["install_id"]})

@@ -681,6 +681,9 @@ apps: {include: ./apps/*/}
   itself.
 - A redeploy publishes a new version only when the app's files or its
   connections changed. The app keeps its address, its pins and its data.
+- The app's directory is its name in its link: `apps/pulse` opens at
+  `/w/<workspace>/apps/pulse/open`, or `pulse-2` when the workspace already has a
+  `pulse`.
 - A connection that nobody has signed in to yet gives a warning: the app shows
   nothing from it until somebody does.
 - The app belongs to whoever deploys it. List it under `apps` of a project to

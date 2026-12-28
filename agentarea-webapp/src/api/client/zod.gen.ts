@@ -1870,6 +1870,7 @@ export const zMcpServerInstanceResponse = z.object({
   name: z.string(),
   personal: z.boolean().optional().default(false),
   server_spec_id: z.string(),
+  slug: z.string().nullish(),
   tools: z.array(z.record(z.string(), z.unknown())).nullish(),
   transport: zMcpTransport,
   updated_at: z.iso.datetime(),
@@ -9933,7 +9934,7 @@ export const zDeleteConnectionV1ConnectionsConnectionIdDeleteResponse =
   z.record(z.string(), z.unknown());
 
 export const zGetConnectionV1ConnectionsConnectionIdGetPath = z.object({
-  connection_id: z.uuid(),
+  connection_id: z.string(),
 });
 
 /**

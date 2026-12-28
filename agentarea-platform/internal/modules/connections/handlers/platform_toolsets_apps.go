@@ -53,7 +53,7 @@ func (t AppsToolset) Publish(ctx context.Context, c authn.Caller, in api.AppPubl
 	if err := t.checkUses(ctx, c, m); err != nil {
 		return api.PublishedApp{}, err
 	}
-	out, err := t.Svc.PublishApp(ctx, c, id, service.AppFiles{Files: in.Files, Note: in.Note})
+	out, err := t.Svc.PublishApp(ctx, c, id, service.AppFiles{Files: in.Files, Note: in.Note, Slug: in.Slug})
 	if err != nil {
 		return api.PublishedApp{}, validationText(toolRefusal(err))
 	}
@@ -130,7 +130,7 @@ func (t AppsToolset) published(ctx context.Context, c authn.Caller, a service.Pu
 	if err != nil {
 		return api.PublishedApp{}, err
 	}
-	url, err := t.Svc.AppURL(slug, a.ID)
+	url, err := t.Svc.AppURL(slug, a)
 	if err != nil {
 		return api.PublishedApp{}, err
 	}

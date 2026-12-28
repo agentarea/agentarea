@@ -14,6 +14,8 @@ import {
  */
 export type McpAppInstance = {
   id: string;
+  /** What an app is called in its links; without one it opens by its id. */
+  slug?: string | null;
   name: string;
   transport: string;
   verification: { status?: unknown };
@@ -58,6 +60,7 @@ export type PageApp = { id: string; version: string; authorId?: string };
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
   instanceId: string;
+  slug?: string | null;
   instanceName: string;
   toolName: string;
   title?: string;
@@ -176,6 +179,7 @@ export function mcpAppEntries(
       return [
         {
           instanceId: instance.id,
+          slug: instance.slug,
           instanceName: instance.name,
           toolName: tool.name,
           title: tool.title,

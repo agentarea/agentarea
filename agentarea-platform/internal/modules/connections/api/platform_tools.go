@@ -92,6 +92,7 @@ type AppPublish struct {
 	AppID string            `json:"app_id"`
 	Files map[string]string `json:"files"`
 	Note  string            `json:"note"`
+	Slug  string            `json:"slug"`
 }
 
 // PublishedApp is an app whose Version is live, and the page it opens on.

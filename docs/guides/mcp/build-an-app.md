@@ -46,6 +46,12 @@ reads `apps_guide` and publishes with `apps_publish`.
 
 No model runs when somebody opens the app or works in it.
 
+The link has the app's name in it: `/w/<workspace>/apps/shop-pulse/open`. It is
+made from the app's name when the app is made and stays when the app is renamed.
+A name with no Latin letters gives `app`: ask for the name you want in the link,
+which `apps_publish` takes as `slug`. An app published before this opens by its
+id, and an id always works.
+
 ## Allow an app to read connections
 
 An app names the connections it reads and why. It can also read the workspace

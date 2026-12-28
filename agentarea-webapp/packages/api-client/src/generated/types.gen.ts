@@ -5742,6 +5742,12 @@ export type McpServerInstanceResponse = {
      */
     server_spec_id: string;
     /**
+     * Slug
+     *
+     * An app's name in its links; null for a connection that opens by its id only.
+     */
+    slug?: string | null;
+    /**
      * Tools
      */
     tools?: Array<{
@@ -26276,6 +26282,8 @@ export type GetConnectionV1ConnectionsConnectionIdGetData = {
     path: {
         /**
          * Connection Id
+         *
+         * The connection's id, or an app's slug
          */
         connection_id: string;
     };

@@ -1344,7 +1344,7 @@ type ServerInterface interface {
 	DeleteConnectionV1ConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
 	// GetConnectionV1ConnectionsConnectionIdGet Get Connection
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id})
-	GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId string)
 	// UpdateConnectionV1ConnectionsConnectionIdPatch Update Connection
 	// (PATCH /v1/workspaces/{workspace}/connections/{connection_id})
 	UpdateConnectionV1ConnectionsConnectionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
@@ -1656,7 +1656,7 @@ func (_ Unimplemented) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.Re
 
 // GetConnectionV1ConnectionsConnectionIdGet Get Connection
 // (GET /v1/workspaces/{workspace}/connections/{connection_id})
-func (_ Unimplemented) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+func (_ Unimplemented) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2811,9 +2811,9 @@ func (siw *ServerInterfaceWrapper) GetConnectionV1ConnectionsConnectionIdGet(w h
 	}
 
 	// ------------- Path parameter "connection_id" -------------
-	var connectionId openapi_types.UUID
+	var connectionId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
 		return
@@ -5625,8 +5625,8 @@ func (response DeleteConnectionV1ConnectionsConnectionIdDelete422JSONResponse) V
 }
 
 type GetConnectionV1ConnectionsConnectionIdGetRequestObject struct {
-	Workspace    string             `json:"workspace"`
-	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Workspace    string `json:"workspace"`
+	ConnectionId string `json:"connection_id"`
 }
 
 type GetConnectionV1ConnectionsConnectionIdGetResponseObject interface {
@@ -8133,7 +8133,7 @@ func (sh *strictHandler) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.
 }
 
 // GetConnectionV1ConnectionsConnectionIdGet operation middleware
-func (sh *strictHandler) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+func (sh *strictHandler) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId string) {
 	var request GetConnectionV1ConnectionsConnectionIdGetRequestObject
 
 	request.Workspace = workspace
