@@ -46,13 +46,13 @@ export default async function ConnectionEventsPage({ params }: Props) {
             {t.rich("howToReceive", {
               link: (chunks) => (
                 <Link href="/events" className="font-medium text-link">
-                  <>{chunks}</>
+                  {chunks}
                 </Link>
               ),
             })}
           </p>
-          <Table<McpEvent>
-            data={offered.events}
+          <Table<McpEvent & { id: string }>
+            data={offered.events.map((event) => ({ ...event, id: event.name }))}
             className="table-fixed"
             columns={[
               {
