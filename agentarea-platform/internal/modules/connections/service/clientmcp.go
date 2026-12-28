@@ -460,7 +460,9 @@ func (b *clientBackend) offeredSkills(ctx context.Context) ([]offeredSkill, erro
 func activateSkillTool(skills []offeredSkill) mcpserver.Tool {
 	names := make([]string, 0, len(skills))
 	for _, s := range skills {
-		names = append(names, s.name)
+		if !slices.Contains(names, s.name) {
+			names = append(names, s.name)
+		}
 	}
 	schema, _ := json.Marshal(map[string]any{
 		"type": "object",
@@ -657,13 +659,14 @@ const skillFileTTL = 15 * time.Minute
 
 // activateSkill is SKILL.md, and when the skill has other files, signed
 // downloads of its whole package: a client runs on its own disk, so it lays
-// the skill out there instead of reading it from a sandbox.
+// the skill out there instead of reading it from a sandbox. Two skills of one
+// name are both returned: the name is all the client can ask by.
 func (b *clientBackend) activateSkill(ctx context.Context, name string) (mcpserve.Result, error) {
 	skills, err := b.offeredSkills(ctx)
 	if err != nil {
 		return mcpserve.Result{}, err
 	}
-	var names []string
+	var names, texts []string
 	for _, s := range skills {
 		if s.name != name {
 			names = append(names, s.name)
@@ -681,7 +684,10 @@ func (b *clientBackend) activateSkill(ctx context.Context, name string) (mcpserv
 		if len(files) > 1 {
 			text += "\n\n" + skillFilesNote(name, files)
 		}
-		return textResult(text, false), nil
+		texts = append(texts, text)
+	}
+	if len(texts) > 0 {
+		return textResult(strings.Join(texts, "\n\n"), false), nil
 	}
 	return textResult("Unknown skill '"+name+"'. Available: "+strings.Join(names, ", "), false), nil
 }

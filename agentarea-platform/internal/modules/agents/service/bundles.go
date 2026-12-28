@@ -430,9 +430,8 @@ func (b BundleAgents) ReplaceSkillFiles(ctx context.Context, c authn.Caller, id 
 		if err != nil {
 			return bundleRefusal(err)
 		}
-		if parsed.Description != nil {
-			_, err = b.K.Update(ctx, c, u, nil, parsed.Description, nil)
-		}
+		description := str(parsed.Description)
+		_, err = b.K.Update(ctx, c, u, nil, &description, nil)
 		return bundleRefusal(err)
 	}
 	return nil

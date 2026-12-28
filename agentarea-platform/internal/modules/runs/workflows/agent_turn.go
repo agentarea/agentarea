@@ -104,7 +104,12 @@ func (r *agentRun) abortTurn(ctx workflow.Context, iteration int, reason string)
 
 // role is the agent's instruction, its skills by name and description, then its projects' instructions.
 func (r *agentRun) role() string {
-	return domain.WithProjectInstructions(r.cfg.Agent.Instruction+domain.SkillCatalog(r.cfg.Skills), r.cfg.ProjectInstructions)
+	return domain.WithProjectInstructions(r.ownRole(), r.cfg.ProjectInstructions)
+}
+
+// ownRole is the role without what the agent's projects add.
+func (r *agentRun) ownRole() string {
+	return r.cfg.Agent.Instruction + domain.SkillCatalog(r.cfg.Skills)
 }
 
 func (r *agentRun) systemPrompt(goal string, started time.Time) string {

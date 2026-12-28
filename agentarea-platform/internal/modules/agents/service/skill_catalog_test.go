@@ -508,6 +508,15 @@ func TestABundlesSkillIsReadOnlyToPeopleAndWritableToItsDeploy(t *testing.T) {
 	if v.Description == nil || *v.Description != "What it does now" {
 		t.Fatalf("description after a redeploy = %v", v.Description)
 	}
+	if err := deploy.ReplaceSkillFiles(ctx, c, id, []catalogapi.BundleFile{{Path: "SKILL.md", Text: "---\nname: helper\n---\nredeployed"}}); err != nil {
+		t.Fatalf("deploy without a description: %v", err)
+	}
+	if v, err = k.Get(ctx, c, uuid.MustParse(id)); err != nil {
+		t.Fatal(err)
+	}
+	if v.Description != nil && *v.Description != "" {
+		t.Fatalf("a description SKILL.md no longer has = %q", *v.Description)
+	}
 	if err := deploy.RenameSkill(ctx, c, id, "Renamed by deploy"); err != nil {
 		t.Fatalf("deploy rename: %v", err)
 	}

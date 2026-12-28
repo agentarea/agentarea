@@ -42,8 +42,13 @@ func TestTheToolsOnDemandComeBeforeTheAgentsRole(t *testing.T) {
 }
 
 func TestOnlyARunOfferedTheWorkspacesFilesReadsThem(t *testing.T) {
-	bindings := map[string]api.ToolBinding{"read_org_file": {Source: "code", Code: &api.CodeBinding{Namespace: ContextToolset, Method: "read_org_file"}}}
-	tool := []api.ToolDefinition{{Name: "read_org_file"}}
+	bindings := map[string]api.ToolBinding{}
+	var tool []api.ToolDefinition
+	for _, name := range []string{"list_org_files", "read_org_file"} {
+		bindings[name] = api.ToolBinding{Source: "code", Code: &api.CodeBinding{Namespace: ContextToolset, Method: name}}
+		tool = append(tool, api.ToolDefinition{Name: name})
+	}
+	denied := func(name string) api.Policy { return api.Policy{Tools: &api.ToolsPolicy{Denied: []string{name}}} }
 	for name, tc := range map[string]struct {
 		cfg  api.RunConfig
 		want bool
@@ -52,6 +57,9 @@ func TestOnlyARunOfferedTheWorkspacesFilesReadsThem(t *testing.T) {
 		"on demand":    {api.RunConfig{Bindings: bindings, OnDemand: []api.ToolSource{{Tools: tool}}}, true},
 		"withheld":     {api.RunConfig{Bindings: bindings}, false},
 		"another tool": {api.RunConfig{Tools: tool}, false},
+		"no listing":   {api.RunConfig{Bindings: bindings, Tools: tool[1:]}, false},
+		"read denied":  {api.RunConfig{Bindings: bindings, Tools: tool, Policy: denied("read_org_file")}, false},
+		"list denied":  {api.RunConfig{Bindings: bindings, OnDemand: []api.ToolSource{{Tools: tool}}, Policy: denied("list_org_files")}, false},
 	} {
 		if got := ReadsOrgFiles(tc.cfg); got != tc.want {
 			t.Errorf("%s: %v", name, got)

@@ -37,6 +37,9 @@ func (f fakeBundles) AgentSkills(_ context.Context, _ scope.Workspace, agentID s
 }
 
 func (f fakeBundles) AgentSkillMD(_ context.Context, _ scope.Workspace, skill runsapi.Skill) (string, error) {
+	if skill.Name == "report" {
+		return "The agent's report (" + skill.ID + ").", nil
+	}
 	return "The agent's " + skill.Name + ".", nil
 }
 
@@ -150,6 +153,7 @@ func newClientFixture(t *testing.T, denied []string) clientFixture {
 		}, agents: map[string][]runsapi.Skill{
 			"writer": {{ID: "a1", Name: "letters"}, {ID: "a2", Name: "triage"}},
 			"other":  {{ID: "a3", Name: "secrets"}},
+			"twice":  {{ID: "a4", Name: "report"}, {ID: "a5", Name: "report"}},
 		}},
 	})
 	return f
@@ -533,6 +537,7 @@ func TestARunnersTurnLoadsTheSkillsOfItsAgentOnly(t *testing.T) {
 		{turn("writer"), "letters", "<skill_content name=\"letters\">\nThe agent's letters.</skill_content>"},
 		{turn("writer"), "triage", "<skill_content name=\"triage\">\nThe agent's triage.</skill_content>"},
 		{turn("writer"), "secrets", "Unknown skill 'secrets'. Available: letters, triage, estimate"},
+		{turn("twice"), "report", "<skill_content name=\"report\">\nThe agent's report (a4).</skill_content>\n\n<skill_content name=\"report\">\nThe agent's report (a5).</skill_content>"},
 		{turn(""), "letters", "Unknown skill 'letters'. Available: triage, estimate"},
 		{f.backend(t, workspaceMember()), "letters", "Unknown skill 'letters'. Available: triage, estimate"},
 	} {
@@ -550,5 +555,11 @@ func TestARunnersTurnLoadsTheSkillsOfItsAgentOnly(t *testing.T) {
 	}
 	if last := tools[len(tools)-1]; last.Name != ActivateSkillTool || !strings.Contains(string(last.InputSchema), `["letters","triage","estimate"]`) {
 		t.Fatalf("listed %s %s", last.Name, last.InputSchema)
+	}
+	if tools, err = turn("twice").ListTools(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if last := tools[len(tools)-1]; !strings.Contains(string(last.InputSchema), `["report","triage","estimate"]`) {
+		t.Fatalf("two skills of one name listed %s", last.InputSchema)
 	}
 }
