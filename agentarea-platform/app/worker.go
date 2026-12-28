@@ -17,19 +17,39 @@ import (
 	runsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 )
 
-// entitlementGate asks the build's entitlement guard before a model call, as
-// the governance pipeline runs it at PRE_LLM_CALL (temporal_bridge.py): the
+// entitlementGate asks the build's entitlement guard. Before a model call, as
+// the governance pipeline runs it at PRE_LLM_CALL (temporal_bridge.py), the
 // action is the call's model id, and Model says whose credentials pay.
 type entitlementGate struct{ g ext.EntitlementGuard }
+
+// entitlement is runs' gate over the build's guard, nil without one.
+func (e *extensions) entitlement() runsservice.EntitlementGate {
+	if e == nil || e.EntitlementGuard == nil {
+		return nil
+	}
+	return entitlementGate{g: e.EntitlementGuard}
+}
 
 func (e entitlementGate) CheckLLMCall(ctx context.Context, c runsservice.LLMGateCall) (runsservice.GateResult, error) {
 	ic := ext.InterceptorContext{
 		AgentID: c.AgentID, WorkspaceID: c.WorkspaceID, UserID: c.UserID, Phase: ext.PhasePreLLMCall,
 		ActionType: "llm_call", ActionName: c.ModelID, ExecutionState: c.ExecutionState,
 	}
-	if c.ModelID != "" {
+	if c.ModelID != "" || c.ModelName != "" {
 		ic.Model = &ext.CallModel{ModelID: c.ModelID, ModelName: c.ModelName, ManagedBy: c.ManagedBy}
 	}
+	return e.ask(ctx, ic)
+}
+
+// CheckToolCall asks at PRE_TOOL_CALL: the plan covers the call whoever's key pays for it.
+func (e entitlementGate) CheckToolCall(ctx context.Context, c runsservice.ToolGateCall) (runsservice.GateResult, error) {
+	return e.ask(ctx, ext.InterceptorContext{
+		AgentID: c.AgentID, WorkspaceID: c.WorkspaceID, UserID: c.UserID, Phase: ext.PhasePreToolCall,
+		ActionType: "tool_call", ActionName: c.ToolName,
+	})
+}
+
+func (e entitlementGate) ask(ctx context.Context, ic ext.InterceptorContext) (runsservice.GateResult, error) {
 	r, err := e.g.Execute(ctx, ic)
 	if err != nil {
 		return runsservice.GateResult{}, err

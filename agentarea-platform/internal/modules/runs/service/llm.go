@@ -388,15 +388,41 @@ func (s *Service) gateModelCall(ctx context.Context, p Principal, model api.Reso
 	if err != nil {
 		return err
 	}
+	return gateVerdict(s.d.Counter, res)
+}
+
+// GateRunnerTurn asks the gate before a turn on a harness client: its model calls are paid by the
+// client's own sign-in and never pass here, so the turn is gated as one on the customer's key.
+func GateRunnerTurn(ctx context.Context, gate EntitlementGate, counter analytics.Counter, workspaceID, agentID string) error {
+	res, err := gate.CheckLLMCall(ctx, LLMGateCall{WorkspaceID: workspaceID, AgentID: agentID, ModelName: "harness client"})
+	if err != nil {
+		return err
+	}
+	return gateVerdict(counter, res)
+}
+
+// gateToolCall is why the plan refuses a tool call no gated model call came before, "" when it does not.
+func (s *Service) gateToolCall(ctx context.Context, p Principal, tool string) (string, error) {
+	if s.d.Entitlement == nil {
+		return "", nil
+	}
+	res, err := s.d.Entitlement.CheckToolCall(ctx, ToolGateCall{WorkspaceID: p.WorkspaceID, UserID: p.UserID, AgentID: p.AgentID, ToolName: tool})
+	if err != nil || (res.Action != "deny" && res.Action != "escalate") {
+		return "", err
+	}
+	return res.Reason, nil
+}
+
+func gateVerdict(counter analytics.Counter, res GateResult) error {
 	errType := ""
 	switch res.Action {
 	case "deny":
 		errType = "GovernanceDeniedError"
 		code, ok := res.Metadata["entitlement_code"].(string)
 		if !ok {
-			analytics.RunRefused(s.d.Counter, nil)
+			analytics.RunRefused(counter, nil)
 		} else {
-			analytics.RunRefused(s.d.Counter, &code)
+			analytics.RunRefused(counter, &code)
 		}
 	case "escalate":
 		errType = "EscalationRequiredError"

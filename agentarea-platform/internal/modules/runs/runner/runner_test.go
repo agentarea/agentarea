@@ -395,6 +395,7 @@ type rig struct {
 	tokens   fakeTokens
 	turns    chan workflows.RunnerTurns
 	presence fakePresence
+	planErr  error
 }
 
 func newRig(t *testing.T) *rig {
@@ -442,6 +443,7 @@ func newRig(t *testing.T) *rig {
 	d := Deps{
 		Tasks: r.tasks, Machines: r.machines, Clients: r.clients, Projects: fakeProjects{}, Graph: r.graph, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
 		Files: r.files, Artifacts: r.outputs, Store: r.shared, FileStoreHost: "storage.example.com", Workers: r.workers, Tokens: r.tokens, Live: r.live, Log: log,
+		Plan:     func(context.Context, string, string) error { return r.planErr },
 		register: func(_ durable.Worker, turns workflows.RunnerTurns, _ durable.Executor) { r.turns <- turns },
 	}
 	Mount(mux, errs, d)
@@ -1029,6 +1031,28 @@ func TestAStoppedRunCancelsTheCLIsTurn(t *testing.T) {
 	}
 	if u := <-updates; u.TurnKey != "1.1" {
 		t.Errorf("the stop's report: %+v", u)
+	}
+}
+
+func TestATurnThePlanDoesNotCoverNeverReachesTheRunner(t *testing.T) {
+	r := newRig(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	c, turns := helloed(t, ctx, r)
+	r.planErr = &durable.ApplicationError{Type: "GovernanceDeniedError", Message: "no plan", NonRetryable: true}
+	req := workflows.RunnerTurnRequest{TaskID: turnTaskID, TurnKey: "1.1"}
+	if _, err := turns.RunTurn(ctx, workflows.RunnerTurnCall{Request: req}); !errors.Is(err, r.planErr) {
+		t.Fatalf("without a plan: %v", err)
+	}
+	r.planErr = nil
+	done := startTurn(ctx, turns, make(chan workflows.RunnerTurnUpdate, 4))
+	f := readFrame(t, ctx, c)
+	if f["type"] != "turn.assign" {
+		t.Fatalf("the first frame is %v, want the turn the plan covers", f["type"])
+	}
+	sendFrame(t, ctx, c, map[string]any{"type": "turn.finished", "turn_id": f["turn_id"], "status": "completed"})
+	if got := <-done; got.err != nil {
+		t.Fatal(got.err)
 	}
 }
 

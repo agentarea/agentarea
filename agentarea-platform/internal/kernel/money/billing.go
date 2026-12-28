@@ -196,9 +196,9 @@ func (USDAtProviderCost) Currency() Currency { return "USD" }
 // AccountBalance is the payer's balance as the caller may see it
 // (extensions/account_balance.py). Amount is nil when the caller is not the
 // payer. RunwayDays is nil when nothing was debited in the window. Locked:
-// billing refuses every model call until the payer settles it on the billing
-// page, whatever the balance holds; what bills nothing, such as a connection
-// on the workspace's own key, still works.
+// billing refuses every run until the payer settles it on the billing page or
+// FreeCompute renews, whatever the balance holds. FreeCompute is nil when the
+// payer gets none.
 type AccountBalance struct {
 	Currency      Currency
 	Exhausted     bool
@@ -207,6 +207,15 @@ type AccountBalance struct {
 	Amount        *Decimal
 	SpendPerDay   *Decimal
 	RunwayDays    *Decimal
+	FreeCompute   *FreeCompute
+}
+
+// FreeCompute is money given each month that pays for compute only, apart from
+// Amount: models and tools on the deployment's keys never spend it.
+type FreeCompute struct {
+	Left     Decimal
+	Monthly  Decimal
+	RenewsAt time.Time
 }
 
 // BalanceSource answers the balance of the account paying for the caller's

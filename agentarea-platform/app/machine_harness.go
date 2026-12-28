@@ -31,6 +31,7 @@ type machineHarnessDeps struct {
 	Broker        kevents.Broker
 	Durable       *durable.Durable
 	GatewaySecret string
+	Extensions    *extensions
 	Log           *slog.Logger
 }
 
@@ -57,7 +58,7 @@ func holdMachineHarnesses(dp *dataplanes.Module, d machineHarnessDeps) error {
 		DB: d.DB, Machines: dp.Identities(), Clients: ag.RunnerClients(),
 		Projects: projects.New(projects.Deps{DB: d.DB, Graph: d.Graph, Log: d.Log}).RunInstructions(), Graph: d.Graph, Slugs: identity.New(identity.Deps{DB: d.DB, Log: d.Log}).WorkspaceSlugs(),
 		Broker: d.Broker, Redis: d.Redis, FileStoreHost: d.Blob.PublicHost(), Workers: d.Durable, Tokens: tokens,
-		Live: clusterauthn.NewLiveTurns(d.Redis), Log: d.Log,
+		Live: clusterauthn.NewLiveTurns(d.Redis), Entitlement: d.Extensions.entitlement(), Log: d.Log,
 	}).Host()
 	if host == nil {
 		return fmt.Errorf("a process holding machines' sockets cannot run their harness turns")

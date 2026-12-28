@@ -78,8 +78,10 @@ type Deps struct {
 	Workers Workers
 	Tokens  authn.TurnTokens
 	Live    authn.LiveTurns
-	Log     *slog.Logger
-	Now     func() time.Time
+	// Plan refuses a turn the workspace's plan does not cover; nil refuses none.
+	Plan func(ctx context.Context, workspaceID, agentID string) error
+	Log  *slog.Logger
+	Now  func() time.Time
 
 	register registrar
 }

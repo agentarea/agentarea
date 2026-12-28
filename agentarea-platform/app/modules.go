@@ -268,7 +268,7 @@ func buildModules(e *edge, d coreDeps) *moduleSet {
 		return err
 	})
 	m.runner = runs.NewRunnerSurface(runs.RunnerDeps{DB: d.DB, Machines: m.machineIdentities(), Clients: m.agents.RunnerClients(), Projects: m.projects.RunInstructions(), Graph: d.Graph, Slugs: m.identity.WorkspaceSlugs(),
-		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.TaskWorkspace(), FileStoreHost: fileStoreHost, Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Log: d.Log})
+		Broker: d.Broker, Redis: d.Redis, Files: harness, Artifacts: m.sandbox.TaskFiles(), Store: m.sandbox.TaskWorkspace(), FileStoreHost: fileStoreHost, Workers: d.Durable, Tokens: d.TurnTokens, Live: d.LiveTurns, Entitlement: d.Extensions.entitlement(), Counter: d.Counter, Log: d.Log})
 	m.agents.UseClientTurns(m.runsSurface.ClientTurns())
 	if m.dataplanes != nil {
 		m.dataplanes.UseClients(m.agents.MachineClients())
@@ -367,7 +367,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		Agents:    m.agents.Definitions(), CatalogAgents: m.agents.CatalogRuns(), Resolver: m.models.Resolver(), Models: m.models.Caller(),
 		Describer: m.models.Describer(), Decider: m.models.Decider(), Media: m.models.Media(), VideoJobs: m.models.VideoJobs(),
 		ModelNames: m.models.ModelKinds(), Directory: m.models.Directory(),
-		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(), TaskFiles: m.sandbox.TaskFiles(),
+		Runtime: m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(), TaskFiles: m.sandbox.TaskFiles(),
 		Tools: map[string]runsservice.ToolCaller{
 			"mcp":          mcpCaller{t: m.connections.MCPTools()},
 			"openapi":      openAPICaller{t: m.connections.OpenAPITools()},
@@ -395,9 +395,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		if d.Extensions.ToolBilling != nil {
 			svc.Billing = d.Extensions.ToolBilling
 		}
-		if d.Extensions.EntitlementGuard != nil {
-			svc.Entitlement = entitlementGate{g: d.Extensions.EntitlementGuard}
-		}
+		svc.Entitlement = d.Extensions.entitlement()
 		svc.Admission = d.Extensions.admission()
 	}
 	scheduling := m.streams.Scheduling()

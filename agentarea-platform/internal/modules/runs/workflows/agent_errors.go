@@ -20,6 +20,8 @@ func entitlementMessage(code string) (string, bool) {
 		return "Credit limit reached. Top up your balance to continue.", true
 	case "plan_required":
 		return "This workspace has no active plan. Choose a plan in Billing to run agents.", true
+	case "free_allowance_used":
+		return "This month's free credits are used up. Choose a plan in Billing, or continue next month.", true
 	case "model_unpriced":
 		return "This model is not available on your plan. Choose a different model in the agent settings.", true
 	case "billing_unavailable", "billing_error", "account_unresolved":

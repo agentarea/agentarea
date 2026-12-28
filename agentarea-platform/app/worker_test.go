@@ -43,4 +43,12 @@ func TestEntitlementGateCarriesTheResolvedModel(t *testing.T) {
 	if _, err := gate.CheckLLMCall(ctx, runsservice.LLMGateCall{WorkspaceID: "ws"}); err != nil || g.got[2].Model != nil {
 		t.Fatalf("unresolved model: %+v %v", g.got[2].Model, err)
 	}
+	// A harness client's turn names no model id; it is still the customer's own, not an unresolved call.
+	if err := runsservice.GateRunnerTurn(ctx, gate, nil, "ws", "a"); err == nil || g.got[3].Model == nil || g.got[3].Model.ManagedBy != "" || g.got[3].Model.ModelName == "" {
+		t.Fatalf("harness turn: %+v %v", g.got[3], err)
+	}
+	r, err = gate.CheckToolCall(ctx, runsservice.ToolGateCall{WorkspaceID: "ws", UserID: "u", ToolName: "acme__search"})
+	if tool := g.got[4]; err != nil || r.Reason != "over plan" || tool.Phase != ext.PhasePreToolCall || tool.ActionName != "acme__search" || tool.WorkspaceID != "ws" || tool.Model != nil {
+		t.Fatalf("tool call: %+v %+v %v", tool, r, err)
+	}
 }

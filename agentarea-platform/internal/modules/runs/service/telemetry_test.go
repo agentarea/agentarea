@@ -46,6 +46,10 @@ func (f *fakeGate) CheckLLMCall(_ context.Context, c LLMGateCall) (GateResult, e
 	return f.res, nil
 }
 
+func (f *fakeGate) CheckToolCall(context.Context, ToolGateCall) (GateResult, error) {
+	return f.res, nil
+}
+
 func TestEntitlementGateSeesTheResolvedModelAndItsPayer(t *testing.T) {
 	gate := &fakeGate{res: GateResult{Action: "allow"}}
 	models := &fakeModels{}

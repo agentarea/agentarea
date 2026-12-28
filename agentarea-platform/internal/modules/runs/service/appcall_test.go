@@ -46,6 +46,10 @@ func (g planGate) CheckLLMCall(context.Context, LLMGateCall) (GateResult, error)
 	return GateResult{Action: g.action, InterceptorName: "plan", Reason: "no plan"}, nil
 }
 
+func (g planGate) CheckToolCall(context.Context, ToolGateCall) (GateResult, error) {
+	return GateResult{Action: g.action, InterceptorName: "plan", Reason: "no plan"}, nil
+}
+
 func TestAnAppsModelIsFoundByIDOrNameAndTheFirstAddedWins(t *testing.T) {
 	// Newest first, as the directory lists them.
 	s := New(Deps{Log: quiet(), Directory: listedModels{names: []modelsapi.InstanceName{

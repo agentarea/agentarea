@@ -7,7 +7,7 @@ import type {
 import { getAgents } from "@/components/actions";
 import { WorkplaceChat } from "@/components/Chat/WorkplaceChat";
 import { WorkplaceOnboarding } from "@/components/Chat/WorkplaceOnboarding";
-import { FreeModeNotice } from "@/components/FreeModeNotice";
+import { FreeComputeNotice } from "@/components/FreeComputeNotice";
 import {
   getConnection,
   listModelInstances,
@@ -162,7 +162,7 @@ export async function WorkplaceData({
     <div className="relative h-full w-full overflow-hidden">
       <div className="absolute inset-0 bg-[url('/lines.png')] dark:bg-[url('/lines-dark.png')] bg-[size:450px_450px] bg-center bg-repeat opacity-20 pointer-events-none" />
       <div className="relative z-1 flex h-full flex-col p-4">
-        <FreeModeNotice className="mx-auto w-full max-w-3xl shrink-0" />
+        <FreeComputeNotice className="mx-auto w-full max-w-3xl shrink-0" />
         <div className="min-h-0 flex-1">{body}</div>
         {defaultAgent && policiesNotice && (
           <p

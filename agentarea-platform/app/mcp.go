@@ -329,7 +329,7 @@ func (b *Build) runMCPControl(ctx context.Context, l *config.Loader) (err error)
 		return fmt.Errorf("sandbox task events: %w", err)
 	}
 	if err := holdMachineHarnesses(dp, machineHarnessDeps{DB: stores.DB, Graph: graph, Blob: clusterblob.New(mc.Blob), Redis: stores.Redis,
-		Broker: broker, Durable: dur, GatewaySecret: mc.Runtime.GatewaySecret, Log: log.With("component", "machine-harness")}); err != nil {
+		Broker: broker, Durable: dur, GatewaySecret: mc.Runtime.GatewaySecret, Extensions: exts, Log: log.With("component", "machine-harness")}); err != nil {
 		return err
 	}
 	g.Add(sandboxTaskFacts(bus, sb.TaskEvent, log))

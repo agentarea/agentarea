@@ -291,9 +291,14 @@ type GateResult struct {
 	Metadata        map[string]any
 }
 
-// EntitlementGate is the plan entitlement interceptor of PRE_LLM_CALL (factory.py, priority 120).
+// ToolGateCall is a tool call made outside a run's own model turn, as the entitlement gate sees it.
+type ToolGateCall struct{ WorkspaceID, UserID, AgentID, ToolName string }
+
+// EntitlementGate asks the build's plan entitlement guard. A run's own tool calls follow a model
+// call it has already gated; CheckToolCall gates those no such call came before.
 type EntitlementGate interface {
 	CheckLLMCall(ctx context.Context, c LLMGateCall) (GateResult, error)
+	CheckToolCall(ctx context.Context, c ToolGateCall) (GateResult, error)
 }
 
 // TaskAdmission lets a task start or refuses it with an *api.TaskRefusal
@@ -319,7 +324,7 @@ func admit(ctx context.Context, a TaskAdmission, d db.Database, ws scope.Workspa
 }
 
 // Deps are what the run's activities need. Billing nil holds and charges
-// nothing; Entitlement nil gates no model call; Admission nil admits every
+// nothing; Entitlement nil gates no call; Admission nil admits every
 // delegation; Telemetry nil records nothing.
 type Deps struct {
 	DB      db.Database

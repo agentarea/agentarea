@@ -5480,11 +5480,16 @@
     "topUp": "Top up",
     "runway": "Enough for ~{days, plural, one {# day} other {# days}} at {perDay}/day",
     "runwayUnderDay": "Enough for less than a day at {perDay}/day",
+    "lockedTitle": "Payment is not set up for this workspace",
+    "lockedPayer": "Agents here do not run until payment is set up.",
+    "lockedMember": "Agents here do not run until the workspace owner sets up payment.",
     "free": "Free",
-    "freeTitle": "Without a subscription only your own connections work",
-    "freePayer": "MCP servers and APIs on your own keys are free to call. There are no free credits: models, paid tools and servers that AgentArea runs need a subscription.",
-    "freeMember": "MCP servers and APIs on your own keys are free to call. Models, paid tools and servers that AgentArea runs need a subscription from the workspace owner.",
-    "subscribe": "Subscribe"
+    "freeTitle": "Free: {left} of {monthly} left",
+    "freeBody": "Your MCP servers and agents spend them while they run on AgentArea's machines. AgentArea models and paid tools are paid for separately.",
+    "freeUsedTitle": "This month's free credits are used up",
+    "freeUsedPayer": "Agents and connections work again on {date}, or as soon as you pay.",
+    "freeUsedMember": "Agents and connections work again on {date}, or when the workspace owner sets up payment.",
+    "choosePlan": "Choose a plan"
   },
   "ChannelsPage": {
     "title": "Channels",

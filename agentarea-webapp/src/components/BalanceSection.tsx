@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
 import { useBalance } from "@/hooks/useBalance";
+import { freeCompute, renewalDay } from "@/lib/free-compute";
 import { formatMoney } from "@/lib/money";
 import { useWorkspaceBillingUrl } from "@/lib/use-billing-url";
 import { cn } from "@/lib/utils";
@@ -25,13 +26,26 @@ export function BalanceSection({ className }: { className?: string }) {
   const balance = state.status === "ready" ? state.balance : null;
   const canTopUp = Boolean(billingUrl && balance?.viewer_is_payer);
 
+  const free = balance ? freeCompute(balance) : null;
+
   let value: string;
   let hint: string | null = null;
   if (!balance) {
     value = t("unavailable");
-  } else if (balance.locked) {
-    value = t("free");
-    hint = t(balance.viewer_is_payer ? "freePayer" : "freeMember");
+  } else if (free) {
+    const money = (amount: number) =>
+      formatMoney(amount, balance.currency, locale);
+    value = free.used
+      ? t("freeUsedTitle")
+      : t("freeTitle", {
+          left: money(free.left),
+          monthly: money(free.monthly),
+        });
+    hint = free.used
+      ? t(balance.viewer_is_payer ? "freeUsedPayer" : "freeUsedMember", {
+          date: renewalDay(free.renewsAt, locale),
+        })
+      : t("freeBody");
   } else if (balance.amount === null) {
     value = balance.exhausted ? t("exhaustedShort") : t("paidByOwner");
   } else {
@@ -43,8 +57,7 @@ export function BalanceSection({ className }: { className?: string }) {
   if (
     balance?.runway_days != null &&
     balance.spend_per_day != null &&
-    !balance.exhausted &&
-    !balance.locked
+    !balance.exhausted
   ) {
     const days = Number(balance.runway_days);
     const perDay = formatMoney(
@@ -75,9 +88,7 @@ export function BalanceSection({ className }: { className?: string }) {
         meta={
           canTopUp && billingUrl ? (
             <Button asChild size="sm">
-              <Link href={billingUrl}>
-                {t(balance?.locked ? "subscribe" : "topUp")}
-              </Link>
+              <Link href={billingUrl}>{t(free ? "choosePlan" : "topUp")}</Link>
             </Button>
           ) : undefined
         }
@@ -86,7 +97,7 @@ export function BalanceSection({ className }: { className?: string }) {
         <span
           className={cn(
             "tabular-nums",
-            balance?.amount != null && !balance.locked
+            balance?.amount != null && !free
               ? "text-page-title font-semibold leading-none tracking-[-0.03em]"
               : "text-body text-muted-foreground"
           )}

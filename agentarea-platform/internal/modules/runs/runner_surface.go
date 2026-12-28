@@ -1,12 +1,14 @@
 package runs
 
 import (
+	"context"
 	"log/slog"
 	"reflect"
 	"strings"
 
 	"github.com/redis/go-redis/v9"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/analytics"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
@@ -19,6 +21,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/runner"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
@@ -48,7 +51,10 @@ type RunnerDeps struct {
 	// Tokens and Live are nil without AGENTAREA_MCP_GATEWAY_SECRET; the routes are then unmounted.
 	Tokens authn.TurnTokens
 	Live   authn.LiveTurns
-	Log    *slog.Logger
+	// Entitlement gates each turn on the workspace's plan; nil gates none.
+	Entitlement service.EntitlementGate
+	Counter     analytics.Counter
+	Log         *slog.Logger
 }
 
 // NewRunnerPresence is which clients' runners are connected, read from the keys their sockets keep in rdb.
@@ -126,10 +132,16 @@ func (m *RunnerSurface) Serve() serve.Module {
 
 func (m *RunnerSurface) deps(log *slog.Logger) runner.Deps {
 	d := m.d
+	var plan func(context.Context, string, string) error
+	if d.Entitlement != nil {
+		plan = func(ctx context.Context, workspaceID, agentID string) error {
+			return service.GateRunnerTurn(ctx, d.Entitlement, d.Counter, workspaceID, agentID)
+		}
+	}
 	return runner.Deps{
 		Tasks: runner.StoreTasks{DB: d.DB}, Machines: d.Machines, Clients: d.Clients, Projects: d.Projects, Graph: d.Graph, Slugs: d.Slugs, Broker: d.Broker,
 		Presence: runner.RedisPresence{RDB: d.Redis}, Files: d.Files, Artifacts: d.Artifacts, Store: d.Store, FileStoreHost: d.FileStoreHost, Workers: d.Workers,
-		Tokens: d.Tokens, Live: d.Live, Log: log.With("component", "runner"),
+		Tokens: d.Tokens, Live: d.Live, Plan: plan, Log: log.With("component", "runner"),
 	}
 }
 

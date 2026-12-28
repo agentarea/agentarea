@@ -68,7 +68,6 @@ export function taskSetupHref(task: CatalogTask): string {
 export function CatalogTaskRun({ task }: { task: CatalogTask }) {
   const t = useTranslations("CatalogPage.tasks");
   const tBundle = useTranslations("BundleInstall");
-  const tBalance = useTranslations("Balance");
   const locale = useLocale();
   const router = useWorkspaceRouter();
   const { canAdminister } = useViewerCapabilities();
@@ -78,9 +77,8 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
   // Each opening of the dialog; a check answers only the opening it was made for.
   const opening = useRef(0);
 
-  const free = balance.status === "ready" && balance.balance.locked;
   const exhausted =
-    free || (balance.status === "ready" && balance.balance.exhausted);
+    balance.status === "ready" ? balance.balance.exhausted : false;
   const canTopUp =
     balance.status === "ready" &&
     Boolean(billingUrl && balance.balance.viewer_is_payer);
@@ -240,9 +238,7 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
   ) {
     actions = (
       <Button asChild size="sm">
-        <Link href={billingUrl}>
-          {free ? tBalance("subscribe") : t("topUp")}
-        </Link>
+        <Link href={billingUrl}>{t("topUp")}</Link>
       </Button>
     );
   } else if (step.kind !== "error") {
@@ -339,11 +335,7 @@ export function CatalogTaskRun({ task }: { task: CatalogTask }) {
               {exhausted &&
                 (step.kind === "ready" || step.kind === "installed") && (
                   <p className="text-body text-muted-foreground">
-                    {free
-                      ? tBalance(canTopUp ? "freePayer" : "freeMember")
-                      : canTopUp
-                        ? t("balanceOut")
-                        : t("balanceOutMember")}
+                    {canTopUp ? t("balanceOut") : t("balanceOutMember")}
                   </p>
                 )}
               {task.prompt && step.kind !== "error" && (

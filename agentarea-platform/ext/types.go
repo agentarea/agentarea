@@ -48,6 +48,7 @@ type (
 
 	AccountBalance       = money.AccountBalance
 	AccountBalanceSource = money.BalanceSource
+	FreeCompute          = money.FreeCompute
 	WorkspaceUsage       = money.WorkspaceUsage
 	WorkspaceUsageSource = money.UsageSource
 )
@@ -200,7 +201,9 @@ type InterceptorResult struct {
 }
 
 // EntitlementGuard is a governance ExecutionInterceptor (domain/protocols.py),
-// registered as a gate at PRE_LLM_CALL.
+// asked at PRE_LLM_CALL before a model call and a turn on a harness client, and
+// at PRE_TOOL_CALL, without a Model, before a tool call that no run's model
+// call came before (/mcp, an app).
 type EntitlementGuard interface {
 	Name() string
 	Category() InterceptorCategory

@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/sidebar";
 import Link from "@/components/WorkspaceLink";
 import { useBalance } from "@/hooks/useBalance";
+import { freeCompute } from "@/lib/free-compute";
 import { formatMoney } from "@/lib/money";
 import { useWorkspaceBillingUrl } from "@/lib/use-billing-url";
 import { cn } from "@/lib/utils";
@@ -20,8 +21,8 @@ const LOW_RUNWAY_DAYS = 3;
  * The balance as a sidebar row above Help: the amount, and a dot on the icon
  * when it runs low (amber) or is out (red). While it needs money the row leads
  * to top-up, otherwise to Budgets. A member who does not pay sees the row only
- * once the balance is out. A workspace nobody pays for says it is free instead
- * of an amount. Nothing on a deployment that sells none.
+ * once the balance is out. On free credits the row is what is left of them.
+ * Nothing on a deployment that sells none.
  */
 export function SidebarBalance() {
   const t = useTranslations("Balance");
@@ -32,33 +33,36 @@ export function SidebarBalance() {
   if (state.status !== "ready") return null;
   const balance = state.balance;
   const payer = balance.viewer_is_payer;
-  const free = balance.locked;
-  if (!payer && !balance.exhausted && !free) return null;
+  const free = freeCompute(balance);
+  const exhausted = free ? free.used : balance.exhausted;
+  if (!payer && !exhausted) return null;
 
   const days = balance.runway_days != null ? Number(balance.runway_days) : null;
-  const exhausted = balance.exhausted && !free;
-  const low =
-    !balance.exhausted && !free && days != null && days < LOW_RUNWAY_DAYS;
+  const low = !free && !exhausted && days != null && days < LOW_RUNWAY_DAYS;
   const alert = exhausted || low;
-  const href = (alert || free) && payer && billingUrl ? billingUrl : "/budgets";
+  const href = alert && payer && billingUrl ? billingUrl : "/budgets";
 
-  const amount = free
-    ? t("free")
-    : payer && balance.amount !== null
-      ? formatMoney(
-          Math.floor(Number(balance.amount)),
-          balance.currency,
-          locale,
-          { compact: true }
-        )
-      : null;
+  let amount: string | null = null;
+  if (free) {
+    amount = formatMoney(free.left, balance.currency, locale, {
+      compact: true,
+    });
+  } else if (payer && balance.amount !== null) {
+    amount = formatMoney(
+      Math.floor(Number(balance.amount)),
+      balance.currency,
+      locale,
+      { compact: true }
+    );
+  }
+  const label = t(free ? "free" : "label");
 
   return (
     <SidebarMenu>
       <SidebarMenuItem>
         <SidebarMenuButton
           asChild
-          tooltip={[t("label"), amount].filter(Boolean).join(" ")}
+          tooltip={[label, amount].filter(Boolean).join(" ")}
           className={navItemClassName}
         >
           <Link href={href}>
@@ -77,7 +81,7 @@ export function SidebarBalance() {
                 />
               )}
             </span>
-            <span>{t("label")}</span>
+            <span>{label}</span>
             {amount && (
               <span
                 className={cn(

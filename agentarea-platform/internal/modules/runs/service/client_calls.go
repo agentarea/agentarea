@@ -17,7 +17,7 @@ import (
 var _ api.ClientToolCalls = (*Service)(nil)
 
 // RunClientCall is run_tool_call past the policy for a call through the client gateway
-// (/mcp/clients, /v1/mcp/{id}): priced, held and capped like a run's call, its lines carry the
+// (/mcp/clients, /v1/mcp/{id}): held to the workspace's plan whoever's key pays, priced, held and capped like a run's call, its lines carry the
 // client. A call of a runner's turn is also judged by its run's policy and capped by the run's
 // budget, as a call the run makes itself is, and its lines carry the task.
 func (s *Service) RunClientCall(ctx context.Context, ws scope.Workspace, call api.ClientToolCall, h api.ClientCallHooks) (string, error) {
@@ -38,6 +38,11 @@ func (s *Service) RunClientCall(ctx context.Context, ws scope.Workspace, call ap
 	var err error
 	if refusal == "" {
 		if conn, refusal, err = s.callConnection(ctx, ws, in); err != nil {
+			return "", err
+		}
+	}
+	if refusal == "" {
+		if refusal, err = s.gateToolCall(ctx, p, in.ToolName); err != nil {
 			return "", err
 		}
 	}

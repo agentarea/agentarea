@@ -627,6 +627,11 @@ func (c *conn) RunTurn(ctx context.Context, call workflows.RunnerTurnCall) (work
 	if err != nil {
 		return workflows.RunnerTurnResult{}, err
 	}
+	if c.d.Plan != nil {
+		if err := c.d.Plan(ctx, c.workspace.ID(), call.Request.AgentID); err != nil {
+			return workflows.RunnerTurnResult{}, err
+		}
+	}
 	t := &turn{id: uuid.NewString(), call: call, actor: actor, done: make(chan struct{}), live: newLiveSnapshots(c.d.Now)}
 	claims.TurnID = t.id
 	token, err := c.d.Tokens.Issue(claims, turnTimeout)
