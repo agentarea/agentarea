@@ -3720,6 +3720,21 @@
       "createAgentPlaceholder": "Create an agent to start…",
       "noAgent": "No agent"
     },
+    "start": {
+      "title": "Where shall we start?",
+      "connect": "Connect a service",
+      "connectHint": "Mail, spreadsheets, a messenger or your own API",
+      "connectAction": "Choose",
+      "connected": "{count, plural, one {# service connected} other {# services connected}}",
+      "connectMore": "Add more",
+      "chat": "Connect your Claude or ChatGPT",
+      "chatHint": "Add this address to its connectors, and it can work with your services",
+      "model": "Run agents here",
+      "modelHint": "On a ChatGPT subscription or your own key",
+      "modelAction": "Connect a model",
+      "agentHint": "The model is there; create an agent on it",
+      "agentAction": "Create agent"
+    },
     "policiesLoadFailed": "Couldn't load task policies"
   },
   "BuiltinToolIconGrid": {
@@ -5484,7 +5499,14 @@
     "runwayUnderDay": "Enough for less than a day at {perDay}/day",
     "lockedTitle": "Payment is not set up for this workspace",
     "lockedPayer": "Agents here do not run until payment is set up.",
-    "lockedMember": "Agents here do not run until the workspace owner sets up payment."
+    "lockedMember": "Agents here do not run until the workspace owner sets up payment.",
+    "free": "Free resources",
+    "freeTitle": "{percent}% of free resources used",
+    "freeBody": "MCP servers and agents on AgentArea's machines. Your own models, connections and machines have no limit. Renews on {date}.",
+    "freeUsedTitle": "This month's free resources are used up",
+    "freeShare": "of free resources used",
+    "freeUsedBody": "New MCP servers and agents on AgentArea's machines start again on {date}. Your own models, connections and machines keep working.",
+    "choosePlan": "Choose a plan"
   },
   "ChannelsPage": {
     "title": "Channels",

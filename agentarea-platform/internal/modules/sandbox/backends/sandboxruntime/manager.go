@@ -52,6 +52,8 @@ type Manager struct {
 	saveGrace time.Duration
 	// pauseTTL is how long a sandbox whose lease ended stays paused; zero deletes it instead.
 	pauseTTL time.Duration
+	// admit is asked before work starts a sandbox (SetStartCheck).
+	admit func(ctx context.Context, workspaceID, taskID string) error
 }
 
 // capacityBackoffMax is the longest pause between creates waiting for a slot.
@@ -644,6 +646,11 @@ func (m *Manager) ensure(ctx context.Context, workspaceID, taskID string) (*Sess
 
 func (m *Manager) ensureOnce(ctx context.Context, workspaceID, taskID string) (*Session, error) {
 	if session, err := m.store.Get(ctx, m.provider.Name(), workspaceID, taskID); err == nil {
+		if session.Paused {
+			if err := m.checkStart(ctx, workspaceID, taskID); err != nil {
+				return nil, err
+			}
+		}
 		renewed, renewErr := m.renewExisting(ctx, session, workspaceID)
 		if renewErr == nil {
 			return renewed, nil
@@ -663,6 +670,9 @@ func (m *Manager) ensureOnce(ctx context.Context, workspaceID, taskID string) (*
 			session.ID,
 		)
 	} else if !errors.Is(err, ErrSessionNotFound) {
+		return nil, err
+	}
+	if err := m.checkStart(ctx, workspaceID, taskID); err != nil {
 		return nil, err
 	}
 

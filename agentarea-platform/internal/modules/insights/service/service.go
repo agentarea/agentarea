@@ -71,6 +71,9 @@ func (s *Service) Balance(ctx context.Context, c authn.Caller) (*domain.Balance,
 	if b.RunwayDays != nil {
 		out.RunwayDays = text(b.RunwayDays.String())
 	}
+	if f := b.FreeCompute; f != nil {
+		out.FreeCompute = &domain.FreeCompute{Left: f.Left.String(), Monthly: f.Monthly.String(), RenewsAt: f.RenewsAt}
+	}
 	return &out, nil
 }
 

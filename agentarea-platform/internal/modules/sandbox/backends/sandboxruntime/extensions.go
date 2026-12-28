@@ -88,6 +88,20 @@ type LifecycleObserver interface {
 // SetLifecycleObserver must be called before the manager serves work.
 func (m *Manager) SetLifecycleObserver(observer LifecycleObserver) { m.observer = observer }
 
+// SetStartCheck asks check before work creates a sandbox or resumes a paused one; its error
+// refuses the work. A sandbox already running and a read of a paused one's files are not
+// asked about. It must be called before the manager serves work.
+func (m *Manager) SetStartCheck(check func(ctx context.Context, workspaceID, taskID string) error) {
+	m.admit = check
+}
+
+func (m *Manager) checkStart(ctx context.Context, workspaceID, taskID string) error {
+	if m.admit == nil {
+		return nil
+	}
+	return m.admit(ctx, workspaceID, taskID)
+}
+
 // AllocationInventory lists every live provider allocation, across
 // workspaces, without renewing or creating one. The string names how the
 // resource entries were obtained. It is not a tenant-facing listing.

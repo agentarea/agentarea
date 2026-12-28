@@ -1233,6 +1233,10 @@ export type BalanceResponse = {
      */
     exhausted: boolean;
     /**
+     * Money given each month that pays for compute only; null when the payer gets none.
+     */
+    free_compute?: FreeComputeResponse | null;
+    /**
      * Locked
      */
     locked: boolean;
@@ -14902,6 +14906,24 @@ export type MyAlertList = {
      * Workspaces the answer says nothing about; the others are complete.
      */
     missing: Array<MissingWorkspace>;
+};
+
+/**
+ * FreeComputeResponse
+ */
+export type FreeComputeResponse = {
+    /**
+     * Left
+     */
+    left: string;
+    /**
+     * Monthly
+     */
+    monthly: string;
+    /**
+     * Renews At
+     */
+    renews_at: string;
 };
 
 /**
