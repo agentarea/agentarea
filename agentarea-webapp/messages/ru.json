@@ -4289,7 +4289,7 @@
     "pinPlace": {
       "sidebar": "В меню",
       "dashboard": "На дашборде",
-      "overview": "В обзоре всех пространств"
+      "overview": "В обзоре всех воркспейсов"
     }
   },
   "AdminOnly": {
