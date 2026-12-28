@@ -13,6 +13,8 @@ import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import {
   CardField,
+  EmptyRow,
+  FactRow,
   GlanceRow,
   HeroMeta,
   SectionCard,
@@ -20,6 +22,7 @@ import {
   SoftTile,
 } from "@/components/Overview/OverviewCard";
 import { OverviewHero } from "@/components/Overview/OverviewHero";
+import SectionLoadError from "@/components/SectionLoadError";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { CopyableText } from "@/components/ui/copyable-text";
@@ -29,6 +32,7 @@ import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { ENTITY_ICONS } from "@/lib/entity-icons";
 import { mcpIdentity } from "@/lib/entity-identity";
 import { useClientApiUrl } from "@/lib/use-client-api-url";
+import { mcpEventsServers } from "../../events/[streamId]/mcpEventsSource";
 import { getMcpConnectionState } from "../state";
 import type { Tool } from "../tool-facets";
 import { MCPInstance, MCPServer } from "../types";
@@ -69,6 +73,7 @@ export default function MCPInstanceOverview({
 }: Props) {
   const t = useTranslations("MCPServersPage.instanceDetail");
   const tState = useTranslations("MCPServersPage.state");
+  const tOverview = useTranslations("MCPServersPage.overview");
   const router = useWorkspaceRouter();
   const apiBaseUrl = useClientApiUrl();
   const [verifyError, setVerifyError] = useState<string | null>(null);
@@ -156,6 +161,7 @@ export default function MCPInstanceOverview({
   const tools = (instance.tools ??
     instance.json_spec?.available_tools ??
     []) as Tool[];
+  const [offered] = mcpEventsServers([instance]);
 
   return (
     <div className="font-sans md:flex md:h-full md:min-h-0 md:flex-col md:overflow-hidden">
@@ -312,6 +318,33 @@ export default function MCPInstanceOverview({
           </>
         }
       >
+        {offered && (
+          <SectionCard>
+            <SectionCardHead
+              icon={<ENTITY_ICONS.stream />}
+              title={tOverview("events")}
+              count={offered.error ? undefined : offered.events.length}
+              link={{ label: tOverview("toStreams"), href: "/events" }}
+            />
+            {offered.error ? (
+              <div className="px-[15px] py-3 [&>div]:mb-0">
+                <SectionLoadError message={offered.error} />
+              </div>
+            ) : offered.events.length === 0 ? (
+              <EmptyRow text={tOverview("noEvents")} />
+            ) : (
+              <div className="max-h-80 overflow-y-auto">
+                {offered.events.map((event) => (
+                  <FactRow
+                    key={event.name}
+                    title={event.description ?? event.name}
+                    sub={<span className="font-mono">{event.name}</span>}
+                  />
+                ))}
+              </div>
+            )}
+          </SectionCard>
+        )}
         {isBundleType && bundleMembers.length > 0 && (
           <SectionCard className="[&>a:last-child>div]:border-b-0">
             <SectionCardHead
