@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -20,6 +22,7 @@ import (
 type NamedStore interface {
 	ConnectionsNamed(ctx context.Context, s db.Session, name string) ([]store.NamedInstance, error)
 	CreatedBy(ctx context.Context, s db.Session, userID string, before time.Time) ([]string, error)
+	ConnectionRefs(ctx context.Context, s db.Session, ids []uuid.UUID) (map[uuid.UUID]store.ConnectionRef, error)
 }
 
 // LoanGraph reads and writes the loan tuples.
@@ -133,6 +136,35 @@ func (l Loans) WithdrawAllOf(ctx context.Context, s db.Session, userID string, b
 			}
 			n++
 		}
+	}
+	return n, nil
+}
+
+// WithdrawFrom takes back every connection of s's workspace lent to userID, who left it: were they
+// admitted again, they would come back to connections nobody lent them anew.
+func (l Loans) WithdrawFrom(ctx context.Context, s db.Session, userID string) (int, error) {
+	tuples, err := l.Graph.Read(ctx, authz.Query{Type: authz.TypeResource, Relation: authz.RelConnectionUser, User: authz.UserSubject(userID)})
+	if err != nil || len(tuples) == 0 {
+		return 0, err
+	}
+	ids := make([]uuid.UUID, 0, len(tuples))
+	for _, t := range tuples {
+		id, err := uuid.Parse(t.ObjectID())
+		if err != nil {
+			return 0, fmt.Errorf("connection_user on %s: %w", t.Object, err)
+		}
+		ids = append(ids, id)
+	}
+	here, err := l.Store.ConnectionRefs(ctx, s, ids)
+	if err != nil {
+		return 0, err
+	}
+	n := 0
+	for id := range here {
+		if _, err := authz.DeleteIdempotent(ctx, l.Graph, authz.PersonLoan(id.String(), userID)); err != nil {
+			return n, err
+		}
+		n++
 	}
 	return n, nil
 }

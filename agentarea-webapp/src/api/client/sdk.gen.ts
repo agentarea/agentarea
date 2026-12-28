@@ -595,6 +595,9 @@ import type {
   KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData,
   KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
   KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutData,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses,
   ListAgentPresetsV1AgentsPresetsGetData,
   ListAgentPresetsV1AgentsPresetsGetErrors,
   ListAgentPresetsV1AgentsPresetsGetResponses,
@@ -634,6 +637,9 @@ import type {
   ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetData,
   ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors,
   ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetData,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses,
   ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetData,
   ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors,
   ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses,
@@ -1155,6 +1161,9 @@ import type {
   VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses,
   WebhookHealthCheckWebhooksHealthGetData,
   WebhookHealthCheckWebhooksHealthGetResponses,
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteData,
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors,
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses,
   WorkspaceFileHistoryV1FilesHistoryGetData,
   WorkspaceFileHistoryV1FilesHistoryGetErrors,
   WorkspaceFileHistoryV1FilesHistoryGetResponses,
@@ -12983,6 +12992,104 @@ export const setConnectionSharingV1ConnectionsConnectionIdSharingPut = <
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * List Connection People
+ *
+ * List the members a personal connection is lent to, besides whoever added it. Only they may ask.
+ */
+export const listConnectionPeopleV1ConnectionsConnectionIdPeopleGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses,
+    ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/people",
+    ...options,
+  });
+
+/**
+ * Withdraw Connection From Person
+ *
+ * Take a personal connection back from a member. Only whoever added it may.
+ */
+export const withdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses,
+    WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses,
+      WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}",
+      ...options,
+    });
+
+/**
+ * Lend Connection To Person
+ *
+ * Lend a personal connection to one member of the workspace. Only whoever added it may.
+ */
+export const lendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses,
+    LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}",
+    ...options,
   });
 
 /**

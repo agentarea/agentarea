@@ -3309,6 +3309,15 @@ export type CollectionUpdateRequest = {
     name?: string | null;
 };
 /**
+ * ConnectionPeopleResponse
+ */
+export type ConnectionPeopleResponse = {
+    /**
+     * User Ids
+     */
+    user_ids: Array<string>;
+};
+/**
  * ConnectionSharingRequest
  */
 export type ConnectionSharingRequest = {
@@ -24380,6 +24389,113 @@ export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses = {
     200: ConnectionResponse;
 };
 export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponse = SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses[keyof SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses];
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/people';
+};
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors = {
+    /**
+     * Only whoever added the connection may
+     */
+    403: unknown;
+    /**
+     * Connection or member not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetError = ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors[keyof ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors];
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionPeopleResponse;
+};
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse = ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses[keyof ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses];
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}';
+};
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors = {
+    /**
+     * Only whoever added the connection may
+     */
+    403: unknown;
+    /**
+     * Connection or member not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteError = WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors[keyof WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors];
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse = WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses[keyof WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses];
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutData = {
+    body?: never;
+    path: {
+        /**
+         * Connection Id
+         */
+        connection_id: string;
+        /**
+         * User Id
+         */
+        user_id: string;
+    };
+    query?: never;
+    url: '/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}';
+};
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors = {
+    /**
+     * Only whoever added the connection may
+     */
+    403: unknown;
+    /**
+     * Connection or member not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutError = LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors[keyof LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors];
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse = LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses[keyof LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses];
 export type GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetData = {
     body?: never;
     path: {

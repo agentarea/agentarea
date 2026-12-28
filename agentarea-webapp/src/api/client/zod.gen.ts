@@ -1046,6 +1046,13 @@ export const zCollectionUpdateRequest = z.object({
 });
 
 /**
+ * ConnectionPeopleResponse
+ */
+export const zConnectionPeopleResponse = z.object({
+  user_ids: z.array(z.string()),
+});
+
+/**
  * ConnectionSharingRequest
  */
 export const zConnectionSharingRequest = z.object({
@@ -10016,6 +10023,41 @@ export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutPath =
  */
 export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutResponse =
   zConnectionResponse;
+
+export const zListConnectionPeopleV1ConnectionsConnectionIdPeopleGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse =
+  zConnectionPeopleResponse;
+
+export const zWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeletePath =
+  z.object({
+    connection_id: z.uuid(),
+    user_id: z.string().min(1).max(255),
+  });
+
+/**
+ * Successful Response
+ */
+export const zWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse =
+  z.void();
+
+export const zLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutPath =
+  z.object({
+    connection_id: z.uuid(),
+    user_id: z.string().min(1).max(255),
+  });
+
+/**
+ * Successful Response
+ */
+export const zLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse =
+  z.void();
 
 export const zGetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetPath =
   z.object({

@@ -104,6 +104,7 @@ import {
   getTask,
   installAgent,
   installSkill,
+  lendConnection,
   listAgents,
   listAgentTasks,
   listClients,
@@ -346,6 +347,17 @@ export async function setConnectionSharingAction(
     revalidatePath(await requestWorkspacePath("/connections"));
     revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
   }
+  return result;
+}
+
+/** Lend a personal connection to one member, or take it back from them. */
+export async function lendConnectionAction(
+  connectionId: string,
+  userId: string,
+  lent: boolean
+) {
+  const result = await lendConnection(connectionId, userId, lent);
+  if (!result.error) await revalidateConnection(connectionId);
   return result;
 }
 

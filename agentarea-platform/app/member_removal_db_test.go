@@ -325,6 +325,12 @@ func TestRemovingAMemberWithStopStopsEverythingTheyOwn(t *testing.T) {
 
 func TestRemovingAMemberWithKeepLeavesTheirWorkRunning(t *testing.T) {
 	r := newRemoval(t)
+	lent := uuid.NewString()
+	r.exec(t, `WITH c AS (INSERT INTO connections (id, kind, name, workspace_id, created_by) VALUES ($1, 'mcp', 'bank', $2, 'owner') RETURNING id)
+		INSERT INTO mcp_server_instances (id, server_spec_id, transport) SELECT id, 's', 'url' FROM c`, lent, r.ws.ID())
+	if err := r.graph.Write(context.Background(), []authz.Tuple{authz.PersonLoan(lent, "bob")}, nil); err != nil {
+		t.Fatal(err)
+	}
 	r.remove(t, identityapi.WorkKeep)
 
 	f := r.fire(t)
@@ -345,6 +351,9 @@ func TestRemovingAMemberWithKeepLeavesTheirWorkRunning(t *testing.T) {
 	}
 	if r.graph.has(authz.WorkspaceMembership(r.ws.ID(), "bob")) {
 		t.Fatal("bob is still a member in the graph")
+	}
+	if r.graph.has(authz.PersonLoan(lent, "bob")) {
+		t.Fatal("bob would come back to the connection he was lent")
 	}
 }
 

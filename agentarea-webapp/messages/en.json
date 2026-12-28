@@ -1642,11 +1642,13 @@
     "sharing": {
       "title": "Access",
       "personal": "Personal",
-      "personalHint": "Only whoever added it, and the agents they attach it to, can use it",
+      "personalHint": "Only whoever added it, the people they give it to and the agents it is attached to can use it",
       "share": "Share with workspace",
       "shared": "Shared with the workspace: every member and their agents can use it.",
       "personalOwn": "Personal: only you and the agents you attach it to can use it.",
-      "personalOther": "Personal: only whoever added it and the agents they attach it to can use it.",
+      "personalPeople": "Personal: only you, the people turned on below and the agents you or they attach it to can use it.",
+      "giveTo": "Give access to {name}",
+      "personalOther": "Personal: only whoever added it, the people they give it to and the agents it is attached to can use it.",
       "ownerOnly": "Only whoever added it can share it.",
       "saveFailed": "Could not change who can use this connection"
     },
