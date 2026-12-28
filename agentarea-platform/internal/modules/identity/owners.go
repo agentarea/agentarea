@@ -20,6 +20,11 @@ func (m *Module) Memberships() api.Memberships {
 	return service.Memberships{Store: store.Store{}}
 }
 
+// WorkspaceArchive is whether a workspace is archived, read from the database.
+func (m *Module) WorkspaceArchive() api.WorkspaceArchive {
+	return service.WorkspaceArchive{Store: store.Store{}}
+}
+
 // MembershipRows is the graph migration that records a membership row for every graph member
 // without one.
 func MembershipRows(log *slog.Logger) authz.GraphMigration {

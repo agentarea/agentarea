@@ -36,6 +36,20 @@ func (Runs) UnfinishedRunsBy(ctx context.Context, s db.Session, userID string, b
 	return out, nil
 }
 
+// UnfinishedRuns is every task of the session's workspace whose stored status has not ended,
+// oldest first.
+func (Runs) UnfinishedRuns(ctx context.Context, s db.Session) ([]UnfinishedRun, error) {
+	rows, err := New(s.Q()).UnfinishedRuns(ctx, s.Workspace().ID())
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UnfinishedRun, len(rows))
+	for i, r := range rows {
+		out[i] = UnfinishedRun{TaskID: r.ID.String(), ExecutionID: r.ExecutionID.String, Status: r.Status}
+	}
+	return out, nil
+}
+
 // TaskOriginRow is a task's origin and causation, "" for each one unset.
 type TaskOriginRow struct {
 	OriginType, OriginID, CausationID string

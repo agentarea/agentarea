@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"slices"
 
 	"github.com/google/uuid"
@@ -40,6 +41,11 @@ func (s *Service) acceptAddressed(ctx context.Context, p authn.Principal) error 
 		for _, inv := range pending {
 			if inv.Status != domain.StatusPending || !at.Before(inv.ExpiresAt) || !verified(inv) {
 				continue
+			}
+			if err := s.openWorkspace(ctx, q, inv.WorkspaceID); errors.Is(err, domain.ErrInvitationArchived) {
+				continue
+			} else if err != nil {
+				return err
 			}
 			if err := s.d.Store.MarkAccepted(ctx, q, uuid.MustParse(inv.ID), p.UserID, at, s.local()); err != nil {
 				return err

@@ -72,7 +72,7 @@ func newEventsRig(t *testing.T) *eventsRig {
 	g := &eventsRig{t: t, ws: ws, db: storetest.DB{Pool: pool}, graph: &storetest.Graph{AllowAll: true},
 		secrets: storetest.NewSecrets(), cb: &fakeCallbacks{}, now: time.Now().UTC().Truncate(time.Millisecond)}
 	g.c = authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: ws}
-	svc := service.New(service.Deps{DB: g.db, Graph: g.graph, Agents: storetest.Agents{}, Secrets: g.secrets})
+	svc := service.New(service.Deps{Archives: storetest.Archives{}, DB: g.db, Graph: g.graph, Agents: storetest.Agents{}, Secrets: g.secrets})
 	g.srv = handlers.NewMCPEvents(svc, g.cb, func() time.Time { return g.now })
 	return g
 }
@@ -80,7 +80,7 @@ func newEventsRig(t *testing.T) *eventsRig {
 func (g *eventsRig) stream(name string) string {
 	g.t.Helper()
 	ctx, _ := storetest.Caller(context.Background(), g.ws, "u1")
-	svc := service.New(service.Deps{DB: g.db, Graph: g.graph, Agents: storetest.Agents{}})
+	svc := service.New(service.Deps{Archives: storetest.Archives{}, DB: g.db, Graph: g.graph, Agents: storetest.Agents{}})
 	st, err := svc.CreateStream(ctx, name, "")
 	if err != nil {
 		g.t.Fatal(err)

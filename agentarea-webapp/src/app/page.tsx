@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { getServerSession } from "@/lib/ory";
-import { getPersonalWorkspacePath } from "@/lib/workspace-context";
+import { getLandingWorkspacePath } from "@/lib/workspace-context";
 import { rootLandingPath } from "@/lib/workspace-routes";
 
 export default async function RootPage({
@@ -15,7 +15,7 @@ export default async function RootPage({
     for (const [key, value] of Object.entries(await searchParams)) {
       if (typeof value === "string") query.set(key, value);
     }
-    redirect(await getPersonalWorkspacePath(rootLandingPath(query)));
+    redirect(await getLandingWorkspacePath(rootLandingPath(query)));
   } else {
     redirect("/auth/login");
   }

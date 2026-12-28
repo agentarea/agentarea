@@ -175,7 +175,7 @@ func newRemoval(t *testing.T) *removal {
 	r := &removal{d: d, graph: g, tasks: &startedTasks{}, workflow: &cancelledWorkflows{},
 		agent: uuid.NewString(), trigger: uuid.NewString(), source: uuid.NewString(), connection: uuid.NewString(), run: uuid.NewString()}
 	m := buildModules(newEdge(nil, authz.Admins{}), coreDeps{DB: d, Graph: g, Secrets: f, Outbound: testOutbound(t),
-		APIURL: "https://api.test", Lookup: mapLookup(nil), Connections: connections.LoadConfig(config.New(mapLookup(nil))),
+		Archives: storedArchives{d}, APIURL: "https://api.test", Lookup: mapLookup(nil), Connections: connections.LoadConfig(config.New(mapLookup(nil))),
 		Directory: knownPeople{"bob": {UserID: "bob"}}, Log: slog.Default()})
 	m.streamsDeps.Tasks = r.tasks
 	m.streams = streams.New(m.streamsDeps)
@@ -243,8 +243,7 @@ func (r *removal) remove(t *testing.T, work string) {
 
 func (r *removal) relay(t *testing.T) {
 	t.Helper()
-	name, handlers := r.m.membershipEndedHandlers()
-	relay := kevents.NewRelay(r.d, &published{}, slog.Default(), kevents.RelayOptions{Handlers: map[string][]kevents.OutboxHandler{name: handlers}})
+	relay := kevents.NewRelay(r.d, &published{}, slog.Default(), kevents.RelayOptions{Handlers: r.m.outboxHandlers()})
 	if _, err := relay.ProcessBatch(context.Background()); err != nil {
 		t.Fatal(err)
 	}

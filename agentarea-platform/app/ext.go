@@ -154,6 +154,31 @@ func (e *extensions) admission() runsservice.TaskAdmission {
 	return taskAdmission{a: e.TaskAdmission}
 }
 
+// openWorkspaces refuses a task of an archived workspace, then asks next, when there is one.
+type openWorkspaces struct {
+	archives authn.Archives
+	next     runsservice.TaskAdmission
+}
+
+func (o openWorkspaces) Admit(ctx context.Context, workspaceID string, running func(context.Context, []string) (int, error)) error {
+	archived, err := authn.Archived(ctx, o.archives, workspaceID)
+	if err != nil {
+		return fmt.Errorf("is the workspace archived: %w", err)
+	}
+	if archived {
+		return &runsapi.TaskRefusal{Code: authn.CodeWorkspaceArchived, Detail: authn.DetailWorkspaceArchived}
+	}
+	if o.next == nil {
+		return nil
+	}
+	return o.next.Admit(ctx, workspaceID, running)
+}
+
+// admission is what every new task passes before it starts.
+func (d coreDeps) admission() runsservice.TaskAdmission {
+	return openWorkspaces{archives: d.Archives, next: d.Extensions.admission()}
+}
+
 // extensionEdge is what the serve edge lends extension routes: the
 // middleware that admits the caller of /v1/workspaces/{workspace}, the one
 // that resolves a principal (401 without), and the workspace admin check.

@@ -84,7 +84,7 @@ func newAgentTrigRig(t *testing.T) *agentTrigRig {
 	agent := uuid.NewString()
 	graph := &storetest.Graph{AllowAll: true}
 	sched := &storetest.Schedules{}
-	svc := service.New(service.Deps{
+	svc := service.New(service.Deps{Archives: storetest.Archives{},
 		DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}},
 		Schedules: sched, TriggerQueue: "trigger-schedules",
 	})
@@ -197,7 +197,7 @@ func TestCreateRollsBackAfterTheClientLeft(t *testing.T) {
 	agent, stream := uuid.NewString(), uuid.NewString()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	svc := service.New(service.Deps{
+	svc := service.New(service.Deps{Archives: storetest.Archives{},
 		DB: storetest.DB{Pool: pool}, Graph: leavingGraph{Graph: &storetest.Graph{AllowAll: true}, stream: stream, cancel: cancel},
 		Agents: storetest.Agents{Known: map[string]bool{agent: true}}, Schedules: &storetest.Schedules{}, TriggerQueue: "trigger-schedules",
 	})

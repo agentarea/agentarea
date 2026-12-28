@@ -38,7 +38,7 @@ func newSourceRig(t *testing.T) *sourceRig {
 	secrets := storetest.NewSecrets()
 	bus := &storetest.Bus{}
 	blob := &storetest.Blob{}
-	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true}, Agents: storetest.Agents{},
+	svc := service.New(service.Deps{Archives: storetest.Archives{}, DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true}, Agents: storetest.Agents{},
 		SourceTypes: storetest.ShippedSourceTypes(t), Secrets: secrets, SecretCatalog: secrets.Catalog,
 		Blob: blob, Bus: bus, Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{},
 		APIURL: "https://api.example.test", Settings: service.DefaultSettings()})

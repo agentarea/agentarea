@@ -467,10 +467,12 @@ tests:
         object: Workspace:ws1
         assertions:
           dataplanes_manage: true
+          workspaces_archive: true
       - user: User:u1
         object: Workspace:ws1
         assertions:
           dataplanes_manage: false
+          workspaces_archive: false
       - user: User:wsadmin
         object: dataplane:dp1
         assertions:

@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -26,10 +27,15 @@ type fakeStore struct {
 	writeErr   error
 	dbErr      error
 	blocked    map[string]bool
+	archived   []string
 }
 
 func (s *fakeStore) Blocked(_ context.Context, userID string) (bool, error) {
 	return s.blocked[userID], s.dbErr
+}
+
+func (s *fakeStore) ArchivedWorkspaces(_ context.Context, ids []string) ([]string, error) {
+	return slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return !slices.Contains(s.archived, id) }), s.dbErr
 }
 
 func newFakeStore() *fakeStore {

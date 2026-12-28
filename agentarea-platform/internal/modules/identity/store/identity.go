@@ -41,6 +41,14 @@ func timePtr(t pgtype.Timestamp) *time.Time {
 	return &v
 }
 
+func zonedPtr(t pgtype.Timestamptz) *time.Time {
+	if !t.Valid {
+		return nil
+	}
+	v := t.Time.UTC()
+	return &v
+}
+
 func textPtr(t pgtype.Text) *string {
 	if !t.Valid {
 		return nil
@@ -67,7 +75,7 @@ func (Store) InsertWorkspace(ctx context.Context, q db.Querier, w domain.Workspa
 	if err != nil {
 		return domain.Workspace{}, err
 	}
-	return domain.Workspace{ID: r.ID, Slug: r.Slug, Name: r.Name, OwnerUserID: r.OwnerUserID, LogoKey: textPtr(r.LogoKey)}, nil
+	return domain.Workspace{ID: r.ID, Slug: r.Slug, Name: r.Name, OwnerUserID: r.OwnerUserID, LogoKey: textPtr(r.LogoKey), ArchivedAt: zonedPtr(r.ArchivedAt)}, nil
 }
 
 // OwnedWorkspaceIDs are the workspaces userID owns, oldest first.

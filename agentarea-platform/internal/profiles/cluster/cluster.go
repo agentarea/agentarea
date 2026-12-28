@@ -61,6 +61,8 @@ type Profile struct {
 	Gate  *authn.Gate
 	// Blocks is what Gate asks, for whoever lets a person act without it.
 	Blocks kauthn.Blocks
+	// Archives is what Gate asks, for whoever starts work without it.
+	Archives kauthn.Archives
 	// LiveTurns and TurnTokens are nil without AGENTAREA_MCP_GATEWAY_SECRET.
 	LiveTurns  *authn.LiveTurns
 	TurnTokens *authn.TurnTokens
@@ -151,7 +153,7 @@ func Open(ctx context.Context, cfg Config, log *slog.Logger) (_ *Profile, err er
 	}
 	p.Blob = blob.New(cfg.Blob)
 	users := authnstore.New(p.primary.Querier())
-	p.Blocks = users
+	p.Blocks, p.Archives = users, users
 	deps := authn.Deps{Store: users, Graph: p.Graph, Log: log}
 	if cfg.Authn.GatewaySecret != "" {
 		p.LiveTurns = authn.NewLiveTurns(p.Redis)

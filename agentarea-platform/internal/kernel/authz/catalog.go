@@ -16,5 +16,6 @@ func Catalog() []Permission {
 		{Name: "connections.tools.callReadOnly", Relation: ConnectionsToolsCallReadOnly, ObjectType: TypeResource},
 		{Name: "connections.tools.call", Relation: ConnectionsToolsCall, ObjectType: TypeResource},
 		{Name: "dataplanes.manage", Relation: DataplanesManage, ObjectType: TypeWorkspace},
+		{Name: "workspaces.archive", Relation: WorkspacesArchive, ObjectType: TypeWorkspace},
 	}
 }

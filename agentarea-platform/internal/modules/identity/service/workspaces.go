@@ -41,9 +41,9 @@ type errPersonalUnnamed struct{ msg string }
 
 func (e *errPersonalUnnamed) Error() string { return e.msg }
 
-// ListWorkspaces is list_reachable_workspaces then describe_workspaces: the
-// personal workspace is provisioned for a credential that may join
-// workspaces, and any other credential sees only what it was narrowed to.
+// ListWorkspaces is list_reachable_workspaces then describe_workspaces, archived ones left out.
+// Someone in no workspace, not even an archived one, gets a personal one when their credential may
+// join workspaces; any other credential sees only what it was narrowed to.
 func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]WorkspaceView, error) {
 	provision := p.Credential != nil && p.Credential.Grants(authn.ScopeWorkspaces)
 	if provision && p.Credential.Kind == authn.KindSession {
@@ -54,14 +54,11 @@ func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]Work
 			s.log.ErrorContext(ctx, "Invitations to the user's address wait: their verified addresses are unknown", "user_id", p.UserID, "error", err)
 		}
 	}
-	var memberIDs []string
-	if s.d.Reader != nil {
-		var err error
-		if memberIDs, err = authz.MemberWorkspaceIDs(ctx, s.d.Reader, p.UserID); err != nil {
-			return nil, err
-		}
+	rows, err := s.workspacesOf(ctx, p)
+	if err != nil {
+		return nil, err
 	}
-	if provision {
+	if provision && len(rows) == 0 {
 		if err := s.ensurePersonal(ctx, p); err != nil {
 			var unnamed *errPersonalUnnamed
 			if !errors.As(err, &unnamed) {
@@ -69,16 +66,11 @@ func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]Work
 			}
 			s.log.ErrorContext(ctx, "Listing workspaces of user without their personal one", "user_id", p.UserID, "error", err)
 		}
+		if rows, err = s.workspacesOf(ctx, p); err != nil {
+			return nil, err
+		}
 	}
-	q, release, err := s.d.DB.Global().Read(ctx)
-	if err != nil {
-		return nil, err
-	}
-	rows, err := s.d.Store.ListWorkspacesForUser(ctx, q, p.UserID, memberIDs)
-	release()
-	if err != nil {
-		return nil, err
-	}
+	rows = slices.DeleteFunc(rows, func(w domain.Workspace) bool { return w.ArchivedAt != nil })
 	if !provision {
 		rows = slices.DeleteFunc(rows, func(w domain.Workspace) bool {
 			return !slices.Contains(p.AccessibleWorkspaces, w.ID) && !slices.Contains(p.FolderWorkspaces, w.ID)
@@ -100,6 +92,23 @@ func (s *Service) ListWorkspaces(ctx context.Context, p authn.Principal) ([]Work
 		out = append(out, v)
 	}
 	return out, nil
+}
+
+// workspacesOf is every workspace p owns or is a member of, archived ones included.
+func (s *Service) workspacesOf(ctx context.Context, p authn.Principal) ([]domain.Workspace, error) {
+	var memberIDs []string
+	if s.d.Reader != nil {
+		var err error
+		if memberIDs, err = authz.MemberWorkspaceIDs(ctx, s.d.Reader, p.UserID); err != nil {
+			return nil, err
+		}
+	}
+	q, release, err := s.d.DB.Global().Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return s.d.Store.ListWorkspacesForUser(ctx, q, p.UserID, memberIDs)
 }
 
 // describe is describe_workspace for a caller administering admin.

@@ -23129,6 +23129,19 @@
             "title": "Access",
             "type": "string"
           },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the workspace was archived; null for one in use.",
+            "title": "Archived At"
+          },
           "can_administer": {
             "title": "Can Administer",
             "type": "boolean"
@@ -27689,8 +27702,22 @@
     },
     "/v1/workspaces": {
       "get": {
-        "description": "List every workspace the current user can reach (personal + joined).\n\nProvisions the caller's personal workspace on first call, so a brand\nnew user always gets at least one entry. Baseline governance policies are\nseeded by the workspace-creation hook (see ``get_workspace_service``).",
+        "description": "List every workspace the current user can reach (owned + joined), archived ones left out.\n\nSomeone in no workspace, not even an archived one, gets a personal workspace here, so a brand\nnew user always gets at least one entry. With archived=true, the archived workspaces the user\nmay restore instead.",
         "operationId": "list_workspaces_v1_workspaces_get",
+        "parameters": [
+          {
+            "description": "List the archived workspaces the user may restore instead of those in use.",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "List the archived workspaces the user may restore instead of those in use.",
+              "title": "Archived",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -27705,6 +27732,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -34585,6 +34622,114 @@
           "v1",
           "protected",
           "workspace-invitations"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/archive": {
+      "post": {
+        "description": "Archive a workspace the caller administers.\n\nNobody enters it until it is restored: its runs are cancelled, its triggers and stream sources\nstop, and its API keys and MCP address are refused. Nothing is deleted.",
+        "operationId": "archive_workspace_v1_workspaces__workspace__archive_post",
+        "parameters": [
+          {
+            "description": "Slug or id of the workspace to archive",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug or id of the workspace to archive",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Archive Workspace",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/restore": {
+      "post": {
+        "description": "Restore an archived workspace the caller administers, with everything it had.\n\nRuns cancelled by archiving stay cancelled.",
+        "operationId": "restore_workspace_v1_workspaces__workspace__restore_post",
+        "parameters": [
+          {
+            "description": "Slug or id of the workspace to restore",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug or id of the workspace to restore",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Workspace",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
         ]
       }
     },
