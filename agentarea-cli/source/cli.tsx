@@ -169,6 +169,12 @@ const cli = meow(
 	},
 );
 
+// meow prints the help only when --help is the sole argument; after a command
+// it would run the command, a deploy included.
+if (cli.flags['help']) {
+	cli.showHelp(0);
+}
+
 const token = cli.flags.token || process.env['AGENTAREA_TOKEN'];
 setRuntimeWorkspace(cli.flags.workspace);
 const command = cli.input[0];
