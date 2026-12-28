@@ -114,6 +114,9 @@ const (
 	ReadyPath = "/readyz"
 )
 
+// FaviconPath is where browsers and icon services look for a host's icon.
+const FaviconPath = "/favicon.ico"
+
 const readyCheckTimeout = 2 * time.Second
 
 const htmlType = "text/html; charset=utf-8"
@@ -146,6 +149,8 @@ func rootRoutes(opts Options) func(Routes) error {
 		files := staticFiles(rt.Errors, static.FS())
 		rt.Mux.Handle("GET /static/{path...}", files)
 		rt.Mux.Handle("HEAD /static/{path...}", files)
+		rt.Mux.Handle("GET "+FaviconPath, http.HandlerFunc(favicon))
+		rt.Mux.Handle("HEAD "+FaviconPath, http.HandlerFunc(favicon))
 		rt.Mux.Handle("GET "+LivePath, jsonHandler(func(*http.Request) (int, wirejson.Object) {
 			return http.StatusOK, wirejson.Object{{Key: "status", Value: "ok"}}
 		}))
@@ -177,6 +182,14 @@ func staticFiles(errs *httpx.Errors, fsys fs.FS) http.Handler {
 		}
 		http.ServeFileFS(w, r, fsys, name)
 	})
+}
+
+// favicon is the icon of the API's hosts. Clients that ignore serverInfo.icons,
+// Claude among them, show a connector with it.
+func favicon(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "image/x-icon")
+	w.Header().Set("Cache-Control", "public, max-age=86400")
+	http.ServeFileFS(w, r, static.FS(), "favicon.ico")
 }
 
 // isoformat is Python's naive datetime.isoformat(): microseconds only when

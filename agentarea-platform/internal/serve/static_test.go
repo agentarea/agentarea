@@ -25,3 +25,15 @@ func TestStaticServesTheIconsTheAPIPointsAt(t *testing.T) {
 		}
 	}
 }
+
+// Claude shows a connector with the icon Google's favicon service has for its host.
+func TestFaviconIsServedAtTheRoot(t *testing.T) {
+	s := edge(t, Options{})
+	resp, body := call(t, http.MethodGet, s.URL+"/favicon.ico")
+	if resp.StatusCode != http.StatusOK || resp.Header.Get("Content-Type") != "image/x-icon" || !strings.HasPrefix(body, "\x00\x00\x01\x00") {
+		t.Errorf("GET: %d %q, %d bytes", resp.StatusCode, resp.Header.Get("Content-Type"), len(body))
+	}
+	if resp, _ := call(t, http.MethodHead, s.URL+"/favicon.ico"); resp.StatusCode != http.StatusOK {
+		t.Errorf("HEAD: %d", resp.StatusCode)
+	}
+}
