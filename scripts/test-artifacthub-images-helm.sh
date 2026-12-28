@@ -34,10 +34,11 @@ import yaml
 charts_dir = pathlib.Path(sys.argv[1])
 workdir = pathlib.Path(sys.argv[2])
 
-# Images a chart deploys without a container of its own naming them: the
-# OpenSandbox server copies execd into every sandbox it creates.
+# Images a chart deploys without a container of its own naming them: the platform
+# starts the app runtime for every app built from files, and the OpenSandbox
+# server copies execd into every sandbox it creates.
 VALUE_IMAGES = {
-    "agentarea": [],
+    "agentarea": ["mcpManager.mcpApps.image"],
     "agentarea-dataplane": ["sandboxes.server.execdImage"],
 }
 
@@ -64,14 +65,20 @@ def value_at(values, dotted):
     return values
 
 
+def image_ref(value, app_version):
+    if isinstance(value, dict):
+        return f"{value['repository']}:{value['tag'] or app_version}"
+    return value
+
+
 failures = []
 for chart, value_paths in VALUE_IMAGES.items():
     chart_dir = charts_dir / chart
     expected = rendered_images(workdir / f"{chart}.yaml")
     values = yaml.safe_load((chart_dir / "values.yaml").read_text())
-    expected.update(value_at(values, path) for path in value_paths)
-
     metadata = yaml.safe_load((chart_dir / "Chart.yaml").read_text())
+    expected.update(image_ref(value_at(values, path), metadata["appVersion"]) for path in value_paths)
+
     annotation = (metadata.get("annotations") or {}).get("artifacthub.io/images")
     listed = {entry["image"] for entry in yaml.safe_load(annotation or "") or []}
 
