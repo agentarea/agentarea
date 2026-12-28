@@ -17,6 +17,8 @@ export type ChatMcpApp = {
 export type ChatMcpAppResource = {
   title: string;
   resource: McpAppUiResource;
+  /** Set when the app's screens are live pages: its version. */
+  pageVersion?: string;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

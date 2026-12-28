@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
+	"slices"
 
 	"github.com/google/uuid"
 
@@ -40,11 +43,48 @@ func (t AppsToolset) Publish(ctx context.Context, c authn.Caller, in api.AppPubl
 		}
 		id = &u
 	}
-	out, err := t.Svc.PublishApp(ctx, c, id, service.AppFiles{AppYAML: in.AppYAML, ScreenHTML: in.ScreenHTML, Note: in.Note})
+	m, err := service.ParseApp(in.Files)
+	if err != nil {
+		return api.PublishedApp{}, validationText(toolRefusal(err))
+	}
+	if err := t.checkUses(ctx, c, m); err != nil {
+		return api.PublishedApp{}, err
+	}
+	out, err := t.Svc.PublishApp(ctx, c, id, service.AppFiles{Files: in.Files, Note: in.Note})
 	if err != nil {
 		return api.PublishedApp{}, validationText(toolRefusal(err))
 	}
 	return t.published(ctx, c, out)
+}
+
+// checkUses refuses an app that names a connection or a tool that is not
+// there for whoever publishes it, or a tool that may change something:
+// whether it only reads is the tool's to say, not the app's.
+func (t AppsToolset) checkUses(ctx context.Context, c authn.Caller, m service.AppManifest) error {
+	tools := ConnectorToolsToolset(t)
+	for _, name := range slices.Sorted(maps.Keys(m.Uses)) {
+		found, err := tools.Searchable(ctx, c, &name)
+		if err != nil {
+			return err
+		}
+		if len(found) != 1 {
+			return fmt.Errorf("app.yaml: uses.%s: %d connections ready to use have this name; tools_search shows their names and ids", name, len(found))
+		}
+		hints := map[string]string{}
+		for _, tool := range found[0].Tools {
+			hints[tool.Name] = tool.Hint
+		}
+		for _, tool := range m.Uses[name].Read {
+			hint, ok := hints[tool]
+			switch {
+			case !ok:
+				return fmt.Errorf("app.yaml: uses.%s.read: the connection has no tool %s", name, tool)
+			case hint != "read-only":
+				return fmt.Errorf("app.yaml: uses.%s.read: %s is not marked read-only, and an app can only read", name, tool)
+			}
+		}
+	}
+	return nil
 }
 
 func (t AppsToolset) UseVersion(ctx context.Context, c authn.Caller, id string, version int) (api.PublishedApp, error) {

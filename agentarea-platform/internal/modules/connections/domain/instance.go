@@ -11,6 +11,9 @@ const (
 	TransportDocker  = "docker"
 	TransportCommand = "command"
 	TransportBundle  = "bundle"
+	// TransportPage is an app that is only screens: the platform serves it
+	// itself. Only publishing an app makes one.
+	TransportPage = "page"
 )
 
 // IsContainer reports a transport whose workload the runtime runs.

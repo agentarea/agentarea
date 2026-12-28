@@ -7,7 +7,11 @@ export const zPageReads = z
   .record(zName, z.array(zName).min(1).max(20))
   .refine((reads) => Object.keys(reads).length <= 10, "At most 10 connections");
 
-const zPageNeeds = z.strictObject({ reads: zPageReads });
+const zPageNeeds = z.strictObject({
+  reads: zPageReads,
+  /** Connection name to why the page reads it, in its author's words. */
+  why: z.record(zName, z.string().max(1000)).optional(),
+});
 
 /** What a page declares it needs; it gets nothing it did not declare. */
 export type PageNeeds = z.infer<typeof zPageNeeds>;

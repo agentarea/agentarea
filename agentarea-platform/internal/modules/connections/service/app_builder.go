@@ -7,10 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"go.yaml.in/yaml/v3"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
@@ -31,15 +29,19 @@ const (
 	appToolSource     = "app_source"
 	appToolVersions   = "app_versions"
 	appToolUseVersion = "app_use_version"
-
-	maxAppName = 60
 )
 
 // ErrNotAnApp is a connection that is not an app built from files.
 var ErrNotAnApp = &domain.Invalid{Msg: "This connection is not an app built from files; only apps_publish makes one"}
 
-// AppFiles are the files an app is made of, and what changed in them.
+// AppFiles are the files an app is made of, by name, and what changed in them.
 type AppFiles struct {
+	Files map[string]string
+	Note  string
+}
+
+// runtimeFiles are the files as the app runtime names them.
+type runtimeFiles struct {
 	AppYAML    string `json:"app_yaml"`
 	ScreenHTML string `json:"screen_html"`
 	Note       string `json:"note"`
@@ -59,11 +61,12 @@ func person(c authn.Caller) authn.Caller {
 }
 
 // PublishApp publishes files as the app id's new version, or, with no id, as
-// a new app: a connection on the app runtime, the person's own until they
-// share it, also when an agent built it for them. A new app whose files are
-// refused leaves no connection behind.
+// a new app: a connection, the person's own until they share it, also when an
+// agent built it for them. An app with tables runs on the app runtime; one
+// without runs nothing, the platform serves its pages. A new app whose files
+// are refused leaves no connection behind.
 func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID, files AppFiles) (PublishedApp, error) {
-	args, err := json.Marshal(files)
+	m, err := ParseApp(files.Files)
 	if err != nil {
 		return PublishedApp{}, err
 	}
@@ -72,28 +75,31 @@ func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID,
 		if err != nil {
 			return PublishedApp{}, err
 		}
-		version, err := s.publishVersion(ctx, c, inst, args)
+		if m.KeepsData() != domain.IsContainer(inst.Transport) {
+			return PublishedApp{}, &domain.Invalid{Msg: "An app is with tables or without them from its first version: publish this one as a new app"}
+		}
+		version, err := s.publishVersion(ctx, c, inst, files)
 		if err != nil {
 			return PublishedApp{}, err
 		}
 		return s.published(ctx, c, inst, version, "mcp_instance.app_publish")
 	}
-	name, err := appName(files.AppYAML)
-	if err != nil {
-		return PublishedApp{}, err
-	}
-	v, err := s.CreateInstance(ctx, c, InstanceCreate{
-		Name: name, JSONSpec: map[string]any{
+	spec := map[string]any{"type": domain.TransportPage}
+	if m.KeepsData() {
+		spec = map[string]any{
 			"type": domain.TransportDocker, "image": domain.AppImage,
 			domain.StorageSpecKey: map[string]any{"enabled": true}, domain.ContextSpecKey: map[string]any{"enabled": true},
-		},
+		}
+	}
+	v, err := s.CreateInstance(ctx, c, InstanceCreate{
+		Name: m.Name, JSONSpec: spec, Page: !m.KeepsData(),
 		// An empty app has no tools yet; published verifies it once it has.
 		VerifiedByCaller: true, OwnedByPerson: true,
 	})
 	if err != nil {
 		return PublishedApp{}, err
 	}
-	version, err := s.publishVersion(ctx, c, v.Instance, args)
+	version, err := s.publishVersion(ctx, c, v.Instance, files)
 	if err == nil && c.ActsAsAgent() {
 		err = s.letAgentEdit(ctx, c, v.Instance.ID)
 	}
@@ -125,7 +131,14 @@ func (s *Service) dropApp(ctx context.Context, c authn.Caller, inst domain.Insta
 	return s.DeleteSpec(ctx, c, inst.ServerSpecID)
 }
 
-func (s *Service) publishVersion(ctx context.Context, c authn.Caller, inst domain.Instance, args json.RawMessage) (int, error) {
+func (s *Service) publishVersion(ctx context.Context, c authn.Caller, inst domain.Instance, files AppFiles) (int, error) {
+	if inst.Transport == domain.TransportPage {
+		return s.publishPage(ctx, c, inst, files)
+	}
+	args, err := json.Marshal(runtimeFiles{AppYAML: files.Files[AppManifestFile], ScreenHTML: files.Files[AppIndexFile], Note: files.Note})
+	if err != nil {
+		return 0, err
+	}
 	raw, err := s.buildTool(ctx, c, inst, appToolPublish, args)
 	if err != nil {
 		return 0, err
@@ -145,32 +158,51 @@ func (s *Service) UseAppVersion(ctx context.Context, c authn.Caller, id uuid.UUI
 	if err != nil {
 		return PublishedApp{}, err
 	}
-	args, err := json.Marshal(map[string]int{"version": version})
-	if err != nil {
-		return PublishedApp{}, err
+	if inst.Transport == domain.TransportPage {
+		err = s.usePageVersion(ctx, c, inst, version)
+	} else {
+		_, err = s.buildTool(ctx, c, inst, appToolUseVersion, json.RawMessage(fmt.Sprintf(`{"version":%d}`, version)))
 	}
-	if _, err := s.buildTool(ctx, c, inst, appToolUseVersion, args); err != nil {
+	if err != nil {
 		return PublishedApp{}, err
 	}
 	return s.published(ctx, c, inst, version, "mcp_instance.app_use_version")
 }
 
-// AppSource is the app's published files and version, as its runtime answers.
+// AppSource is the app's published version: its number, note and files by name.
 func (s *Service) AppSource(ctx context.Context, c authn.Caller, id uuid.UUID) (json.RawMessage, error) {
-	return s.readApp(ctx, c, id, appToolSource)
-}
-
-// AppVersions is the app's versions, newest first, as its runtime answers.
-func (s *Service) AppVersions(ctx context.Context, c authn.Caller, id uuid.UUID) (json.RawMessage, error) {
-	return s.readApp(ctx, c, id, appToolVersions)
-}
-
-func (s *Service) readApp(ctx context.Context, c authn.Caller, id uuid.UUID, tool string) (json.RawMessage, error) {
 	inst, err := s.editableApp(ctx, c, id)
 	if err != nil {
 		return nil, err
 	}
-	return s.buildTool(ctx, c, inst, tool, json.RawMessage(`{}`))
+	if inst.Transport == domain.TransportPage {
+		return s.pageSource(ctx, c, inst)
+	}
+	raw, err := s.buildTool(ctx, c, inst, appToolSource, json.RawMessage(`{}`))
+	if err != nil {
+		return nil, err
+	}
+	var live struct {
+		Version int `json:"version"`
+		runtimeFiles
+	}
+	if err := json.Unmarshal(raw, &live); err != nil {
+		return nil, fmt.Errorf("read the app runtime's answer: %w", err)
+	}
+	return json.Marshal(map[string]any{"version": live.Version, "note": live.Note,
+		"files": map[string]string{AppManifestFile: live.AppYAML, AppIndexFile: live.ScreenHTML}})
+}
+
+// AppVersions is the app's versions, newest first.
+func (s *Service) AppVersions(ctx context.Context, c authn.Caller, id uuid.UUID) (json.RawMessage, error) {
+	inst, err := s.editableApp(ctx, c, id)
+	if err != nil {
+		return nil, err
+	}
+	if inst.Transport == domain.TransportPage {
+		return s.pageVersions(ctx, c, inst)
+	}
+	return s.buildTool(ctx, c, inst, appToolVersions, json.RawMessage(`{}`))
 }
 
 // editableApp is the app id, which the caller must be able to edit: its files
@@ -193,6 +225,9 @@ func (s *Service) editableApp(ctx context.Context, c authn.Caller, id uuid.UUID)
 		return domain.Instance{}, ErrNotAnApp
 	}
 	inst := it.Instance.Instance
+	if inst.Transport == domain.TransportPage {
+		return inst, nil
+	}
 	spec, ok, err := s.serverSpec(ctx, c.Workspace, inst)
 	if err != nil {
 		return domain.Instance{}, err
@@ -255,25 +290,6 @@ func contentText(content []map[string]any) string {
 		}
 	}
 	return strings.Join(parts, "\n")
-}
-
-// appName is the name app.yaml gives the app, for its new connection. The
-// runtime checks the rest of the file.
-func appName(appYAML string) (string, error) {
-	var head struct {
-		Name string `yaml:"name"`
-	}
-	if err := yaml.Unmarshal([]byte(appYAML), &head); err != nil {
-		return "", &domain.Invalid{Msg: "app.yaml is not YAML: " + err.Error()}
-	}
-	name := strings.TrimSpace(head.Name)
-	if name == "" {
-		return "", &domain.Invalid{Msg: "app.yaml: name is missing"}
-	}
-	if utf8.RuneCountInString(name) > maxAppName {
-		return "", &domain.Invalid{Msg: fmt.Sprintf("app.yaml: name is longer than %d characters", maxAppName)}
-	}
-	return name, nil
 }
 
 // AppURL is the page the app opens on.

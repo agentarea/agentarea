@@ -3,7 +3,9 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { AppWindow } from "lucide-react";
 import { zGetProjectAppV1ProjectsProjectIdAppsInstanceIdGetPath } from "@/api/client/zod.gen";
+import { AppViews } from "@/components/AppViews";
 import EmptyState from "@/components/EmptyState";
+import { HtmlPreview } from "@/components/files/html-preview";
 import { McpAppWorkspace } from "@/components/McpAppFrame";
 import { getFolderApp } from "@/lib/api";
 import { readMcpAppUiResource } from "@/lib/apps/mcp/proxy-client";
@@ -66,6 +68,20 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
+      {entry.pageVersion && entries.length > 1 && (
+        <div className="shrink-0 border-b border-border/60 px-3 py-1">
+          <AppViews
+            views={entries.map((view) => ({
+              value: view.toolName,
+              label: view.standalone
+                ? t("mainView")
+                : view.title || view.toolName,
+              href: `/projects/${encodeURIComponent(id)}/apps/${encodeURIComponent(instanceId)}?tool=${encodeURIComponent(view.toolName)}`,
+            }))}
+            current={entry.toolName}
+          />
+        </div>
+      )}
       {entry.requiresInput ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <div className="max-w-lg rounded-lg border border-border bg-muted/20 p-6 text-center">
@@ -87,6 +103,13 @@ export default async function FolderAppPage({ params, searchParams }: Props) {
             </p>
           </div>
         </div>
+      ) : resource?.resource && entry.pageVersion ? (
+        <HtmlPreview
+          key={`${entry.toolName}@${entry.pageVersion}`}
+          html={resource.resource.html}
+          title={entry.title || entry.toolName}
+          app={{ id: entry.instanceId, version: entry.pageVersion }}
+        />
       ) : resource?.resource ? (
         <McpAppWorkspace
           instanceId={entry.instanceId}

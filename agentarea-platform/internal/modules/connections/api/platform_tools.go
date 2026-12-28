@@ -86,12 +86,12 @@ type PlatformConnectionTools interface {
 	DiscoverTools(ctx context.Context, c authn.Caller, id string) (json.RawMessage, *ConnectAction, error)
 }
 
-// AppPublish are an apps_publish call's arguments; an empty AppID makes a new app.
+// AppPublish are an apps_publish call's arguments: every file of the app by
+// its name; an empty AppID makes a new app.
 type AppPublish struct {
-	AppID      string `json:"app_id"`
-	AppYAML    string `json:"app_yaml"`
-	ScreenHTML string `json:"screen_html"`
-	Note       string `json:"note"`
+	AppID string            `json:"app_id"`
+	Files map[string]string `json:"files"`
+	Note  string            `json:"note"`
 }
 
 // PublishedApp is an app whose Version is live, and the page it opens on.
@@ -107,7 +107,7 @@ type PlatformApps interface {
 	Guide() string
 	Publish(ctx context.Context, c authn.Caller, in AppPublish) (PublishedApp, error)
 	UseVersion(ctx context.Context, c authn.Caller, id string, version int) (PublishedApp, error)
-	// Source and Versions answer as the app runtime does.
+	// Source is the live version: version, note and files by name; Versions are all of them, newest first.
 	Source(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error)
 	Versions(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error)
 }

@@ -5,7 +5,7 @@
 export type ConsentTo = {
   userId: string;
   workspace: string;
-  /** SHA-256 of the page's content. */
+  /** What was allowed: the SHA-256 of a page's content, or a version of an app. */
   sha: string;
   /** What it reads: a name may come to mean another connection, and a tool
    * that was closed to them may open. */

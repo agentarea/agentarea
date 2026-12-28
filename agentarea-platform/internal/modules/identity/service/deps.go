@@ -41,6 +41,8 @@ type Store interface {
 	RevokeFolderLink(ctx context.Context, s db.Session, projectID uuid.UUID, now time.Time) (bool, error)
 	Pins(ctx context.Context, s db.Session, userID string) ([]domain.Pin, error)
 	ReplacePins(ctx context.Context, s db.Session, userID string, pins []domain.Pin, now time.Time) error
+	WorkspacePins(ctx context.Context, s db.Session) ([]domain.Pin, error)
+	ReplaceWorkspacePins(ctx context.Context, s db.Session, pins []domain.Pin, now time.Time) error
 	MarkAccepted(ctx context.Context, q db.Querier, id uuid.UUID, userID string, acceptedAt, now time.Time) error
 	AddForInvitation(ctx context.Context, q db.Querier, invitationID uuid.UUID, workspaceID, userID string, grantedAt, now time.Time) (bool, error)
 	MembershipExists(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error)

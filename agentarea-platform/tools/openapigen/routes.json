@@ -1440,6 +1440,14 @@
   "router_file": "workspace_invitations"
  },
  {
+  "operation_id": "list_workspace_pins_v1_pins_get",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "set_workspace_pins_v1_pins_put",
+  "router_file": "workspace_invitations"
+ },
+ {
   "operation_id": "revoke_folder_link_v1_projects__project_id__link_delete",
   "router_file": "workspace_invitations"
  },

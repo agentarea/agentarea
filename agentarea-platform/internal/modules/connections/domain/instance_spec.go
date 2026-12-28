@@ -304,6 +304,7 @@ func ValidateJSONSpec(spec map[string]any) []string {
 				errs = append(errs, "Field 'port' must be an integer between 1 and 65535")
 			}
 		}
+	case TransportPage:
 	case nil:
 		errs = append(errs, "Required field 'type' is missing (url, docker or command)")
 	default:

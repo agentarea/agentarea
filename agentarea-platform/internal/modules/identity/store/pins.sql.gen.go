@@ -25,14 +25,24 @@ func (q *Queries) DeletePins(ctx context.Context, arg DeletePinsParams) error {
 	return err
 }
 
+const deleteWorkspacePins = `-- name: DeleteWorkspacePins :exec
+DELETE FROM workspace_pins WHERE workspace_id = $1
+`
+
+func (q *Queries) DeleteWorkspacePins(ctx context.Context, workspaceID string) error {
+	_, err := q.db.Exec(ctx, deleteWorkspacePins, workspaceID)
+	return err
+}
+
 const insertPin = `-- name: InsertPin :exec
-INSERT INTO sidebar_pins (workspace_id, user_id, kind, ref, position, created_at)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO sidebar_pins (workspace_id, user_id, place, kind, ref, position, created_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7)
 `
 
 type InsertPinParams struct {
 	WorkspaceID string
 	UserID      string
+	Place       string
 	Kind        string
 	Ref         string
 	Position    int32
@@ -43,6 +53,33 @@ func (q *Queries) InsertPin(ctx context.Context, arg InsertPinParams) error {
 	_, err := q.db.Exec(ctx, insertPin,
 		arg.WorkspaceID,
 		arg.UserID,
+		arg.Place,
+		arg.Kind,
+		arg.Ref,
+		arg.Position,
+		arg.Now,
+	)
+	return err
+}
+
+const insertWorkspacePin = `-- name: InsertWorkspacePin :exec
+INSERT INTO workspace_pins (workspace_id, place, kind, ref, position, created_at)
+VALUES ($1, $2, $3, $4, $5, $6)
+`
+
+type InsertWorkspacePinParams struct {
+	WorkspaceID string
+	Place       string
+	Kind        string
+	Ref         string
+	Position    int32
+	Now         pgtype.Timestamp
+}
+
+func (q *Queries) InsertWorkspacePin(ctx context.Context, arg InsertWorkspacePinParams) error {
+	_, err := q.db.Exec(ctx, insertWorkspacePin,
+		arg.WorkspaceID,
+		arg.Place,
 		arg.Kind,
 		arg.Ref,
 		arg.Position,
@@ -52,7 +89,7 @@ func (q *Queries) InsertPin(ctx context.Context, arg InsertPinParams) error {
 }
 
 const listPins = `-- name: ListPins :many
-SELECT kind, ref FROM sidebar_pins
+SELECT place, kind, ref FROM sidebar_pins
 WHERE workspace_id = $1 AND user_id = $2
 ORDER BY position
 `
@@ -63,8 +100,9 @@ type ListPinsParams struct {
 }
 
 type ListPinsRow struct {
-	Kind string
-	Ref  string
+	Place string
+	Kind  string
+	Ref   string
 }
 
 func (q *Queries) ListPins(ctx context.Context, arg ListPinsParams) ([]ListPinsRow, error) {
@@ -76,7 +114,39 @@ func (q *Queries) ListPins(ctx context.Context, arg ListPinsParams) ([]ListPinsR
 	var items []ListPinsRow
 	for rows.Next() {
 		var i ListPinsRow
-		if err := rows.Scan(&i.Kind, &i.Ref); err != nil {
+		if err := rows.Scan(&i.Place, &i.Kind, &i.Ref); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listWorkspacePins = `-- name: ListWorkspacePins :many
+SELECT place, kind, ref FROM workspace_pins
+WHERE workspace_id = $1
+ORDER BY position
+`
+
+type ListWorkspacePinsRow struct {
+	Place string
+	Kind  string
+	Ref   string
+}
+
+func (q *Queries) ListWorkspacePins(ctx context.Context, workspaceID string) ([]ListWorkspacePinsRow, error) {
+	rows, err := q.db.Query(ctx, listWorkspacePins, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListWorkspacePinsRow
+	for rows.Next() {
+		var i ListWorkspacePinsRow
+		if err := rows.Scan(&i.Place, &i.Kind, &i.Ref); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

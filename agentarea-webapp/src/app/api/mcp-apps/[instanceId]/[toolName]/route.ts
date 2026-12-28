@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod.gen";
 import { getMCPServerInstance } from "@/lib/api";
 import { apiErrorMessage, getApiStatus } from "@/lib/api-errors";
-import { readMcpAppUiResource } from "@/lib/apps/mcp/proxy-client";
 import type { ChatMcpAppResource } from "@/lib/apps/mcp/chat";
+import { readMcpAppUiResource } from "@/lib/apps/mcp/proxy-client";
 import { mcpAppEntries } from "@/lib/apps/mcp/tools";
 
 function failure(detail: string, status: number) {
@@ -19,10 +19,9 @@ export async function GET(
   { params }: { params: Promise<{ instanceId: string; toolName: string }> }
 ) {
   const { instanceId, toolName } = await params;
-  const path =
-    zGetConnectionV1ConnectionsConnectionIdGetPath.safeParse({
-      connection_id: instanceId,
-    });
+  const path = zGetConnectionV1ConnectionsConnectionIdGetPath.safeParse({
+    connection_id: instanceId,
+  });
   if (!path.success) return failure("Invalid MCP connection id", 400);
 
   const instance = await getMCPServerInstance(path.data.connection_id);
@@ -42,6 +41,7 @@ export async function GET(
   try {
     const body: ChatMcpAppResource = {
       title: entry.title || entry.toolName,
+      pageVersion: entry.pageVersion,
       resource: await readMcpAppUiResource(entry.instanceId, entry.resourceUri),
     };
     return NextResponse.json(body, {

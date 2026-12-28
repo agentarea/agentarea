@@ -190,6 +190,9 @@ func (s *Service) targetOf(inst domain.Instance, spec map[string]any) (target, e
 		}
 		t.url, t.gateway, t.declared = gatewayURL(inst.ID), true, "streamable-http"
 		t.transport = mcpclient.GatewayRetry(mcpclient.HandlerTransport(s.d.Runtime.Gateway()), mcpclient.GatewayStartWait)
+	case inst.Transport == domain.TransportPage:
+		t.url, t.declared = gatewayURL(inst.ID), "streamable-http"
+		t.transport = mcpclient.HandlerTransport(s.pageServer(inst))
 	case inst.Transport == domain.TransportURL:
 		if s.d.Out == nil {
 			return t, &domain.Unavailable{Msg: "outbound HTTP is not configured"}

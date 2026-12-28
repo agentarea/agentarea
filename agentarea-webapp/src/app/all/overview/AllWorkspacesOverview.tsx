@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import {
   Activity,
@@ -16,6 +17,7 @@ import {
   Stat,
   StatStrip,
 } from "@/components/Overview/OverviewCard";
+import { PinnedTiles } from "@/components/PinnedTiles/PinnedTiles";
 import Table from "@/components/Table/Table";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import { WorkspaceIcon } from "@/components/WorkspaceIcon";
@@ -322,6 +324,14 @@ export async function AllWorkspacesOverview() {
           sub={t("projected", { amount: money(projected) })}
         />
       </StatStrip>
+
+      <Suspense fallback={null}>
+        <PinnedTiles
+          place="overview"
+          workspaces={rows.map((row) => row.workspace)}
+          className="mb-4"
+        />
+      </Suspense>
 
       {ended.done + ended.failed > 0 && (
         <SectionCard className="mb-4">

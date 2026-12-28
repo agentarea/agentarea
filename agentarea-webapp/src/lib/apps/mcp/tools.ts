@@ -41,6 +41,15 @@ export const STANDALONE_META_KEY = "ai.agentarea/standalone";
  */
 export const BUILT_FROM_FILES_META_KEY = "ai.agentarea/built-from-files";
 
+/**
+ * The `_meta` keys of an app the platform serves itself (transport "page").
+ * Its screens are live pages: they read connections through HtmlPreview. The
+ * first is the app's version, on each screen's tool; the second is the
+ * resource of its small view, on the tool that opens the app.
+ */
+export const PAGE_META_KEY = "ai.agentarea/page";
+export const TILE_META_KEY = "ai.agentarea/tile";
+
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
   instanceId: string;
@@ -54,6 +63,10 @@ export type McpAppEntry = {
   standalone: boolean;
   /** Marked with BUILT_FROM_FILES_META_KEY. */
   builtFromFiles: boolean;
+  /** The version of an app whose screens are live pages. */
+  pageVersion?: string;
+  /** The app's small view, for a dashboard. */
+  tileUri?: string;
 };
 
 export type McpAppUiResource = {
@@ -127,6 +140,21 @@ function unavailableReason(instance: McpAppInstance): string | null {
   return null;
 }
 
+// Only the platform serves live pages, so from any other server the marks mean nothing.
+function pageMarks(
+  instance: McpAppInstance,
+  tool: Tool
+): Pick<McpAppEntry, "pageVersion" | "tileUri"> {
+  const pageVersion = tool._meta?.[PAGE_META_KEY];
+  if (instance.transport !== "page" || typeof pageVersion !== "string") {
+    return {};
+  }
+  const tileUri = tool._meta?.[TILE_META_KEY];
+  return typeof tileUri === "string"
+    ? { pageVersion, tileUri }
+    : { pageVersion };
+}
+
 /** Apps a workspace can open: model-visible tools with a UI resource. */
 export function mcpAppEntries(
   instances: readonly McpAppInstance[]
@@ -150,6 +178,7 @@ export function mcpAppEntries(
           standalone:
             tool._meta?.[STANDALONE_META_KEY] === true && !requiresInput,
           builtFromFiles: tool._meta?.[BUILT_FROM_FILES_META_KEY] === true,
+          ...pageMarks(instance, tool),
         },
       ];
     });

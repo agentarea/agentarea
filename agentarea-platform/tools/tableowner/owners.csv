@@ -1,7 +1,7 @@
 table,owner
 agent_skills,agents
-agent_wallets,wallet
 agent_versions,agents
+agent_wallets,wallet
 agentarea_enterprise.resource_usage_claim_prunes,enterprise
 agentarea_enterprise.resource_usage_compactions,enterprise
 agentarea_enterprise.resource_usage_event_ids,enterprise
@@ -15,6 +15,7 @@ agentarea_enterprise.usage_storage_scopes,enterprise
 agents,agents
 alembic_version,kernel
 api_keys,identity
+app_versions,connections
 artifact_events,sandbox
 audit_events,governance
 blocked_users,identity
@@ -86,4 +87,5 @@ video_generation_jobs,models
 workspace_invitations,identity
 workspace_member_removals,identity
 workspace_memberships,identity
+workspace_pins,identity
 workspaces,identity
