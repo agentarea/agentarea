@@ -4991,6 +4991,149 @@
     "toolset": "connections"
    },
    {
+    "name": "apps_guide",
+    "description": "Read this before you publish an app: the format of app.yaml and screen.html, and what the screen can call.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace"
+     ],
+     "title": "guideArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_publish",
+    "description": "Publish an app from its two files, app.yaml and screen.html: a new one, or with `app_id` the next version of one you may edit. Read `apps_guide` first. Answers with `app_id` and the `url` it opens on; the data of an app stays when its files change.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "app_yaml": {
+       "description": "The whole app.yaml, as text.",
+       "title": "App Yaml",
+       "type": "string"
+      },
+      "screen_html": {
+       "description": "The whole screen.html, as text.",
+       "title": "Screen Html",
+       "type": "string"
+      },
+      "note": {
+       "description": "What changed, in one line, for the list of versions.",
+       "title": "Note",
+       "type": "string"
+      },
+      "app_id": {
+       "default": "",
+       "description": "The app to change (UUID); empty makes a new app.",
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "app_yaml",
+      "screen_html",
+      "note"
+     ],
+     "title": "publishArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_source",
+    "description": "The published app.yaml and screen.html of an app you may edit.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "app_id": {
+       "description": "The app's id (UUID), from `apps_publish` or the app's link.",
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "app_id"
+     ],
+     "title": "sourceArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_use_version",
+    "description": "Publish an earlier version of an app again. Its data stays as it is.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "app_id": {
+       "description": "The app's id (UUID), from `apps_publish` or the app's link.",
+       "title": "App Id",
+       "type": "string"
+      },
+      "version": {
+       "description": "A version number from `apps_versions`.",
+       "title": "Version",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "workspace",
+      "app_id",
+      "version"
+     ],
+     "title": "use_versionArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_versions",
+    "description": "The versions of an app you may edit, newest first: number, note, who published it and when.",
+    "inputSchema": {
+     "properties": {
+      "workspace": {
+       "description": "Slug or id of the workspace to act in.",
+       "title": "Workspace",
+       "type": "string"
+      },
+      "app_id": {
+       "description": "The app's id (UUID), from `apps_publish` or the app's link.",
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "workspace",
+      "app_id"
+     ],
+     "title": "versionsArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
     "name": "mcp_servers_create_spec",
     "description": "Create a new MCP server spec (catalog template).\n\nArgs:\n    name: Human-readable spec name (unique per workspace).\n    description: Short summary of what this MCP server provides.\n    docker_image_url: Docker image URL for container-based servers.\n    remote_url: Remote endpoint URL for HTTP-based servers.\n    version: Semantic version string (default ``1.0.0``).\n    tags: Tags used for search and categorization.\n    is_public: If true, the spec is visible across workspaces.\n    env_schema_json: JSON-encoded array of env-var schema entries\n        (KeyValueInput; mark secrets with ``isSecret: true``).\n    cmd_json: JSON-encoded array overriding the container CMD.\n    json_spec_json: JSON-encoded raw ServerJSON spec from the registry.\n    registry_url: Source registry URL the spec was imported from.",
     "inputSchema": {
@@ -10276,6 +10419,116 @@
      "type": "object"
     },
     "toolset": "connections"
+   },
+   {
+    "name": "apps_guide",
+    "description": "Read this before you publish an app: the format of app.yaml and screen.html, and what the screen can call.",
+    "inputSchema": {
+     "properties": {},
+     "title": "guideArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_publish",
+    "description": "Publish an app from its two files, app.yaml and screen.html: a new one, or with `app_id` the next version of one you may edit. Read `apps_guide` first. Answers with `app_id` and the `url` it opens on; the data of an app stays when its files change.",
+    "inputSchema": {
+     "properties": {
+      "app_yaml": {
+       "description": "The whole app.yaml, as text.",
+       "title": "App Yaml",
+       "type": "string"
+      },
+      "screen_html": {
+       "description": "The whole screen.html, as text.",
+       "title": "Screen Html",
+       "type": "string"
+      },
+      "note": {
+       "description": "What changed, in one line, for the list of versions.",
+       "title": "Note",
+       "type": "string"
+      },
+      "app_id": {
+       "default": "",
+       "description": "The app to change (UUID); empty makes a new app.",
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "app_yaml",
+      "screen_html",
+      "note"
+     ],
+     "title": "publishArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_source",
+    "description": "The published app.yaml and screen.html of an app you may edit.",
+    "inputSchema": {
+     "properties": {
+      "app_id": {
+       "description": "The app's id (UUID), from `apps_publish` or the app's link.",
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "app_id"
+     ],
+     "title": "sourceArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_use_version",
+    "description": "Publish an earlier version of an app again. Its data stays as it is.",
+    "inputSchema": {
+     "properties": {
+      "app_id": {
+       "description": "The app's id (UUID), from `apps_publish` or the app's link.",
+       "title": "App Id",
+       "type": "string"
+      },
+      "version": {
+       "description": "A version number from `apps_versions`.",
+       "title": "Version",
+       "type": "integer"
+      }
+     },
+     "required": [
+      "app_id",
+      "version"
+     ],
+     "title": "use_versionArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
+   },
+   {
+    "name": "apps_versions",
+    "description": "The versions of an app you may edit, newest first: number, note, who published it and when.",
+    "inputSchema": {
+     "properties": {
+      "app_id": {
+       "description": "The app's id (UUID), from `apps_publish` or the app's link.",
+       "title": "App Id",
+       "type": "string"
+      }
+     },
+     "required": [
+      "app_id"
+     ],
+     "title": "versionsArguments",
+     "type": "object"
+    },
+    "toolset": "apps"
    },
    {
     "name": "mcp_servers_create_spec",

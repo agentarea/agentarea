@@ -142,7 +142,7 @@ func (readOnlyDB) Read(_ context.Context, ws scope.Workspace) (db.Session, func(
 
 func testConfig(startup time.Duration) Config {
 	return Config{Backend: BackendDocker, GatewaySecret: testSecret, LeaseTTL: 30 * time.Second,
-		StartupTimeout: startup, IdleTimeout: time.Minute, SweepInterval: time.Minute, BaseImage: "agentarea/agentarea-mcp-base:test"}
+		StartupTimeout: startup, IdleTimeout: time.Minute, SweepInterval: time.Minute, BaseImage: "agentarea/agentarea-mcp-base:test", AppsImage: "registry.example/apps:test"}
 }
 
 func testDeps(b workload.Backend, startup time.Duration) Deps {

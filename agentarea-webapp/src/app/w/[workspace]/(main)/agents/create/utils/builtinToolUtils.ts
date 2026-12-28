@@ -32,6 +32,7 @@ import { ENTITY_ICONS } from "@/lib/entity-icons";
  */
 export const TOOLSET_ICONS: Record<string, LucideIcon> = {
   "agentarea/agents": ENTITY_ICONS.agent,
+  "agentarea/apps": ENTITY_ICONS.app,
   "agentarea/audit": ScrollText,
   "agentarea/clients": ENTITY_ICONS.client,
   "agentarea/connections": ENTITY_ICONS.mcp,

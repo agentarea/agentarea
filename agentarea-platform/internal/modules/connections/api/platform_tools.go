@@ -86,6 +86,32 @@ type PlatformConnectionTools interface {
 	DiscoverTools(ctx context.Context, c authn.Caller, id string) (json.RawMessage, *ConnectAction, error)
 }
 
+// AppPublish are an apps_publish call's arguments; an empty AppID makes a new app.
+type AppPublish struct {
+	AppID      string `json:"app_id"`
+	AppYAML    string `json:"app_yaml"`
+	ScreenHTML string `json:"screen_html"`
+	Note       string `json:"note"`
+}
+
+// PublishedApp is an app whose Version is live, and the page it opens on.
+type PublishedApp struct {
+	ID, Name, URL string
+	Version       int
+}
+
+// PlatformApps is what the platform apps toolset calls: apps built from
+// files. The caller must be able to edit the app it reads or changes.
+type PlatformApps interface {
+	// Guide says how an app's files are written.
+	Guide() string
+	Publish(ctx context.Context, c authn.Caller, in AppPublish) (PublishedApp, error)
+	UseVersion(ctx context.Context, c authn.Caller, id string, version int) (PublishedApp, error)
+	// Source and Versions answer as the app runtime does.
+	Source(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error)
+	Versions(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error)
+}
+
 // ConnectorTool is one tool of a connector; Hint is "destructive",
 // "read-only" or empty.
 type ConnectorTool struct {

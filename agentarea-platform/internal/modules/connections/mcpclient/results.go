@@ -20,10 +20,15 @@ func decodeNumbers(raw []byte, v any) error {
 // opens its MCP App outside a conversation; the webapp lists such apps.
 const StandaloneMetaKey = "ai.agentarea/standalone"
 
+// BuiltFromFilesMetaKey is the _meta key the app runtime sets, to true, on the
+// tool that opens an app published from files; the webapp then offers to have
+// an agent change it.
+const BuiltFromFilesMetaKey = "ai.agentarea/built-from-files"
+
 // SerializeTool is serialize_mcp_tool: the stored shape of a listed tool
 // (name, description, inputSchema, title, the hints the server set, and of
-// _meta only the MCP Apps ui, with the flat ui/resourceUri folded in, and a
-// true StandaloneMetaKey).
+// _meta only the MCP Apps ui, with the flat ui/resourceUri folded in, and
+// StandaloneMetaKey and BuiltFromFilesMetaKey when true).
 func SerializeTool(t map[string]any) map[string]any {
 	out := map[string]any{"name": t["name"]}
 	desc, _ := t["description"].(string)
@@ -63,8 +68,10 @@ func SerializeTool(t map[string]any) map[string]any {
 		if len(ui) > 0 {
 			kept["ui"] = ui
 		}
-		if meta[StandaloneMetaKey] == true {
-			kept[StandaloneMetaKey] = true
+		for _, key := range []string{StandaloneMetaKey, BuiltFromFilesMetaKey} {
+			if meta[key] == true {
+				kept[key] = true
+			}
 		}
 		if len(kept) > 0 {
 			out["_meta"] = kept

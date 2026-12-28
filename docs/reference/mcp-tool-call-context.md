@@ -118,6 +118,7 @@ that call carries the token with these claims instead of the task's, and no
 | `user_email` | Their email, when known |
 | `client_id` | The client the call came through, when it came through one |
 | `tool` | Present only when the request is exactly one `tools/call` |
+| `manage` | `true` only when AgentArea itself calls for a person it checked may edit the connection, as `agentarea/apps` does. Absent from every other call |
 
 A server tells the two apart by `task_id`: present on an agent's call, absent
 on a direct one.

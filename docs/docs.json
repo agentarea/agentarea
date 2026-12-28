@@ -164,6 +164,7 @@
               "guides/mcp/connect-a-private-server",
               "guides/mcp/run-servers-on-your-machines",
               "guides/mcp/expose-your-app-tools",
+              "guides/mcp/build-an-app",
               "guides/mcp/build-a-live-page",
               "guides/mcp/add-a-hosted-server",
               "guides/mcp/authenticate-with-oauth",

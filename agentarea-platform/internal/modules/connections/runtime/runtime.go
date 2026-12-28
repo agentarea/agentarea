@@ -102,6 +102,8 @@ func New(d Deps) (*Runtime, error) {
 		return nil, fmt.Errorf("MCP runtime needs AGENTAREA_MCP_GATEWAY_SECRET of at least %d bytes", minSecretLength)
 	case d.Config.LeaseTTL <= 0 || d.Config.StartupTimeout <= 0 || d.Config.SweepInterval <= 0 || d.Config.IdleTimeout < 0:
 		return nil, errors.New("MCP runtime lease, startup timeout and sweep interval must be positive and the idle timeout non-negative")
+	case d.Config.AppsImage == "":
+		return nil, errors.New("MCP runtime needs the app runtime's image")
 	case d.Config.BaseImage == "":
 		return nil, errors.New("MCP runtime needs the mcp-base image")
 	}

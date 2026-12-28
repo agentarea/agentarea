@@ -48,6 +48,33 @@ func (p platformConnections) DiscoverTools(ctx context.Context, c authn.Caller, 
 	return p.h().DiscoverTools(ctx, c, id)
 }
 
+// PlatformApps serves the apps toolset, reading the service as last built on every call.
+func (m *Module) PlatformApps() api.PlatformApps { return platformApps{m} }
+
+type platformApps struct{ m *Module }
+
+func (p platformApps) h() handlers.AppsToolset {
+	return handlers.AppsToolset{Svc: p.m.svc, Slugs: p.m.providers().Slugs}
+}
+
+func (p platformApps) Guide() string { return p.h().Guide() }
+
+func (p platformApps) Publish(ctx context.Context, c authn.Caller, in api.AppPublish) (api.PublishedApp, error) {
+	return p.h().Publish(ctx, c, in)
+}
+
+func (p platformApps) UseVersion(ctx context.Context, c authn.Caller, id string, version int) (api.PublishedApp, error) {
+	return p.h().UseVersion(ctx, c, id, version)
+}
+
+func (p platformApps) Source(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error) {
+	return p.h().Source(ctx, c, id)
+}
+
+func (p platformApps) Versions(ctx context.Context, c authn.Caller, id string) (json.RawMessage, error) {
+	return p.h().Versions(ctx, c, id)
+}
+
 func (m *Module) PlatformConnectorTools() api.PlatformConnectorTools {
 	return platformConnectorTools{m}
 }

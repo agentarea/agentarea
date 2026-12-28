@@ -93,6 +93,7 @@ x-platform-env: &platform-env
   # `command` connections (npx/uvx) run on this image, built by the
   # mcp-base service below.
   AGENTAREA_MCP_BASE_IMAGE: agentarea/agentarea-mcp-base:dev
+  AGENTAREA_MCP_APPS_IMAGE: agentarea/agentarea-mcp-apps-runtime:dev
   # Empty keeps package images in the local Docker daemon.
   AGENTAREA_MCP_PACKAGE_REPO: ${AGENTAREA_MCP_PACKAGE_REPO:-}
   AGENTAREA_MCP_LEASE_TTL: ${AGENTAREA_MCP_LEASE_TTL:-90s}
@@ -449,6 +450,15 @@ services:
     build:
       context: mcp-servers/mcp-base
     entrypoint: ["node", "--version"]
+    restart: "no"
+
+  # Same for the apps built from files (AGENTAREA_MCP_APPS_IMAGE above).
+  mcp-apps-runtime:
+    image: agentarea/agentarea-mcp-apps-runtime:dev
+    build:
+      context: mcp-servers
+      dockerfile: mcp-apps-runtime/Dockerfile
+    entrypoint: ["bun", "--version"]
     restart: "no"
 
   # Sandbox executor — isolated script runner (simulates warm pool pod in dev).

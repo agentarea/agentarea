@@ -86,6 +86,7 @@ jobs:
               - 'mcp-servers/mcp-apps-tasks/**'
               - 'mcp-servers/mcp-apps-crm/**'
               - 'mcp-servers/mcp-apps-projects/**'
+              - 'mcp-servers/mcp-apps-runtime/**'
               - 'VERSION'
       # The web app names a platform image in the command that adds a machine. Images are
       # built per component and a failed or cancelled run pushes none, so it is the newest
@@ -350,7 +351,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: [tasks, crm, projects]
+        app: [tasks, crm, projects, runtime]
     permissions:
       packages: write
       contents: read

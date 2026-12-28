@@ -21,6 +21,7 @@ func (m *moduleSet) platformToolsets() *connections.Toolsets {
 		LLMProviders: m.models.PlatformProviders(specs), Models: m.models.PlatformModels(specs),
 		MCPServers:     m.connections.PlatformMCPServers(),
 		Connections:    m.connections.PlatformConnectionTools(),
+		Apps:           m.connections.PlatformApps(),
 		ConnectorTools: m.connections.PlatformConnectorTools(),
 	}
 	if s := m.governance.PlatformSecrets(); s != nil {

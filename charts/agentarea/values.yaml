@@ -795,6 +795,13 @@ mcpManager:
     image:
       repository: agentarea/agentarea-mcp-base
       tag: ""  # Defaults to the chart appVersion
+  # Image that runs the apps people and agents build from files
+  # (`agentarea/apps`): one image for all of them, so changing it changes the
+  # runtime of every app. Passed as AGENTAREA_MCP_APPS_IMAGE.
+  mcpApps:
+    image:
+      repository: agentarea/agentarea-mcp-apps-runtime
+      tag: ""  # Defaults to the chart appVersion
   packageImages:
     # -- (required) Registry repository where immutable images built from npm/PyPI
     # packages are stored, e.g. `registry.example.com/agentarea/mcp-packages`. The
