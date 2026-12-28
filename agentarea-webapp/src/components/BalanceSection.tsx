@@ -7,7 +7,7 @@ import { CapMeter } from "@/components/CapMeter";
 import { Button } from "@/components/ui/button";
 import { StatusIndicator } from "@/components/ui/status-indicator";
 import Link from "@/components/WorkspaceLink";
-import { useBalance } from "@/hooks/useBalance";
+import { useBalance, usePayer } from "@/hooks/useBalance";
 import { freeCompute, onlyOwnModelsRun, renewalDay } from "@/lib/free-compute";
 import { formatMoney } from "@/lib/money";
 import { useWorkspaceBillingUrl } from "@/lib/use-billing-url";
@@ -21,6 +21,7 @@ export function BalanceSection({ className }: { className?: string }) {
   const locale = useLocale();
   const state = useBalance();
   const billingUrl = useWorkspaceBillingUrl();
+  const account = usePayer();
 
   if (state.status === "none") return null;
 
@@ -102,6 +103,11 @@ export function BalanceSection({ className }: { className?: string }) {
           <span className="text-compact text-muted-foreground">{hint}</span>
         ) : null}
       </div>
+      {account ? (
+        <p className="mt-1.5 text-compact text-muted-foreground">
+          {t("paidFrom", { account })}
+        </p>
+      ) : null}
       {runway ? (
         <div className="mt-1.5 text-compact tabular-nums text-muted-foreground">
           {runway.low ? (

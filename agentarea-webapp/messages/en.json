@@ -5503,6 +5503,8 @@
     "exhaustedShort": "Balance is out",
     "exhaustedHint": "Agents on AgentArea models do not start",
     "paidByOwner": "Paid by the owner",
+    "paidBy": "Paid by {account}",
+    "paidFrom": "Billing account: {account}",
     "unavailable": "Unavailable",
     "topUp": "Top up",
     "runway": "Enough for ~{days, plural, one {# day} other {# days}} at {perDay}/day",

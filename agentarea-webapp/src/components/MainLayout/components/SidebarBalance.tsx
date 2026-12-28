@@ -8,7 +8,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import Link from "@/components/WorkspaceLink";
-import { useBalance } from "@/hooks/useBalance";
+import { useBalance, usePayer } from "@/hooks/useBalance";
 import { freeCompute, onlyOwnModelsRun } from "@/lib/free-compute";
 import { formatMoney } from "@/lib/money";
 import { useWorkspaceBillingUrl } from "@/lib/use-billing-url";
@@ -22,13 +22,14 @@ const LOW_RUNWAY_DAYS = 3;
  * when it runs low (amber) or is out (red). While it needs money the row leads
  * to top-up, otherwise to Budgets. A member who does not pay sees the row only
  * once the balance is out. On free compute alone the row is the share used.
- * Nothing on a deployment that sells none.
+ * Under it is whose account pays. Nothing on a deployment that sells none.
  */
 export function SidebarBalance() {
   const t = useTranslations("Balance");
   const locale = useLocale();
   const state = useBalance();
   const billingUrl = useWorkspaceBillingUrl();
+  const account = usePayer();
 
   if (state.status !== "ready") return null;
   const balance = state.balance;
@@ -94,6 +95,14 @@ export function SidebarBalance() {
             )}
           </Link>
         </SidebarMenuButton>
+        {account && (
+          <p
+            title={t("paidFrom", { account })}
+            className="truncate pb-1 pl-8 pr-2 text-caption text-muted-foreground group-data-[collapsible=icon]:hidden"
+          >
+            {t("paidBy", { account })}
+          </p>
+        )}
       </SidebarMenuItem>
     </SidebarMenu>
   );
