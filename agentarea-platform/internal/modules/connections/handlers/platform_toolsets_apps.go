@@ -20,7 +20,14 @@ import (
 type AppsToolset struct {
 	Svc   *service.Service
 	Slugs identityapi.WorkspaceSlugs
+	// WorkspaceTools are the platform's own tools an app may name under
+	// workspaceSource, by whether each only reads.
+	WorkspaceTools func() map[string]bool
 }
+
+// workspaceSource is the name in uses that means the workspace itself, not a
+// connection.
+const workspaceSource = "agentarea"
 
 var _ api.PlatformApps = AppsToolset{}
 
@@ -61,30 +68,43 @@ func (t AppsToolset) Publish(ctx context.Context, c authn.Caller, in api.AppPubl
 // there for whoever publishes it, or a tool that may change something:
 // whether it only reads is the tool's to say, not the app's.
 func (t AppsToolset) checkUses(ctx context.Context, c authn.Caller, m service.AppManifest) error {
-	tools := ConnectorToolsToolset(t)
 	for _, name := range slices.Sorted(maps.Keys(m.Uses)) {
-		found, err := tools.Searchable(ctx, c, &name)
+		reads, err := t.toolsOf(ctx, c, name)
 		if err != nil {
 			return err
 		}
-		if len(found) != 1 {
-			return fmt.Errorf("app.yaml: uses.%s: %d connections ready to use have this name; tools_search shows their names and ids", name, len(found))
-		}
-		hints := map[string]string{}
-		for _, tool := range found[0].Tools {
-			hints[tool.Name] = tool.Hint
-		}
 		for _, tool := range m.Uses[name].Read {
-			hint, ok := hints[tool]
+			readOnly, ok := reads[tool]
 			switch {
+			case !ok && name == workspaceSource:
+				return fmt.Errorf("app.yaml: uses.%s.read: an app cannot read the workspace with %s", name, tool)
 			case !ok:
 				return fmt.Errorf("app.yaml: uses.%s.read: the connection has no tool %s", name, tool)
-			case hint != "read-only":
+			case !readOnly:
 				return fmt.Errorf("app.yaml: uses.%s.read: %s is not marked read-only, and an app can only read", name, tool)
 			}
 		}
 	}
 	return nil
+}
+
+// toolsOf are the tools behind a name in uses, by whether each only reads.
+func (t AppsToolset) toolsOf(ctx context.Context, c authn.Caller, name string) (map[string]bool, error) {
+	if name == workspaceSource {
+		return t.WorkspaceTools(), nil
+	}
+	found, err := ConnectorToolsToolset{Svc: t.Svc, Slugs: t.Slugs}.Searchable(ctx, c, &name)
+	if err != nil {
+		return nil, err
+	}
+	if len(found) != 1 {
+		return nil, fmt.Errorf("app.yaml: uses.%s: %d connections ready to use have this name; tools_search shows their names and ids", name, len(found))
+	}
+	reads := map[string]bool{}
+	for _, tool := range found[0].Tools {
+		reads[tool.Name] = tool.Hint == "read-only"
+	}
+	return reads, nil
 }
 
 func (t AppsToolset) UseVersion(ctx context.Context, c authn.Caller, id string, version int) (api.PublishedApp, error) {

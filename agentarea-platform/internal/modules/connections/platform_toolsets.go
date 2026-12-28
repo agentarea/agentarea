@@ -54,7 +54,8 @@ func (m *Module) PlatformApps() api.PlatformApps { return platformApps{m} }
 type platformApps struct{ m *Module }
 
 func (p platformApps) h() handlers.AppsToolset {
-	return handlers.AppsToolset{Svc: p.m.svc, Slugs: p.m.providers().Slugs}
+	providers := p.m.providers()
+	return handlers.AppsToolset{Svc: p.m.svc, Slugs: providers.Slugs, WorkspaceTools: providers.AppReads}
 }
 
 func (p platformApps) Guide() string { return p.h().Guide() }
