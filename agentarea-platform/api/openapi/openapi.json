@@ -2798,6 +2798,13 @@
             "title": "Agents",
             "type": "array"
           },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/BundleApp"
+            },
+            "title": "Apps",
+            "type": "array"
+          },
           "automations": {
             "items": {
               "$ref": "#/components/schemas/BundleAutomation"
@@ -2925,6 +2932,13 @@
               "$ref": "#/components/schemas/BundleAgent"
             },
             "title": "Agents",
+            "type": "array"
+          },
+          "apps": {
+            "items": {
+              "$ref": "#/components/schemas/BundleApp"
+            },
+            "title": "Apps",
             "type": "array"
           },
           "automations": {
@@ -3184,6 +3198,38 @@
           "name"
         ],
         "title": "BundleAgent",
+        "type": "object"
+      },
+      "BundleApp": {
+        "additionalProperties": false,
+        "description": "An app to publish: pages over the bundle's connections, or a small table of its own.",
+        "properties": {
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The app's files by name: app.yaml and its pages. A name in app.yaml's uses is a key of the bundle's connections, or agentarea for the workspace itself.",
+            "title": "Files",
+            "type": "object"
+          },
+          "key": {
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "files"
+        ],
+        "title": "BundleApp",
         "type": "object"
       },
       "BundleAutomation": {
@@ -3948,7 +3994,7 @@
       },
       "BundleProject": {
         "additionalProperties": false,
-        "description": "A project grouping the bundle's agents, connections and skills by key.",
+        "description": "A project grouping the bundle's agents, connections, skills and apps by key.",
         "properties": {
           "agents": {
             "description": "BundleAgent keys.",
@@ -3956,6 +4002,14 @@
               "type": "string"
             },
             "title": "Agents",
+            "type": "array"
+          },
+          "apps": {
+            "description": "BundleApp keys: the apps the project's members open.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Apps",
             "type": "array"
           },
           "connections": {
@@ -7239,7 +7293,8 @@
           "stream",
           "openapi",
           "task",
-          "project"
+          "project",
+          "app"
         ],
         "title": "EntityKind",
         "type": "string"

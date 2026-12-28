@@ -4,7 +4,7 @@ import { formatApiError } from "@/lib/api-errors";
 import { limiter } from "@/lib/pages/limiter";
 import {
   WORKSPACE_SOURCE,
-  zPageReads,
+  zPageAsks,
   type PageAnswer,
   type PageConnection,
 } from "@/lib/pages/live-page";
@@ -84,23 +84,24 @@ async function workspaceOf(
  * never the page's words. A name that is nothing to them is left out.
  */
 export async function POST(request: Request) {
-  const reads = zPageReads.safeParse(await request.json().catch(() => null));
-  if (!reads.success) {
+  const asks = zPageAsks.safeParse(await request.json().catch(() => null));
+  if (!asks.success) {
     const body: PageAnswer = { ok: false, error: "Not a request of a page" };
     return NextResponse.json(body, { status: 400 });
   }
+  const { reads, connections = {} } = asks.data;
   let body: PageAnswer;
   try {
     const data = await withViewerTools(request, async (call) => {
       const limited = limiter(6, Infinity);
       return Promise.all(
-        Object.entries(reads.data).map(([declared, tools]) =>
+        Object.entries(reads).map(([declared, tools]) =>
           (declared === WORKSPACE_SOURCE
             ? workspaceOf(request, [...new Set(tools)])
             : connectionOf(declared, [...new Set(tools)], (tool) =>
                 limited(() =>
                   call("tools_search", {
-                    connector: declared,
+                    connector: connections[declared] ?? declared,
                     query: tool,
                     limit: 50,
                   })

@@ -153,7 +153,7 @@ export async function runInit(
 
 	const agentFile = Object.keys(files).find(name => name.includes('agents/'));
 	const sections =
-		'Add sections to agentarea.yaml as the bundle grows, each with its own include: connections (MCP servers and API connections, each with kind: mcp or kind: openapi), skills, policies, schedules, channels, streams, tasks, projects, and workspace.policies (rules for the whole workspace; a workspace admin deploys those).';
+		'Add sections to agentarea.yaml as the bundle grows, each with its own include: connections (MCP servers and API connections, each with kind: mcp or kind: openapi), skills, policies, schedules, channels, streams, tasks, apps (each a directory with app.yaml and its pages), projects, and workspace.policies (rules for the whole workspace; a workspace admin deploys those).';
 	if (org) {
 		console.log(
 			`\nSet each team's workspace under teams: in ${ORG_FILE}, edit ${agentFile}, then run: agentarea deploy ${

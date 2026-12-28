@@ -77,6 +77,9 @@ Ask to go back to an earlier version at any time. Going back changes the app's
 files, not its data. Only people who may edit the connection can read the files,
 publish or go back.
 
+To keep an app's files in git, with the agents and connections of the same
+business, [deploy it from a folder](/guides/agents/deploy-from-a-folder#apps).
+
 ## Share it
 
 A new app is private to the person who asked for it, also when an agent built

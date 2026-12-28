@@ -135,7 +135,11 @@ export function HtmlPreview({
     if (!needs) return;
     let disposed = false;
     void Promise.all([
-      ask("connections", needs.reads, workspace),
+      ask(
+        "connections",
+        { reads: needs.reads, connections: needs.connections },
+        workspace
+      ),
       version ?? digest(html),
     ]).then(([answered, sha]) => {
       if (disposed) return;

@@ -251,6 +251,7 @@ func (e CatalogToolPriceBasis) Valid() bool {
 // Defines values for EntityKind.
 const (
 	EntityKindAgent      EntityKind = "agent"
+	EntityKindApp        EntityKind = "app"
 	EntityKindAutomation EntityKind = "automation"
 	EntityKindChannel    EntityKind = "channel"
 	EntityKindMcp        EntityKind = "mcp"
@@ -266,6 +267,8 @@ const (
 func (e EntityKind) Valid() bool {
 	switch e {
 	case EntityKindAgent:
+		return true
+	case EntityKindApp:
 		return true
 	case EntityKindAutomation:
 		return true
@@ -863,6 +866,7 @@ type AnalyzeRequest struct {
 // BundleInput The canonical, fully-inlined package object.
 type BundleInput struct {
 	Agents      *[]BundleAgent      `json:"agents,omitempty"`
+	Apps        *[]BundleApp        `json:"apps,omitempty"`
 	Automations *[]BundleAutomation `json:"automations,omitempty"`
 	Channels    *[]BundleChannel    `json:"channels,omitempty"`
 
@@ -895,6 +899,7 @@ type BundleInput_Connections_Item struct {
 // BundleOutput The canonical, fully-inlined package object.
 type BundleOutput struct {
 	Agents      *[]BundleAgent      `json:"agents,omitempty"`
+	Apps        *[]BundleApp        `json:"apps,omitempty"`
 	Automations *[]BundleAutomation `json:"automations,omitempty"`
 	Channels    *[]BundleChannel    `json:"channels,omitempty"`
 
@@ -965,6 +970,14 @@ type BundleAgentToolsets0 = string
 // BundleAgent_Toolsets_Item defines model for BundleAgent.toolsets.Item.
 type BundleAgent_Toolsets_Item struct {
 	union json.RawMessage
+}
+
+// BundleApp An app to publish: pages over the bundle's connections, or a small table of its own.
+type BundleApp struct {
+	// Files The app's files by name: app.yaml and its pages. A name in app.yaml's uses is a key of the bundle's connections, or agentarea for the workspace itself.
+	Files map[string]string `json:"files"`
+	Key   string            `json:"key"`
+	Name  string            `json:"name"`
 }
 
 // BundleAutomation A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
@@ -1210,10 +1223,13 @@ type BundlePolicyInput_Subject struct {
 	union json.RawMessage
 }
 
-// BundleProject A project grouping the bundle's agents, connections and skills by key.
+// BundleProject A project grouping the bundle's agents, connections, skills and apps by key.
 type BundleProject struct {
 	// Agents BundleAgent keys.
 	Agents *[]string `json:"agents,omitempty"`
+
+	// Apps BundleApp keys: the apps the project's members open.
+	Apps *[]string `json:"apps,omitempty"`
 
 	// Connections Keys of the bundle's connections, of either kind.
 	Connections  *[]string `json:"connections,omitempty"`

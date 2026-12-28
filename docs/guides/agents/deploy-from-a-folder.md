@@ -61,7 +61,7 @@ targets:
 | `setup` | Values asked at deploy, keyed by setup key: `label` (required), `type` (`string`, `secret`, `number`, `boolean`, `select`), `required`, `help`, `default`, `options`, `min`, `max` | No |
 | `defaults` | `model`, `reasoning_effort`, `reasoning_max_tokens` and `limits` for every agent that does not set its own | No |
 | `targets` | Named workspaces to deploy to, each with its own `setup` values | No |
-| `agents`, `connections`, `skills`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `projects` | One section per kind of object | At least one |
+| `agents`, `connections`, `skills`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `apps`, `projects` | One section per kind of object | At least one |
 | `workspace` | `policies` that bind every agent of the workspace — see [workspace policies](#workspace-policies) | No |
 
 Each section is a mapping:
@@ -80,7 +80,8 @@ Agents, schedules and tasks are Markdown files with YAML front matter.
 Connections, policies, channels, streams and projects are YAML files (`.yaml`
 or `.yml`). A skill is a
 directory holding `SKILL.md`; its glob may name the directory or the
-`SKILL.md`.
+`SKILL.md`. An app is a directory holding `app.yaml` and its pages, named by
+its glob the same way; the directory's name is the app's key.
 
 An object's key is the `name` written inside it, not its file name. It matches
 `[a-zA-Z][a-zA-Z0-9_-]*`, two objects of the same kind may not share it (an MCP
@@ -644,9 +645,52 @@ revises a result that the task's `acceptance` sent back.
 See
 [tasks made of steps](/guides/triggers/save-a-task#tasks-made-of-steps).
 
+## Apps
+
+An app is a screen over the bundle's connections, or a small table with its own
+data. Its files are the ones [an agent publishes](/guides/mcp/build-an-app),
+kept in the folder.
+
+```text
+apps/pulse/
+  app.yaml
+  index.html
+```
+
+```yaml
+# apps/pulse/app.yaml
+name: Shop pulse
+about: Orders and errors of the day
+uses:
+  crm:
+    why: Shows today's orders
+    read: [listOrders]
+  agentarea:
+    why: Shows what the agents did
+    read: [runs_list]
+```
+
+```yaml
+# agentarea.yaml
+apps: {include: ./apps/*/}
+```
+
+- A name in `uses` is the key of a connection of the bundle, so one app works in
+  every workspace the bundle is deployed to. For a connection the workspace
+  already has, declare it with `existing: true`. `agentarea` is the workspace
+  itself.
+- A redeploy publishes a new version only when the app's files or its
+  connections changed. The app keeps its address, its pins and its data.
+- A connection that nobody has signed in to yet gives a warning: the app shows
+  nothing from it until somebody does.
+- The app belongs to whoever deploys it. List it under `apps` of a project to
+  open it to the project's members.
+- An app published from a chat is not taken over: the deploy makes a new one.
+- To take an app out, delete it in the workspace after you remove its directory.
+
 ## Projects
 
-A project groups agents, connections and skills of the bundle by key.
+A project groups agents, connections, skills and apps of the bundle by key.
 
 ```yaml
 # projects/sales.yaml
@@ -657,6 +701,7 @@ instructions: Prefer the CRM over spreadsheets.
 agents: [lead, writer]
 connections: [sheets]
 skills: [brand-voice]
+apps: [pulse]
 ```
 
 A key that is not an object of this bundle blocks the plan. A redeploy
@@ -815,9 +860,10 @@ renamed_from: writer
 You write posts for Acme from the brief the editor gives you.
 ```
 
-Every kind takes `renamed_from`: agents, connections, skills (in `SKILL.md`),
+These kinds take `renamed_from`: agents, connections, skills (in `SKILL.md`),
 OpenAPI connections, policies, workspace policies, schedules, channels,
-streams, tasks and projects. The plan shows the object as an update with
+streams, tasks and projects. An app has no `renamed_from`: renaming its
+directory deploys a new app. The plan shows the object as an update with
 `renamed writer → copywriter`, and whatever referred to the old key — another
 agent's `delegates`, a schedule's `agent`, a policy's `subject` — follows the
 new one. A `renamed_from` that the last install does not have is a warning, and

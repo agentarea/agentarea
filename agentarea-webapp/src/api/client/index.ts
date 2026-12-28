@@ -523,6 +523,7 @@ export type {
   BudgetPolicyInput,
   BudgetPolicyOutput,
   BundleAgent,
+  BundleApp,
   BundleAutomation,
   BundleChannel,
   BundleInput,

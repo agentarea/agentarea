@@ -412,6 +412,29 @@ type BundleTasks interface {
 	DeleteTask(ctx context.Context, c authn.Caller, id string) error
 }
 
+// BundleAppSpec is an app as a deploy publishes it: its files by name, the id
+// of the connection behind each name in its uses ("" for one the deploy has
+// yet to make), and what the version's note says.
+type BundleAppSpec struct {
+	Files       map[string]string
+	Connections map[string]string
+	Note        string
+}
+
+// BundleApps is what a bundle deploy reads and writes of apps (connections
+// module). A refusal of the input is a *BundleRefusal.
+type BundleApps interface {
+	AppName(ctx context.Context, c authn.Caller, id string) (string, bool, error)
+	// AppProblem is why publishing the app would be refused, "" when it would
+	// not, and the names in its uses whose connection cannot be read yet, so
+	// whether it has the tools the app reads is not known.
+	AppProblem(ctx context.Context, c authn.Caller, spec BundleAppSpec) (problem string, notReady []string, err error)
+	CreateApp(ctx context.Context, c authn.Caller, spec BundleAppSpec) (string, error)
+	// UpdateApp publishes spec as the app's next version.
+	UpdateApp(ctx context.Context, c authn.Caller, id string, spec BundleAppSpec) error
+	DeleteApp(ctx context.Context, c authn.Caller, id string) error
+}
+
 // BundleProjectSpec is a project as a deploy writes it, with the agents,
 // connections (of either kind) and skills it groups by id.
 type BundleProjectSpec struct {

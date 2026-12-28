@@ -412,6 +412,7 @@ type deployFixture struct {
 	openapis *fakeBundleOpenAPIs
 	tasks    *fakeBundleTasks
 	projects *fakeBundleProjects
+	apps     *fakeBundleApps
 	rules    *fakeBundleRules
 	admin    int
 	notAdmin bool
@@ -431,8 +432,9 @@ func newDeployFixture(t *testing.T) *deployFixture {
 	f.openapis = &fakeBundleOpenAPIs{log: f.log, names: map[string]string{}, updated: map[string]catalogapi.BundleOpenAPISpec{}}
 	f.tasks = &fakeBundleTasks{log: f.log, names: map[string]string{}}
 	f.projects = &fakeBundleProjects{log: f.log, names: map[string]string{}}
+	f.apps = &fakeBundleApps{log: f.log, names: map[string]string{}}
 	b := &Bundles{d: BundleDeps{Agents: f.agents, MCPs: fakeBundleMCPs{}, OpenAPIs: f.openapis, Triggers: f.triggers, Streams: f.streams,
-		Tasks: f.tasks, Projects: f.projects, Rules: f.rules, Members: fakeMembers{},
+		Tasks: f.tasks, Projects: f.projects, Apps: f.apps, Rules: f.rules, Members: fakeMembers{},
 		ModelNames: demoModels(),
 		Log:        slog.New(slog.DiscardHandler),
 		Admin: func(context.Context) error {
