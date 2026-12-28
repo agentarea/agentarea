@@ -159,6 +159,69 @@ func TestParseAppSaysWhatIsWrong(t *testing.T) {
 	}
 }
 
+func TestBindUsesPointsNamesAtConnections(t *testing.T) {
+	files := releases("<p></p>").Files
+	bound, err := BindUses(files, map[string]string{"github": "c-1", "other": "c-2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseApp(bound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if use := m.Uses["github"]; use.Target("github") != "c-1" || use.Why != "Show the releases" || len(m.Uses) != 1 {
+		t.Fatalf("uses %+v", m.Uses)
+	}
+	if !strings.Contains(m.Page("", ""), `"connections":{"github":"c-1"}`) {
+		t.Fatalf("page %s", m.Page("", ""))
+	}
+	if files[AppManifestFile] != releasesApp {
+		t.Fatal("the author's files changed")
+	}
+	plain, err := ParseApp(files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if use := plain.Uses["github"]; use.Target("github") != "github" || strings.Contains(plain.Page("", ""), `"connections"`) {
+		t.Fatalf("an app that names no connection: %+v", plain.Uses)
+	}
+}
+
+// A new version may rename the app; a name a person gave it stays.
+func TestAnAppFollowsItsNameUntilAPersonRenamesIt(t *testing.T) {
+	f, _ := newAppFixture(t)
+	ctx := context.Background()
+	named := func(name string) AppFiles {
+		app := releases("<p></p>")
+		app.Files[AppManifestFile] = strings.Replace(releasesApp, "name: Releases", "name: "+name, 1)
+		return app
+	}
+	app, err := f.svc.PublishApp(ctx, f.c, nil, named("Releases"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.MustParse(app.ID)
+	nameIs := func(want string) {
+		t.Helper()
+		inst, err := f.svc.instanceIn(ctx, f.c.Workspace, id)
+		if err != nil || inst.Name != want {
+			t.Fatalf("name %q, want %q (%v)", inst.Name, want, err)
+		}
+	}
+	if _, err := f.svc.PublishApp(ctx, f.c, &id, named("Weekly")); err != nil {
+		t.Fatal(err)
+	}
+	nameIs("Weekly")
+	mine := "Mine"
+	if _, err := f.svc.UpdateInstance(ctx, f.c, id, InstancePatchIn{Name: &mine}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.PublishApp(ctx, f.c, &id, named("Monthly")); err != nil {
+		t.Fatal(err)
+	}
+	nameIs("Mine")
+}
+
 // What an app declares cannot close the script it is declared in.
 func TestAPagesDeclarationStaysInItsScript(t *testing.T) {
 	m := AppManifest{Lang: "en", Uses: map[string]AppUse{"</script><b>": {Read: []string{"a"}}}}

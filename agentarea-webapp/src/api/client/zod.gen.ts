@@ -398,6 +398,17 @@ export const zBrokenTrigger = z.object({
 export const zBudgetPeriod = z.enum(["execution", "daily", "monthly"]);
 
 /**
+ * BundleApp
+ *
+ * An app to publish: pages over the bundle's connections, or a small table of its own.
+ */
+export const zBundleApp = z.object({
+  files: z.record(z.string(), z.string()),
+  key: z.string().min(1),
+  name: z.string().min(1).max(255),
+});
+
+/**
  * BundleChannel
  *
  * An inbound webhook trigger bound to one of the package's agents.
@@ -541,10 +552,11 @@ export const zBundlePolicyInput = z.object({
 /**
  * BundleProject
  *
- * A project grouping the bundle's agents, connections and skills by key.
+ * A project grouping the bundle's agents, connections, skills and apps by key.
  */
 export const zBundleProject = z.object({
   agents: z.array(z.string()).optional(),
+  apps: z.array(z.string()).optional(),
   connections: z.array(z.string()).optional(),
   description: z.string().optional().default(""),
   instructions: z.string().nullish(),
@@ -1216,6 +1228,7 @@ export const zEntityKind = z.enum([
   "openapi",
   "task",
   "project",
+  "app",
 ]);
 
 /**
@@ -4532,6 +4545,7 @@ export const zBundleAutomation = z.object({
  */
 export const zBundleInput = z.object({
   agents: z.array(zBundleAgent).optional(),
+  apps: z.array(zBundleApp).optional(),
   automations: z.array(zBundleAutomation).optional(),
   channels: z.array(zBundleChannel).optional(),
   connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
@@ -4576,6 +4590,7 @@ export const zAnalyzeRequest = z.object({
  */
 export const zBundleOutput = z.object({
   agents: z.array(zBundleAgent).optional(),
+  apps: z.array(zBundleApp).optional(),
   automations: z.array(zBundleAutomation).optional(),
   channels: z.array(zBundleChannel).optional(),
   connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),

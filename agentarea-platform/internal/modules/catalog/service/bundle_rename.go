@@ -9,7 +9,7 @@ import (
 // renameKinds are the kinds in the order their renames are settled: a
 // policy's old subject is an agent, so agents come first.
 func renameKinds() []EntityKind {
-	return []EntityKind{KindAgent, KindMCP, KindOpenAPI, KindSkill, KindTask, KindProject, KindStream, KindChannel, KindAutomation, KindPolicy}
+	return []EntityKind{KindAgent, KindMCP, KindOpenAPI, KindSkill, KindTask, KindApp, KindProject, KindStream, KindChannel, KindAutomation, KindPolicy}
 }
 
 // renamesOf matches each renamed_from to what the last install created under
@@ -196,6 +196,7 @@ func (p *priorInstall) renamed(renames map[entityRef]string) *priorInstall {
 	for i, pr := range b.Projects {
 		b.Projects[i].Key = key(KindProject, pr.Key)
 		b.Projects[i].Agents, b.Projects[i].Connections, b.Projects[i].Skills = keys(KindAgent, pr.Agents), connKeys(pr.Connections), keys(KindSkill, pr.Skills)
+		b.Projects[i].Apps = keys(KindApp, pr.Apps)
 	}
 	b.OpenAPI = append([]BundleOpenAPI{}, p.bundle.OpenAPI...)
 	for i := range b.OpenAPI {

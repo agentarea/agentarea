@@ -22,6 +22,7 @@ uses:
   github:                         # the connection's name or id, as tools_search shows it
     why: Show releases and open pull requests   # whoever opens another person's app reads this before allowing it
     read: [list_releases, list_pull_requests]   # only tools marked read-only
+    # connection: the connection's name or id, when the pages call it by another name
 views:                            # optional: other screens, each opened and pinned on its own
   - { page: week.html, title: By week }
 tile: tile.html                   # optional: a small view for a dashboard

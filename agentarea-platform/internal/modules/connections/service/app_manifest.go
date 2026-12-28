@@ -33,11 +33,25 @@ const (
 	maxAppViews     = 10
 )
 
-// AppUse is a connection an app reads, by the connection's name or id: the
-// read-only tools it calls as whoever is looking, and why.
+// WorkspaceSource is the name in uses that means the workspace itself, not a
+// connection.
+const WorkspaceSource = "agentarea"
+
+// AppUse is a connection an app reads: the read-only tools it calls as whoever
+// is looking, and why. Its key in uses is the name the pages call it by.
 type AppUse struct {
 	Why  string   `yaml:"why"`
 	Read []string `yaml:"read"`
+	// Connection is the connection's name or id; empty when the key is it.
+	Connection string `yaml:"connection"`
+}
+
+// Target is the name or id of the connection the pages call name.
+func (u AppUse) Target(name string) string {
+	if u.Connection != "" {
+		return u.Connection
+	}
+	return name
 }
 
 // AppView is another screen of an app, opened and placed on its own.
@@ -114,6 +128,52 @@ func ParseApp(files map[string]string) (AppManifest, error) {
 	return m, m.checkFiles(files)
 }
 
+// BindUses is an app's files with the connections its pages call by name set:
+// ids by name in uses. A name without one stays as written.
+func BindUses(files map[string]string, ids map[string]string) (map[string]string, error) {
+	var doc yaml.Node
+	if err := yaml.Unmarshal([]byte(files[AppManifestFile]), &doc); err != nil {
+		return nil, badApp("app.yaml: %v", err)
+	}
+	if len(doc.Content) == 0 {
+		return files, nil
+	}
+	bound := false
+	uses := mapped(doc.Content[0], "uses")
+	for _, name := range slices.Sorted(maps.Keys(ids)) {
+		use := mapped(uses, name)
+		if use == nil || use.Kind != yaml.MappingNode || ids[name] == "" {
+			continue
+		}
+		id := &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: ids[name]}
+		use.Content = append(use.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: "connection"}, id)
+		bound = true
+	}
+	if !bound {
+		return files, nil
+	}
+	text, err := yaml.Marshal(&doc)
+	if err != nil {
+		return nil, err
+	}
+	out := maps.Clone(files)
+	out[AppManifestFile] = string(text)
+	return out, nil
+}
+
+// mapped is the value of key in the mapping n, nil when there is none.
+func mapped(n *yaml.Node, key string) *yaml.Node {
+	if n == nil || n.Kind != yaml.MappingNode {
+		return nil
+	}
+	for i := 0; i+1 < len(n.Content); i += 2 {
+		if n.Content[i].Value == key {
+			return n.Content[i+1]
+		}
+	}
+	return nil
+}
+
 func (m AppManifest) checkUses() error {
 	if len(m.Uses) > maxAppUses {
 		return badApp("app.yaml: uses names more than %d connections", maxAppUses)
@@ -123,6 +183,8 @@ func (m AppManifest) checkUses() error {
 		switch {
 		case strings.TrimSpace(use.Why) == "":
 			return badApp("app.yaml: uses.%s.why is missing: people read it before they allow the app", name)
+		case name == WorkspaceSource && use.Connection != "":
+			return badApp("app.yaml: uses.%s is the workspace itself: call the connection something else", name)
 		case len(use.Read) == 0:
 			return badApp("app.yaml: uses.%s.read lists no tools", name)
 		case len(use.Read) > maxAppUsesTools:
@@ -194,10 +256,18 @@ const AppOpenTool = "open"
 func (m AppManifest) Page(css, body string) string {
 	reads := make(map[string][]string, len(m.Uses))
 	why := make(map[string]string, len(m.Uses))
+	connections := map[string]string{}
 	for name, use := range m.Uses {
 		reads[name], why[name] = use.Read, use.Why
+		if use.Connection != "" {
+			connections[name] = use.Connection
+		}
 	}
-	needs, err := json.Marshal(map[string]any{"reads": reads, "why": why})
+	declared := map[string]any{"reads": reads, "why": why}
+	if len(connections) > 0 {
+		declared["connections"] = connections
+	}
+	needs, err := json.Marshal(declared)
 	if err != nil {
 		panic(err) // a map of strings always marshals
 	}

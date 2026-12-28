@@ -27,7 +27,7 @@ const workspacePolicies = "workspace.policies"
 
 // folderSections are the entry file's sections in the order objects are read.
 func folderSections() []string {
-	return []string{"agents", "connections", "skills", "policies", "schedules", "channels", "streams", "tasks", "projects"}
+	return []string{"agents", "connections", "skills", "policies", "schedules", "channels", "streams", "tasks", "apps", "projects"}
 }
 
 var (
@@ -64,7 +64,7 @@ func taskFields() []string {
 }
 
 func projectFields() []string {
-	return []string{"name", "display_name", "description", "instructions", "agents", "connections", "skills", "parent", "renamed_from"}
+	return []string{"name", "display_name", "description", "instructions", "agents", "connections", "skills", "apps", "parent", "renamed_from"}
 }
 
 func streamFields() []string {
@@ -265,7 +265,7 @@ func (l *folderLoad) load() error {
 	}
 	l.b = Bundle{SchemaVersion: BundleSchemaVersion, Metadata: BundleMetadata{Capabilities: []string{}}, Setup: []SetupField{},
 		MCPs: []BundleMCP{}, Skills: []BundleSkill{}, Agents: []BundleAgent{}, Channels: []BundleChannel{}, Automations: []BundleAutomation{},
-		Policies: []BundlePolicy{}, Streams: []BundleStream{}, OpenAPI: []BundleOpenAPI{}, Tasks: []BundleTask{}, Projects: []BundleProject{}}
+		Policies: []BundlePolicy{}, Streams: []BundleStream{}, OpenAPI: []BundleOpenAPI{}, Tasks: []BundleTask{}, Projects: []BundleProject{}, Apps: []BundleApp{}}
 	var c checker
 	f := fields{data, nil}
 	if _, ok := data.Get("name"); !ok {
@@ -490,13 +490,17 @@ func (l *folderLoad) readSectionAt(v any, section string, at []any) (bool, error
 		return declared, nil
 	}
 	selected := 0
-	if section == "skills" {
-		dirs, err := l.selectSkillDirs(include, exclude)
+	if section == "skills" || section == "apps" {
+		manifest, read := "SKILL.md", l.readSkillDir
+		if section == "apps" {
+			manifest, read = appManifest, l.readAppDir
+		}
+		dirs, err := l.selectDirs(strings.TrimSuffix(section, "s"), manifest, include, exclude)
 		if err != nil {
 			return true, err
 		}
 		for _, dir := range dirs {
-			if err := l.readSkillDir(dir); err != nil {
+			if err := read(dir); err != nil {
 				return true, err
 			}
 		}
@@ -522,10 +526,11 @@ func (l *folderLoad) readSectionAt(v any, section string, at []any) (bool, error
 	return true, nil
 }
 
-func (l *folderLoad) selectSkillDirs(include, exclude []*regexp.Regexp) ([]string, error) {
+// selectDirs are the directories holding manifest that the globs pick, by their name or the manifest's.
+func (l *folderLoad) selectDirs(kind, manifest string, include, exclude []*regexp.Regexp) ([]string, error) {
 	var dirs []string
 	for _, f := range sortedFiles(l.files) {
-		if path.Base(f.Key) != "SKILL.md" || !strings.Contains(f.Key, "/") {
+		if path.Base(f.Key) != manifest || !strings.Contains(f.Key, "/") {
 			continue
 		}
 		dir := path.Dir(f.Key)
@@ -536,7 +541,7 @@ func (l *folderLoad) selectSkillDirs(include, exclude []*regexp.Regexp) ([]strin
 	for _, a := range dirs {
 		for _, b := range dirs {
 			if a != b && strings.HasPrefix(a, b+"/") {
-				return nil, &BundleParseError{fmt.Sprintf("%s: skill directory %s is inside skill directory %s", a+"/SKILL.md", a, b)}
+				return nil, &BundleParseError{fmt.Sprintf("%s/%s: %s directory %s is inside %s directory %s", a, manifest, kind, a, kind, b)}
 			}
 		}
 	}
@@ -631,6 +636,8 @@ func (l *folderLoad) readInline(section, key string, o wirejson.Object, src sour
 		return l.readStream(meta, src)
 	case "projects":
 		return l.readProject(meta, src)
+	case "apps":
+		return src.fail(nil, "an app is a directory of files, not an inline object; include ./apps/*/")
 	case "tasks":
 		body, _ := meta.Get("prompt")
 		text, ok := body.(string)
@@ -681,7 +688,7 @@ func (l *folderLoad) objectName(o wirejson.Object, src source, kind string, miss
 	}
 	l.sources[kind][name] = src
 	file := stem(src.path)
-	if kind == string(KindSkill) {
+	if kind == string(KindSkill) || kind == string(KindApp) {
 		file = path.Base(path.Dir(src.path))
 	}
 	if !src.inline && file != name {

@@ -78,8 +78,17 @@ func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID,
 		if m.KeepsData() != domain.IsContainer(inst.Transport) {
 			return PublishedApp{}, &domain.Invalid{Msg: "An app is with tables or without them from its first version: publish this one as a new app"}
 		}
+		before := inst.Name
+		if m.Name != inst.Name {
+			if before, err = s.appName(ctx, c, inst); err != nil {
+				return PublishedApp{}, err
+			}
+		}
 		version, err := s.publishVersion(ctx, c, inst, files)
 		if err != nil {
+			return PublishedApp{}, err
+		}
+		if inst, err = s.followName(ctx, c, inst, before, m.Name); err != nil {
 			return PublishedApp{}, err
 		}
 		return s.published(ctx, c, inst, version, "mcp_instance.app_publish")
@@ -110,6 +119,41 @@ func (s *Service) PublishApp(ctx context.Context, c authn.Caller, id *uuid.UUID,
 		return PublishedApp{}, err
 	}
 	return s.published(ctx, c, v.Instance, version, "mcp_instance.app_publish")
+}
+
+// appName is the name the app's live version gives itself.
+func (s *Service) appName(ctx context.Context, c authn.Caller, inst domain.Instance) (string, error) {
+	raw, err := s.sourceOf(ctx, c, inst)
+	if err != nil {
+		return "", err
+	}
+	var live struct {
+		Files map[string]string `json:"files"`
+	}
+	if err := json.Unmarshal(raw, &live); err != nil {
+		return "", err
+	}
+	m, err := ParseApp(live.Files)
+	return m.Name, err
+}
+
+// followName renames the app's connection from before, what the last version
+// called itself, to now. A connection a person renamed keeps their name.
+func (s *Service) followName(ctx context.Context, c authn.Caller, inst domain.Instance, before, now string) (domain.Instance, error) {
+	if inst.Name != before || now == before {
+		return inst, nil
+	}
+	v, err := s.UpdateInstance(ctx, c, uuid.MustParse(inst.ID), InstancePatchIn{Name: &now})
+	return v.Instance, err
+}
+
+// DropApp deletes the app id with everything it was made of.
+func (s *Service) DropApp(ctx context.Context, c authn.Caller, id uuid.UUID) error {
+	inst, err := s.GetInstance(ctx, c, id)
+	if err != nil {
+		return err
+	}
+	return s.dropApp(ctx, c, inst)
 }
 
 // letAgentEdit lets the agent that built an app publish its next versions. It
@@ -158,12 +202,23 @@ func (s *Service) UseAppVersion(ctx context.Context, c authn.Caller, id uuid.UUI
 	if err != nil {
 		return PublishedApp{}, err
 	}
+	before, err := s.appName(ctx, c, inst)
+	if err != nil {
+		return PublishedApp{}, err
+	}
 	if inst.Transport == domain.TransportPage {
 		err = s.usePageVersion(ctx, c, inst, version)
 	} else {
 		_, err = s.buildTool(ctx, c, inst, appToolUseVersion, json.RawMessage(fmt.Sprintf(`{"version":%d}`, version)))
 	}
 	if err != nil {
+		return PublishedApp{}, err
+	}
+	now, err := s.appName(ctx, c, inst)
+	if err != nil {
+		return PublishedApp{}, err
+	}
+	if inst, err = s.followName(ctx, c, inst, before, now); err != nil {
 		return PublishedApp{}, err
 	}
 	return s.published(ctx, c, inst, version, "mcp_instance.app_use_version")
@@ -175,6 +230,10 @@ func (s *Service) AppSource(ctx context.Context, c authn.Caller, id uuid.UUID) (
 	if err != nil {
 		return nil, err
 	}
+	return s.sourceOf(ctx, c, inst)
+}
+
+func (s *Service) sourceOf(ctx context.Context, c authn.Caller, inst domain.Instance) (json.RawMessage, error) {
 	if inst.Transport == domain.TransportPage {
 		return s.pageSource(ctx, c, inst)
 	}

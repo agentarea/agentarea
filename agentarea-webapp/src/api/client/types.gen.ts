@@ -1510,6 +1510,10 @@ export type BundleInput = {
    */
   agents?: Array<BundleAgent>;
   /**
+   * Apps
+   */
+  apps?: Array<BundleApp>;
+  /**
    * Automations
    */
   automations?: Array<BundleAutomation>;
@@ -1580,6 +1584,10 @@ export type BundleOutput = {
    * Agents
    */
   agents?: Array<BundleAgent>;
+  /**
+   * Apps
+   */
+  apps?: Array<BundleApp>;
   /**
    * Automations
    */
@@ -1721,6 +1729,30 @@ export type BundleAgent = {
    * BundleTask keys this agent may run; each becomes a tool of its own.
    */
   tasks?: Array<string>;
+};
+
+/**
+ * BundleApp
+ *
+ * An app to publish: pages over the bundle's connections, or a small table of its own.
+ */
+export type BundleApp = {
+  /**
+   * Files
+   *
+   * The app's files by name: app.yaml and its pages. A name in app.yaml's uses is a key of the bundle's connections, or agentarea for the workspace itself.
+   */
+  files: {
+    [key: string]: string;
+  };
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
 };
 
 /**
@@ -2229,7 +2261,7 @@ export type BundlePolicyInput = {
 /**
  * BundleProject
  *
- * A project grouping the bundle's agents, connections and skills by key.
+ * A project grouping the bundle's agents, connections, skills and apps by key.
  */
 export type BundleProject = {
   /**
@@ -2238,6 +2270,12 @@ export type BundleProject = {
    * BundleAgent keys.
    */
   agents?: Array<string>;
+  /**
+   * Apps
+   *
+   * BundleApp keys: the apps the project's members open.
+   */
+  apps?: Array<string>;
   /**
    * Connections
    *
@@ -4121,7 +4159,8 @@ export type EntityKind =
   | "stream"
   | "openapi"
   | "task"
-  | "project";
+  | "project"
+  | "app";
 
 /**
  * EntityStatus

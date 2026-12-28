@@ -31,7 +31,7 @@ func supportedCommands() []string {
 }
 
 func editGuarded() []EntityKind {
-	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindStream, KindChannel, KindAutomation}
+	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindApp, KindStream, KindChannel, KindAutomation}
 }
 
 func ownedAction(a InstallAction) bool {
@@ -109,6 +109,8 @@ func bundleEntities(b *Bundle, kind EntityKind) []bundleSpec {
 		return specsOf(b.Tasks)
 	case KindProject:
 		return specsOf(b.Projects)
+	case KindApp:
+		return specsOf(b.Apps)
 	}
 	return nil
 }
@@ -427,6 +429,9 @@ type deployChecks interface {
 	billingCurrency() string
 	streamProblem(ctx context.Context, spec catalogapi.BundleStreamSpec) (string, error)
 	openAPIProblem(ctx context.Context, spec catalogapi.BundleOpenAPISpec) (string, error)
+	// appProblem is why publishing the app would be refused, "" when it would
+	// not, and the names it reads whose connection is not ready to use.
+	appProblem(ctx context.Context, spec catalogapi.BundleAppSpec) (problem string, notReady []string, err error)
 	// isAdmin is the policy API's admin check of the caller.
 	isAdmin(ctx context.Context) (bool, error)
 	// ceilingProblem is why the rule loosens a ceiling of the workspace, "" when it does not.
@@ -715,6 +720,7 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 		func() error { return a.populateAgentEntities(ctx, b, &entities) },
 		func() error { return a.analyzeTasks(ctx, b, agentKeys, &entities, &issues) },
 		func() error { a.agentsWithMovedTasks(b, entities); a.movedTaskProblems(b, &issues); return nil },
+		func() error { return a.analyzeApps(ctx, b, &entities, &issues) },
 		func() error {
 			return a.analyzeProjects(ctx, b, map[EntityKind]map[string]bool{KindAgent: agentKeys, KindSkill: skillKeys}, &entities, &issues)
 		},
@@ -1142,7 +1148,7 @@ func (a *bundleAnalyzer) checkDuplicateKeys(b *Bundle, issues *[]PreviewIssue) {
 		keys  []string
 	}{{"setup", setupKeys}, {"connection", append(keysOf(KindMCP), keysOf(KindOpenAPI)...)}, {"skill", keysOf(KindSkill)}, {"agent", keysOf(KindAgent)},
 		{"channel", keysOf(KindChannel)}, {"automation", keysOf(KindAutomation)}, {"policy", keysOf(KindPolicy)}, {"stream", keysOf(KindStream)},
-		{"task", keysOf(KindTask)}, {"project", keysOf(KindProject)}} {
+		{"task", keysOf(KindTask)}, {"project", keysOf(KindProject)}, {"app", keysOf(KindApp)}} {
 		seen := map[string]bool{}
 		for _, k := range group.keys {
 			if seen[k] {

@@ -64,6 +64,7 @@ type BundleDeps struct {
 	Streams  catalogapi.BundleStreams
 	Tasks    catalogapi.BundleTasks
 	Projects catalogapi.BundleProjects
+	Apps     catalogapi.BundleApps
 	Rules    catalogapi.BundleRules
 	// Members are the workspace's members, whom an approval policy's approvers name.
 	Members BundleMembers
@@ -107,7 +108,7 @@ func NewBundles(d BundleDeps) (*Bundles, error) {
 	for _, dep := range []struct {
 		name string
 		set  bool
-	}{{"database", d.DB != nil}, {"agents", d.Agents != nil}, {"MCP connections", d.MCPs != nil}, {"OpenAPI connections", d.OpenAPIs != nil}, {"triggers", d.Triggers != nil}, {"streams", d.Streams != nil}, {"tasks", d.Tasks != nil}, {"projects", d.Projects != nil}, {"members", d.Members != nil},
+	}{{"database", d.DB != nil}, {"agents", d.Agents != nil}, {"MCP connections", d.MCPs != nil}, {"OpenAPI connections", d.OpenAPIs != nil}, {"triggers", d.Triggers != nil}, {"streams", d.Streams != nil}, {"tasks", d.Tasks != nil}, {"projects", d.Projects != nil}, {"apps", d.Apps != nil}, {"members", d.Members != nil},
 		{"policy rules", d.Rules != nil}, {"models", d.Models != nil}, {"model names", d.ModelNames != nil}, {"edit check", d.MayEdit != nil}, {"workspace admin", d.Admin != nil}} {
 		if !dep.set {
 			missing = append(missing, dep.name)
@@ -207,6 +208,9 @@ func (w *workspace) live(ctx context.Context, kind EntityKind, id string) (live,
 	case KindProject:
 		name, ok, err := w.b.d.Projects.ProjectName(ctx, w.c, id)
 		return live{name: name}, ok, err
+	case KindApp:
+		name, ok, err := w.b.d.Apps.AppName(ctx, w.c, id)
+		return live{name: name}, ok, err
 	}
 	return live{}, false, fmt.Errorf("bundle entity kind %q", kind)
 }
@@ -267,6 +271,10 @@ func (w *workspace) taskNamed(ctx context.Context, name string) ([]catalogapi.Bu
 
 func (w *workspace) openAPIProblem(ctx context.Context, spec catalogapi.BundleOpenAPISpec) (string, error) {
 	return w.b.d.OpenAPIs.OpenAPIProblem(ctx, w.c, spec)
+}
+
+func (w *workspace) appProblem(ctx context.Context, spec catalogapi.BundleAppSpec) (string, []string, error) {
+	return w.b.d.Apps.AppProblem(ctx, w.c, spec)
 }
 
 func (w *workspace) streamProblem(ctx context.Context, spec catalogapi.BundleStreamSpec) (string, error) {
@@ -579,7 +587,7 @@ func setupRefsIn(v any) []string {
 }
 
 func editResourceType(kind EntityKind) string {
-	return map[EntityKind]string{KindMCP: "mcp_instance", KindSkill: "skill", KindAgent: "agent", KindChannel: "trigger", KindAutomation: "trigger",
+	return map[EntityKind]string{KindMCP: "mcp_instance", KindApp: "mcp_instance", KindSkill: "skill", KindAgent: "agent", KindChannel: "trigger", KindAutomation: "trigger",
 		KindStream: "stream", KindOpenAPI: "openapi_connection", KindTask: "task_definition"}[kind]
 }
 
