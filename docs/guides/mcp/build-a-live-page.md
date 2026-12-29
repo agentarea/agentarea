@@ -8,7 +8,7 @@ related:
   - /guides/mcp/connect-a-remote-server
   - /guides/mcp/connect-a-private-server
   - /reference/platform-toolsets
-last_updated: 2026-12-25
+last_updated: 2026-12-29
 ---
 
 Do this when people need to look at current numbers, and an agent should not
@@ -70,6 +70,29 @@ one connection still sees the rest of the page.
 
 Put what you read into the page as text (`textContent`), never as markup.
 
+An answer is kept for five minutes in the viewer's tab. The same call made again
+on one screen goes to the connection, so a refresh button works by calling again.
+
+## Link to where a number comes from
+
+Write ordinary links. The viewer opens them, because a page cannot go anywhere
+itself:
+
+| `href` | Opens |
+| --- | --- |
+| `/tasks/<id>`, `/agents/<id>`, `/inbox`, `/events?stream=<id>&event=<id>` | A screen of the workspace. Leave out `/w/<workspace>`. |
+| `https://...` | A site, in a new tab. The address must be in the data the page read, as a value of its own. |
+| `source:crm`, `source:crm/list_deals` | The records the page got from the connection, or from one tool of it. |
+
+```js
+const link = document.createElement("a");
+link.href = deal.url;
+link.textContent = deal.name;
+```
+
+A link the page put together from pieces is not opened, so a page cannot carry
+what it read to another site in an address.
+
 ## Open it
 
 Save the file as `.html` in **Files** and open it there. The page asks once
@@ -83,6 +106,9 @@ Above the page you can:
 - **Change with an agent**: a new task opens with the page named in it. Write
   what to change and send it.
 - **Edit code**: edit the HTML in place.
+
+Under the page is a line with the connections it read and the time. Select one to
+see the records it gave and what was asked.
 
 Every call is made as the person looking at the page. Two people can see
 different data in the same file, and each call is checked against their access

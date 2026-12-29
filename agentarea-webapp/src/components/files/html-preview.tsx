@@ -14,7 +14,11 @@ import {
 import NoticeBanner from "@/components/NoticeBanner";
 import { Button } from "@/components/ui/button";
 import { useUser } from "@/hooks/useUser";
-import { useWorkspaceSlug } from "@/hooks/useWorkspaceNavigation";
+import {
+  useWorkspacePath,
+  useWorkspaceRouter,
+  useWorkspaceSlug,
+} from "@/hooks/useWorkspaceNavigation";
 import { formatApiError } from "@/lib/api-errors";
 import type { PageApp } from "@/lib/apps/mcp/tools";
 import { hasConsented, rememberConsent } from "@/lib/pages/consent";
@@ -28,7 +32,15 @@ import {
   type PageNeeds,
 } from "@/lib/pages/live-page";
 import { withPageApi } from "@/lib/pages/page-api";
+import { collectUrls, pageLink } from "@/lib/pages/page-links";
+import { answerCache, type PageReadRecord } from "@/lib/pages/page-reads";
+import { appUrl } from "@/lib/sidebarPins";
 import { WORKSPACE_REFERENCE_HEADER } from "@/lib/workspaces";
+import {
+  PageSourcePanel,
+  PageSourcesLine,
+  type OpenSource,
+} from "./page-sources";
 
 type Read = Extract<PageMessage, { method: "agentarea/read" }>;
 
@@ -50,6 +62,10 @@ const ASK_TIMEOUT_MS = 70_000;
 /** Reads a page may ask for before the viewer decided. */
 const MAX_WAITING = 200;
 const MAX_ARGS_LENGTH = 64 * 1024;
+const MAX_LISTED_READS = 100;
+
+/** Shared by the screens and tiles open in this tab. */
+const answers = answerCache(5 * 60_000, 60);
 
 /** Asks one of the app's routes for a page; never rejects. */
 async function ask(
@@ -192,6 +208,40 @@ export function HtmlPreview({
   const refuse = (asked: Read, reason: string) =>
     answer(asked, { ok: false, error: reason });
 
+  // What this opening of the page read, shown as its sources; and the web
+  // addresses in it, the only ones it may open.
+  const [reads, setReads] = useState<PageReadRecord[]>([]);
+  const [source, setSource] = useState<OpenSource | null>(null);
+  const [badLink, setBadLink] = useState<string | null>(null);
+  const known = useRef(new Set<string>());
+  const readBefore = useRef(new Set<string>());
+  const lastRead = useRef(0);
+
+  const router = useWorkspaceRouter();
+  const inWorkspace = useWorkspacePath();
+  const follow = (href: string, newTab: boolean) => {
+    // Only a person's click opens anything, whatever the page's script says.
+    if (!navigator.userActivation?.isActive) return;
+    setBadLink(null);
+    const link = pageLink(href);
+    const path =
+      link?.kind === "inside"
+        ? link.path
+        : link?.kind === "view" && app
+          ? appUrl({ instanceId: app.id, slug: app.slug, toolName: link.view })
+          : null;
+    if (link?.kind === "source") {
+      setSource({ connector: link.connector, tool: link.tool });
+    } else if (path !== null) {
+      if (newTab) window.open(inWorkspace(path), "_blank", "noopener");
+      else router.push(path);
+    } else if (link?.kind === "outside" && known.current.has(link.url)) {
+      window.open(link.url, "_blank", "noopener,noreferrer");
+    } else {
+      setBadLink(href);
+    }
+  };
+
   const [limited] = useState(() => limiter(8, MAX_WAITING));
   const read = async (asked: Read) => {
     const { connector, tool, args } = asked;
@@ -208,12 +258,47 @@ export function HtmlPreview({
     if (JSON.stringify(args).length > MAX_ARGS_LENGTH) {
       return refuse(asked, "The arguments are too large");
     }
-    answer(
-      asked,
-      await limited(() =>
-        ask("read", { connector: connection.id, tool, args }, workspace)
-      ).catch((err: Error) => ({ ok: false, error: err.message }))
+    const id = ++lastRead.current;
+    const record = { id, connector, tool, args, startedAt: Date.now() };
+    setReads((all) => [
+      ...all.slice(1 - MAX_LISTED_READS),
+      { ...record, done: null },
+    ]);
+    const key = JSON.stringify([
+      user?.id,
+      workspace,
+      connection.id,
+      tool,
+      args,
+    ]);
+    // The same read again on one screen is a refresh.
+    const again = readBefore.current.has(key);
+    readBefore.current.add(key);
+    const {
+      startedAt,
+      at,
+      answer: body,
+    } = await answers(
+      key,
+      () =>
+        limited(() =>
+          ask("read", { connector: connection.id, tool, args }, workspace)
+        ),
+      again
+    ).catch((err: Error) => ({
+      startedAt: record.startedAt,
+      at: Date.now(),
+      answer: { ok: false as const, error: err.message },
+    }));
+    if (body.ok) collectUrls(body.data, known.current);
+    setReads((all) =>
+      all.map((each) =>
+        each.id === id
+          ? { ...record, startedAt, done: { at, answer: body } }
+          : each
+      )
     );
+    answer(asked, body);
   };
 
   // Reads wait until it is known what they read and whether they may. With
@@ -242,6 +327,11 @@ export function HtmlPreview({
       if (message.method === "agentarea/open") {
         // Another opening: whoever asked before is gone.
         waiting.current = [];
+        readBefore.current.clear();
+        known.current.clear();
+        setReads([]);
+      } else if (message.method === "agentarea/link") {
+        follow(message.href, message.newTab);
       } else if (
         !Object.hasOwn(needs.reads, message.connector) ||
         !needs.reads[message.connector].includes(message.tool)
@@ -340,12 +430,32 @@ export function HtmlPreview({
           {`${t("pageNeedsWrong")}: ${problem}`}
         </FormError>
       )}
+      {badLink !== null && (
+        <FormError className="m-3 w-auto">
+          {t("pageBadLink", { href: badLink })}
+        </FormError>
+      )}
       <iframe
         ref={iframeRef}
         sandbox="allow-scripts allow-forms"
         title={title}
         className="min-h-0 w-full flex-1 border-0 bg-card"
       />
+      {!compact && found !== null && (
+        <PageSourcesLine
+          connections={found.connections}
+          reads={reads}
+          onOpen={setSource}
+        />
+      )}
+      {found !== null && (
+        <PageSourcePanel
+          connections={found.connections}
+          reads={reads}
+          source={source}
+          onClose={() => setSource(null)}
+        />
+      )}
       {error && (
         <div className="absolute inset-0 bg-background p-4">
           <FormError>{`${t("pageFailed")}: ${error}`}</FormError>

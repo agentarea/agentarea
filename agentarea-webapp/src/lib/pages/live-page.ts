@@ -109,6 +109,13 @@ const zPageMessage = z.discriminatedUnion("method", [
     session: zSession,
     id: z.number().int(),
   }),
+  z.object({
+    method: z.literal("agentarea/link"),
+    session: zSession,
+    href: z.string().max(4096),
+    /** Asked for with the modifier key or the middle button. */
+    newTab: z.boolean(),
+  }),
 ]);
 
 /** What a page says to the viewer around it. */

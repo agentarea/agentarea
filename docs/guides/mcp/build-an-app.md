@@ -8,7 +8,7 @@ related:
   - /guides/mcp/build-a-live-page
   - /guides/mcp/connect-a-harness-to-agentarea
   - /reference/platform-toolsets
-last_updated: 2026-12-28
+last_updated: 2026-12-29
 ---
 
 You describe an app, an agent writes its files, and AgentArea keeps its access
@@ -62,6 +62,17 @@ reaches.
 An app you published, or an agent built for you, opens at once. An app somebody
 else published asks you the first time: select **Allow** if you agree. When they
 publish a new version, it asks again.
+
+## See where a number comes from
+
+Under an app that reads connections is a line with their names and the time.
+Select one to see the records the app got from it. An app can also link a number
+or a row to the thing itself: a task, an event, another screen of the app, or a
+page the data names, such as an issue on GitHub. Ask the agent for such links.
+[How a page writes them](/guides/mcp/build-a-live-page#link-to-where-a-number-comes-from).
+
+Answers are kept for five minutes in your tab, so moving between an app's
+screens does not read them again.
 
 ## Pin it
 

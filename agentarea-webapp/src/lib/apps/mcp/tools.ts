@@ -55,7 +55,12 @@ export const PAGE_AUTHOR_META_KEY = "ai.agentarea/page-author";
 export const TILE_META_KEY = "ai.agentarea/tile";
 
 /** A published version of an app whose screens are live pages. */
-export type PageApp = { id: string; version: string; authorId?: string };
+export type PageApp = {
+  id: string;
+  slug?: string | null;
+  version: string;
+  authorId?: string;
+};
 
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
@@ -160,7 +165,12 @@ function pageMarks(
   const version = mark(PAGE_META_KEY);
   if (instance.transport !== "page" || !version) return {};
   return {
-    page: { id: instance.id, version, authorId: mark(PAGE_AUTHOR_META_KEY) },
+    page: {
+      id: instance.id,
+      slug: instance.slug,
+      version,
+      authorId: mark(PAGE_AUTHOR_META_KEY),
+    },
     tileUri: mark(TILE_META_KEY),
   };
 }
