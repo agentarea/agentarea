@@ -18,7 +18,7 @@ async function markOf(id: string): Promise<EntityIdentity> {
   const api = readOpenApiConnection(connection);
   if (api) return openApiIdentity(api);
   const instance = readMcpInstance(connection);
-  if (!instance) throw new Error(`Connection ${id} is of no known kind`);
+  if (!instance) throw new Error(`Unknown kind of connection: ${connection.kind}`);
   const spec = instance.server_spec_id
     ? optionalApiData(
         await getMCPServer(instance.server_spec_id),
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
       headers: { "Cache-Control": "private, max-age=3600" },
     });
   } catch (error) {
-    console.error(`The logo of connection ${id.data} could not be read`, error);
+    console.error("The logo of a connection could not be read", error);
     return NextResponse.json({ detail: "No logo" }, { status: 502 });
   }
 }
