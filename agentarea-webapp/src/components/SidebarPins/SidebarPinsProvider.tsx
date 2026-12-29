@@ -10,8 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import type { SidebarPin } from "@/api/client/types.gen";
-import { samePin, togglePin, type PinnedItem } from "@/lib/sidebarPins";
-import { getPinsAction, setPinsAction, type WorkspacePins } from "./actions";
+import { samePin, type PinnedItem } from "@/lib/sidebarPins";
+import { getPinsAction, togglePinAction, type WorkspacePins } from "./actions";
 
 type Whose = "mine" | "shared";
 
@@ -22,6 +22,8 @@ type SidebarPins = {
   canShare: boolean;
   isPinned: (whose: Whose, pin: SidebarPin) => boolean;
   toggle: (whose: Whose, pin: SidebarPin) => Promise<void>;
+  /** After pins were changed another way. */
+  reload: () => Promise<void>;
 };
 
 const SidebarPinsContext = createContext<SidebarPins | null>(null);
@@ -62,14 +64,14 @@ export function SidebarPinsProvider({
 
   const toggle = useCallback(
     async (whose: Whose, pin: SidebarPin) => {
-      const { error } = await setPinsAction(whose, togglePin(pins[whose], pin));
+      const { error } = await togglePinAction(whose, pin);
       if (error) {
         console.error("Failed to save pins", error);
         return;
       }
       await load();
     },
-    [pins, load]
+    [load]
   );
 
   const value = useMemo<SidebarPins>(
@@ -78,8 +80,9 @@ export function SidebarPinsProvider({
       canShare: pins.canShare,
       isPinned: (whose, pin) => pins[whose].some((p) => samePin(p, pin)),
       toggle,
+      reload: load,
     }),
-    [pins, toggle]
+    [pins, toggle, load]
   );
 
   return (

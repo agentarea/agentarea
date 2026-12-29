@@ -130,13 +130,20 @@ describe("mcpAppEntries", () => {
   });
 
   it("takes live pages from the platform's own apps alone", () => {
+    const tile = {
+      name: "count",
+      title: "This week",
+      size: "small",
+      resourceUri: "ui://app/count.html",
+      opens: "open",
+    };
     const page = {
       ...entryTool,
       _meta: {
         ...entryTool._meta,
         "ai.agentarea/page": "3",
         "ai.agentarea/page-author": "u1",
-        "ai.agentarea/tile": "ui://app/tile.html",
+        "ai.agentarea/tiles": [tile],
       },
     };
     const [own] = mcpAppEntries([instance([page], { transport: "page" })]);
@@ -145,10 +152,10 @@ describe("mcpAppEntries", () => {
       version: "3",
       authorId: "u1",
     });
-    expect(own.tileUri).toBe("ui://app/tile.html");
+    expect(own.tiles).toEqual([tile]);
     const [foreign] = mcpAppEntries([instance([page])]);
     expect(foreign.page).toBeUndefined();
-    expect(foreign.tileUri).toBeUndefined();
+    expect(foreign.tiles).toBeUndefined();
   });
 
   it("skips bundles and connections that are not verified", () => {

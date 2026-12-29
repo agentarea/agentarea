@@ -25,16 +25,16 @@ const StandaloneMetaKey = "ai.agentarea/standalone"
 // an agent change it.
 const BuiltFromFilesMetaKey = "ai.agentarea/built-from-files"
 
-// PageMetaKey, PageAuthorMetaKey and TileMetaKey are the _meta keys, strings
-// all, of an app the platform serves itself: its version and the id of the user
-// who published it, on a tool whose screen is a live page (it reads the viewer's
-// connections through the page around it), and the resource of its small view,
-// on the tool that opens the app. The webapp takes
-// them only from connections of transport "page".
+// PageMetaKey, PageAuthorMetaKey and TilesMetaKey are the _meta keys of an app
+// the platform serves itself: its version and the id of the user who published
+// it, strings, on a tool whose screen is a live page (it reads the viewer's
+// connections through the page around it), and the list of its tiles, on the
+// tool that opens the app. The webapp takes them only from connections of
+// transport "page".
 const (
 	PageMetaKey       = "ai.agentarea/page"
 	PageAuthorMetaKey = "ai.agentarea/page-author"
-	TileMetaKey       = "ai.agentarea/tile"
+	TilesMetaKey      = "ai.agentarea/tiles"
 )
 
 // SerializeTool is serialize_mcp_tool: the stored shape of a listed tool
@@ -86,10 +86,13 @@ func SerializeTool(t map[string]any) map[string]any {
 				kept[key] = true
 			}
 		}
-		for _, key := range []string{PageMetaKey, PageAuthorMetaKey, TileMetaKey} {
+		for _, key := range []string{PageMetaKey, PageAuthorMetaKey} {
 			if v, ok := meta[key].(string); ok && v != "" {
 				kept[key] = v
 			}
+		}
+		if tiles, ok := meta[TilesMetaKey].([]any); ok && len(tiles) > 0 {
+			kept[TilesMetaKey] = tiles
 		}
 		if len(kept) > 0 {
 			out["_meta"] = kept

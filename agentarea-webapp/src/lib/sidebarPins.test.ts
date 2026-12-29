@@ -5,7 +5,6 @@ import {
   pagePin,
   pinnedItems,
   pinsOf,
-  tileOf,
   togglePin,
 } from "./sidebarPins";
 
@@ -70,25 +69,6 @@ describe("what is pinned in the sidebar", () => {
       pinsOf("dashboard", [onDashboard], [inMenu, page, onDashboard])
     ).toEqual([onDashboard, page]);
     expect(pinsOf("sidebar", [], [inMenu, onDashboard])).toEqual([inMenu]);
-  });
-
-  it("shows an app by its small view, a pinned screen by itself, the rest by name", () => {
-    const app = { resourceUri: "ui://app/index.html", standalone: true };
-    const page = { id: "a", version: "3" };
-    expect(tileOf({ ...app, page, tileUri: "ui://app/tile.html" })).toEqual({
-      uri: "ui://app/tile.html",
-      page,
-      tall: false,
-    });
-    expect(
-      tileOf({
-        resourceUri: "ui://app/week.html",
-        standalone: false,
-        page,
-      })
-    ).toEqual({ uri: "ui://app/week.html", page, tall: true });
-    expect(tileOf({ ...app, page })).toBeNull();
-    expect(tileOf(app)).toBeNull();
   });
 
   it("takes only HTML files for pages", () => {

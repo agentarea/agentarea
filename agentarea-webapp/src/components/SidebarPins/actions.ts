@@ -9,7 +9,15 @@ import {
   setWorkspacePins,
 } from "@/lib/api";
 import { mcpAppEntries } from "@/lib/apps/mcp/tools";
-import { pinnedItems, pinsOf, type PinnedItem } from "@/lib/sidebarPins";
+import { tileOf, withDashboard } from "@/lib/dashboard-tiles";
+import { getAuthContext } from "@/lib/getAuthContext";
+import {
+  pinnedItems,
+  pinPlace,
+  pinsOf,
+  togglePin,
+  type PinnedItem,
+} from "@/lib/sidebarPins";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 
 export type WorkspacePins = {
@@ -26,36 +34,55 @@ export async function getPinsAction(): Promise<{
   data: WorkspacePins | null;
   error?: unknown;
 }> {
-  const [mine, shared, instances, viewer] = await Promise.all([
+  const [mine, shared, instances, viewer, { userId }] = await Promise.all([
     listMyPins(),
     listWorkspacePins(),
     listMCPServerInstances(),
     getViewerCapabilities(),
+    getAuthContext(),
   ]);
   const error = mine.error ?? shared.error ?? instances.error;
   if (error) return { data: null, error };
   const apps = mcpAppEntries(instances.data ?? []);
-  // An app gone for the caller leaves their own pins, never everyone's:
-  // others may still reach it.
-  const own = pinnedItems(mine.data?.pins ?? [], apps);
+  const own = mine.data?.pins ?? [];
   const everyones = shared.data?.pins ?? [];
   return {
     data: {
-      mine: own,
+      mine: withDashboard(own, apps, userId),
       shared: everyones,
-      sidebar: pinsOf("sidebar", pinnedItems(everyones, apps), own),
+      sidebar: pinsOf(
+        "sidebar",
+        pinnedItems(everyones, apps),
+        pinnedItems(own, apps)
+      ),
       canShare: viewer.canAdminister,
     },
   };
 }
 
-/** Keeps exactly these pinned, in this order: for the caller, or for every member. */
-export async function setPinsAction(
+/** Pins `pin`, or unpins it if it is pinned: for the caller, or for every member. */
+export async function togglePinAction(
   whose: "mine" | "shared",
-  pins: SidebarPin[]
-) {
-  const { error } = await (whose === "mine" ? setMyPins : setWorkspacePins)(
-    pins
-  );
-  return { error };
+  pin: SidebarPin
+): Promise<{ error?: unknown }> {
+  if (whose === "shared") {
+    const { data, error } = await listWorkspacePins();
+    if (!data) return { error };
+    return { error: (await setWorkspacePins(togglePin(data.pins, pin))).error };
+  }
+  const [mine, instances, { userId }] = await Promise.all([
+    listMyPins(),
+    listMCPServerInstances(),
+    getAuthContext(),
+  ]);
+  if (!mine.data || !instances.data) {
+    return { error: mine.error ?? instances.error };
+  }
+  const apps = mcpAppEntries(instances.data);
+  // An app gone for the caller leaves their own pins, never everyone's: others
+  // may still reach it.
+  const own = mine.data.pins.filter((each) => tileOf(each, apps));
+  const pins =
+    pinPlace(pin) === "dashboard" ? withDashboard(own, apps, userId) : own;
+  return { error: (await setMyPins(togglePin(pins, pin))).error };
 }

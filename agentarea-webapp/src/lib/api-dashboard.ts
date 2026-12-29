@@ -5,7 +5,7 @@ import { cache } from "react";
 import type {
   AgentOverviewResponse,
   BalanceResponse,
-  ConnectionResponse,
+  ConnectionList,
   DashboardResponse,
   SidebarPins,
   WorkspaceSettingsResponse,
@@ -90,9 +90,10 @@ export function getPins(whose: "mine" | "shared", workspace?: string) {
   );
 }
 
-export function getConnectionIn(connectionId: string, workspace?: string) {
-  return request<ConnectionResponse>(
-    `/v1/workspaces/{workspace}/connections/${encodeURIComponent(connectionId)}`,
+/** The MCP connections the caller may use in a workspace, apps among them. */
+export function getMcpConnections(workspace?: string) {
+  return request<ConnectionList>(
+    "/v1/workspaces/{workspace}/connections?kind=mcp&limit=1000",
     undefined,
     workspace
   );

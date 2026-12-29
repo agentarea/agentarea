@@ -5593,10 +5593,10 @@ export const zMyInboxResponse = z.object({
 /**
  * SidebarPin
  *
- * Something kept at hand: an app or a page, in one place.
+ * Something kept at hand: an app, a page or a tile, in one place.
  */
 export const zSidebarPin = z.object({
-  kind: z.enum(["app", "page"]),
+  kind: z.enum(["app", "page", "tile", "block"]),
   ref: z.string().max(512),
   place: z
     .enum(["sidebar", "dashboard", "overview"])

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"reflect"
 	"regexp"
 	"strings"
 	"testing"
@@ -21,12 +22,14 @@ uses:
   github: { why: Show the releases, read: [list_releases] }
 views:
   - { page: week.html, title: By week }
-tile: tile.html
+tiles:
+  - { page: count.html, title: This week, size: small }
+  - { page: latest.html, title: Latest, size: medium, opens: week.html }
 `
 
 func releases(index string) AppFiles {
 	return AppFiles{Note: "n", Files: map[string]string{
-		AppManifestFile: releasesApp, AppIndexFile: index, "week.html": "<p>week</p>", "tile.html": "<b>tile</b>",
+		AppManifestFile: releasesApp, AppIndexFile: index, "week.html": "<p>week</p>", "count.html": "<b>3</b>", "latest.html": "<b>v1</b>",
 	}}
 }
 
@@ -52,7 +55,10 @@ func TestAnAppWithoutTablesIsServedByThePlatform(t *testing.T) {
 		meta, _ := tool["_meta"].(map[string]any)
 		tools[tool["name"].(string)] = meta
 	}
-	if open := tools["open"]; open[mcpclient.StandaloneMetaKey] != true || open[mcpclient.TileMetaKey] != "ui://app/tile.html" || open[mcpclient.PageMetaKey] != "1" || open[mcpclient.PageAuthorMetaKey] != f.c.UserID {
+	if open := tools["open"]; open[mcpclient.StandaloneMetaKey] != true || !reflect.DeepEqual(open[mcpclient.TilesMetaKey], []any{
+		map[string]any{"name": "count", "title": "This week", "size": "small", "resourceUri": "ui://app/count.html", "opens": "open"},
+		map[string]any{"name": "latest", "title": "Latest", "size": "medium", "resourceUri": "ui://app/latest.html", "opens": "week"},
+	}) || open[mcpclient.PageMetaKey] != "1" || open[mcpclient.PageAuthorMetaKey] != f.c.UserID {
 		t.Fatalf("open: %v", open)
 	}
 	if week := tools["week"]; week == nil || week[mcpclient.StandaloneMetaKey] != nil || len(tools) != 2 {
@@ -81,6 +87,9 @@ func TestAnAppWithoutTablesIsServedByThePlatform(t *testing.T) {
 	html := page("ui://app/index.html")
 	if !strings.Contains(html, `id="agentarea">{"reads":{"github":["list_releases"]},"why":{"github":"Show the releases"}}</script>`) || !strings.Contains(html, "<h1>one</h1>") {
 		t.Fatalf("index: %s", html)
+	}
+	if strings.Contains(html, appTileCSS) || !strings.Contains(page("ui://app/count.html"), appTileCSS) {
+		t.Fatal("the styles of a tile are a tile's alone")
 	}
 
 	if again, err := f.svc.PublishApp(ctx, f.c, &id, releases("<h1>two</h1>")); err != nil || again.Version != 2 {
@@ -144,6 +153,10 @@ func TestParseAppSaysWhatIsWrong(t *testing.T) {
 		"tile not there":   {head + "tile: tile.html\n", index, "tile.html is missing"},
 		"tile elsewhere":   {head + "tile: ../tile.html\n", index, "not a page name"},
 		"tile is index":    {head + "tile: index.html\n", index, "already a screen"},
+		"tile and tiles":   {head + "tile: a.html\ntiles: [{ page: b.html, title: B, size: small }]\n", index, "not both"},
+		"tile no title":    {head + "tiles: [{ page: b.html, size: small }]\n", index, "has no title"},
+		"tile size":        {head + "tiles: [{ page: b.html, title: B, size: wide }]\n", index, "small, medium or large"},
+		"tile to nowhere":  {head + "tiles: [{ page: b.html, title: B, size: small, opens: c.html }]\n", index, "not a screen in views"},
 		"view called open": {head + "views: [{ page: open.html, title: O }]\n", index, "taken by index.html"},
 		"extra file":       {head, map[string]string{AppIndexFile: "<p></p>", "b.html": "<p></p>"}, "b.html is not a file"},
 		"tables and uses":  {goodApp + "tile: tile.html\n", index, "an app with tables"},
@@ -156,6 +169,16 @@ func TestParseAppSaysWhatIsWrong(t *testing.T) {
 		if _, err := ParseApp(files); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", name, err, c.want)
 		}
+	}
+}
+
+func TestASingleTileIsMediumAndNamedAfterTheApp(t *testing.T) {
+	m, err := ParseApp(map[string]string{AppManifestFile: "name: A\nabout: b\ntile: t.html\n", AppIndexFile: "<p></p>", "t.html": "<p></p>"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := m.AllTiles(); len(got) != 1 || got[0] != (AppTile{Page: "t.html", Title: "A", Size: "medium"}) {
+		t.Fatalf("tiles %+v", got)
 	}
 }
 

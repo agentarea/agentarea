@@ -1,5 +1,4 @@
 import type { SidebarPin } from "@/api/client/types.gen";
-import type { McpAppEntry, PageApp } from "@/lib/apps/mcp/tools";
 
 /** An app as a person pins it: its connection and its tool. */
 export type PinnableApp = {
@@ -61,26 +60,14 @@ export function pinsOf<T extends SidebarPin>(
   );
 }
 
-/**
- * What a pinned app shows on a dashboard: its small view, or a screen of it
- * that was pinned by itself. Null for an app with neither: it goes as a name.
- */
-export function tileOf(
-  app: Pick<McpAppEntry, "resourceUri" | "standalone" | "page" | "tileUri">
-): { uri: string; page: PageApp; tall: boolean } | null {
-  const { page, tileUri } = app;
-  if (!page) return null;
-  if (tileUri) return { uri: tileUri, page, tall: false };
-  return app.standalone ? null : { uri: app.resourceUri, page, tall: true };
-}
-
 /** Where an app opens on its own. */
 export function appUrl({ instanceId, slug, toolName }: PinnableApp): string {
   return `/apps/${encodeURIComponent(slug || instanceId)}/${encodeURIComponent(toolName)}`;
 }
 
 /**
- * What is pinned, in the order it was pinned, without the apps that are gone.
+ * The pinned apps and pages, in the order they were pinned, without the apps
+ * that are gone. What only a dashboard shows is in dashboard-tiles.ts.
  * A page that is gone stays: opening it says so, and it is unpinned there.
  */
 export function pinnedItems(
@@ -92,7 +79,7 @@ export function pinnedItems(
     if (pin.kind === "page") {
       return [{ ...pin, title: pageTitle(pin.ref), url: pageUrl(pin.ref) }];
     }
-    const app = byRef.get(pin.ref);
+    const app = pin.kind === "app" ? byRef.get(pin.ref) : undefined;
     if (!app) return [];
     return [
       {
