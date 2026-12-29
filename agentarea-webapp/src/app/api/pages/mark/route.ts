@@ -18,7 +18,8 @@ async function markOf(id: string): Promise<EntityIdentity> {
   const api = readOpenApiConnection(connection);
   if (api) return openApiIdentity(api);
   const instance = readMcpInstance(connection);
-  if (!instance) throw new Error(`Unknown kind of connection: ${connection.kind}`);
+  if (!instance)
+    throw new Error(`Unknown kind of connection: ${connection.kind}`);
   const spec = instance.server_spec_id
     ? optionalApiData(
         await getMCPServer(instance.server_spec_id),
