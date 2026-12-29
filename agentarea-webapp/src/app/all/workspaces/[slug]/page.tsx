@@ -16,15 +16,9 @@ export default async function AllWorkspaceSummaryPage({
     <AllWorkspacesPage
       title={workspace.name}
       controls={controls}
-      fallback={
-        <div className="px-4 py-5">
-          <DashboardSkeleton />
-        </div>
-      }
+      fallback={<DashboardSkeleton />}
     >
-      <div className="px-4 py-5">
-        <Dashboard workspace={workspace.slug} />
-      </div>
+      <Dashboard workspace={workspace.slug} />
     </AllWorkspacesPage>
   );
 }

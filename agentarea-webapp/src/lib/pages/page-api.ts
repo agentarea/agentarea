@@ -81,13 +81,18 @@ const NO_INLINE_HANDLERS = `<meta http-equiv="Content-Security-Policy" content="
 
 /**
  * `html` with the API in place before any script of its own runs, and the
- * viewer's theme as `data-theme` on its root.
+ * viewer's theme as `data-theme` on its root. `css` goes before the page's own,
+ * which may override it.
  */
-export function withPageApi(html: string, theme?: "light" | "dark"): string {
+export function withPageApi(
+  html: string,
+  theme?: "light" | "dark",
+  css?: string
+): string {
   const themed = theme
     ? `document.documentElement.dataset.theme="${theme}";`
     : "";
-  const added = `${NO_INLINE_HANDLERS}<script>${themed}${PAGE_API}</script>`;
+  const added = `${NO_INLINE_HANDLERS}${css ? `<style>${css}</style>` : ""}<script>${themed}${PAGE_API}</script>`;
   const at =
     afterTag(html, /<head(?=[\s>])/i) ??
     afterTag(html, /<html(?=[\s>])/i) ??

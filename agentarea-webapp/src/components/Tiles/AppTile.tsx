@@ -36,12 +36,12 @@ export function AppTile({
   tile,
   note,
 }: {
-  tile: Exclude<DashboardTile, { kind: "block" }>;
+  tile: DashboardTile;
   note?: string;
 }) {
   const view = tile.kind === "app" ? tile.view : undefined;
   return (
-    <Tile title={tile.title} href={tile.url} note={note}>
+    <Tile title={tile.title} size={tile.size} href={tile.url} note={note}>
       {tile.kind === "app" && view && (
         <Suspense fallback={<TileSkeleton />}>
           <AppScreen

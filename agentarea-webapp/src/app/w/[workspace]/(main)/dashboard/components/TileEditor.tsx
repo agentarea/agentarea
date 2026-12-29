@@ -28,7 +28,7 @@ export type EditorTile = {
   pin: SidebarPin;
   size: TileSize;
   title: string;
-  /** Whose it is: the platform (an empty id) or an app. */
+  /** The app it is of. */
   group: { id: string; name: string };
   /** What to ask the assistant to have it changed; null when it cannot be. */
   changePrompt: string | null;
@@ -160,7 +160,7 @@ export function TileEditor({
                 save(now);
               }}
               className={cn(
-                "relative rounded-lg ring-1 ring-border",
+                "relative rounded-md ring-1 ring-border",
                 TILE_SPAN[tile.size],
                 !locked && "cursor-grab active:cursor-grabbing",
                 dragged === key && "opacity-40"
@@ -260,7 +260,7 @@ export function TileEditor({
                     type="button"
                     aria-label={t("tileAddOne", { title: tile.title })}
                     onClick={() => change(putTile(now, tile.key, "mine"))}
-                    className="absolute inset-0 rounded-lg ring-ring transition-shadow hover:ring-2 focus-visible:outline-none focus-visible:ring-2"
+                    className="absolute inset-0 rounded-md ring-ring transition-shadow hover:ring-2 focus-visible:outline-none focus-visible:ring-2"
                   >
                     <span className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-primary text-primary-foreground">
                       <Plus className="h-3.5 w-3.5" />

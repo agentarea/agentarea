@@ -178,4 +178,15 @@ describe("withPageApi", () => {
     expect(performance.now() - started).toBeLessThan(1_000);
     expect(withPageApi("<p>x</p>").endsWith("<p>x</p>")).toBe(true);
   });
+
+  it("puts the viewer's look before the page's own, which can change it", () => {
+    const out = withPageApi(
+      "<html><head><style>mine</style></head>",
+      "dark",
+      ":root{--a:1}"
+    );
+    const look = out.indexOf("<style>:root{--a:1}</style>");
+    expect(look).toBeGreaterThan(0);
+    expect(look).toBeLessThan(out.indexOf("mine"));
+  });
 });

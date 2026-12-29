@@ -20,6 +20,7 @@ import {
   useWorkspaceSlug,
 } from "@/hooks/useWorkspaceNavigation";
 import { formatApiError } from "@/lib/api-errors";
+import { pageAppearance } from "@/lib/apps/appearance";
 import type { PageApp } from "@/lib/apps/mcp/tools";
 import { hasConsented, rememberConsent } from "@/lib/pages/consent";
 import { limiter } from "@/lib/pages/limiter";
@@ -37,9 +38,12 @@ import { answerCache, type PageReadRecord } from "@/lib/pages/page-reads";
 import { appUrl } from "@/lib/sidebarPins";
 import { WORKSPACE_REFERENCE_HEADER } from "@/lib/workspaces";
 import {
+  PageSourceMarks,
   PageSourcePanel,
   PageSourcesLine,
+  PageSourcesRail,
   type OpenSource,
+  type PageSource,
 } from "./page-sources";
 
 type Read = Extract<PageMessage, { method: "agentarea/read" }>;
@@ -365,9 +369,11 @@ export function HtmlPreview({
     sandbox.current = proxy;
     const { ready, cancel } = openSandboxProxy(iframe, proxy);
     ready
-      .then(() => {
-        if (disposed) return;
-        showInSandbox(iframe, proxy, live ? withPageApi(html, theme) : html);
+      .then(async () => {
+        const page = live
+          ? withPageApi(html, theme, await pageAppearance())
+          : html;
+        if (!disposed) showInSandbox(iframe, proxy, page);
       })
       .catch((err: unknown) => {
         if (disposed) return;
@@ -379,6 +385,17 @@ export function HtmlPreview({
       cancel();
     };
   }, [html, live, theme]);
+
+  // With no answer about them at all, none is said to be missing.
+  const sources: PageSource[] =
+    needs === null || found === null || found.unknown !== null
+      ? []
+      : Object.keys(needs.reads).map((declared) => ({
+          declared,
+          why: needs.why?.[declared],
+          connection:
+            found.connections.find((c) => c.declared === declared) ?? null,
+        }));
 
   const asking = found !== null && !nothing && allowed === null && isLoaded;
   return (
@@ -435,27 +452,28 @@ export function HtmlPreview({
           {t("pageBadLink", { href: badLink })}
         </FormError>
       )}
-      <iframe
-        ref={iframeRef}
-        sandbox="allow-scripts allow-forms"
-        title={title}
-        className="min-h-0 w-full flex-1 border-0 bg-card"
+      <div className="flex min-h-0 flex-1">
+        <iframe
+          ref={iframeRef}
+          sandbox="allow-scripts allow-forms"
+          title={title}
+          className="min-h-0 min-w-0 flex-1 border-0 bg-card"
+        />
+        {!compact && sources.length > 0 && (
+          <PageSourcesRail sources={sources} reads={reads} onOpen={setSource} />
+        )}
+      </div>
+      {compact ? (
+        <PageSourceMarks sources={sources} reads={reads} onOpen={setSource} />
+      ) : (
+        <PageSourcesLine sources={sources} reads={reads} onOpen={setSource} />
+      )}
+      <PageSourcePanel
+        sources={sources}
+        reads={reads}
+        source={source}
+        onClose={() => setSource(null)}
       />
-      {!compact && found !== null && (
-        <PageSourcesLine
-          connections={found.connections}
-          reads={reads}
-          onOpen={setSource}
-        />
-      )}
-      {found !== null && (
-        <PageSourcePanel
-          connections={found.connections}
-          reads={reads}
-          source={source}
-          onClose={() => setSource(null)}
-        />
-      )}
       {error && (
         <div className="absolute inset-0 bg-background p-4">
           <FormError>{`${t("pageFailed")}: ${error}`}</FormError>

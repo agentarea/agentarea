@@ -12,16 +12,13 @@ import {
   callMcpAppToolAction,
   startMcpAppAction,
 } from "@/app/w/[workspace]/(main)/apps/actions";
+import { hostAppearance } from "@/lib/apps/appearance";
 import {
   parseMcpAppLink,
   parseMcpFileLink,
   type McpAppLink,
 } from "@/lib/apps/links";
 import type { McpAppUiResource } from "@/lib/apps/mcp/tools";
-import {
-  MCP_UI_STYLE_TOKEN_NAMES,
-  mcpUiStyleVariablesFromTokens,
-} from "@/lib/apps/styles";
 import { cn } from "@/lib/utils";
 import {
   openSandboxProxy,
@@ -64,22 +61,9 @@ type McpAppFrameProps = {
   onOpenFile?: (path: string) => void;
 };
 
-// next-themes puts the theme class on <html> in its own effect, which runs
-// after this component's effects, so the theme and the tokens are both read
-// from the DOM rather than from `useTheme()`.
 function readHostAppearance(): Pick<McpUiHostContext, "theme" | "styles"> {
-  const root = document.documentElement;
-  const computed = getComputedStyle(root);
-  const tokens = Object.fromEntries(
-    MCP_UI_STYLE_TOKEN_NAMES.map((name) => [
-      name,
-      computed.getPropertyValue(name),
-    ])
-  );
-  return {
-    theme: root.classList.contains("dark") ? "dark" : "light",
-    styles: { variables: mcpUiStyleVariablesFromTokens(tokens) },
-  };
+  const { theme, variables } = hostAppearance();
+  return { theme, styles: { variables } };
 }
 
 export default function McpAppFrame({
