@@ -20,6 +20,7 @@ import {
   useWorkspaceSlug,
 } from "@/hooks/useWorkspaceNavigation";
 import { formatApiError } from "@/lib/api-errors";
+import { pageAppearance } from "@/lib/apps/appearance";
 import type { PageApp } from "@/lib/apps/mcp/tools";
 import { hasConsented, rememberConsent } from "@/lib/pages/consent";
 import { limiter } from "@/lib/pages/limiter";
@@ -365,9 +366,11 @@ export function HtmlPreview({
     sandbox.current = proxy;
     const { ready, cancel } = openSandboxProxy(iframe, proxy);
     ready
-      .then(() => {
-        if (disposed) return;
-        showInSandbox(iframe, proxy, live ? withPageApi(html, theme) : html);
+      .then(async () => {
+        const page = live
+          ? withPageApi(html, theme, await pageAppearance())
+          : html;
+        if (!disposed) showInSandbox(iframe, proxy, page);
       })
       .catch((err: unknown) => {
         if (disposed) return;

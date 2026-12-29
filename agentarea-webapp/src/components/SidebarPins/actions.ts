@@ -9,11 +9,9 @@ import {
   setWorkspacePins,
 } from "@/lib/api";
 import { mcpAppEntries } from "@/lib/apps/mcp/tools";
-import { tileOf, withDashboard } from "@/lib/dashboard-tiles";
-import { getAuthContext } from "@/lib/getAuthContext";
+import { tileOf } from "@/lib/dashboard-tiles";
 import {
   pinnedItems,
-  pinPlace,
   pinsOf,
   togglePin,
   type PinnedItem,
@@ -34,12 +32,11 @@ export async function getPinsAction(): Promise<{
   data: WorkspacePins | null;
   error?: unknown;
 }> {
-  const [mine, shared, instances, viewer, { userId }] = await Promise.all([
+  const [mine, shared, instances, viewer] = await Promise.all([
     listMyPins(),
     listWorkspacePins(),
     listMCPServerInstances(),
     getViewerCapabilities(),
-    getAuthContext(),
   ]);
   const error = mine.error ?? shared.error ?? instances.error;
   if (error) return { data: null, error };
@@ -48,7 +45,7 @@ export async function getPinsAction(): Promise<{
   const everyones = shared.data?.pins ?? [];
   return {
     data: {
-      mine: withDashboard(own, apps, userId),
+      mine: own,
       shared: everyones,
       sidebar: pinsOf(
         "sidebar",
@@ -70,10 +67,9 @@ export async function togglePinAction(
     if (!data) return { error };
     return { error: (await setWorkspacePins(togglePin(data.pins, pin))).error };
   }
-  const [mine, instances, { userId }] = await Promise.all([
+  const [mine, instances] = await Promise.all([
     listMyPins(),
     listMCPServerInstances(),
-    getAuthContext(),
   ]);
   if (!mine.data || !instances.data) {
     return { error: mine.error ?? instances.error };
@@ -82,7 +78,5 @@ export async function togglePinAction(
   // An app gone for the caller leaves their own pins, never everyone's: others
   // may still reach it.
   const own = mine.data.pins.filter((each) => tileOf(each, apps));
-  const pins =
-    pinPlace(pin) === "dashboard" ? withDashboard(own, apps, userId) : own;
-  return { error: (await setMyPins(togglePin(pins, pin))).error };
+  return { error: (await setMyPins(togglePin(own, pin))).error };
 }

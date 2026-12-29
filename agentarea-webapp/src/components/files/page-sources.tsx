@@ -70,11 +70,10 @@ export function PageSourcesLine({
         </Button>
       ))}
       {waitsFor.length === 0 && Number.isFinite(oldest) && (
-        <EventTime
-          value={new Date(oldest).toISOString()}
-          style="time"
-          className="ml-auto"
-        />
+        <span className="ml-auto pl-3">
+          {t("sourcesReadAt")}{" "}
+          <EventTime value={new Date(oldest).toISOString()} style="time" />
+        </span>
       )}
     </div>
   );

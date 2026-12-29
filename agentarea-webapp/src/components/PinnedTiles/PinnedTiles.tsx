@@ -40,19 +40,16 @@ export async function PinnedTiles({
   if (tiles.length === 0) return null;
   return (
     <div className={cn(TILE_GRID, className)}>
-      {tiles.map(
-        ({ tile, workspace }) =>
-          tile.kind !== "block" && (
-            <div
-              key={`${workspace.id}/${tile.key}`}
-              className={TILE_SPAN[tile.size]}
-            >
-              <WorkspaceScope slug={workspace.slug}>
-                <AppTile tile={tile} note={workspace.name} />
-              </WorkspaceScope>
-            </div>
-          )
-      )}
+      {tiles.map(({ tile, workspace }) => (
+        <div
+          key={`${workspace.id}/${tile.key}`}
+          className={TILE_SPAN[tile.size]}
+        >
+          <WorkspaceScope slug={workspace.slug}>
+            <AppTile tile={tile} note={workspace.name} />
+          </WorkspaceScope>
+        </div>
+      ))}
     </div>
   );
 }

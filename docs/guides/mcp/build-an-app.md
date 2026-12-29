@@ -65,8 +65,8 @@ publish a new version, it asks again.
 
 ## See where a number comes from
 
-Under an app that reads connections is a line with their names and the time.
-Select one to see the records the app got from it. An app can also link a number
+Under an app that reads connections is a line with their names and the
+time they were read. Select one to see the records the app got from it. An app can also link a number
 or a row to the thing itself: a task, an event, another screen of the app, or a
 page the data names, such as an issue on GitHub. Ask the agent for such links.
 [How a page writes them](/guides/mcp/build-a-live-page#link-to-where-a-number-comes-from).
@@ -82,11 +82,10 @@ of an app can be pinned on their own.
 
 ## Arrange your dashboard
 
-A dashboard is made of tiles: small, medium and large. An app can give several,
-one for each question it answers, and AgentArea has its own: what waits for you,
-agents, spend and schedule.
+Apps you pin to the dashboard are tiles under its board: small, medium and
+large. An app can give several, one for each question it answers.
 
-1. Open **Dashboard** and select **Edit**.
+1. Open **Dashboard** and select **Edit** beside **Apps**.
 2. Under **Add a tile**, select the ones you want. Each preview shows your data.
 3. Drag tiles to arrange them, or use a tile's menu. The minus takes a tile off.
 4. Select **Done**.

@@ -10,30 +10,12 @@ import {
   type PinPlace,
 } from "./sidebarPins";
 
-/**
- * The platform's own tiles, each in the sizes it comes in: what the API takes
- * as the `ref` of a `block` pin, as "<block>/<size>".
- */
-export const BLOCK_SIZES = {
-  attention: ["small", "medium", "large"],
-  agents: ["medium", "large"],
-  spend: ["small", "medium"],
-  schedule: ["small", "medium", "large"],
-} as const satisfies Record<string, readonly TileSize[]>;
-
-export type BlockName = keyof typeof BLOCK_SIZES;
-
-/** What a dashboard shows until its person arranges it, around their own apps. */
-const DEFAULT_TOP = ["attention/medium", "spend/medium"];
-const DEFAULT_BOTTOM = ["agents/medium", "schedule/medium"];
-
 export type DashboardTile = {
   /** The same tile has the same key, however it is pinned. */
   key: string;
   pin: SidebarPin;
   size: TileSize;
 } & (
-  | { kind: "block"; block: BlockName }
   | {
       kind: "app";
       app: McpAppEntry;
@@ -44,28 +26,6 @@ export type DashboardTile = {
     }
   | { kind: "page"; title: string; url: string }
 );
-
-function blockPin(ref: string): SidebarPin {
-  return { kind: "block", ref };
-}
-
-function blockTile(ref: string): DashboardTile | null {
-  const [block, size] = ref.split("/") as [BlockName, TileSize];
-  const sizes: readonly TileSize[] | undefined = Object.hasOwn(
-    BLOCK_SIZES,
-    block
-  )
-    ? BLOCK_SIZES[block]
-    : undefined;
-  if (!sizes?.includes(size)) return null;
-  return {
-    kind: "block",
-    key: `block:${ref}`,
-    pin: blockPin(ref),
-    size,
-    block,
-  };
-}
 
 /** The tiles an app offers. Its first one is what pinning the app itself shows. */
 function appTiles(app: McpAppEntry): DashboardTile[] {
@@ -86,12 +46,9 @@ function appTiles(app: McpAppEntry): DashboardTile[] {
   });
 }
 
-/** Everything there is to put on a dashboard: the platform's tiles, then each app's. */
+/** Every tile there is to put on a dashboard. */
 export function allTiles(apps: readonly McpAppEntry[]): DashboardTile[] {
-  const blocks = Object.entries(BLOCK_SIZES).flatMap(([block, sizes]) =>
-    sizes.flatMap((size) => blockTile(`${block}/${size}`) ?? [])
-  );
-  return [...blocks, ...apps.flatMap(appTiles)];
+  return apps.flatMap(appTiles);
 }
 
 /** What a pin shows on a dashboard; null for something that is gone. */
@@ -99,7 +56,6 @@ export function tileOf(
   pin: SidebarPin,
   apps: readonly McpAppEntry[]
 ): DashboardTile | null {
-  if (pin.kind === "block") return blockTile(pin.ref);
   if (pin.kind === "page") {
     return {
       kind: "page",
@@ -138,32 +94,6 @@ export function placed(
   place: PinPlace
 ): SidebarPin[] {
   return pins.map(({ kind, ref }) => ({ kind, ref, place }));
-}
-
-/**
- * A person's pins, with a dashboard they have not arranged filled in: the
- * platform's tiles and one of each app they published themselves.
- */
-export function withDashboard(
-  mine: readonly SidebarPin[],
-  apps: readonly McpAppEntry[],
-  userId: string | null
-): SidebarPin[] {
-  if (mine.some((pin) => pinPlace(pin) === "dashboard")) return [...mine];
-  const own = apps.filter(
-    (app) => app.tiles?.length && userId && app.page?.authorId === userId
-  );
-  return [
-    ...mine,
-    ...placed(
-      [
-        ...DEFAULT_TOP.map(blockPin),
-        ...own.map(appPin),
-        ...DEFAULT_BOTTOM.map(blockPin),
-      ],
-      "dashboard"
-    ),
-  ];
 }
 
 /** The tiles of one place, what everyone sees first; nothing twice. */

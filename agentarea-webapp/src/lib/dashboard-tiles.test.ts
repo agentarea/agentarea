@@ -6,7 +6,6 @@ import {
   putTile,
   tileOf,
   tilesIn,
-  withDashboard,
 } from "./dashboard-tiles";
 import { appPin, pagePin } from "./sidebarPins";
 
@@ -92,8 +91,7 @@ describe("what a dashboard shows", () => {
     });
     expect(tileOf({ kind: "tile", ref: `${id}/gone` }, apps)).toBeNull();
     expect(tileOf({ kind: "app", ref: "gone/open" }, apps)).toBeNull();
-    expect(tileOf({ kind: "block", ref: "agents/small" }, apps)).toBeNull();
-    expect(tileOf({ kind: "block", ref: "toString/small" }, apps)).toBeNull();
+    expect(tileOf({ kind: "block", ref: "agents/medium" }, apps)).toBeNull();
   });
 
   it("shows one tile once, however and for whomever it is pinned", () => {
@@ -103,49 +101,20 @@ describe("what a dashboard shows", () => {
       [{ ...appPin(shop), place }],
       [
         { kind: "tile", ref: `${id}/paid`, place },
-        { kind: "block", ref: "spend/small", place },
+        { kind: "tile", ref: `${id}/last`, place },
         { ...appPin(money), place: "sidebar" },
       ],
       apps
     );
     expect(shared.map((tile) => tile.key)).toEqual([`tile:${id}/paid`]);
-    expect(mine.map((tile) => tile.key)).toEqual(["block:spend/small"]);
+    expect(mine.map((tile) => tile.key)).toEqual([`tile:${id}/last`]);
   });
 
-  it("offers every block and tile, each under its own key", () => {
-    const keys = allTiles(apps).map((tile) => tile.key);
-    expect(new Set(keys).size).toBe(keys.length);
-    expect(keys).toContain("block:attention/large");
-    expect(keys).toContain(`tile:${id}/last`);
-  });
-});
-
-describe("a dashboard nobody arranged", () => {
-  const refs = (userId: string | null, mine = [appPin(board)]) =>
-    withDashboard(mine, apps, userId).map((pin) => pin.ref);
-
-  it("has the platform's tiles and the person's own apps", () => {
-    expect(refs("u1")).toEqual([
-      `${board.instanceId}/board`,
-      "attention/medium",
-      "spend/medium",
-      `${id}/open`,
-      "agents/medium",
-      "schedule/medium",
+  it("offers every tile of every app", () => {
+    expect(allTiles(apps).map((tile) => tile.key)).toEqual([
+      `tile:${id}/paid`,
+      `tile:${id}/last`,
     ]);
-    expect(refs("u2")).not.toContain(`${id}/open`);
-    expect(refs(null)).not.toContain(`${id}/open`);
-  });
-
-  it("stays as the person left it", () => {
-    const mine = [
-      {
-        kind: "block" as const,
-        ref: "spend/small",
-        place: "dashboard" as const,
-      },
-    ];
-    expect(withDashboard(mine, apps, "u1")).toEqual(mine);
   });
 });
 

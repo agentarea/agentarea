@@ -85,6 +85,7 @@
     "pageFailed": "Couldn't show the page",
     "pageBadLink": "The link was not opened: its address is not in the page's data ({href})",
     "sources": "Data:",
+    "sourcesReadAt": "Updated at",
     "sourcesReading": "Reading:",
     "sourceConnection": "Open the connection",
     "sourceNotRead": "This screen read nothing from here",
@@ -3955,8 +3956,11 @@
     "relMinutes": "{count}m",
     "relHours": "{count}h",
     "relDays": "{count}d",
+    "allTasks": "All tasks",
+    "runningNow": "Running now",
     "untitledTask": "Untitled task",
     "noTasks": "No tasks yet.",
+    "noTasksHint": "Start a task or set up a trigger and it shows up here.",
     "noTasksAction": "Choose an agent",
     "schedule": "Schedule",
     "nothingScheduled": "Nothing is scheduled",
@@ -3966,6 +3970,7 @@
     "moreRuns": "+{count} more",
     "runCount": "Scheduled runs: {count}",
     "estimatePart": "incl. ≈ {amount} estimated",
+    "broken": "Broken",
     "failed": "Failed",
     "connectionReason": {
       "verification_failed": "Verification failed",
@@ -3979,7 +3984,10 @@
     "projectedEom": "≈ {amount} by month end",
     "attention": "Needs your attention",
     "allClearTitle": "Nothing needs you right now",
+    "allClearHint": "Approvals, stopped runs and broken connections will show up here.",
+    "waitingForDecision": "Waiting for your decision",
     "waitingFor": "{status, select, waiting_for_approval {Waiting for approval} waiting_for_continuation {Waiting to continue} other {Waiting for an answer}}",
+    "stopped": "Stopped",
     "activity": "Activity",
     "scheduleView": {
       "upcoming": "Upcoming",
@@ -3991,15 +3999,12 @@
     "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}",
     "streams": "Streams",
     "streamsLoadFailed": "Streams didn't load.",
+    "agentsWork": "What agents did",
+    "nextRuns": "Up next",
+    "allRuns": "Full schedule",
+    "lastDone": "Latest task",
     "edit": "Edit",
     "editDone": "Done",
-    "tile": {
-      "attention": "Waiting for you",
-      "agents": "Agents",
-      "spend": "Spend",
-      "schedule": "Schedule"
-    },
-    "tileMore": "{count} more",
     "tileAdd": "Add a tile",
     "tileAddOne": "Add {title}",
     "tileNew": "Build a new one",
@@ -4009,7 +4014,8 @@
     "tileLater": "Later",
     "tileForEveryone": "Show to everyone",
     "tileChange": "Change with an agent",
-    "newTilePrompt": "Build an app with a tile for my dashboard with the \"apps\" tools. What to show: "
+    "newTilePrompt": "Build an app with a tile for my dashboard with the \"apps\" tools. What to show: ",
+    "apps": "Apps"
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Couldn't load budget data",

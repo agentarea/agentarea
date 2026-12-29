@@ -36,7 +36,7 @@ export function AppTile({
   tile,
   note,
 }: {
-  tile: Exclude<DashboardTile, { kind: "block" }>;
+  tile: DashboardTile;
   note?: string;
 }) {
   const view = tile.kind === "app" ? tile.view : undefined;
