@@ -44,6 +44,17 @@ const releases = await tools["github"].list_releases({ owner, repo, perPage: 10 
 
 It gets the tool's structured content, or its text parsed as JSON, or the text. A refusal is thrown with a clear text: show it where the data would be. One answer is at most 64 KB: ask for few rows and few fields. Read things at once with `Promise.allSettled`, so one connection that does not answer does not empty the page. `window.app` is not there.
 
+An answer is kept for five minutes in the viewer's tab, so the next screen of the app shows at once. The same read made again on one screen goes to the connection: make a refresh button repeat the reads. Few reads made at once open faster than many in a row.
+
+Let people get from a number to what it is made of. Links are ordinary `<a href>`:
+
+- `/tasks/<id>`, `/agents/<id>`, `/inbox`, `/events?stream=<stream id>&event=<event id>`: a screen of the workspace, without `/w/<workspace>`.
+- `week.html`: another view of this app.
+- `https://...`: only an address that came whole in what the page read, such as an issue's `html_url`. One the page put together is not opened.
+- `source:github` or `source:github/list_releases`: the records the page got from that connection. Put it at the block that shows them, with the connection's name as its text.
+
+Make a row lead to the thing itself, and a number to the view that explains it.
+
 `tile.html` is about 180 px high and as wide as a third of a dashboard: one or two numbers and what changed, no buttons. An app without a tile is placed as its name. Give an app that answers "how are things" a tile.
 
 ## tables: keep data

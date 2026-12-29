@@ -8,7 +8,10 @@ type Tools = Record<
 type Sent = Record<string, unknown> & { id: number };
 
 class FakeElement {
-  constructor(private attributes: Record<string, string>) {}
+  constructor(
+    private attributes: Record<string, string>,
+    readonly tagName = "FORM"
+  ) {}
   getAttribute(name: string) {
     return this.attributes[name] ?? null;
   }
@@ -108,6 +111,40 @@ describe("the tools of a live page", () => {
     expect(stopped("javascript:steal()")).toBe(true);
     expect(stopped("java\nscript:steal()", { tagName: "INPUT" })).toBe(true);
     expect(stopped("#search")).toBe(false);
+  });
+
+  it("hands a click on a link to the viewer, and keeps the page in place", () => {
+    const { listeners, sent } = open();
+    const click = (href: string, given: object = {}) => {
+      const event = {
+        type: "click",
+        button: 0,
+        metaKey: false,
+        ctrlKey: false,
+        defaultPrevented: false,
+        composedPath: () => [{}, new FakeElement({ href }, "a")],
+        prevented: false,
+        preventDefault() {
+          this.prevented = true;
+        },
+        ...given,
+      };
+      listeners.click(event);
+      return event.prevented;
+    };
+    expect(click("/tasks/1")).toBe(true);
+    expect(click("https://example.com/", { metaKey: true })).toBe(true);
+    expect(sent.slice(1)).toEqual([
+      expect.objectContaining({
+        method: "agentarea/link",
+        href: "/tasks/1",
+        newTab: false,
+      }),
+      expect.objectContaining({ href: "https://example.com/", newTab: true }),
+    ]);
+    expect(click("#total")).toBe(false);
+    expect(click("/tasks/1", { defaultPrevented: true })).toBe(false);
+    expect(sent).toHaveLength(3);
   });
 
   it("can be handed around by async code", async () => {
