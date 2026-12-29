@@ -321,7 +321,6 @@ export async function AllWorkspacesOverview() {
 
       <Suspense fallback={null}>
         <PinnedTiles
-          place="overview"
           workspaces={rows.map((row) => row.workspace)}
           className="mb-4"
         />

@@ -5,6 +5,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -133,6 +134,9 @@ func (s *Service) pageServer(inst domain.Instance) http.Handler {
 	}
 }
 
+// appTileCSS lines a tile up with the title the dashboard draws above it.
+const appTileCSS = "body{padding:4px 14px 12px}"
+
 type appPages struct {
 	m    AppManifest
 	live domain.AppVersion
@@ -154,8 +158,12 @@ func (a appPages) ListTools(context.Context) ([]mcpserver.Tool, error) {
 		}}
 	}
 	open := map[string]any{mcpclient.StandaloneMetaKey: true}
-	if a.m.Tile != "" {
-		open[mcpclient.TileMetaKey] = appPageURI + a.m.Tile
+	if tiles := a.m.AllTiles(); len(tiles) > 0 {
+		list := make([]any, len(tiles))
+		for i, t := range tiles {
+			list[i] = map[string]any{"name": t.Name(), "title": t.Title, "size": t.Size, "resourceUri": appPageURI + t.Page, "opens": t.Tool()}
+		}
+		open[mcpclient.TilesMetaKey] = list
 	}
 	tools := []mcpserver.Tool{tool(AppOpenTool, a.m.Name, AppIndexFile, open)}
 	for _, v := range a.m.Views {
@@ -197,8 +205,12 @@ func (a appPages) ReadResource(_ context.Context, uri string) (json.RawMessage, 
 		if file == AppManifestFile || appPageURI+file != uri {
 			continue
 		}
+		css := appCSS
+		if slices.ContainsFunc(a.m.AllTiles(), func(t AppTile) bool { return t.Page == file }) {
+			css += appTileCSS
+		}
 		raw, err := json.Marshal(map[string]any{"contents": []any{
-			map[string]any{"uri": uri, "mimeType": appPageMIME, "text": a.m.Page(appCSS, body)},
+			map[string]any{"uri": uri, "mimeType": appPageMIME, "text": a.m.Page(css, body)},
 		}})
 		return raw, true, err
 	}

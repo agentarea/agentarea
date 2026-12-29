@@ -52,3 +52,28 @@ func TestPinsTakeAppsOnceEach(t *testing.T) {
 		t.Fatalf("too many: %v", err)
 	}
 }
+
+func TestTilesAndBlocksGoOnDashboards(t *testing.T) {
+	tile := "0b6d3c1e-2f4a-4c8e-9d7b-1a2b3c4d5e6f/money"
+	if err := ValidPins([]Pin{
+		{Kind: PinBlock, Ref: "attention/medium", Place: PlaceDashboard}, {Kind: PinTile, Ref: tile, Place: PlaceDashboard},
+		{Kind: PinApp, Ref: tile, Place: PlaceDashboard}, {Kind: PinTile, Ref: tile, Place: PlaceOverview},
+	}); err != nil {
+		t.Fatalf("tiles and blocks: %v", err)
+	}
+	for name, c := range map[string]struct {
+		pin  Pin
+		want error
+	}{
+		"a tile in the sidebar":  {Pin{Kind: PinTile, Ref: tile, Place: PlaceSidebar}, ErrPinNotThere},
+		"a block in the sidebar": {Pin{Kind: PinBlock, Ref: "spend/small", Place: PlaceSidebar}, ErrPinNotThere},
+		"a block of an overview": {Pin{Kind: PinBlock, Ref: "spend/small", Place: PlaceOverview}, ErrPinNotThere},
+		"no such block":          {Pin{Kind: PinBlock, Ref: "weather/small", Place: PlaceDashboard}, ErrPinBlock},
+		"no such size":           {Pin{Kind: PinBlock, Ref: "agents/small", Place: PlaceDashboard}, ErrPinBlock},
+		"a tile not by id":       {Pin{Kind: PinTile, Ref: "money", Place: PlaceDashboard}, ErrPinRef},
+	} {
+		if err := ValidPins([]Pin{c.pin}); !errors.Is(err, c.want) {
+			t.Errorf("%s: got %v, want %v", name, err, c.want)
+		}
+	}
+}

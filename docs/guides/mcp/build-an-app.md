@@ -77,9 +77,23 @@ screens does not read them again.
 ## Pin it
 
 Open the app, select the pin and choose where to keep it: in the sidebar, on the
-workspace's dashboard, or in the overview of all your workspaces. On a dashboard
-an app with a small view shows it; ask the agent for one if the app has none.
-Other screens of an app can be pinned on their own.
+workspace's dashboard, or in the overview of all your workspaces. Other screens
+of an app can be pinned on their own.
+
+## Arrange your dashboard
+
+A dashboard is made of tiles: small, medium and large. An app can give several,
+one for each question it answers, and AgentArea has its own: what waits for you,
+agents, spend and schedule.
+
+1. Open **Dashboard** and select **Edit**.
+2. Under **Add a tile**, select the ones you want. Each preview shows your data.
+3. Drag tiles to arrange them, or use a tile's menu. The minus takes a tile off.
+4. Select **Done**.
+
+The arrangement is yours alone. A workspace administrator can turn on **Show to
+everyone** in a tile's menu. If no tile shows what you need, select **Build a new
+one** and describe it, or **Change with an agent** in the menu of a tile.
 
 Workspace administrators can pin an app for everyone. It appears only for the
 members who have access to it, so share it as well.

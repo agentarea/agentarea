@@ -34,7 +34,19 @@ const (
 	PinApp = "app"
 	// PinPage is an HTML file of the workspace, referenced by its path there.
 	PinPage = "page"
+	// PinTile is a tile of an app, referenced as "<mcp instance id>/<tile name>".
+	PinTile = "tile"
+	// PinBlock is a tile of the platform's own (Blocks).
+	PinBlock = "block"
 )
+
+// Blocks are the platform's own tiles of a dashboard, each in the sizes it comes in.
+func Blocks() []string {
+	return []string{
+		"attention/small", "attention/medium", "attention/large", "agents/medium", "agents/large",
+		"spend/small", "spend/medium", "schedule/small", "schedule/medium", "schedule/large",
+	}
+}
 
 // MaxPins and MaxPinRef bound the pins of one person, or of a workspace.
 const (
@@ -48,8 +60,10 @@ var pageName = regexp.MustCompile(`(?i)^.+\.html?$`)
 
 // Pin refusals.
 var (
-	ErrPinKind     = &Refusal{Status: 422, Detail: "Only an app or a page can be pinned"}
-	ErrPinRef      = &Refusal{Status: 422, Detail: "An app is pinned as <connection id>/<tool name>, in at most 512 characters"}
+	ErrPinKind     = &Refusal{Status: 422, Detail: "Only an app, a page, a tile or a block can be pinned"}
+	ErrPinRef      = &Refusal{Status: 422, Detail: "An app is pinned as <connection id>/<tool name>, a tile as <connection id>/<tile name>, in at most 512 characters"}
+	ErrPinBlock    = &Refusal{Status: 422, Detail: "A block is one of " + strings.Join(Blocks(), ", ")}
+	ErrPinNotThere = &Refusal{Status: 422, Detail: "A tile goes on the dashboard or the overview, a block on the dashboard"}
 	ErrPinPage     = &Refusal{Status: 422, Detail: "A page is pinned as the path of an .html file in the workspace, in at most 512 characters"}
 	ErrPinPlace    = &Refusal{Status: 422, Detail: "A pin's place is sidebar, dashboard or overview"}
 	ErrPinTwice    = &Refusal{Status: 422, Detail: "The same thing is pinned twice in one place"}
@@ -68,7 +82,7 @@ func ValidPins(pins []Pin) error {
 			return ErrPinPlace
 		}
 		switch p.Kind {
-		case PinApp:
+		case PinApp, PinTile:
 			if len(p.Ref) > MaxPinRef || !appRef.MatchString(strings.ToLower(p.Ref)) {
 				return ErrPinRef
 			}
@@ -76,8 +90,15 @@ func ValidPins(pins []Pin) error {
 			if !validPageRef(p.Ref) {
 				return ErrPinPage
 			}
+		case PinBlock:
+			if !slices.Contains(Blocks(), p.Ref) {
+				return ErrPinBlock
+			}
 		default:
 			return ErrPinKind
+		}
+		if p.Kind == PinTile && p.Place == PlaceSidebar || p.Kind == PinBlock && p.Place != PlaceDashboard {
+			return ErrPinNotThere
 		}
 		if seen[p] {
 			return ErrPinTwice

@@ -31,6 +31,7 @@ const (
 	maxAppUses      = 10
 	maxAppUsesTools = 20
 	maxAppViews     = 10
+	maxAppTiles     = 12
 )
 
 // WorkspaceSource is the name in uses that means the workspace itself, not a
@@ -60,6 +61,16 @@ type AppView struct {
 	Title string `yaml:"title"`
 }
 
+// AppTile is a small view of an app for a dashboard, drawn for one size.
+type AppTile struct {
+	Page  string `yaml:"page"`
+	Title string `yaml:"title"`
+	// Size is small, medium or large.
+	Size string `yaml:"size"`
+	// Opens is the page of the app the tile leads to; empty is index.html.
+	Opens string `yaml:"opens"`
+}
+
 // AppManifest is app.yaml: who the app is and what it needs. How it runs
 // follows from it: with Tables it keeps data and gets a server of its own,
 // without them it is only screens, which the platform serves itself.
@@ -69,7 +80,9 @@ type AppManifest struct {
 	Lang  string            `yaml:"lang"`
 	Uses  map[string]AppUse `yaml:"uses"`
 	Views []AppView         `yaml:"views"`
-	Tile  string            `yaml:"tile"`
+	Tiles []AppTile         `yaml:"tiles"`
+	// Tile is the page of a single tile, medium and named after the app.
+	Tile string `yaml:"tile"`
 	// Tables and Reminders are the app runtime's to read.
 	Tables    yaml.Node `yaml:"tables"`
 	Reminders yaml.Node `yaml:"reminders"`
@@ -116,8 +129,8 @@ func ParseApp(files map[string]string) (AppManifest, error) {
 	if !appLang.MatchString(m.Lang) {
 		return m, badApp("app.yaml: lang %q is not a language code", m.Lang)
 	}
-	if m.KeepsData() && (len(m.Uses) > 0 || len(m.Views) > 0 || m.Tile != "") {
-		return m, badApp("app.yaml: an app with tables has one screen, index.html; uses, views and tile are for an app without tables")
+	if m.KeepsData() && (len(m.Uses) > 0 || len(m.Views) > 0 || len(m.Tiles) > 0 || m.Tile != "") {
+		return m, badApp("app.yaml: an app with tables has one screen, index.html; uses, views and tiles are for an app without tables")
 	}
 	if !m.KeepsData() && !m.Reminders.IsZero() {
 		return m, badApp("app.yaml: reminders need tables")
@@ -207,11 +220,6 @@ func (m AppManifest) checkFiles(files map[string]string) error {
 		pages[page] = true
 		return nil
 	}
-	if m.Tile != "" {
-		if err := name(m.Tile, "tile"); err != nil {
-			return err
-		}
-	}
 	if len(m.Views) > maxAppViews {
 		return badApp("app.yaml: more than %d views", maxAppViews)
 	}
@@ -225,6 +233,9 @@ func (m AppManifest) checkFiles(files map[string]string) error {
 		if strings.TrimSpace(v.Title) == "" {
 			return badApp("app.yaml: views: %s has no title", v.Page)
 		}
+	}
+	if err := m.checkTiles(name); err != nil {
+		return err
 	}
 	size := 0
 	for _, page := range slices.Sorted(maps.Keys(pages)) {
@@ -242,6 +253,52 @@ func (m AppManifest) checkFiles(files map[string]string) error {
 		return badApp("The app's files are %d KB together, over %d KB", size/1000, maxAppBytes/1000)
 	}
 	return nil
+}
+
+// checkTiles holds each tile to a page of its own (name takes it), a title, a size and a screen to open.
+func (m AppManifest) checkTiles(name func(page, field string) error) error {
+	if m.Tile != "" {
+		if len(m.Tiles) > 0 {
+			return badApp("app.yaml: give tile or tiles, not both")
+		}
+		return name(m.Tile, "tile")
+	}
+	if len(m.Tiles) > maxAppTiles {
+		return badApp("app.yaml: more than %d tiles", maxAppTiles)
+	}
+	for _, t := range m.Tiles {
+		if err := name(t.Page, "tiles"); err != nil {
+			return err
+		}
+		switch {
+		case strings.TrimSpace(t.Title) == "":
+			return badApp("app.yaml: tiles: %s has no title", t.Page)
+		case t.Size != "small" && t.Size != "medium" && t.Size != "large":
+			return badApp("app.yaml: tiles: the size of %s is small, medium or large", t.Page)
+		case t.Opens != "" && t.Opens != AppIndexFile && !slices.ContainsFunc(m.Views, func(v AppView) bool { return v.Page == t.Opens }):
+			return badApp("app.yaml: tiles: %s opens %s, which is not a screen in views", t.Page, t.Opens)
+		}
+	}
+	return nil
+}
+
+// AllTiles are the app's tiles, however app.yaml gives them.
+func (m AppManifest) AllTiles() []AppTile {
+	if m.Tile != "" {
+		return []AppTile{{Page: m.Tile, Title: m.Name, Size: "medium"}}
+	}
+	return m.Tiles
+}
+
+// Name is what the tile goes by in the app: a pin names it.
+func (t AppTile) Name() string { return strings.TrimSuffix(t.Page, ".html") }
+
+// Tool opens the screen the tile leads to.
+func (t AppTile) Tool() string {
+	if t.Opens == "" || t.Opens == AppIndexFile {
+		return AppOpenTool
+	}
+	return AppView{Page: t.Opens}.Tool()
 }
 
 // Tool is the name of the tool that opens the view.

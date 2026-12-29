@@ -25,7 +25,9 @@ uses:
     # connection: the connection's name or id, when the pages call it by another name
 views:                            # optional: other screens, each opened and pinned on its own
   - { page: week.html, title: By week }
-tile: tile.html                   # optional: a small view for a dashboard
+tiles:                            # optional: small views people put on their dashboard
+  - { page: count.html, title: Releases this week, size: small }
+  - { page: latest.html, title: Latest releases, size: medium, opens: week.html }
 ```
 
 Find the tools with `tools_search` and call them with `tools_call_read` first: the page gets the same answer, so write it for what you really saw. A tool that is not marked read-only cannot be used.
@@ -55,7 +57,13 @@ Let people get from a number to what it is made of. Links are ordinary `<a href>
 
 Make a row lead to the thing itself, and a number to the view that explains it.
 
-`tile.html` is about 180 px high and as wide as a third of a dashboard: one or two numbers and what changed, no buttons. An app without a tile is placed as its name. Give an app that answers "how are things" a tile.
+A tile answers one question at a glance, like a widget on a phone. A person puts tiles of different apps side by side, so give an app one for each question it answers, and more than one size where it helps. The dashboard draws the frame and the title above it: the page is only what is under the title.
+
+- `small`: 1 of 4 columns, about 240 × 130 px, on a phone 170 × 130: one number and what it is compared with.
+- `medium`: 2 columns, about 500 × 130 px: a number with its chart, or three rows.
+- `large`: 2 columns and 2 rows, about 500 × 310 px: a list of eight rows, or a chart with its numbers.
+
+It does not scroll: show what fits, the most important first. No sentences about what it is. Rows are links, as above. The title leads to `opens`, one of the app's screens, or to index.html. An app with no tiles is placed as its name.
 
 ## tables: keep data
 

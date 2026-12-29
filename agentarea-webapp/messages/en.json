@@ -3955,11 +3955,8 @@
     "relMinutes": "{count}m",
     "relHours": "{count}h",
     "relDays": "{count}d",
-    "allTasks": "All tasks",
-    "runningNow": "Running now",
     "untitledTask": "Untitled task",
     "noTasks": "No tasks yet.",
-    "noTasksHint": "Start a task or set up a trigger and it shows up here.",
     "noTasksAction": "Choose an agent",
     "schedule": "Schedule",
     "nothingScheduled": "Nothing is scheduled",
@@ -3969,7 +3966,6 @@
     "moreRuns": "+{count} more",
     "runCount": "Scheduled runs: {count}",
     "estimatePart": "incl. ≈ {amount} estimated",
-    "broken": "Broken",
     "failed": "Failed",
     "connectionReason": {
       "verification_failed": "Verification failed",
@@ -3983,10 +3979,7 @@
     "projectedEom": "≈ {amount} by month end",
     "attention": "Needs your attention",
     "allClearTitle": "Nothing needs you right now",
-    "allClearHint": "Approvals, stopped runs and broken connections will show up here.",
-    "waitingForDecision": "Waiting for your decision",
     "waitingFor": "{status, select, waiting_for_approval {Waiting for approval} waiting_for_continuation {Waiting to continue} other {Waiting for an answer}}",
-    "stopped": "Stopped",
     "activity": "Activity",
     "scheduleView": {
       "upcoming": "Upcoming",
@@ -3998,10 +3991,25 @@
     "nothingInView": "{view, select, upcoming {Nothing coming up} today {Nothing scheduled today} week {Nothing scheduled this week} other {Nothing scheduled this month}}",
     "streams": "Streams",
     "streamsLoadFailed": "Streams didn't load.",
-    "agentsWork": "What agents did",
-    "nextRuns": "Up next",
-    "allRuns": "Full schedule",
-    "lastDone": "Latest task"
+    "edit": "Edit",
+    "editDone": "Done",
+    "tile": {
+      "attention": "Waiting for you",
+      "agents": "Agents",
+      "spend": "Spend",
+      "schedule": "Schedule"
+    },
+    "tileMore": "{count} more",
+    "tileAdd": "Add a tile",
+    "tileAddOne": "Add {title}",
+    "tileNew": "Build a new one",
+    "tileRemove": "Remove {title}",
+    "tileMenu": "Tile {title}",
+    "tileEarlier": "Earlier",
+    "tileLater": "Later",
+    "tileForEveryone": "Show to everyone",
+    "tileChange": "Change with an agent",
+    "newTilePrompt": "Build an app with a tile for my dashboard with the \"apps\" tools. What to show: "
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Couldn't load budget data",
@@ -4311,7 +4319,8 @@
       "sidebar": "In the sidebar",
       "dashboard": "On the dashboard",
       "overview": "In the overview of all workspaces"
-    }
+    },
+    "changeTilePrompt": "Change the tile \"{tile}\" of the app \"{name}\" (app_id {id}) with the \"apps\" tools and publish the new version. What to change: "
   },
   "AdminOnly": {
     "membersLink": "See who administers this workspace",

@@ -1,6 +1,5 @@
-import { DashboardData } from "@/app/w/[workspace]/(main)/dashboard/components/DashboardData";
+import { Dashboard } from "@/app/w/[workspace]/(main)/dashboard/components/Dashboard";
 import DashboardSkeleton from "@/app/w/[workspace]/(main)/dashboard/components/DashboardSkeleton";
-import { PinnedTiles } from "@/components/PinnedTiles/PinnedTiles";
 import { AllWorkspacesPage } from "../../components/AllWorkspacesPage";
 import { allWorkspacePage } from "./workspaceControls";
 
@@ -17,14 +16,15 @@ export default async function AllWorkspaceSummaryPage({
     <AllWorkspacesPage
       title={workspace.name}
       controls={controls}
-      fallback={<DashboardSkeleton />}
+      fallback={
+        <div className="px-4 py-5">
+          <DashboardSkeleton />
+        </div>
+      }
     >
-      <PinnedTiles
-        place="dashboard"
-        workspaces={[workspace]}
-        className="px-10 pt-6"
-      />
-      <DashboardData workspace={workspace.slug} />
+      <div className="px-4 py-5">
+        <Dashboard workspace={workspace.slug} />
+      </div>
     </AllWorkspacesPage>
   );
 }

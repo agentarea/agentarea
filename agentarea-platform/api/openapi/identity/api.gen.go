@@ -440,8 +440,10 @@ func (e ResolveRequestResourceKind) Valid() bool {
 
 // Defines values for SidebarPinKind.
 const (
-	App  SidebarPinKind = "app"
-	Page SidebarPinKind = "page"
+	App   SidebarPinKind = "app"
+	Block SidebarPinKind = "block"
+	Page  SidebarPinKind = "page"
+	Tile  SidebarPinKind = "tile"
 )
 
 // Valid indicates whether the value is a known member of the SidebarPinKind enum.
@@ -449,7 +451,11 @@ func (e SidebarPinKind) Valid() bool {
 	switch e {
 	case App:
 		return true
+	case Block:
+		return true
 	case Page:
+		return true
+	case Tile:
 		return true
 	default:
 		return false
@@ -1009,14 +1015,14 @@ type ResolveResponse struct {
 	Verb              string        `json:"verb"`
 }
 
-// SidebarPin Something kept at hand: an app or a page, in one place.
+// SidebarPin Something kept at hand: an app, a page or a tile, in one place.
 type SidebarPin struct {
 	Kind SidebarPinKind `json:"kind"`
 
 	// Place Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.
 	Place *SidebarPinPlace `json:"place,omitempty"`
 
-	// Ref For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
+	// Ref For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files. For a tile of an app, on the dashboard or the overview: <MCP connection id>/<tile name>. For a block, one of the platform's own tiles, on the dashboard only: attention, agents, spend or schedule, a slash and its size, such as spend/small.
 	Ref string `json:"ref"`
 }
 
