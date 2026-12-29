@@ -65,9 +65,10 @@ publish a new version, it asks again.
 
 ## See where a number comes from
 
-Under an app that reads connections is a line with their names and the
-time they were read. Select one to see the records the app got from it. An app can also link a number
-or a row to the thing itself: a task, an event, another screen of the app, or a
+Beside an app are the connections it is made from: the logo, the `why` from
+`app.yaml`, when it answered and how many rows. On a narrow screen they are in a
+line at the bottom, and a tile has the logos beside its title. Select one to see
+the records the app got from it. An app can also link a number or a row to the thing itself: a task, an event, another screen of the app, or a
 page the data names, such as an issue on GitHub. Ask the agent for such links.
 [How a page writes them](/guides/mcp/build-a-live-page#link-to-where-a-number-comes-from).
 

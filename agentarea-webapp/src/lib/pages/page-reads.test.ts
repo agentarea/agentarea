@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PageAnswer } from "./live-page";
-import { answerCache, recordsOf } from "./page-reads";
+import {
+  answerCache,
+  recordsOf,
+  sourceState,
+  type PageReadRecord,
+} from "./page-reads";
 
 const ok = (data: unknown): PageAnswer => ({ ok: true, data });
 
@@ -46,5 +51,34 @@ describe("recordsOf", () => {
     expect(recordsOf(rows)).toBe(rows);
     expect(recordsOf({ names: ["a"], none: [] })).toBeNull();
     expect(recordsOf("text")).toBeNull();
+  });
+});
+
+describe("sourceState", () => {
+  const read = (done: PageReadRecord["done"]): PageReadRecord => ({
+    id: 1,
+    connector: "crm",
+    tool: "show_pipeline",
+    args: {},
+    startedAt: 0,
+    done,
+  });
+
+  it("counts the records and dates them by the oldest answer", () => {
+    expect(
+      sourceState([
+        read({ at: 20, answer: ok({ deals: [{ id: 1 }, { id: 2 }] }) }),
+        read({ at: 10, answer: ok([{ id: 3 }]) }),
+      ])
+    ).toEqual({ kind: "read", at: 10, records: 3 });
+  });
+
+  it("says a source is being read, did not answer, or was not asked", () => {
+    const failed = read({ at: 1, answer: { ok: false, error: "Sign in" } });
+    expect(sourceState([]).kind).toBe("none");
+    expect(sourceState([failed, read(null)]).kind).toBe("reading");
+    expect(sourceState([failed, read({ at: 1, answer: ok([]) })]).kind).toBe(
+      "failed"
+    );
   });
 });

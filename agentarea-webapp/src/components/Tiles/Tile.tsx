@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "@/components/WorkspaceLink";
 import type { TileSize } from "@/lib/apps/mcp/tools";
+import { cn } from "@/lib/utils";
 
 /** The grid tiles sit in: four columns, two on a phone, in rows of one height. */
 export const TILE_GRID =
@@ -16,11 +17,13 @@ export const TILE_SPAN: Record<TileSize, string> = {
 /** A tile: its title, which leads to what it is about, and what it shows. */
 export function Tile({
   title,
+  size,
   href,
   note,
   children,
 }: {
   title: string;
+  size: TileSize;
   href: string;
   /** Beside the title: a count, or whose it is. */
   note?: ReactNode;
@@ -30,7 +33,11 @@ export function Tile({
     <section className="flex h-full min-w-0 flex-col overflow-hidden rounded-md border border-border bg-card card-shadow">
       <Link
         href={href}
-        className="group flex shrink-0 items-baseline gap-2 px-4 pb-1 pt-3 text-caption text-muted-foreground"
+        className={cn(
+          "group flex shrink-0 items-baseline gap-2 pb-1 pl-4 pt-3 text-caption text-muted-foreground",
+          // Room for the logos of what the tile reads.
+          size === "small" ? "pr-9" : "pr-28"
+        )}
       >
         <h2 className="truncate text-control text-foreground group-hover:text-link">
           {title}
@@ -39,9 +46,7 @@ export function Tile({
           <span className="shrink-0 truncate tabular-nums">{note}</span>
         )}
       </Link>
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-        {children}
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </section>
   );
 }

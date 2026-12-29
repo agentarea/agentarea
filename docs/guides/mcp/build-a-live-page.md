@@ -107,8 +107,9 @@ Above the page you can:
   what to change and send it.
 - **Edit code**: edit the HTML in place.
 
-Under the page is a line with the connections it read and the time. Select one to
-see the records it gave and what was asked.
+Beside the page are the connections it is made from: the logo, why the page reads
+it, when it answered and how many rows. On a narrow screen they are in a line at
+the bottom. Select one to see the records it gave and what was asked.
 
 Every call is made as the person looking at the page. Two people can see
 different data in the same file, and each call is checked against their access

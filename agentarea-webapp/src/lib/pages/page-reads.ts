@@ -66,3 +66,25 @@ export function recordsOf(data: unknown): Record<string, unknown>[] | null {
   );
   return lists.sort((a, b) => b.length - a.length)[0] ?? null;
 }
+
+/** What a page got from one of its connections, in a line. */
+export type SourceState =
+  | { kind: "none" | "reading" | "failed" }
+  | { kind: "read"; at: number; records: number };
+
+/** Where the reads of one connection stand; the oldest answer dates them all. */
+export function sourceState(reads: PageReadRecord[]): SourceState {
+  if (reads.length === 0) return { kind: "none" };
+  const answered = reads.flatMap(({ done }) => done ?? []);
+  if (answered.length < reads.length) return { kind: "reading" };
+  if (answered.some(({ answer }) => !answer.ok)) return { kind: "failed" };
+  return {
+    kind: "read",
+    at: Math.min(...answered.map(({ at }) => at)),
+    records: answered.reduce(
+      (sum, { answer }) =>
+        sum + (answer.ok ? (recordsOf(answer.data)?.length ?? 0) : 0),
+      0
+    ),
+  };
+}
