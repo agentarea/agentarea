@@ -21104,7 +21104,15 @@
           "group": {
             "anyOf": [
               {
-                "const": "sandbox",
+                "enum": [
+                  "sandbox",
+                  "web",
+                  "library",
+                  "media",
+                  "tasks",
+                  "platform",
+                  "access"
+                ],
                 "type": "string"
               },
               {

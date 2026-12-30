@@ -5,7 +5,7 @@ import type {
 } from "@/api/client/types.gen";
 import { modelNameMatchesPreferred } from "@/app/w/[workspace]/(main)/bundles/components/catalog-data";
 import { toToolsConfig } from "../../shared/agentContract";
-import type { AgentFormValues, AgentSkill } from "../types";
+import type { AgentFormValues, AgentSkill, BuiltinToolConfig } from "../types";
 
 export type PresetFormValues = {
   /** Absent for the Empty preset, which leaves the instruction alone. */
@@ -15,12 +15,20 @@ export type PresetFormValues = {
   triggers: TriggerSpec[];
 };
 
-/** What applying a preset replaces in the create form; `null` is Empty. */
+/**
+ * What applying a preset replaces in the create form; `null` is Empty, which
+ * leaves the agent the tools every new one starts with.
+ */
 export function presetFormValues(
-  preset: AgentPresetResponse | null
+  preset: AgentPresetResponse | null,
+  startingTools: BuiltinToolConfig[]
 ): PresetFormValues {
   if (!preset) {
-    return { tools_config: toToolsConfig([]), skills: [], triggers: [] };
+    return {
+      tools_config: { ...toToolsConfig([]), builtin_tools: startingTools },
+      skills: [],
+      triggers: [],
+    };
   }
   return {
     instruction: preset.instruction ?? "",

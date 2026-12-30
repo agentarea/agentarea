@@ -11963,7 +11963,7 @@ export type ToolResponse = {
     /**
      * Group
      */
-    group?: 'sandbox' | null;
+    group?: 'sandbox' | 'web' | 'library' | 'media' | 'tasks' | 'platform' | 'access' | null;
     /**
      * Input Schema
      */
@@ -13924,17 +13924,17 @@ export type MyInboxResponse = {
 /**
  * SidebarPin
  *
- * Something kept at hand: an app or a page, in one place.
+ * Something kept at hand: an app, a page or a tile, in one place.
  */
 export type SidebarPin = {
     /**
      * Kind
      */
-    kind: 'app' | 'page';
+    kind: 'app' | 'page' | 'tile' | 'block';
     /**
      * Ref
      *
-     * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
+     * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files. For a tile of an app, on the dashboard or the overview: <MCP connection id>/<tile name>. For a block, one of the platform's own tiles, on the dashboard only: attention, agents, spend or schedule, a slash and its size, such as spend/small.
      */
     ref: string;
     /**

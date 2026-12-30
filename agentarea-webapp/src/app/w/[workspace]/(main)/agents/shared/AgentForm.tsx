@@ -68,6 +68,7 @@ import {
   preferredModelId,
   presetFormValues,
 } from "../create/utils/agentPreset";
+import { startingTools, type Toolset } from "../create/utils/toolPacks";
 import A2AAccessConfig from "./A2AAccessConfig";
 import { toAnswerCheckForm } from "./agentContract";
 import { useChat } from "./ChatContext";
@@ -98,7 +99,7 @@ interface AgentFormProps {
   llmModelInstances: LLMModelInstance[];
   mcpInstanceList: McpServerInstanceResponse[];
   mcpInstancesFailed?: boolean;
-  builtinTools: unknown[];
+  builtinTools: Toolset[];
   /** What the workspace denies or holds for approval, shown beside each tool. */
   toolVerdicts: WorkspaceToolVerdicts;
   initialData?: Partial<AgentFormValues>;
@@ -232,12 +233,7 @@ export default function AgentForm({
     name: "tools_config.mcp_server_configs",
   });
 
-  const {
-    fields: builtinToolFields,
-    append: appendBuiltinTool,
-    remove: removeBuiltinTool,
-    replace: replaceBuiltinTools,
-  } = useFieldArray({
+  const { replace: replaceBuiltinTools } = useFieldArray({
     control,
     name: "tools_config.builtin_tools",
   });
@@ -338,7 +334,7 @@ export default function AgentForm({
   };
 
   const applyPreset = (preset: AgentPresetResponse | null) => {
-    const values = presetFormValues(preset);
+    const values = presetFormValues(preset, startingTools(builtinTools));
     if (values.instruction !== undefined) {
       setValue("instruction", values.instruction);
     }
@@ -580,9 +576,7 @@ export default function AgentForm({
                   mcpInstanceList={mcpInstanceList}
                   mcpInstancesFailed={mcpInstancesFailed}
                   builtinTools={builtinTools}
-                  builtinToolFields={builtinToolFields}
-                  removeBuiltinTool={removeBuiltinTool}
-                  appendBuiltinTool={appendBuiltinTool}
+                  onBuiltinToolsChange={replaceBuiltinTools}
                   openapiFields={openapiFields}
                   appendOpenapiTool={appendOpenapiTool}
                   removeOpenapiTool={removeOpenapiTool}

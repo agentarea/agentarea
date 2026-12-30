@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  getBuiltinToolDisplayInfo,
-  getBuiltinToolLabel,
-} from "./builtinToolUtils";
+import { getBuiltinToolLabel } from "./builtinToolUtils";
 
 describe("getBuiltinToolLabel", () => {
   it("title-cases a namespaced toolset", () => {
@@ -27,26 +24,5 @@ describe("getBuiltinToolLabel", () => {
 
   it("leaves a third-party namespace intact, publisher and all", () => {
     expect(getBuiltinToolLabel("vendor/unknown")).toBe("vendor/unknown");
-  });
-});
-
-describe("getBuiltinToolDisplayInfo", () => {
-  it("prefers the catalog's display_name over the derived label", () => {
-    const info = getBuiltinToolDisplayInfo({
-      name: "agentarea/context",
-      display_name: "Organization Context",
-      category: "utility",
-      description: "Read files from the organization's context store.",
-    });
-
-    expect(info.displayName).toBe("Organization Context");
-  });
-
-  it("falls back to the derived label when the catalog omits one", () => {
-    const info = getBuiltinToolDisplayInfo({
-      name: "agentarea/workspace_files",
-    });
-
-    expect(info.displayName).toBe("Workspace Files");
   });
 });

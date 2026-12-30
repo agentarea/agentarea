@@ -42,7 +42,7 @@ describe("presetFormValues", () => {
   it("replaces instruction, tools, catalog skills and triggers with the preset's", () => {
     // A preset's connection entries name connections the create call binds,
     // so the form carries them as they came.
-    const values = presetFormValues(preset);
+    const values = presetFormValues(preset, []);
 
     expect(values.instruction).toBe(preset.instruction);
     expect(values.tools_config).toEqual({
@@ -79,13 +79,13 @@ describe("presetFormValues", () => {
     expect(values.triggers[0]).not.toBe(preset.triggers[0]);
   });
 
-  it("clears tools, skills and triggers for Empty but keeps the instruction", () => {
-    const values = presetFormValues(null);
+  it("leaves Empty the starting tools and keeps the instruction", () => {
+    const values = presetFormValues(null, [{ tool_name: "agentarea/web" }]);
 
     expect(values).toEqual({
       tools_config: {
         mcp_server_configs: [],
-        builtin_tools: [],
+        builtin_tools: [{ tool_name: "agentarea/web" }],
         openapi_configs: [],
         carried_tools: [],
       },

@@ -10,6 +10,7 @@ import type {
 import { ChatWelcome } from "@/components/Chat/componets/ChatWelcome";
 import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import type { AgentFormValues } from "../../create/types";
+import type { Toolset } from "../../create/utils/toolPacks";
 import AgentForm from "../../shared/AgentForm";
 import type { A2AAccess, AgentFormSection } from "../../shared/AgentForm";
 import type { DelegationData } from "../../shared/useAgentData";
@@ -26,7 +27,7 @@ interface AgentEditClientProps {
   llmModelInstances: LLMModelInstance[];
   mcpInstanceList: McpServerInstanceResponse[];
   mcpInstancesFailed?: boolean;
-  builtinTools: unknown[];
+  builtinTools: Toolset[];
   toolVerdicts: WorkspaceToolVerdicts;
   initialData: Partial<AgentFormValues>;
   delegation: DelegationData;
