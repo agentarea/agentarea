@@ -128,6 +128,11 @@ func (in *bundleInstaller) partialResult() (InstallResult, error) {
 		ref.Fingerprint = fp
 		out.Entities = append(out.Entities, ref)
 	}
+	for _, ref := range in.prior.result.Entities {
+		if ref.Kind == KindFile && ref.Action == ActionReused && !reached[entityRef{ref.Kind, ref.Key}] {
+			out.Entities = append(out.Entities, ref)
+		}
+	}
 	return out, nil
 }
 
@@ -325,7 +330,7 @@ func (in *bundleInstaller) recordOrphans(ctx context.Context) error {
 			}
 			detail = orphanedTriggerDetail
 		}
-		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp})
+		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp, Parts: ref.Parts})
 	}
 	return nil
 }

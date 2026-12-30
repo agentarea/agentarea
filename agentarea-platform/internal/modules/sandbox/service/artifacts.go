@@ -529,7 +529,7 @@ func (a *Artifacts) EnsureWritableFile(ctx context.Context, workspaceID, path st
 }
 
 // Restore moves an archived file back to current, or, when that is "", to the
-// path it was archived from, archiving any file there.
+// path it was archived from, keeping any file there as a version.
 func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath, current string, actor *api.Actor) (Restored, error) {
 	clean := strings.TrimLeft(archivedPath, "/")
 	var parts []string
@@ -577,7 +577,7 @@ func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath, curr
 		return Restored{}, err
 	}
 	if taken {
-		if previous, err = a.Archive(ctx, workspaceID, original, nil); err != nil {
+		if previous, err = a.KeepVersion(ctx, workspaceID, original); err != nil {
 			return Restored{}, err
 		}
 		replaced = &previous

@@ -5160,6 +5160,12 @@ export type InstalledEntity = {
    * Name
    */
   name: string;
+  /**
+   * Parts
+   *
+   * Ids of the sources and writers the bundle declared on a stream; a redeploy changes only these.
+   */
+  parts?: Array<string> | null;
 };
 
 /**

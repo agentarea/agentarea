@@ -1612,6 +1612,9 @@ type InstalledEntity struct {
 	// ModelId For an agent whose model is given by name: the model instance the name resolved to when the agent was last written.
 	ModelId *string `json:"model_id"`
 	Name    string  `json:"name"`
+
+	// Parts Ids of the sources and writers the bundle declared on a stream; a redeploy changes only these.
+	Parts *[]string `json:"parts"`
 }
 
 // IssueSeverity defines model for IssueSeverity.

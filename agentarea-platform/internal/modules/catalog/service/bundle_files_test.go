@@ -33,8 +33,10 @@ func (f fakeBundleFiles) CreateFile(_ context.Context, _ authn.Caller, path, con
 	return true, nil
 }
 
-func (f fakeBundleFiles) DeleteFile(_ context.Context, _ authn.Caller, path string) error {
-	delete(f, path)
+func (f fakeBundleFiles) DeleteFile(_ context.Context, _ authn.Caller, path, content string) error {
+	if f[path] == content {
+		delete(f, path)
+	}
 	return nil
 }
 

@@ -154,6 +154,9 @@ type InstalledEntity struct {
 	Fingerprint *string
 	// ModelID is the instance an agent's model name resolved to when it was last written.
 	ModelID *string
+	// Parts are the ids of the sources and writers the bundle declared on a
+	// stream, nil in a record from before they were kept.
+	Parts []string
 }
 
 // InstallResult is what an install did.
@@ -243,6 +246,13 @@ func (e InstalledEntity) Dump() wirejson.Object {
 	if e.ModelID != nil {
 		out = append(out, wirejson.Member{Key: "model_id", Value: *e.ModelID})
 	}
+	if e.Parts != nil {
+		parts := make([]any, len(e.Parts))
+		for i, p := range e.Parts {
+			parts[i] = p
+		}
+		out = append(out, wirejson.Member{Key: "parts", Value: parts})
+	}
 	return out
 }
 
@@ -290,7 +300,11 @@ func installedEntityFrom(c *checker, v any, loc []any) (InstalledEntity, bool) {
 			*s.dst, _ = c.optStr(v, 0, f.at(s.key))
 		}
 	}
-	c.extra(o, []string{"kind", "key", "name", "action", "id", "detail", "fingerprint", "model_id"}, loc)
+	if v, ok := f.get("parts"); ok && v != nil {
+		parts, _ := c.strList(v, f.at("parts"))
+		out.Parts = append([]string{}, parts...)
+	}
+	c.extra(o, []string{"kind", "key", "name", "action", "id", "detail", "fingerprint", "model_id", "parts"}, loc)
 	return out, c.count() == before
 }
 

@@ -498,8 +498,12 @@ func (s *Service) replacedVersion(ctx context.Context, workspaceID, path string,
 	if err != nil {
 		return "", err
 	}
-	if len(evs) > 0 && evs[0].ActorType == domain.ActorUser && evs[0].CreatedBy == actor.UserID && s.d.Now().UTC().Sub(evs[0].CreatedAt) < oneSitting {
-		return "", nil
+	if len(evs) > 0 {
+		last := evs[0]
+		edit := last.Action == domain.ActionModified || last.Action == domain.ActionCreated
+		if edit && last.ActorType == domain.ActorUser && last.CreatedBy == actor.UserID && s.d.Now().UTC().Sub(last.CreatedAt) < oneSitting {
+			return "", nil
+		}
 	}
 	return s.art.KeepVersion(ctx, workspaceID, path)
 }

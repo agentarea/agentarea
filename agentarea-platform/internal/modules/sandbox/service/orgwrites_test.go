@@ -173,9 +173,50 @@ func TestABundleFileNeverReplacesTheWorkspacesOwn(t *testing.T) {
 	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, "competitors/acme.md"); err != nil || string(data) != "seed" {
 		t.Fatalf("file = %q %v", data, err)
 	}
+	if err := files.DeleteFile(ctx, c, "competitors/acme.md", "other"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := files.FileExists(ctx, c, "competitors/acme.md"); err != nil || !ok {
+		t.Fatalf("a file edited since was deleted: %v %v", ok, err)
+	}
+	if err := files.DeleteFile(ctx, c, "competitors/acme.md", "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := files.FileExists(ctx, c, "competitors/acme.md"); err != nil || ok {
+		t.Fatalf("file left = %v %v", ok, err)
+	}
 	for _, p := range []string{"projects/p1/a.md", "tasks/a", "apps/x/a", "../a"} {
 		if files.FileProblem(p) == "" {
 			t.Errorf("%s was allowed", p)
 		}
+	}
+}
+
+func TestAnEditAfterARenameOrARestoreKeepsWhatItReplaces(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	f.put(t, "a.md", "by an agent")
+	edit := func(path, text string) string {
+		t.Helper()
+		if _, err := f.svc.PlanUploads(ctx, f.ws, user1, []api.UploadEntry{{Path: path, SHA256: sha(text)}}); err != nil {
+			t.Fatal(err)
+		}
+		f.put(t, path, text)
+		_, evs, err := f.svc.History(ctx, f.ws, path)
+		if err != nil || evs[0].PreviousPath == nil {
+			t.Fatalf("event = %+v %v, want the replaced version", evs[0], err)
+		}
+		return *evs[0].PreviousPath
+	}
+	if _, err := f.svc.Move(ctx, f.ws, user1, "a.md", "b.md"); err != nil {
+		t.Fatal(err)
+	}
+	version := edit("b.md", "typed")
+	if _, err := f.svc.Restore(ctx, f.ws, user1, version); err != nil {
+		t.Fatal(err)
+	}
+	version = edit("b.md", "typed again")
+	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, version); err != nil || string(data) != "by an agent" {
+		t.Fatalf("kept = %q %v", data, err)
 	}
 }

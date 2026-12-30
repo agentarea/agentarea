@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
-	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
@@ -35,33 +34,30 @@ func (f bundleFiles) CreateFile(ctx context.Context, c authn.Caller, path, conte
 		return false, &catalogapi.BundleRefusal{Msg: problem}
 	}
 	ws := c.Workspace.ID()
-	made := false
-	err := f.s.d.DB.Write(ctx, c.Workspace, func(ctx context.Context, sess db.Session) error {
-		if err := f.s.d.Events.LockPath(ctx, sess, path); err != nil {
-			return err
-		}
-		taken, err := f.s.art.Exists(ctx, ws, path)
-		if err != nil || taken {
-			return err
-		}
-		err = f.s.art.EnsureWritableFile(ctx, ws, path)
-		var conflict *domain.ConflictError
-		if errors.As(err, &conflict) {
-			return &catalogapi.BundleRefusal{Msg: conflict.Msg}
-		}
-		if err != nil {
-			return err
-		}
-		if _, err := f.s.art.Put(ctx, ws, path, []byte(content), "", nil); err != nil {
-			return err
-		}
-		made = true
-		return f.s.d.Events.Insert(ctx, sess, domain.ArtifactEvent{Path: path, Action: domain.ActionCreated,
-			ActorType: domain.ActorUser, CreatedBy: c.UserID, CreatedAt: f.s.d.Now()})
-	})
-	return made && err == nil, err
+	taken, err := f.s.art.Exists(ctx, ws, path)
+	if err != nil || taken {
+		return false, err
+	}
+	err = f.s.art.EnsureWritableFile(ctx, ws, path)
+	var conflict *domain.ConflictError
+	if errors.As(err, &conflict) {
+		return false, &catalogapi.BundleRefusal{Msg: conflict.Msg}
+	}
+	if err != nil {
+		return false, err
+	}
+	_, err = f.s.art.Put(ctx, ws, path, []byte(content), "", userActor(c.UserID))
+	return err == nil, err
 }
 
-func (f bundleFiles) DeleteFile(ctx context.Context, c authn.Caller, path string) error {
-	return f.s.art.Delete(ctx, c.Workspace.ID(), path, userActor(c.UserID))
+func (f bundleFiles) DeleteFile(ctx context.Context, c authn.Caller, path, content string) error {
+	ws := c.Workspace.ID()
+	now, _, err := f.s.art.Get(ctx, ws, path)
+	if errors.Is(err, ErrFileNotFound) || (err == nil && string(now) != content) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.s.art.Delete(ctx, ws, path, userActor(c.UserID))
 }

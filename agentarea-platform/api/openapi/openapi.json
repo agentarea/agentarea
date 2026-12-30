@@ -8872,6 +8872,21 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ids of the sources and writers the bundle declared on a stream; a redeploy changes only these.",
+            "title": "Parts"
           }
         },
         "required": [

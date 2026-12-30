@@ -98,7 +98,7 @@ func (in *bundleInstaller) installFiles(ctx context.Context) error {
 			in.addKeptFile(f)
 			continue
 		}
-		in.track(fmt.Sprintf("file '%s'", f.Path), func(ctx context.Context) error { return files.DeleteFile(ctx, in.w.c, f.Path) })
+		in.track(fmt.Sprintf("file '%s'", f.Path), func(ctx context.Context) error { return files.DeleteFile(ctx, in.w.c, f.Path, f.Content) })
 		in.add(InstalledEntity{Kind: KindFile, Key: f.Path, Name: f.Path, Action: ActionCreated, ID: &f.Path, Fingerprint: fp})
 	}
 	return nil

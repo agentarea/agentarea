@@ -1570,6 +1570,7 @@ export const zInstalledEntity = z.object({
   kind: zEntityKind,
   model_id: z.string().nullish(),
   name: z.string(),
+  parts: z.array(z.string()).nullish(),
 });
 
 /**

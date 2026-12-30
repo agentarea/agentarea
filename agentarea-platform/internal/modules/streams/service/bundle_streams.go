@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"sort"
 
@@ -152,58 +153,64 @@ func (b BundleStreams) secretIDs(ctx context.Context, names map[string]string) (
 	return out, err
 }
 
-func (b BundleStreams) addSource(ctx context.Context, streamID string, src catalogapi.BundleStreamSource) error {
+func (b BundleStreams) addSource(ctx context.Context, streamID string, src catalogapi.BundleStreamSource) (string, error) {
 	ids, err := b.secretIDs(ctx, src.Secrets)
 	if err != nil {
-		return err
+		return "", err
 	}
 	n := newBundleSource(src)
 	for k, name := range src.Secrets {
 		id := ids[name]
 		n.Credentials[k] = Credential{SecretID: &id}
 	}
-	_, _, err = b.S.AddSource(ctx, streamID, n)
-	return bundleRefusal(err)
+	made, _, err := b.S.AddSource(ctx, streamID, n)
+	return made.ID, bundleRefusal(err)
 }
 
-func (b BundleStreams) addWriter(ctx context.Context, streamID string, w catalogapi.BundleStreamWriter) error {
+func (b BundleStreams) addWriter(ctx context.Context, streamID string, w catalogapi.BundleStreamWriter) (domain.Subscription, error) {
 	filter, err := writerFilter(w)
 	if err != nil {
-		return bundleRefusal(err)
+		return domain.Subscription{}, bundleRefusal(err)
 	}
+	var made domain.Subscription
 	if w.Code != nil {
-		_, err = b.S.CreateProcessor(ctx, streamID, w.Outputs, *w.Code, filter)
+		made, err = b.S.CreateProcessor(ctx, streamID, w.Outputs, *w.Code, filter)
 	} else {
-		_, err = b.S.CreateForward(ctx, streamID, w.Outputs, filter)
+		made, err = b.S.CreateForward(ctx, streamID, w.Outputs, filter)
 	}
-	return bundleRefusal(err)
+	return made, bundleRefusal(err)
 }
 
-func (b BundleStreams) CreateStream(ctx context.Context, spec catalogapi.BundleStreamSpec) (string, error) {
+func (b BundleStreams) CreateStream(ctx context.Context, spec catalogapi.BundleStreamSpec) (string, []string, error) {
 	if len(spec.Sources) > 0 && !b.S.SourcesReady() {
-		return "", errBundleChannelsUnwired
+		return "", nil, errBundleChannelsUnwired
 	}
 	st, err := b.S.CreateStream(ctx, spec.Name, spec.Description)
 	if err != nil {
-		return "", bundleRefusal(err)
+		return "", nil, bundleRefusal(err)
 	}
+	parts := []string{}
 	err = func() error {
 		for _, src := range spec.Sources {
-			if err := b.addSource(ctx, st.ID, src); err != nil {
+			id, err := b.addSource(ctx, st.ID, src)
+			if err != nil {
 				return err
 			}
+			parts = append(parts, id)
 		}
 		for _, w := range spec.Writers {
-			if err := b.addWriter(ctx, st.ID, w); err != nil {
+			sub, err := b.addWriter(ctx, st.ID, w)
+			if err != nil {
 				return err
 			}
+			parts = append(parts, sub.ID)
 		}
 		return nil
 	}()
 	if err != nil {
-		return "", errors.Join(err, b.S.DeleteStream(context.WithoutCancel(ctx), st.ID))
+		return "", nil, errors.Join(err, b.S.DeleteStream(context.WithoutCancel(ctx), st.ID))
 	}
-	return st.ID, nil
+	return st.ID, parts, nil
 }
 
 func (b BundleStreams) DeleteStream(ctx context.Context, id string) error {
@@ -241,23 +248,27 @@ func sameWriter(sub domain.Subscription, w catalogapi.BundleStreamWriter, filter
 	return slices.Equal(slices.Compact(outputs), sub.OutputStreamIDs) && sameJSON(sub.Filter, filter.Dump())
 }
 
-func (b BundleStreams) UpdateStream(ctx context.Context, id string, was, spec catalogapi.BundleStreamSpec) error {
+func (b BundleStreams) UpdateStream(ctx context.Context, id string, was catalogapi.BundleStreamBefore, spec catalogapi.BundleStreamSpec) ([]string, error) {
 	st, err := b.S.GetStream(ctx, id)
 	if errors.Is(err, domain.ErrStreamNotFound) {
-		return catalogapi.ErrBundleEntityGone
+		return nil, catalogapi.ErrBundleEntityGone
 	}
 	if err != nil {
-		return err
+		return nil, err
+	}
+	if len(spec.Sources) > 0 && !b.S.SourcesReady() {
+		return nil, errBundleChannelsUnwired
 	}
 	if st.Description != spec.Description {
 		if err := b.setDescription(ctx, id, spec.Description); err != nil {
-			return err
+			return nil, err
 		}
 	}
-	if err := b.updateSources(ctx, id, was.Sources, spec.Sources); err != nil {
-		return err
+	u := streamUpdate{b: b, id: id}
+	if err := u.apply(ctx, was, spec); err != nil {
+		return nil, errors.Join(err, u.undo(context.WithoutCancel(ctx)))
 	}
-	return b.updateWriters(ctx, id, was.Writers, spec.Writers)
+	return u.parts, nil
 }
 
 func (b BundleStreams) setDescription(ctx context.Context, id, description string) error {
@@ -278,44 +289,141 @@ func (b BundleStreams) setDescription(ctx context.Context, id, description strin
 }
 
 func sameSource(s domain.Source, src catalogapi.BundleStreamSource) bool {
-	return s.SourceType != nil && *s.SourceType == src.Type && s.Kind == src.Kind && sameConfig(s.WebhookConfig, src.Config)
+	stored := s.WebhookConfig
+	// An MCP source is stored with the arguments it was declared without.
+	if _, given := src.Config["arguments"]; !given && stored["arguments"] == "{}" {
+		stored = maps.Clone(stored)
+		delete(stored, "arguments")
+	}
+	return s.SourceType != nil && *s.SourceType == src.Type && s.Kind == src.Kind && sameConfig(stored, src.Config)
 }
 
-// updateSources adds the sources of want the stream lacks and deletes those of
-// was that left; a source someone added to the stream since is not the bundle's.
-func (b BundleStreams) updateSources(ctx context.Context, id string, was, want []catalogapi.BundleStreamSource) error {
-	if len(want) > 0 && !b.S.SourcesReady() {
-		return errBundleChannelsUnwired
-	}
-	have, err := b.S.ListSources(ctx, id)
+// streamUpdate is one UpdateStream: parts are the bundle's sources and
+// writers after it, added and addedWriters those it made.
+type streamUpdate struct {
+	b            BundleStreams
+	id           string
+	parts        []string
+	added        []string
+	addedWriters []domain.Subscription
+}
+
+// apply adds what the stream lacks of spec, then deletes the bundle's parts
+// that spec no longer has; what is not the bundle's is not looked at.
+func (u *streamUpdate) apply(ctx context.Context, was catalogapi.BundleStreamBefore, spec catalogapi.BundleStreamSpec) error {
+	sources, err := u.b.S.ListSources(ctx, u.id)
 	if err != nil {
 		return err
 	}
-	kept := map[string]bool{}
-	for _, src := range want {
-		i := slices.IndexFunc(have, func(s domain.Source) bool {
-			return !kept[s.ID] && sameSource(s, src)
-		})
+	writers, err := u.b.S.ListSubscriptions(ctx, u.id)
+	if err != nil {
+		return err
+	}
+	if sources, writers, err = ownParts(sources, writers, was); err != nil {
+		return bundleRefusal(err)
+	}
+	u.parts = []string{}
+	for _, src := range spec.Sources {
+		i := slices.IndexFunc(sources, func(s domain.Source) bool { return sameSource(s, src) })
 		if i < 0 {
-			if err := b.addSource(ctx, id, src); err != nil {
+			made, err := u.b.addSource(ctx, u.id, src)
+			if err != nil {
 				return err
 			}
+			u.added, u.parts = append(u.added, made), append(u.parts, made)
 			continue
 		}
-		kept[have[i].ID] = true
-		if err := b.writeCredentials(ctx, have[i], src); err != nil {
+		if err := u.b.writeCredentials(ctx, sources[i], src); err != nil {
 			return err
 		}
+		u.parts = append(u.parts, sources[i].ID)
+		sources = slices.Delete(sources, i, i+1)
 	}
-	for _, s := range have {
-		ours := slices.ContainsFunc(was, func(src catalogapi.BundleStreamSource) bool { return sameSource(s, src) })
-		if !kept[s.ID] && ours {
-			if err := b.S.DeleteSource(ctx, id, s.ID); err != nil {
-				return bundleRefusal(err)
+	for _, w := range spec.Writers {
+		filter, err := writerFilter(w)
+		if err != nil {
+			return bundleRefusal(err)
+		}
+		i := slices.IndexFunc(writers, func(s domain.Subscription) bool { return sameWriter(s, w, filter) })
+		if i < 0 {
+			made, err := u.b.addWriter(ctx, u.id, w)
+			if err != nil {
+				return err
 			}
+			u.addedWriters, u.parts = append(u.addedWriters, made), append(u.parts, made.ID)
+			continue
+		}
+		u.parts = append(u.parts, writers[i].ID)
+		writers = slices.Delete(writers, i, i+1)
+	}
+	for _, s := range sources {
+		if err := u.b.S.DeleteSource(ctx, u.id, s.ID); err != nil {
+			return bundleRefusal(err)
+		}
+	}
+	for _, w := range writers {
+		if err := u.b.deleteWriter(ctx, u.id, w); err != nil {
+			return bundleRefusal(err)
 		}
 	}
 	return nil
+}
+
+// undo deletes what apply added, so the next deploy does not add it twice.
+func (u *streamUpdate) undo(ctx context.Context) error {
+	var errs []error
+	for _, id := range u.added {
+		errs = append(errs, u.b.S.DeleteSource(ctx, u.id, id))
+	}
+	for _, w := range u.addedWriters {
+		errs = append(errs, u.b.deleteWriter(ctx, u.id, w))
+	}
+	return errors.Join(errs...)
+}
+
+func (b BundleStreams) deleteWriter(ctx context.Context, streamID string, w domain.Subscription) error {
+	if w.Kind == domain.SubForward {
+		return b.S.DeleteForward(ctx, streamID, w.ID)
+	}
+	return b.S.DeleteProcessor(ctx, streamID, w.ID)
+}
+
+// ownParts are the sources and writers the bundle declared. A record without
+// their ids tells them by what was declared, each declaration claiming one.
+func ownParts(sources []domain.Source, writers []domain.Subscription, was catalogapi.BundleStreamBefore) ([]domain.Source, []domain.Subscription, error) {
+	var ownSources []domain.Source
+	var ownWriters []domain.Subscription
+	if was.Parts != nil {
+		for _, s := range sources {
+			if slices.Contains(was.Parts, s.ID) {
+				ownSources = append(ownSources, s)
+			}
+		}
+		for _, w := range writers {
+			if slices.Contains(was.Parts, w.ID) {
+				ownWriters = append(ownWriters, w)
+			}
+		}
+		return ownSources, ownWriters, nil
+	}
+	sources, writers = slices.Clone(sources), slices.Clone(writers)
+	for _, src := range was.Spec.Sources {
+		if i := slices.IndexFunc(sources, func(s domain.Source) bool { return sameSource(s, src) }); i >= 0 {
+			ownSources = append(ownSources, sources[i])
+			sources = slices.Delete(sources, i, i+1)
+		}
+	}
+	for _, w := range was.Spec.Writers {
+		filter, err := writerFilter(w)
+		if err != nil {
+			return nil, nil, err
+		}
+		if i := slices.IndexFunc(writers, func(s domain.Subscription) bool { return sameWriter(s, w, filter) }); i >= 0 {
+			ownWriters = append(ownWriters, writers[i])
+			writers = slices.Delete(writers, i, i+1)
+		}
+	}
+	return ownSources, ownWriters, nil
 }
 
 // writeCredentials writes src's credentials over the source's own; those it
@@ -397,54 +505,4 @@ func (b BundleStreams) writeCredentials(ctx context.Context, s domain.Source, sr
 		}
 		return b.S.d.Secrets.StageReferences(ctx, sess, SecretConsumer, s.ID, refs)
 	})
-}
-
-// updateWriters is updateSources for processors and forwards.
-func (b BundleStreams) updateWriters(ctx context.Context, id string, was, want []catalogapi.BundleStreamWriter) error {
-	have, err := b.S.ListSubscriptions(ctx, id)
-	if err != nil {
-		return err
-	}
-	kept := map[string]bool{}
-	for _, w := range want {
-		filter, err := writerFilter(w)
-		if err != nil {
-			return bundleRefusal(err)
-		}
-		i := slices.IndexFunc(have, func(s domain.Subscription) bool { return !kept[s.ID] && sameWriter(s, w, filter) })
-		if i >= 0 {
-			kept[have[i].ID] = true
-			continue
-		}
-		if err := b.addWriter(ctx, id, w); err != nil {
-			return err
-		}
-	}
-	before := make([]domain.EventFilter, len(was))
-	for i, w := range was {
-		if before[i], err = writerFilter(w); err != nil {
-			return bundleRefusal(err)
-		}
-	}
-	for _, s := range have {
-		ours := false
-		for i, w := range was {
-			ours = ours || sameWriter(s, w, before[i])
-		}
-		if kept[s.ID] || !ours {
-			continue
-		}
-		switch s.Kind {
-		case domain.SubForward:
-			err = b.S.DeleteForward(ctx, id, s.ID)
-		case domain.SubProcessor:
-			err = b.S.DeleteProcessor(ctx, id, s.ID)
-		default:
-			continue
-		}
-		if err != nil {
-			return bundleRefusal(err)
-		}
-	}
-	return nil
 }

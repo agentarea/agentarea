@@ -20,7 +20,7 @@ type fakeBundleStreams struct {
 	problem  string
 	created  []catalogapi.BundleStreamSpec
 	updated  map[string]catalogapi.BundleStreamSpec
-	was      catalogapi.BundleStreamSpec
+	was      catalogapi.BundleStreamBefore
 	failName string
 }
 
@@ -39,21 +39,21 @@ func (f *fakeBundleStreams) StreamNamed(_ context.Context, name string) (string,
 func (f *fakeBundleStreams) StreamProblem(context.Context, catalogapi.BundleStreamSpec) (string, error) {
 	return f.problem, nil
 }
-func (f *fakeBundleStreams) CreateStream(_ context.Context, spec catalogapi.BundleStreamSpec) (string, error) {
+func (f *fakeBundleStreams) CreateStream(_ context.Context, spec catalogapi.BundleStreamSpec) (string, []string, error) {
 	if spec.Name == f.failName {
-		return "", errors.New("streams down")
+		return "", nil, errors.New("streams down")
 	}
 	f.n++
 	id := fmt.Sprintf("stream-%d", f.n)
 	f.names[id] = spec.Name
 	f.created = append(f.created, spec)
 	f.log.add("create stream %s %s", id, streamText(spec))
-	return id, nil
+	return id, []string{id + "-part"}, nil
 }
-func (f *fakeBundleStreams) UpdateStream(_ context.Context, id string, was, spec catalogapi.BundleStreamSpec) error {
+func (f *fakeBundleStreams) UpdateStream(_ context.Context, id string, was catalogapi.BundleStreamBefore, spec catalogapi.BundleStreamSpec) ([]string, error) {
 	f.updated[id], f.was = spec, was
 	f.log.add("update stream %s %s", id, streamText(spec))
-	return nil
+	return []string{id + "-part-2"}, nil
 }
 func (f *fakeBundleStreams) DeleteStream(_ context.Context, id string) error {
 	delete(f.names, id)
@@ -319,6 +319,19 @@ func TestStreamRedeployUpdatesOnlyTheChangedStream(t *testing.T) {
 	}
 	if got := actions(res)[2]; got != "stream:leads:updated:stream-2" {
 		t.Errorf("leads = %s", got)
+	}
+	was := f.w.b.d.Streams.(*fakeBundleStreams).was
+	if !reflect.DeepEqual(was.Parts, []string{"stream-2-part"}) || *was.Spec.Writers[0].Code != "return event" {
+		t.Errorf("the stream before = %+v", was)
+	}
+	for _, e := range res.Entities {
+		again, ok := installedEntityFrom(&checker{}, e.Dump(), nil)
+		if !ok || !reflect.DeepEqual(again.Parts, e.Parts) {
+			t.Errorf("%s parts read back as %v, want %v", e.Key, again.Parts, e.Parts)
+		}
+	}
+	if got := res.Entities[1:3]; got[0].Parts == nil || !reflect.DeepEqual(got[1].Parts, []string{"stream-2-part-2"}) {
+		t.Errorf("recorded parts = %v, %v", got[0].Parts, got[1].Parts)
 	}
 	if !reflect.DeepEqual(f.edits[len(f.edits)-1:], []string{"stream:stream-2"}) {
 		t.Errorf("edit checks = %v", f.edits)

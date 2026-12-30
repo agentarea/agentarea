@@ -641,8 +641,20 @@ export function FileViewerContent({
     saveTimer.current = null;
     writeNow();
     await saveChain.current;
-    await onRestore(previousPath);
-    setRestores((count) => count + 1);
+    const typed = readEditor.current?.();
+    if (typed !== undefined && typed !== savedText.current) {
+      throw new Error(t("saveFailed", { name: file.path.split("/").pop() ?? file.path }));
+    }
+    // Nothing can be typed over the file while the version comes back.
+    readEditor.current = null;
+    setLoading(true);
+    try {
+      await onRestore(previousPath);
+      setRestores((count) => count + 1);
+    } catch (err) {
+      setLoading(false);
+      throw err;
+    }
   };
 
   useEffect(() => {
