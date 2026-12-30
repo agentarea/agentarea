@@ -240,6 +240,7 @@ func eventJSON(e domain.ArtifactEvent) wirejson.Object {
 	return wirejson.Object{
 		{Key: "action", Value: e.Action}, {Key: "actor_type", Value: e.ActorType}, {Key: "created_by", Value: e.CreatedBy},
 		{Key: "agent_id", Value: e.AgentID}, {Key: "task_id", Value: e.TaskID}, {Key: "created_at", Value: service.EventTime(e.CreatedAt)},
+		{Key: "reason", Value: e.Reason}, {Key: "previous_path", Value: e.PreviousPath},
 	}
 }
 

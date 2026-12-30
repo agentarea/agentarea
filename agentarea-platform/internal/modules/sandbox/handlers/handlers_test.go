@@ -71,6 +71,24 @@ func (e *events) History(_ context.Context, _ db.Session, path string) ([]domain
 	return out, nil
 }
 
+func (e *events) PathOfVersion(_ context.Context, _ db.Session, previous string) (string, error) {
+	for _, ev := range e.evs {
+		if ev.PreviousPath != nil && *ev.PreviousPath == previous {
+			return ev.Path, nil
+		}
+	}
+	return "", nil
+}
+
+func (e *events) ForgetVersion(_ context.Context, _ db.Session, previous string, _ time.Time) error {
+	for i, ev := range e.evs {
+		if ev.PreviousPath != nil && *ev.PreviousPath == previous {
+			e.evs[i].PreviousPath = nil
+		}
+	}
+	return nil
+}
+
 type noProjects struct{}
 
 func (noProjects) IDs(context.Context, scope.Workspace) ([]string, error) { return nil, nil }
@@ -177,7 +195,7 @@ func TestDeleteRestoreHistory(t *testing.T) {
 		t.Fatalf("restore = %d %s", resp.StatusCode, body)
 	}
 	resp, body = call(t, s, http.MethodGet, "/files/history?path=/dir/a%20b.txt", "")
-	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(body, `{"path":"dir/a b.txt","events":[{"action":"archived","actor_type":"user","created_by":"owner"`) {
+	if resp.StatusCode != http.StatusOK || !strings.HasPrefix(body, `{"path":"dir/a b.txt","events":[{"action":"restored","actor_type":"user","created_by":"owner"`) {
 		t.Fatalf("history = %d %s", resp.StatusCode, body)
 	}
 	resp, body = call(t, s, http.MethodDelete, "/files/tasks/x", "")

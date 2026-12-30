@@ -2,9 +2,11 @@ package store
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
@@ -42,6 +44,7 @@ func (Events) Insert(ctx context.Context, s db.Session, e domain.ArtifactEvent) 
 		ID: uuid.New(), Now: Stamp(e.CreatedAt),
 		WorkspaceID: s.Workspace().ID(), CreatedBy: e.CreatedBy, Path: e.Path, Action: e.Action,
 		ActorType: e.ActorType, AgentID: text(e.AgentID), TaskID: text(e.TaskID),
+		Reason: text(e.Reason), PreviousPath: text(e.PreviousPath),
 	})
 }
 
@@ -56,9 +59,25 @@ func (Events) History(ctx context.Context, s db.Session, path string) ([]domain.
 		out[i] = domain.ArtifactEvent{
 			Path: path, Action: r.Action, ActorType: r.ActorType, CreatedBy: r.CreatedBy,
 			AgentID: fromText(r.AgentID), TaskID: fromText(r.TaskID), CreatedAt: r.CreatedAt.Time,
+			Reason: fromText(r.Reason), PreviousPath: fromText(r.PreviousPath),
 		}
 	}
 	return out, nil
+}
+
+// PathOfVersion is the path whose history holds the archived version at
+// previous, "" when none does.
+func (Events) PathOfVersion(ctx context.Context, s db.Session, previous string) (string, error) {
+	path, err := New(s.Q()).ArtifactPathOfVersion(ctx, ArtifactPathOfVersionParams{WorkspaceID: s.Workspace().ID(), PreviousPath: text(&previous)})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	return path, err
+}
+
+// ForgetVersion drops the archived version at previous from the history: it is no longer there.
+func (Events) ForgetVersion(ctx context.Context, s db.Session, previous string, now time.Time) error {
+	return New(s.Q()).ForgetArtifactVersion(ctx, ForgetArtifactVersionParams{Now: Stamp(now), WorkspaceID: s.Workspace().ID(), PreviousPath: text(&previous)})
 }
 
 // LatestChanges is, per prefix with any event under it, when the newest one

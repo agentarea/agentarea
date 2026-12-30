@@ -9,6 +9,7 @@ const (
 	ActionDeleted  = "deleted"
 	ActionArchived = "archived"
 	ActionMoved    = "moved"
+	ActionRestored = "restored"
 
 	ActorUser  = "user"
 	ActorAgent = "agent"
@@ -22,5 +23,9 @@ type ArtifactEvent struct {
 	CreatedBy string
 	AgentID   *string
 	TaskID    *string
-	CreatedAt time.Time
+	// Reason is why, when whoever changed the file said so.
+	Reason *string
+	// PreviousPath is the archived version this change replaced; nil when it replaced none.
+	PreviousPath *string
+	CreatedAt    time.Time
 }

@@ -13,7 +13,7 @@ import (
 )
 
 const artifactHistory = `-- name: ArtifactHistory :many
-SELECT action, actor_type, created_by, agent_id, task_id, created_at
+SELECT action, actor_type, created_by, agent_id, task_id, created_at, reason, previous_path
 FROM artifact_events
 WHERE workspace_id = $1 AND path = $2
 ORDER BY created_at DESC
@@ -25,12 +25,14 @@ type ArtifactHistoryParams struct {
 }
 
 type ArtifactHistoryRow struct {
-	Action    string
-	ActorType string
-	CreatedBy string
-	AgentID   pgtype.Text
-	TaskID    pgtype.Text
-	CreatedAt pgtype.Timestamp
+	Action       string
+	ActorType    string
+	CreatedBy    string
+	AgentID      pgtype.Text
+	TaskID       pgtype.Text
+	CreatedAt    pgtype.Timestamp
+	Reason       pgtype.Text
+	PreviousPath pgtype.Text
 }
 
 func (q *Queries) ArtifactHistory(ctx context.Context, arg ArtifactHistoryParams) ([]ArtifactHistoryRow, error) {
@@ -49,6 +51,8 @@ func (q *Queries) ArtifactHistory(ctx context.Context, arg ArtifactHistoryParams
 			&i.AgentID,
 			&i.TaskID,
 			&i.CreatedAt,
+			&i.Reason,
+			&i.PreviousPath,
 		); err != nil {
 			return nil, err
 		}
@@ -60,21 +64,58 @@ func (q *Queries) ArtifactHistory(ctx context.Context, arg ArtifactHistoryParams
 	return items, nil
 }
 
+const artifactPathOfVersion = `-- name: ArtifactPathOfVersion :one
+SELECT path FROM artifact_events
+WHERE workspace_id = $1 AND previous_path = $2
+ORDER BY created_at DESC
+LIMIT 1
+`
+
+type ArtifactPathOfVersionParams struct {
+	WorkspaceID  string
+	PreviousPath pgtype.Text
+}
+
+func (q *Queries) ArtifactPathOfVersion(ctx context.Context, arg ArtifactPathOfVersionParams) (string, error) {
+	row := q.db.QueryRow(ctx, artifactPathOfVersion, arg.WorkspaceID, arg.PreviousPath)
+	var path string
+	err := row.Scan(&path)
+	return path, err
+}
+
+const forgetArtifactVersion = `-- name: ForgetArtifactVersion :exec
+UPDATE artifact_events SET previous_path = NULL, updated_at = $1
+WHERE workspace_id = $2 AND previous_path = $3
+`
+
+type ForgetArtifactVersionParams struct {
+	Now          pgtype.Timestamp
+	WorkspaceID  string
+	PreviousPath pgtype.Text
+}
+
+func (q *Queries) ForgetArtifactVersion(ctx context.Context, arg ForgetArtifactVersionParams) error {
+	_, err := q.db.Exec(ctx, forgetArtifactVersion, arg.Now, arg.WorkspaceID, arg.PreviousPath)
+	return err
+}
+
 const insertArtifactEvent = `-- name: InsertArtifactEvent :exec
-INSERT INTO artifact_events (id, created_at, updated_at, workspace_id, created_by, path, action, actor_type, agent_id, task_id)
-VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9)
+INSERT INTO artifact_events (id, created_at, updated_at, workspace_id, created_by, path, action, actor_type, agent_id, task_id, reason, previous_path)
+VALUES ($1, $2, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 `
 
 type InsertArtifactEventParams struct {
-	ID          uuid.UUID
-	Now         pgtype.Timestamp
-	WorkspaceID string
-	CreatedBy   string
-	Path        string
-	Action      string
-	ActorType   string
-	AgentID     pgtype.Text
-	TaskID      pgtype.Text
+	ID           uuid.UUID
+	Now          pgtype.Timestamp
+	WorkspaceID  string
+	CreatedBy    string
+	Path         string
+	Action       string
+	ActorType    string
+	AgentID      pgtype.Text
+	TaskID       pgtype.Text
+	Reason       pgtype.Text
+	PreviousPath pgtype.Text
 }
 
 func (q *Queries) InsertArtifactEvent(ctx context.Context, arg InsertArtifactEventParams) error {
@@ -88,6 +129,8 @@ func (q *Queries) InsertArtifactEvent(ctx context.Context, arg InsertArtifactEve
 		arg.ActorType,
 		arg.AgentID,
 		arg.TaskID,
+		arg.Reason,
+		arg.PreviousPath,
 	)
 	return err
 }

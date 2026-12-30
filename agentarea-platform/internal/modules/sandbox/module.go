@@ -11,6 +11,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/netguard"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/service"
@@ -109,6 +110,9 @@ func (m *Module) TaskWorkspace() api.TaskWorkspace { return m.svc.TaskWorkspace(
 
 // OrgWrites saves a run's files into the workspace's files.
 func (m *Module) OrgWrites() api.OrgWrites { return m.svc.OrgWrites() }
+
+// Bundles writes the files a bundle leaves in the workspace.
+func (m *Module) Bundles() catalogapi.BundleFiles { return m.svc.BundleFiles() }
 
 // Processors runs stream processors' code in their sandbox sessions.
 func (m *Module) Processors() api.Processors { return m.svc.Processors() }

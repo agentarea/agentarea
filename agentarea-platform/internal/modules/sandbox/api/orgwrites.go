@@ -11,14 +11,16 @@ type OrgWrites interface {
 	// SaveFromTask copies the task's file at in.From to the workspace file at
 	// in.Path, as actor. It applies only while the file at in.Path is still at
 	// in.BaseVersion, "" meaning no file there; otherwise *VersionConflict.
+	// The version it replaces stays in the file's history, to restore.
 	// ErrFileNotFound when the task holds nothing at in.From.
 	SaveFromTask(ctx context.Context, workspaceID string, actor Actor, in SaveFromTask) (SavedFile, error)
 }
 
 // SaveFromTask is one file to save. BaseVersion is the version of the file
 // the agent read, as SavedFile.Version or VersionConflict.Current give it.
+// Reason is why the file changes, for its history.
 type SaveFromTask struct {
-	TaskID, From, Path, BaseVersion string
+	TaskID, From, Path, BaseVersion, Reason string
 }
 
 // SavedFile is a saved file: its path, its new version (the sha256 of its

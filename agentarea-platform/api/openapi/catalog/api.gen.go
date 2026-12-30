@@ -254,6 +254,7 @@ const (
 	EntityKindApp        EntityKind = "app"
 	EntityKindAutomation EntityKind = "automation"
 	EntityKindChannel    EntityKind = "channel"
+	EntityKindFile       EntityKind = "file"
 	EntityKindMcp        EntityKind = "mcp"
 	EntityKindOpenapi    EntityKind = "openapi"
 	EntityKindPolicy     EntityKind = "policy"
@@ -273,6 +274,8 @@ func (e EntityKind) Valid() bool {
 	case EntityKindAutomation:
 		return true
 	case EntityKindChannel:
+		return true
+	case EntityKindFile:
 		return true
 	case EntityKindMcp:
 		return true
@@ -872,6 +875,7 @@ type BundleInput struct {
 
 	// Connections The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
 	Connections *[]BundleInput_Connections_Item `json:"connections,omitempty"`
+	Data        *[]BundleFile                   `json:"data,omitempty"`
 	Description *string                         `json:"description,omitempty"`
 	DisplayName *string                         `json:"display_name"`
 
@@ -905,6 +909,7 @@ type BundleOutput struct {
 
 	// Connections The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
 	Connections *[]BundleOutput_Connections_Item `json:"connections,omitempty"`
+	Data        *[]BundleFile                    `json:"data,omitempty"`
 	Description *string                          `json:"description,omitempty"`
 	DisplayName *string                          `json:"display_name"`
 
@@ -1043,6 +1048,14 @@ type BundleChannel struct {
 
 // BundleChannelType Webhook provider for the created trigger.
 type BundleChannelType string
+
+// BundleFile A file the first deploy leaves in the workspace; later deploys never write it.
+type BundleFile struct {
+	Content string `json:"content"`
+
+	// Path The file's path in the workspace.
+	Path string `json:"path"`
+}
 
 // BundleInstallRef The install of a bundle a plan updates.
 type BundleInstallRef struct {
@@ -1599,6 +1612,9 @@ type InstalledEntity struct {
 	// ModelId For an agent whose model is given by name: the model instance the name resolved to when the agent was last written.
 	ModelId *string `json:"model_id"`
 	Name    string  `json:"name"`
+
+	// Parts Ids of the sources and writers the bundle declared on a stream; a redeploy changes only these.
+	Parts *[]string `json:"parts"`
 }
 
 // IssueSeverity defines model for IssueSeverity.

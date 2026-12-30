@@ -27,7 +27,7 @@ const workspacePolicies = "workspace.policies"
 
 // folderSections are the entry file's sections in the order objects are read.
 func folderSections() []string {
-	return []string{"agents", "connections", "skills", "policies", "schedules", "channels", "streams", "tasks", "apps", "projects"}
+	return []string{"agents", "connections", "skills", "policies", "schedules", "channels", "streams", "tasks", "apps", "projects", "data"}
 }
 
 var (
@@ -265,7 +265,7 @@ func (l *folderLoad) load() error {
 	}
 	l.b = Bundle{SchemaVersion: BundleSchemaVersion, Metadata: BundleMetadata{Capabilities: []string{}}, Setup: []SetupField{},
 		MCPs: []BundleMCP{}, Skills: []BundleSkill{}, Agents: []BundleAgent{}, Channels: []BundleChannel{}, Automations: []BundleAutomation{},
-		Policies: []BundlePolicy{}, Streams: []BundleStream{}, OpenAPI: []BundleOpenAPI{}, Tasks: []BundleTask{}, Projects: []BundleProject{}, Apps: []BundleApp{}}
+		Policies: []BundlePolicy{}, Streams: []BundleStream{}, OpenAPI: []BundleOpenAPI{}, Tasks: []BundleTask{}, Projects: []BundleProject{}, Apps: []BundleApp{}, Data: []BundleFile{}}
 	var c checker
 	f := fields{data, nil}
 	if _, ok := data.Get("name"); !ok {
@@ -557,6 +557,9 @@ func stem(p string) string {
 }
 
 func (l *folderLoad) readFile(section, p, text string) error {
+	if section == "data" {
+		return l.readDataFile(p, text)
+	}
 	src := source{path: p, text: text}
 	markdown := strings.HasSuffix(p, ".md")
 	switch section {
@@ -636,6 +639,8 @@ func (l *folderLoad) readInline(section, key string, o wirejson.Object, src sour
 		return l.readStream(meta, src)
 	case "projects":
 		return l.readProject(meta, src)
+	case "data":
+		return src.fail(nil, "data takes files, not inline objects; include ./data/**")
 	case "apps":
 		return src.fail(nil, "an app is a directory of files, not an inline object; include ./apps/*/")
 	case "tasks":

@@ -50,7 +50,13 @@ type ArtifactEventResponse struct {
 	AgentId   *string `json:"agent_id"`
 	CreatedAt string  `json:"created_at"`
 	CreatedBy string  `json:"created_by"`
-	TaskId    *string `json:"task_id"`
+
+	// PreviousPath The archived version this change replaced; POST /files/restore/{path} brings it back.
+	PreviousPath *string `json:"previous_path"`
+
+	// Reason Why the file changed, when whoever changed it said so.
+	Reason *string `json:"reason"`
+	TaskId *string `json:"task_id"`
 }
 
 // ArtifactHistoryResponse defines model for ArtifactHistoryResponse.
