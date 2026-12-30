@@ -23,7 +23,12 @@ const (
 	skillMinTokens          = 256
 	finalizeMargin          = 10 * time.Minute
 	inputSkipped            = "Skipped because the workflow requested user input. Call this tool again after the user reply if it is still needed."
+	invalidArguments        = "Not executed: the arguments are not a JSON object. Send the call again with the arguments as one complete JSON object."
 )
+
+// versionRefuseInvalidArguments: a call whose arguments are not a JSON object is
+// refused; before it the call ran with none.
+const versionRefuseInvalidArguments = "refuse-invalid-tool-arguments"
 
 func parseArgs(call ToolCall) map[string]any {
 	var args map[string]any
@@ -31,6 +36,56 @@ func parseArgs(call ToolCall) map[string]any {
 		return map[string]any{}
 	}
 	return args
+}
+
+// refuseInvalidArguments answers the calls whose arguments are not a JSON object and
+// returns the others. Empty or null arguments are an empty object. Completion and wait
+// check their own.
+func (r *agentRun) refuseInvalidArguments(ctx workflow.Context, calls []ToolCall) []ToolCall {
+	invalid := func(c ToolCall) bool {
+		switch c.Name {
+		case domain.ToolCompletion, domain.ToolTaskComplete, domain.ToolWait:
+			return false
+		}
+		var args map[string]any
+		return strings.TrimSpace(c.Arguments) != "" && json.Unmarshal([]byte(c.Arguments), &args) != nil
+	}
+	if !slices.ContainsFunc(calls, invalid) ||
+		workflow.GetVersion(ctx, versionRefuseInvalidArguments, workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		return calls
+	}
+	var valid []ToolCall
+	for _, c := range calls {
+		if !invalid(c) {
+			valid = append(valid, c)
+		} else if reason := r.denialOf(c.Name); reason != "" {
+			r.deny(ctx, c, reason, false, false)
+		} else {
+			r.refuseCall(ctx, c, invalidArguments)
+		}
+	}
+	return valid
+}
+
+// denialOf is why the gate would deny a call, or "". A refused call that is also
+// denied must be recorded as denied. Context tools never reach the gate.
+func (r *agentRun) denialOf(name string) string {
+	switch name {
+	case domain.ToolRequestUserInput, domain.ToolRecallHistory, domain.ToolLoadTools, domain.ToolCallTool, domain.ToolActivateSkill:
+		return ""
+	}
+	if r.monthlyCapMessage != "" {
+		return r.monthlyCapMessage
+	}
+	if !r.offered(name) {
+		return "tool is not available to this agent"
+	}
+	if name != domain.ToolReadFile {
+		if action, _ := domain.DecideToolPolicy(r.cfg.Policy, name, domain.NamesFor(&r.cfg, name)); action == domain.ToolDeny {
+			return "not permitted by policy"
+		}
+	}
+	return ""
 }
 
 func (r *agentRun) toolMessage(call ToolCall, content string) {
@@ -69,7 +124,7 @@ func (r *agentRun) executeToolCalls(ctx workflow.Context, calls []ToolCall) erro
 	r.toolCallsUsed += metered
 
 	var completion, delegations, regular, recall, skills, loads, unnamed, inputs []ToolCall
-	for _, c := range calls {
+	for _, c := range r.refuseInvalidArguments(ctx, calls) {
 		switch c.Name {
 		case domain.ToolCompletion, domain.ToolTaskComplete:
 			completion = append(completion, c)
