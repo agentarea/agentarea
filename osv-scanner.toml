@@ -14,3 +14,8 @@
 id = "GHSA-rr9w-vmjp-9cg9"
 ignoreUntil = 2027-01-31
 reason = "pillow <=13.0.0: ImageMath divides INT32_MIN by -1 and the process dies of SIGFPE; 13.0.0 is the newest release and has no fix. Only the sandbox runtime installs pillow (agentarea-platform/sandbox-runtime/requirements.txt), for code an agent runs in its own sandbox: such code can at most end its own process, and nothing of the platform calls ImageMath. Re-check for a pillow release above 13.0.0."
+
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+ignoreUntil = 2027-01-31
+reason = "otlptrace: the advisory names no fixed version for this module, while the exporters that do the retrying (otlptracegrpc, otlptracehttp, otlpmetric*, otlplog*) are at their fixed 1.48.0 and 0.24.0. otlptrace is at 1.48.0 too, the newest release, and has no retry code of its own. Re-check once the advisory gives it a fixed version."
