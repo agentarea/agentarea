@@ -65,6 +65,7 @@ type BundleDeps struct {
 	Tasks    catalogapi.BundleTasks
 	Projects catalogapi.BundleProjects
 	Apps     catalogapi.BundleApps
+	Files    catalogapi.BundleFiles
 	Rules    catalogapi.BundleRules
 	// Members are the workspace's members, whom an approval policy's approvers name.
 	Members BundleMembers
@@ -108,7 +109,7 @@ func NewBundles(d BundleDeps) (*Bundles, error) {
 	for _, dep := range []struct {
 		name string
 		set  bool
-	}{{"database", d.DB != nil}, {"agents", d.Agents != nil}, {"MCP connections", d.MCPs != nil}, {"OpenAPI connections", d.OpenAPIs != nil}, {"triggers", d.Triggers != nil}, {"streams", d.Streams != nil}, {"tasks", d.Tasks != nil}, {"projects", d.Projects != nil}, {"apps", d.Apps != nil}, {"members", d.Members != nil},
+	}{{"database", d.DB != nil}, {"agents", d.Agents != nil}, {"MCP connections", d.MCPs != nil}, {"OpenAPI connections", d.OpenAPIs != nil}, {"triggers", d.Triggers != nil}, {"streams", d.Streams != nil}, {"tasks", d.Tasks != nil}, {"projects", d.Projects != nil}, {"apps", d.Apps != nil}, {"files", d.Files != nil}, {"members", d.Members != nil},
 		{"policy rules", d.Rules != nil}, {"models", d.Models != nil}, {"model names", d.ModelNames != nil}, {"edit check", d.MayEdit != nil}, {"workspace admin", d.Admin != nil}} {
 		if !dep.set {
 			missing = append(missing, dep.name)
@@ -211,6 +212,9 @@ func (w *workspace) live(ctx context.Context, kind EntityKind, id string) (live,
 	case KindApp:
 		name, ok, err := w.b.d.Apps.AppName(ctx, w.c, id)
 		return live{name: name}, ok, err
+	case KindFile:
+		ok, err := w.b.d.Files.FileExists(ctx, w.c, id)
+		return live{name: id}, ok, err
 	}
 	return live{}, false, fmt.Errorf("bundle entity kind %q", kind)
 }
@@ -276,6 +280,8 @@ func (w *workspace) openAPIProblem(ctx context.Context, spec catalogapi.BundleOp
 func (w *workspace) appProblem(ctx context.Context, spec catalogapi.BundleAppSpec) (string, []string, error) {
 	return w.b.d.Apps.AppProblem(ctx, w.c, spec)
 }
+
+func (w *workspace) fileProblem(path string) string { return w.b.d.Files.FileProblem(path) }
 
 func (w *workspace) streamProblem(ctx context.Context, spec catalogapi.BundleStreamSpec) (string, error) {
 	return w.b.d.Streams.StreamProblem(ctx, spec)

@@ -321,10 +321,22 @@ type BundleStreams interface {
 	CreateStream(ctx context.Context, spec BundleStreamSpec) (string, error)
 	// UpdateStream gives the stream spec's description, sources and writers: a
 	// source of the same type, kind and settings stays, the credentials given
-	// written over its own; every other source and writer is replaced.
-	// Triggers' subscriptions stay.
-	UpdateStream(ctx context.Context, id string, spec BundleStreamSpec) error
+	// written over its own; the other sources and writers of was, the stream as
+	// the bundle last declared it, are deleted. What someone added to the stream
+	// since stays, and so do triggers' subscriptions.
+	UpdateStream(ctx context.Context, id string, was, spec BundleStreamSpec) error
 	DeleteStream(ctx context.Context, id string) error
+}
+
+// BundleFiles is what a bundle deploy reads and writes of the workspace's
+// files (sandbox module). A refusal of the input is a *BundleRefusal.
+type BundleFiles interface {
+	// FileProblem is why a file at path would be refused, "" when it would not.
+	FileProblem(path string) string
+	FileExists(ctx context.Context, c authn.Caller, path string) (bool, error)
+	// CreateFile writes the file unless there is one at path; false when there is.
+	CreateFile(ctx context.Context, c authn.Caller, path, content string) (bool, error)
+	DeleteFile(ctx context.Context, c authn.Caller, path string) error
 }
 
 // BundleOpenAPIParam is a header, query parameter or URL variable of an

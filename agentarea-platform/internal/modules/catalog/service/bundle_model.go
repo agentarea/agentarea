@@ -338,6 +338,8 @@ type Bundle struct {
 	Tasks         []BundleTask
 	Projects      []BundleProject
 	Apps          []BundleApp
+	// Data are the files the first deploy leaves in the workspace.
+	Data []BundleFile
 }
 
 // SetupField is the field declared under key.
@@ -1649,8 +1651,9 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 	out.Tasks = listOf(c, f, "tasks", bundleTaskFrom)
 	out.Projects = listOf(c, f, "projects", bundleProjectFrom)
 	out.Apps = listOf(c, f, "apps", bundleAppFrom)
+	out.Data = listOf(c, f, "data", bundleFileFrom)
 	known := []string{"schema_version", "name", "display_name", "description", "metadata", "setup", "connections", "skills",
-		"agents", "channels", "automations", "policies", "streams", "tasks", "projects", "apps"}
+		"agents", "channels", "automations", "policies", "streams", "tasks", "projects", "apps", "data"}
 	c.extra(o, known, loc)
 	return out, c.count() == before
 }
@@ -1967,6 +1970,9 @@ func (b *Bundle) Dump() wirejson.Object {
 	}
 	if len(b.Apps) > 0 {
 		out = append(out, wirejson.Member{Key: "apps", Value: dumpAll(b.Apps)})
+	}
+	if len(b.Data) > 0 {
+		out = append(out, wirejson.Member{Key: "data", Value: dumpAll(b.Data)})
 	}
 	return out
 }

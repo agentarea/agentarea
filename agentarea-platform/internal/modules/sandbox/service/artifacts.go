@@ -100,7 +100,7 @@ type Verified struct {
 // recorded only for calls given an actor.
 type Artifacts struct {
 	Blob       blob.Store
-	Record     func(ctx context.Context, workspaceID, path, action string, actor *api.Actor)
+	Record     func(ctx context.Context, workspaceID string, e domain.ArtifactEvent, actor *api.Actor)
 	RecordMove func(ctx context.Context, workspaceID, source, destination string, actor *api.Actor)
 	Now        func() time.Time
 }
@@ -133,10 +133,19 @@ func (a *Artifacts) writeKey(workspaceID, path string) (string, error) {
 }
 
 func (a *Artifacts) record(ctx context.Context, workspaceID, path, action string, actor *api.Actor) {
+	a.recordOver(ctx, workspaceID, path, action, "", actor)
+}
+
+// recordOver records a change that replaced the version archived at previous.
+func (a *Artifacts) recordOver(ctx context.Context, workspaceID, path, action, previous string, actor *api.Actor) {
 	if actor == nil || a.Record == nil {
 		return
 	}
-	a.Record(ctx, workspaceID, strings.TrimLeft(path, "/"), action, actor)
+	e := domain.ArtifactEvent{Path: strings.TrimLeft(path, "/"), Action: action}
+	if previous != "" {
+		e.PreviousPath = &previous
+	}
+	a.Record(ctx, workspaceID, e, actor)
 }
 
 // Put writes a whole object with its digest as metadata and checksum.
@@ -459,6 +468,25 @@ func (a *Artifacts) Archive(ctx context.Context, workspaceID, path string, actor
 	if !ok {
 		return "", ErrFileNotFound
 	}
+	archived, err := a.KeepVersion(ctx, workspaceID, clean)
+	if err != nil {
+		return "", err
+	}
+	key, err := a.key(workspaceID, clean)
+	if err != nil {
+		return "", err
+	}
+	if err := a.Blob.Delete(ctx, key); err != nil {
+		return "", err
+	}
+	a.recordOver(ctx, workspaceID, clean, domain.ActionArchived, archived, actor)
+	return archived, nil
+}
+
+// KeepVersion copies the file at path under .trash/{stamp}/, from where
+// Restore brings it back, and returns the copy's path.
+func (a *Artifacts) KeepVersion(ctx context.Context, workspaceID, path string) (string, error) {
+	clean := strings.TrimLeft(path, "/")
 	archived := domain.TrashPrefix + trashStamp(a.Now()) + "/" + clean
 	key, err := a.key(workspaceID, clean)
 	if err != nil {
@@ -468,14 +496,7 @@ func (a *Artifacts) Archive(ctx context.Context, workspaceID, path string, actor
 	if err != nil {
 		return "", err
 	}
-	if err := a.Blob.Copy(ctx, key, dst, blob.CopyOptions{}); err != nil {
-		return "", err
-	}
-	if err := a.Blob.Delete(ctx, key); err != nil {
-		return "", err
-	}
-	a.record(ctx, workspaceID, clean, domain.ActionArchived, actor)
-	return archived, nil
+	return archived, a.Blob.Copy(ctx, key, dst, blob.CopyOptions{})
 }
 
 // EnsureNoFileAncestors is ensure_no_file_ancestors.
@@ -507,9 +528,9 @@ func (a *Artifacts) EnsureWritableFile(ctx context.Context, workspaceID, path st
 	return nil
 }
 
-// Restore moves an archived file back to the path it was archived from,
-// archiving any file that took that path since.
-func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath string, actor *api.Actor) (Restored, error) {
+// Restore moves an archived file back to current, or, when that is "", to the
+// path it was archived from, archiving any file there.
+func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath, current string, actor *api.Actor) (Restored, error) {
 	clean := strings.TrimLeft(archivedPath, "/")
 	var parts []string
 	if strings.HasPrefix(clean, domain.TrashPrefix) {
@@ -524,6 +545,9 @@ func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath strin
 	}
 	if strings.HasSuffix(clean, "/") {
 		original += "/"
+	}
+	if current != "" {
+		original = current
 	}
 	ok, err := a.Exists(ctx, workspaceID, clean)
 	if err != nil {
@@ -546,17 +570,17 @@ func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath strin
 	} else if err := a.EnsureWritableFile(ctx, workspaceID, original); err != nil {
 		return Restored{}, err
 	}
-	var current *string
+	var replaced *string
+	previous := ""
 	taken, err := a.Exists(ctx, workspaceID, original)
 	if err != nil {
 		return Restored{}, err
 	}
 	if taken {
-		moved, err := a.Archive(ctx, workspaceID, original, actor)
-		if err != nil {
+		if previous, err = a.Archive(ctx, workspaceID, original, nil); err != nil {
 			return Restored{}, err
 		}
-		current = &moved
+		replaced = &previous
 	}
 	src, err := a.key(workspaceID, clean)
 	if err != nil {
@@ -569,10 +593,11 @@ func (a *Artifacts) Restore(ctx context.Context, workspaceID, archivedPath strin
 	if err := a.Blob.Copy(ctx, src, dst, blob.CopyOptions{}); err != nil {
 		return Restored{}, err
 	}
-	if err := a.Delete(ctx, workspaceID, clean, actor); err != nil {
+	if err := a.Delete(ctx, workspaceID, clean, nil); err != nil {
 		return Restored{}, err
 	}
-	return Restored{Path: original, RestoredFrom: clean, ArchivedCurrent: current}, nil
+	a.recordOver(ctx, workspaceID, original, domain.ActionRestored, previous, actor)
+	return Restored{Path: original, RestoredFrom: clean, ArchivedCurrent: replaced}, nil
 }
 
 // pyISO is datetime.isoformat() of an aware UTC time.
@@ -656,8 +681,9 @@ func (a *Artifacts) PresignedPutURL(ctx context.Context, workspaceID, path strin
 const AuthorizeTTL = 600 * time.Second
 
 // AuthorizePut presigns one write bound to its digest twice and records it
-// as the actor's write at mint time.
-func (a *Artifacts) AuthorizePut(ctx context.Context, workspaceID, path, sha256Hex, contentType string, actor *api.Actor) (blob.Presigned, error) {
+// as the actor's write at mint time; keep archives the version it replaces and
+// says where, "" for none.
+func (a *Artifacts) AuthorizePut(ctx context.Context, workspaceID, path, sha256Hex, contentType string, actor *api.Actor, keep func() (string, error)) (blob.Presigned, error) {
 	if !isSHA256(sha256Hex) {
 		return blob.Presigned{}, &valueError{"sha256 must be a 64-character lowercase hex digest"}
 	}
@@ -678,7 +704,11 @@ func (a *Artifacts) AuthorizePut(ctx context.Context, workspaceID, path, sha256H
 	if existed {
 		action = domain.ActionModified
 	}
-	a.record(ctx, workspaceID, path, action, actor)
+	previous, err := keep()
+	if err != nil {
+		return blob.Presigned{}, err
+	}
+	a.recordOver(ctx, workspaceID, path, action, previous, actor)
 	return p, nil
 }
 

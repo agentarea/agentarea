@@ -2078,6 +2078,30 @@
             "title": "Created By",
             "type": "string"
           },
+          "previous_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The archived version this change replaced; POST /files/restore/{path} brings it back.",
+            "title": "Previous Path"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the file changed, when whoever changed it said so.",
+            "title": "Reason"
+          },
           "task_id": {
             "anyOf": [
               {
@@ -2841,6 +2865,13 @@
             "title": "Connections",
             "type": "array"
           },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BundleFile"
+            },
+            "title": "Data",
+            "type": "array"
+          },
           "description": {
             "default": "",
             "title": "Description",
@@ -2975,6 +3006,13 @@
               ]
             },
             "title": "Connections",
+            "type": "array"
+          },
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/BundleFile"
+            },
+            "title": "Data",
             "type": "array"
           },
           "description": {
@@ -3385,6 +3423,28 @@
           "agent"
         ],
         "title": "BundleChannel",
+        "type": "object"
+      },
+      "BundleFile": {
+        "additionalProperties": false,
+        "description": "A file the first deploy leaves in the workspace; later deploys never write it.",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "path": {
+            "description": "The file's path in the workspace.",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "BundleFile",
         "type": "object"
       },
       "BundleInstallRef": {
@@ -7294,7 +7354,8 @@
           "openapi",
           "task",
           "project",
-          "app"
+          "app",
+          "file"
         ],
         "title": "EntityKind",
         "type": "string"

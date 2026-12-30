@@ -23,10 +23,11 @@ const (
 	KindTask       EntityKind = "task"
 	KindProject    EntityKind = "project"
 	KindApp        EntityKind = "app"
+	KindFile       EntityKind = "file"
 )
 
 func entityKinds() []EntityKind {
-	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindApp, KindProject, KindStream, KindChannel, KindAutomation, KindPolicy}
+	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindFile, KindAgent, KindTask, KindApp, KindProject, KindStream, KindChannel, KindAutomation, KindPolicy}
 }
 
 // EntityStatus is what a deploy plan does with one entity.

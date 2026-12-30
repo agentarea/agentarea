@@ -292,11 +292,17 @@ export type ArtifactEvent = {
   task_id?: string | null;
   created_at: string;
   actor_display_name?: string | null;
+  /** Why the file changed, when whoever changed it said so. */
+  reason?: string | null;
+  /** The version this change replaced, still there to bring back. */
+  previous_path?: string | null;
 };
 
 export type FetchHistoryFn = (
   path: string
 ) => Promise<ApiResultLike<ArtifactEvent[]>>;
+/** Brings a replaced version of a file back; throws when that fails. */
+export type RestoreVersionFn = (previousPath: string) => Promise<void>;
 
 /** Actions the artifact audit log records. An action added to the backend and
  * not yet listed here shows its own verb rather than a missing-key label. */
@@ -305,6 +311,8 @@ const ACTION_KEYS: Record<string, string> = {
   modified: "action.modified",
   deleted: "action.deleted",
   moved: "action.moved",
+  archived: "action.archived",
+  restored: "action.restored",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -357,10 +365,12 @@ function useProvenance(file: BrowsedFile, fetchHistory?: FetchHistoryFn) {
 function HistoryPanel({
   file,
   fetchHistory,
+  onRestore,
   onClose,
 }: {
   file: BrowsedFile;
   fetchHistory: FetchHistoryFn;
+  onRestore?: RestoreVersionFn;
   onClose: () => void;
 }) {
   const t = useTranslations("FilesPage");
@@ -369,6 +379,21 @@ function HistoryPanel({
   // the render's own time and warns; ticking each minute keeps it current.
   const now = useNow({ updateInterval: 60_000 });
   const { events, error, loading } = useProvenance(file, fetchHistory);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
+
+  const restore = async (previousPath: string) => {
+    if (!onRestore) return;
+    setRestoring(previousPath);
+    setRestoreError(null);
+    try {
+      await onRestore(previousPath);
+    } catch (err) {
+      console.error("Failed to restore a file version", err);
+      setRestoreError(`${t("restoreFailed")}: ${formatApiError(err)}`);
+    }
+    setRestoring(null);
+  };
 
   const describe = (event: ArtifactEvent) => {
     const actionKey = ACTION_KEYS[event.action];
@@ -408,6 +433,7 @@ function HistoryPanel({
         </Button>
       </div>
       <div className="min-h-0 flex-1 overflow-auto p-3 text-caption">
+        {restoreError && <FormError className="mb-3">{restoreError}</FormError>}
         {loading ? (
           <div className="flex items-center gap-2 text-muted-foreground">
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -422,6 +448,7 @@ function HistoryPanel({
             {events.map((event, index) => {
               const Icon = event.actor_type === "agent" ? Bot : User;
               const date = parseUtcTimestamp(event.created_at);
+              const previousPath = event.previous_path;
               return (
                 <li
                   key={`${event.created_at}-${index}`}
@@ -430,6 +457,9 @@ function HistoryPanel({
                   <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <div className="flex min-w-0 flex-col gap-0.5 leading-tight">
                     <span className="text-foreground">{describe(event)}</span>
+                    {event.reason && (
+                      <span className="break-words">{event.reason}</span>
+                    )}
                     <span
                       className="text-meta text-muted-foreground"
                       title={
@@ -443,6 +473,18 @@ function HistoryPanel({
                     >
                       {date ? format.relativeTime(date, now) : event.created_at}
                     </span>
+                    {onRestore && previousPath && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        className="mt-1 self-start"
+                        disabled={restoring !== null}
+                        isLoading={restoring === previousPath}
+                        onClick={() => void restore(previousPath)}
+                      >
+                        {t("restoreVersion")}
+                      </Button>
+                    )}
                   </div>
                 </li>
               );
@@ -465,6 +507,7 @@ export function FileViewerContent({
   onDelete,
   onSave,
   onRename,
+  onRestore,
   onClose,
   pageActions,
 }: {
@@ -476,6 +519,8 @@ export function FileViewerContent({
   onSave?: SaveFileFn;
   /** Lets a page's title above it rename the file. */
   onRename?: RenameFileFn;
+  /** Lets the history bring a replaced version back. */
+  onRestore?: RestoreVersionFn;
   /** Shown where the viewer is a pane beside other content. */
   onClose?: () => void;
   /** What else can be done with a file shown as a page. */
@@ -586,6 +631,19 @@ export function FileViewerContent({
   }>({ bytes: null, zip: null });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Counts restored versions: each one is read from the store again.
+  const [restores, setRestores] = useState(0);
+
+  const restoreVersion = async (previousPath: string) => {
+    if (!onRestore) return;
+    // What was typed is written first, so it is the version being replaced.
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    writeNow();
+    await saveChain.current;
+    await onRestore(previousPath);
+    setRestores((count) => count + 1);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -670,7 +728,7 @@ export function FileViewerContent({
     };
     // Keyed on the path: the listing refreshing after a save hands over a new
     // object for the same file, and reloading it would throw away the cursor.
-  }, [file.path, file.content_type, fetchUrl, t, editable]);
+  }, [file.path, file.content_type, fetchUrl, t, editable, restores]);
   const url = resolvedUrl?.path === file.path ? resolvedUrl.url : null;
   const markdown = isMarkdown(file.path);
   const live = editable && markdown && kind === "text" && text !== null;
@@ -987,8 +1045,10 @@ export function FileViewerContent({
         </div>
         {historyOpen && fetchHistory && (
           <HistoryPanel
+            key={restores}
             file={file}
             fetchHistory={fetchHistory}
+            onRestore={onRestore && !editing ? restoreVersion : undefined}
             onClose={() => setHistoryOpen(false)}
           />
         )}

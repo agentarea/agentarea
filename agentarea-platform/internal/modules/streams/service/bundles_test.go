@@ -3,6 +3,7 @@ package service_test
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -62,10 +63,20 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 		processor = subs[1].ID
 	}
 
+	was := spec
+	was.Sources, was.Writers = slices.Clone(spec.Sources), slices.Clone(spec.Writers)
+	byHand, _, err := f.svc.AddSource(f.ctx, id, service.NewSource{SourceType: "generic_webhook", Kind: "webhook"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	forward, err := f.svc.CreateForward(f.ctx, id, []string{f.stream}, domain.EventFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	spec.Description = "Inbound, qualified"
 	spec.Sources[0] = enderSource(map[string]string{"token": "plain"}, nil)
 	spec.Writers = spec.Writers[:1]
-	if err := b.UpdateStream(f.ctx, id, spec); err != nil {
+	if err := b.UpdateStream(f.ctx, id, was, spec); err != nil {
 		t.Fatal(err)
 	}
 	st, err := f.svc.GetStream(f.ctx, id)
@@ -73,6 +84,7 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 		t.Fatalf("stream = %+v, %v", st, err)
 	}
 	after, err := f.svc.ListSources(f.ctx, id)
+	after = slices.DeleteFunc(after, func(s domain.Source) bool { return s.ID == byHand.ID })
 	if err != nil || len(after) != 1 || after[0].ID != sources[0].ID {
 		t.Fatalf("sources after = %+v, %v (the matching source stays)", after, err)
 	}
@@ -84,18 +96,29 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 		t.Fatalf("refs after = %+v", refs)
 	}
 	subs, err = f.svc.ListSubscriptions(f.ctx, id)
+	subs = slices.DeleteFunc(subs, func(s domain.Subscription) bool { return s.ID == forward.ID })
 	if err != nil || len(subs) != 1 || subs[0].ID != processor {
 		t.Fatalf("subscriptions after = %+v, %v (the processor stays, the forward goes)", subs, err)
 	}
 
 	changed := processCode + "# v2\n"
-	spec.Writers[0].Code = &changed
-	if err := b.UpdateStream(f.ctx, id, spec); err != nil {
+	was = spec
+	spec.Sources, spec.Writers = nil, []catalogapi.BundleStreamWriter{{Code: &changed, Outputs: []string{archive}}}
+	if err := b.UpdateStream(f.ctx, id, was, spec); err != nil {
 		t.Fatal(err)
 	}
 	subs, err = f.svc.ListSubscriptions(f.ctx, id)
+	subs = slices.DeleteFunc(subs, func(s domain.Subscription) bool { return s.ID == forward.ID })
 	if err != nil || len(subs) != 1 || subs[0].ID == processor || *subs[0].Code != changed {
 		t.Fatalf("subscriptions after a code change = %+v, %v", subs, err)
+	}
+	left, err := f.svc.ListSources(f.ctx, id)
+	if err != nil || len(left) != 1 || left[0].ID != byHand.ID {
+		t.Fatalf("sources = %+v, %v (the bundle's own goes, the one added by hand stays)", left, err)
+	}
+	all, err := f.svc.ListSubscriptions(f.ctx, id)
+	if err != nil || !slices.ContainsFunc(all, func(s domain.Subscription) bool { return s.ID == forward.ID }) {
+		t.Fatalf("subscriptions = %+v, %v (a forward added by hand stays)", all, err)
 	}
 }
 

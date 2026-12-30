@@ -119,8 +119,12 @@
       "created": "добавил",
       "modified": "изменил",
       "deleted": "удалил",
-      "moved": "переместил"
+      "moved": "переместил",
+      "archived": "удалил",
+      "restored": "вернул прежнюю версию"
     },
+    "restoreVersion": "Вернуть прежнюю версию",
+    "restoreFailed": "Не удалось вернуть версию",
     "unnamedAgent": "агент",
     "fileLoadFailed": "Не удалось загрузить файл",
     "historyLoadFailed": "Не удалось загрузить историю файла",

@@ -8,6 +8,7 @@ import {
   useFileBrowserState,
   type BrowsedFile,
   type RenameFileFn,
+  type RestoreVersionFn,
   type SaveFileFn,
 } from "@/components/files/file-browser";
 import { retitledPath, untitledPath } from "@/components/files/file-name";
@@ -29,6 +30,7 @@ import {
   listProjectFilesAction,
   moveWorkspaceFileAction,
   planProjectUploadsAction,
+  restoreWorkspaceFileAction,
   workspaceFileHistoryAction,
 } from "@/lib/server-actions";
 import { useProjectAccess } from "../components/ProjectAccess";
@@ -165,6 +167,14 @@ export default function ProjectFilesPage() {
       console.error("Failed to create project folder", err);
       return `${tFiles("createFailed")}: ${formatApiError(err)}`;
     }
+  };
+
+  const restoreVersion: RestoreVersionFn = async (previousPath) => {
+    const result = await restoreWorkspaceFileAction(previousPath);
+    if (result.error) {
+      throw new Error(apiErrorMessage(result, tFiles("restoreFailed")));
+    }
+    await fetchFiles();
   };
 
   // A note is renamed from its name in the header, through the same workspace
@@ -306,6 +316,7 @@ export default function ProjectFilesPage() {
         onNewFile={canWrite ? () => void newFile() : undefined}
         onSave={canWrite ? saveFile : undefined}
         onRename={canRename ? renameFile : undefined}
+        onRestore={canRename ? restoreVersion : undefined}
         onUploadFiles={canWrite ? uploadDropped : undefined}
         onMove={canWrite && historyReadable ? moveFile : undefined}
         onBrowseFiles={

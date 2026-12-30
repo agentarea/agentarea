@@ -2697,6 +2697,14 @@ export const workspaceFileHistory = async (filePath: string) => {
   return withStatus(result);
 };
 
+export const restoreWorkspaceFile = async (previousPath: string) => {
+  const result = await sdk.restoreWorkspaceFileV1FilesRestoreFilePathPost({
+    client: serverClient,
+    path: { file_path: previousPath },
+  });
+  return withStatus(result);
+};
+
 export const getAgentWallet = async (agentId: string) => {
   const result = await sdk.getWalletV1AgentsAgentIdWalletGet({
     client: serverClient,

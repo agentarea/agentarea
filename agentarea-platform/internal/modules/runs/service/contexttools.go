@@ -138,13 +138,14 @@ func (t contextTools) saveOrgFiles(ctx context.Context, inv ToolInvocation) stri
 		from, _ := f["from"].(string)
 		path, _ := f["path"].(string)
 		base, _ := f["base_version"].(string)
+		reason, _ := f["reason"].(string)
 		if from == "" || path == "" {
 			refused++
 			lines = append(lines, fmt.Sprintf("file %d: refused: from and path are required", i+1))
 			continue
 		}
 		saved, err := t.writes.SaveFromTask(ctx, inv.Principal.WorkspaceID, actor, sandboxapi.SaveFromTask{
-			TaskID: filesTask(inv), From: inWorkspace(from), Path: path, BaseVersion: base,
+			TaskID: filesTask(inv), From: inWorkspace(from), Path: path, BaseVersion: base, Reason: strings.TrimSpace(reason),
 		})
 		switch {
 		case errors.Is(err, sandboxapi.ErrFileNotFound):

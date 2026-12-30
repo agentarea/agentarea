@@ -72,7 +72,7 @@ func (in *bundleInstaller) install(ctx context.Context, b *Bundle, supplied wire
 	}
 	in.result = InstallResult{BundleName: b.Name, SetupValues: rememberedSetup(b, supplied, prior)}
 	in.created, in.updatedInPlace, in.taskAgents = nil, false, nil
-	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installApps, in.installProjects, in.installStreams, in.installChannels,
+	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installFiles, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installApps, in.installProjects, in.installStreams, in.installChannels,
 		in.installAutomations, in.installPolicies, in.recordOrphans}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {

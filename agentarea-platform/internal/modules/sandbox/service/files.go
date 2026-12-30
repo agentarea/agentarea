@@ -56,6 +56,11 @@ func userActor(userID string) *api.Actor {
 // recordEvent is DbArtifactEventRecorder.record behind ArtifactService._record:
 // its own short transaction, a failure logged and swallowed.
 func (s *Service) recordEvent(ctx context.Context, workspaceID, path, action string, actor *api.Actor) {
+	s.recordChange(ctx, workspaceID, domain.ArtifactEvent{Path: path, Action: action}, actor)
+}
+
+// recordChange is recordEvent of e, stamped with actor and the time.
+func (s *Service) recordChange(ctx context.Context, workspaceID string, e domain.ArtifactEvent, actor *api.Actor) {
 	err := func() error {
 		if s.d.Events == nil || s.d.DB == nil {
 			return errors.New("no artifact event store")
@@ -69,14 +74,13 @@ func (s *Service) recordEvent(ctx context.Context, workspaceID, path, action str
 			actorType = domain.ActorUser
 		}
 		return s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
-			return s.d.Events.Insert(ctx, sess, domain.ArtifactEvent{
-				Path: strings.TrimLeft(path, "/"), Action: action, ActorType: actorType, CreatedBy: actor.UserID,
-				AgentID: actor.AgentID, TaskID: actor.TaskID, CreatedAt: s.d.Now(),
-			})
+			e.Path, e.ActorType, e.CreatedBy = strings.TrimLeft(e.Path, "/"), actorType, actor.UserID
+			e.AgentID, e.TaskID, e.CreatedAt = actor.AgentID, actor.TaskID, s.d.Now()
+			return s.d.Events.Insert(ctx, sess, e)
 		})
 	}()
 	if err != nil {
-		s.d.Log.ErrorContext(ctx, "Failed to record artifact event", "action", action, "path", path, "workspace", workspaceID, "error", err)
+		s.d.Log.ErrorContext(ctx, "Failed to record artifact event", "action", e.Action, "path", e.Path, "workspace", workspaceID, "error", err)
 	}
 }
 
@@ -281,8 +285,8 @@ func (s *Service) planOne(ctx context.Context, workspaceID string, actor *api.Ac
 		return planError(e.Path, "path is required"), nil
 	}
 	resolved, err := domain.ResolveWritePath(e.Path, "")
+	var head *Head
 	if err == nil {
-		var head *Head
 		head, err = s.art.Head(ctx, workspaceID, resolved)
 		if err == nil && head != nil && head.SHA256 == e.SHA256 {
 			return api.PlannedUpload{Path: resolved, Status: "unchanged"}, nil
@@ -297,7 +301,9 @@ func (s *Service) planOne(ctx context.Context, workspaceID string, actor *api.Ac
 	}
 	var put blob.Presigned
 	if err == nil {
-		put, err = s.art.AuthorizePut(ctx, workspaceID, resolved, e.SHA256, ct, actor)
+		put, err = s.art.AuthorizePut(ctx, workspaceID, resolved, e.SHA256, ct, actor, func() (string, error) {
+			return s.replacedVersion(ctx, workspaceID, resolved, head, actor)
+		})
 	}
 	if err != nil {
 		var ve *valueError
@@ -446,7 +452,11 @@ func (s *Service) Restore(ctx context.Context, ws scope.Workspace, userID, fileP
 	if err := domain.EnsureNotReadOnly(original); err != nil {
 		return Restored{}, httpErr(http.StatusForbidden, err.Error())
 	}
-	r, err := s.art.Restore(ctx, ws.ID(), clean, userActor(userID))
+	current, err := s.pathOfVersion(ctx, ws, clean)
+	if err != nil {
+		return Restored{}, err
+	}
+	r, err := s.art.Restore(ctx, ws.ID(), clean, current, userActor(userID))
 	var ip *InvalidPathError
 	switch {
 	case errors.Is(err, ErrFileNotFound), errors.As(err, &ip):
@@ -454,7 +464,44 @@ func (s *Service) Restore(ctx context.Context, ws scope.Workspace, userID, fileP
 	case err != nil:
 		return Restored{}, conflict(err)
 	}
-	return r, nil
+	return r, s.d.DB.Write(ctx, ws, func(ctx context.Context, sess db.Session) error {
+		return s.d.Events.ForgetVersion(ctx, sess, clean, s.d.Now())
+	})
+}
+
+// pathOfVersion is where the file whose history holds the archived version is
+// now, which a rename may have changed; "" when no history holds it.
+func (s *Service) pathOfVersion(ctx context.Context, ws scope.Workspace, archived string) (string, error) {
+	sess, release, err := s.d.DB.Read(ctx, ws)
+	if err != nil {
+		return "", err
+	}
+	defer release()
+	return s.d.Events.PathOfVersion(ctx, sess, archived)
+}
+
+// oneSitting is how long a person's edits of one file count as one change:
+// the editor saves a moment after typing stops, and each save is not a version.
+const oneSitting = 10 * time.Minute
+
+// replacedVersion archives the file an upload is about to replace and returns
+// where, "" when there is none or actor is still at the edit it last made.
+func (s *Service) replacedVersion(ctx context.Context, workspaceID, path string, head *Head, actor *api.Actor) (string, error) {
+	if head == nil {
+		return "", nil
+	}
+	ws, err := workspaceScope(workspaceID)
+	if err != nil {
+		return "", err
+	}
+	_, evs, err := s.History(ctx, ws, path)
+	if err != nil {
+		return "", err
+	}
+	if len(evs) > 0 && evs[0].ActorType == domain.ActorUser && evs[0].CreatedBy == actor.UserID && s.d.Now().UTC().Sub(evs[0].CreatedAt) < oneSitting {
+		return "", nil
+	}
+	return s.art.KeepVersion(ctx, workspaceID, path)
 }
 
 // History is workspace_file_history.

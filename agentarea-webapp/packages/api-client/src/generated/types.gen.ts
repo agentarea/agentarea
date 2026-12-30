@@ -1107,6 +1107,18 @@ export type ArtifactEventResponse = {
      */
     created_by: string;
     /**
+     * Previous Path
+     *
+     * The archived version this change replaced; POST /files/restore/{path} brings it back.
+     */
+    previous_path?: string | null;
+    /**
+     * Reason
+     *
+     * Why the file changed, when whoever changed it said so.
+     */
+    reason?: string | null;
+    /**
      * Task Id
      */
     task_id?: string | null;
@@ -1502,6 +1514,10 @@ export type BundleInput = {
      */
     connections?: Array<BundleMcp | BundleOpenApi>;
     /**
+     * Data
+     */
+    data?: Array<BundleFile>;
+    /**
      * Description
      */
     description?: string;
@@ -1576,6 +1592,10 @@ export type BundleOutput = {
      * The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
      */
     connections?: Array<BundleMcp | BundleOpenApi>;
+    /**
+     * Data
+     */
+    data?: Array<BundleFile>;
     /**
      * Description
      */
@@ -1854,6 +1874,24 @@ export type BundleChannel = {
      * Webhook provider for the created trigger.
      */
     type?: 'telegram' | 'generic';
+};
+
+/**
+ * BundleFile
+ *
+ * A file the first deploy leaves in the workspace; later deploys never write it.
+ */
+export type BundleFile = {
+    /**
+     * Content
+     */
+    content: string;
+    /**
+     * Path
+     *
+     * The file's path in the workspace.
+     */
+    path: string;
 };
 
 /**
@@ -4120,7 +4158,7 @@ export type EgressExitUpdate = {
 /**
  * EntityKind
  */
-export type EntityKind = 'mcp' | 'skill' | 'agent' | 'channel' | 'automation' | 'policy' | 'stream' | 'openapi' | 'task' | 'project' | 'app';
+export type EntityKind = 'mcp' | 'skill' | 'agent' | 'channel' | 'automation' | 'policy' | 'stream' | 'openapi' | 'task' | 'project' | 'app' | 'file';
 
 /**
  * EntityStatus
@@ -13924,17 +13962,17 @@ export type MyInboxResponse = {
 /**
  * SidebarPin
  *
- * Something kept at hand: an app or a page, in one place.
+ * Something kept at hand: an app, a page or a tile, in one place.
  */
 export type SidebarPin = {
     /**
      * Kind
      */
-    kind: 'app' | 'page';
+    kind: 'app' | 'page' | 'tile' | 'block';
     /**
      * Ref
      *
-     * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
+     * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files. For a tile of an app, on the dashboard or the overview: <MCP connection id>/<tile name>. For a block, one of the platform's own tiles, on the dashboard only: attention, agents, spend or schedule, a slash and its size, such as spend/small.
      */
     ref: string;
     /**

@@ -241,7 +241,7 @@ func sameWriter(sub domain.Subscription, w catalogapi.BundleStreamWriter, filter
 	return slices.Equal(slices.Compact(outputs), sub.OutputStreamIDs) && sameJSON(sub.Filter, filter.Dump())
 }
 
-func (b BundleStreams) UpdateStream(ctx context.Context, id string, spec catalogapi.BundleStreamSpec) error {
+func (b BundleStreams) UpdateStream(ctx context.Context, id string, was, spec catalogapi.BundleStreamSpec) error {
 	st, err := b.S.GetStream(ctx, id)
 	if errors.Is(err, domain.ErrStreamNotFound) {
 		return catalogapi.ErrBundleEntityGone
@@ -254,10 +254,10 @@ func (b BundleStreams) UpdateStream(ctx context.Context, id string, spec catalog
 			return err
 		}
 	}
-	if err := b.updateSources(ctx, id, spec.Sources); err != nil {
+	if err := b.updateSources(ctx, id, was.Sources, spec.Sources); err != nil {
 		return err
 	}
-	return b.updateWriters(ctx, id, spec.Writers)
+	return b.updateWriters(ctx, id, was.Writers, spec.Writers)
 }
 
 func (b BundleStreams) setDescription(ctx context.Context, id, description string) error {
@@ -277,7 +277,13 @@ func (b BundleStreams) setDescription(ctx context.Context, id, description strin
 	})
 }
 
-func (b BundleStreams) updateSources(ctx context.Context, id string, want []catalogapi.BundleStreamSource) error {
+func sameSource(s domain.Source, src catalogapi.BundleStreamSource) bool {
+	return s.SourceType != nil && *s.SourceType == src.Type && s.Kind == src.Kind && sameConfig(s.WebhookConfig, src.Config)
+}
+
+// updateSources adds the sources of want the stream lacks and deletes those of
+// was that left; a source someone added to the stream since is not the bundle's.
+func (b BundleStreams) updateSources(ctx context.Context, id string, was, want []catalogapi.BundleStreamSource) error {
 	if len(want) > 0 && !b.S.SourcesReady() {
 		return errBundleChannelsUnwired
 	}
@@ -288,7 +294,7 @@ func (b BundleStreams) updateSources(ctx context.Context, id string, want []cata
 	kept := map[string]bool{}
 	for _, src := range want {
 		i := slices.IndexFunc(have, func(s domain.Source) bool {
-			return !kept[s.ID] && s.SourceType != nil && *s.SourceType == src.Type && s.Kind == src.Kind && sameConfig(s.WebhookConfig, src.Config)
+			return !kept[s.ID] && sameSource(s, src)
 		})
 		if i < 0 {
 			if err := b.addSource(ctx, id, src); err != nil {
@@ -302,7 +308,8 @@ func (b BundleStreams) updateSources(ctx context.Context, id string, want []cata
 		}
 	}
 	for _, s := range have {
-		if !kept[s.ID] && s.Kind != domain.SourcePlatform {
+		ours := slices.ContainsFunc(was, func(src catalogapi.BundleStreamSource) bool { return sameSource(s, src) })
+		if !kept[s.ID] && ours {
 			if err := b.S.DeleteSource(ctx, id, s.ID); err != nil {
 				return bundleRefusal(err)
 			}
@@ -392,7 +399,8 @@ func (b BundleStreams) writeCredentials(ctx context.Context, s domain.Source, sr
 	})
 }
 
-func (b BundleStreams) updateWriters(ctx context.Context, id string, want []catalogapi.BundleStreamWriter) error {
+// updateWriters is updateSources for processors and forwards.
+func (b BundleStreams) updateWriters(ctx context.Context, id string, was, want []catalogapi.BundleStreamWriter) error {
 	have, err := b.S.ListSubscriptions(ctx, id)
 	if err != nil {
 		return err
@@ -412,8 +420,18 @@ func (b BundleStreams) updateWriters(ctx context.Context, id string, want []cata
 			return err
 		}
 	}
+	before := make([]domain.EventFilter, len(was))
+	for i, w := range was {
+		if before[i], err = writerFilter(w); err != nil {
+			return bundleRefusal(err)
+		}
+	}
 	for _, s := range have {
-		if kept[s.ID] {
+		ours := false
+		for i, w := range was {
+			ours = ours || sameWriter(s, w, before[i])
+		}
+		if kept[s.ID] || !ours {
 			continue
 		}
 		switch s.Kind {

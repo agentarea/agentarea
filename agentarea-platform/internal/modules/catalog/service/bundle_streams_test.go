@@ -20,6 +20,7 @@ type fakeBundleStreams struct {
 	problem  string
 	created  []catalogapi.BundleStreamSpec
 	updated  map[string]catalogapi.BundleStreamSpec
+	was      catalogapi.BundleStreamSpec
 	failName string
 }
 
@@ -49,8 +50,8 @@ func (f *fakeBundleStreams) CreateStream(_ context.Context, spec catalogapi.Bund
 	f.log.add("create stream %s %s", id, streamText(spec))
 	return id, nil
 }
-func (f *fakeBundleStreams) UpdateStream(_ context.Context, id string, spec catalogapi.BundleStreamSpec) error {
-	f.updated[id] = spec
+func (f *fakeBundleStreams) UpdateStream(_ context.Context, id string, was, spec catalogapi.BundleStreamSpec) error {
+	f.updated[id], f.was = spec, was
 	f.log.add("update stream %s %s", id, streamText(spec))
 	return nil
 }

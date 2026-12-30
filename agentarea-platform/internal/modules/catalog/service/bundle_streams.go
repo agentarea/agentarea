@@ -310,6 +310,29 @@ func (in *bundleInstaller) streamSpec(ctx context.Context, s BundleStream) (cata
 	return streamSpecOf(s, in.values, func(o string) string { return ids[o] }), nil
 }
 
+// priorStreamSpec is the stream as the last install declared it, empty when it did not.
+func (in *bundleInstaller) priorStreamSpec(ctx context.Context, key string) (catalogapi.BundleStreamSpec, error) {
+	s, ok := in.prior.spec(KindStream, key).(BundleStream)
+	if !ok {
+		return catalogapi.BundleStreamSpec{}, nil
+	}
+	ids := map[string]string{}
+	for _, o := range s.outputs() {
+		if id := in.prior.recorded(KindStream, o); id != nil {
+			ids[o] = *id
+			continue
+		}
+		id, ok, err := in.w.b.d.Streams.StreamNamed(ctx, o)
+		if err != nil {
+			return catalogapi.BundleStreamSpec{}, err
+		}
+		if ok {
+			ids[o] = id
+		}
+	}
+	return streamSpecOf(s, in.prior.values(), func(o string) string { return ids[o] }), nil
+}
+
 func (in *bundleInstaller) installStreams(ctx context.Context) error {
 	st := in.w.b.d.Streams
 	in.streamIDs = map[string]string{}
@@ -340,7 +363,11 @@ func (in *bundleInstaller) installStreams(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				if err := refusedInstall(st.UpdateStream(ctx, *id, spec)); err != nil {
+				was, err := in.priorStreamSpec(ctx, s.Key)
+				if err != nil {
+					return err
+				}
+				if err := refusedInstall(st.UpdateStream(ctx, *id, was, spec)); err != nil {
 					return err
 				}
 				in.updatedInPlace = true

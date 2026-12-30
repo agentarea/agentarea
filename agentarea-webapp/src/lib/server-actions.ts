@@ -158,6 +158,7 @@ import {
   updateProviderConfig,
   updateSkill,
   upsertModelSpec,
+  restoreWorkspaceFile,
   workspaceFileHistory,
 } from "@/lib/api";
 import type { TaskResponse } from "@/lib/api";
@@ -1314,6 +1315,10 @@ export async function workspaceFileHistoryAction(filePath: string) {
       })),
     },
   };
+}
+
+export async function restoreWorkspaceFileAction(previousPath: string) {
+  return await restoreWorkspaceFile(previousPath);
 }
 
 export async function previewOpenAPISpecAction(body: {
