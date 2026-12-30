@@ -12115,7 +12115,15 @@ export type ToolResponse = {
   /**
    * Group
    */
-  group?: "sandbox" | null;
+  group?:
+    | "sandbox"
+    | "web"
+    | "library"
+    | "media"
+    | "tasks"
+    | "platform"
+    | "access"
+    | null;
   /**
    * Input Schema
    */

@@ -14,6 +14,7 @@ import type { DelegationData } from "../shared/useAgentData";
 import type { WorkspaceToolVerdicts } from "../shared/workspaceToolPolicy";
 import { addAgent, type AddAgentFormState } from "./actions";
 import type { AgentFormValues } from "./types";
+import { startingTools, type Toolset } from "./utils/toolPacks";
 
 type MCPServer = McpServerResponse;
 type LLMModelInstance = ModelInstanceResponse;
@@ -35,7 +36,7 @@ export default function CreateAgentClient({
   llmModelInstances: LLMModelInstance[];
   mcpInstanceList: McpServerInstanceResponse[];
   mcpInstancesFailed?: boolean;
-  builtinTools: unknown[];
+  builtinTools: Toolset[];
   toolVerdicts: WorkspaceToolVerdicts;
   presets: AgentPresetResponse[] | null;
   streams: StreamOptions;
@@ -74,7 +75,7 @@ export default function CreateAgentClient({
         client_id: "",
         tools_config: {
           mcp_server_configs: [],
-          builtin_tools: [],
+          builtin_tools: startingTools(builtinTools),
           openapi_configs: [],
         },
         planning: false,

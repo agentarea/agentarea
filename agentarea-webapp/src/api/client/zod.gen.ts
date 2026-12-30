@@ -4431,7 +4431,9 @@ export const zToolResponse = z.object({
   category: z.string().optional().default(""),
   description: z.string(),
   display_name: z.string().optional().default(""),
-  group: z.literal("sandbox").nullish(),
+  group: z
+    .enum(["sandbox", "web", "library", "media", "tasks", "platform", "access"])
+    .nullish(),
   input_schema: z.record(z.string(), z.unknown()).optional(),
   mcp_instance_id: z.uuid().nullish(),
   mcp_instance_name: z.string().nullish(),

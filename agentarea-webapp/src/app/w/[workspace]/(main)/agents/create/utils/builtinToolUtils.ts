@@ -111,15 +111,3 @@ export const getBuiltinToolLabel = (toolName: string): string => {
     .map((word) => INITIALISMS[word] ?? word[0].toUpperCase() + word.slice(1))
     .join(" ");
 };
-
-/** Icon, label and description for one catalog entry. */
-export const getBuiltinToolDisplayInfo = (tool: {
-  name: string;
-  display_name?: string;
-  category?: string;
-  description?: string;
-}) => ({
-  IconComponent: getBuiltinToolIcon(tool.name, tool.category),
-  displayName: tool.display_name || getBuiltinToolLabel(tool.name),
-  description: tool.description || "",
-});

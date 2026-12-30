@@ -22,6 +22,7 @@ import type {
   ModelInstance,
 } from "@/lib/api";
 import type { AgentFormValues } from "../create/types";
+import type { Toolset } from "../create/utils/toolPacks";
 import { fromAgent } from "./agentContract";
 import {
   workspaceToolVerdicts,
@@ -34,7 +35,7 @@ export interface AgentData {
   mcpInstanceList: MCPServerInstance[];
   /** The MCP connections could not be listed; the list is empty for that, not for want of any. */
   mcpInstancesFailed: boolean;
-  builtinTools: unknown[];
+  builtinTools: Toolset[];
   /** What the workspace denies or holds for approval, whatever the agent sets. */
   toolVerdicts: WorkspaceToolVerdicts;
 }
@@ -80,6 +81,9 @@ export async function loadAgentData(): Promise<AgentData> {
   // Fetch code tools (previously called builtin tools)
   const codeToolsResponse = await listAllTools({ include: "code" });
   const builtinTools = codeToolsResponse.data || [];
+  if (codeToolsResponse.error) {
+    console.error("Failed to load platform tools:", codeToolsResponse.error);
+  }
 
   // Without them the editor shows no workspace verdicts; the runtime still applies them.
   const toolPolicies = await listConnectionsToolPolicies();

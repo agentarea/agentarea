@@ -808,26 +808,19 @@
         "selectModel": "Выберите модель",
         "noModels": "Модели LLM не настроены. Пожалуйста, добавьте модели в Админ → Экземпляры моделей"
       },
-      "toolsMcp": "Инструменты",
-      "toolsMcpDescription": "Выберите встроенные инструменты и подключения для агента.",
       "addTool": "Добавить инструмент",
       "selectedTools": "Выбрано {count, plural, =0 {0 инструментов} one {# инструмент} few {# инструмента} many {# инструментов} other {# инструмента}}",
       "selected": "Выбрано",
       "added": "Добавлено",
       "remove": "Удалить",
-      "tool": "Инструмент",
-      "toolsTabBuiltin": "Платформа",
-      "toolsTabConnections": "Подключения",
       "connectionsHeading": "Подключения",
       "noConnections": "Подключений пока нет",
       "noConnectionsHint": "Подключите MCP-сервер или API, и его инструменты можно будет дать любому агенту.",
       "addConnection": "Добавить подключение",
-      "noBuiltinTools": "Встроенных инструментов нет.",
       "openapiOperations": "{count, plural, one {# операция} few {# операции} many {# операций} other {# операции}}",
       "manageConnections": "Управлять подключениями",
       "openapiOperationsLabel": "Операции",
       "configureMcp": "Настроить",
-      "builtinTools": "Встроенные инструменты",
       "codeToolModels": {
         "placeholder": "Выберите модель",
         "addModel": "Добавить модель",
@@ -856,7 +849,6 @@
       "agentTriggersNoteDescription": "Выберите, когда вы хотите, чтобы ваш агент активировался. Вы можете добавить несколько триггеров.",
       "trigger": "Триггер",
       "agentTools": "Инструменты",
-      "agentToolsDescription": "Добавьте встроенные инструменты или подключения, чтобы у агента были инструменты.",
       "agentName": "Имя",
       "agentNamePlaceholder": "Введите имя агента",
       "description": "Описание / Цель",
@@ -900,14 +892,333 @@
         },
         "reset": "С чистого листа",
         "willFill": "Заполнит: {items}.",
-        "emptyDescription": "Без инструментов, навыков и триггеров",
+        "emptyDescription": "Только базовые инструменты",
         "showAll": "Показать все ({count})",
         "showLess": "Свернуть"
       },
-      "toolGroups": {
+      "toolPacks": {
+        "modePacks": "Готовые наборы",
+        "modeCustom": "Свой набор",
+        "search": "Найти инструмент",
+        "nothingFound": "Такого инструмента нет",
+        "count": "{picked} из {total}",
         "sandbox": {
-          "label": "Песочница",
-          "description": "Выполнение команд и работа с файлами в песочнице агента."
+          "label": "Файлы и команды",
+          "description": "Работает с файлами задачи и запускает программы"
+        },
+        "web": {
+          "label": "Интернет",
+          "description": "Ищет в интернете и читает сайты"
+        },
+        "library": {
+          "label": "Файлы компании",
+          "description": "Читает общие файлы и сохраняет в них результат"
+        },
+        "media": {
+          "label": "Картинки и видео",
+          "description": "Рисует и снимает по описанию, модель выбираете вы"
+        },
+        "tasks": {
+          "label": "Задачи и сообщения",
+          "description": "Следит за задачами, запускает сохранённые, пишет участникам"
+        },
+        "platform": {
+          "label": "Настройка AgentArea",
+          "description": "Меняет агентов, навыки, проекты, расписания и подключения"
+        },
+        "access": {
+          "label": "Доступы и секреты",
+          "description": "Меняет участников, политики, ключи и секреты"
+        },
+        "other": {
+          "label": "Другое",
+          "description": "Настроено через API"
+        }
+      },
+      "toolNames": {
+        "files": {
+          "name": "Файлы",
+          "tools": {
+            "list_files": "Смотреть список файлов",
+            "save_file": "Записывать файлы",
+            "search_files": "Искать файлы"
+          }
+        },
+        "shell": {
+          "name": "Команды",
+          "tools": {
+            "bash": "Выполнять команды"
+          }
+        },
+        "context": {
+          "name": "Файлы компании",
+          "tools": {
+            "list_org_files": "Смотреть список файлов",
+            "read_org_file": "Читать файлы",
+            "save_org_files": "Сохранять файлы"
+          }
+        },
+        "web": {
+          "name": "Интернет",
+          "tools": {
+            "fetch_webpage": "Читать страницы сайтов",
+            "search_web": "Искать в интернете"
+          }
+        },
+        "media": {
+          "name": "Картинки и видео",
+          "tools": {
+            "generate_image": "Создавать картинки",
+            "generate_video": "Создавать видео",
+            "get_video": "Забирать готовое видео"
+          }
+        },
+        "llm": {
+          "name": "Другие модели",
+          "tools": {
+            "call": "Спрашивать другую модель",
+            "decide": "Спрашивать модель решений"
+          }
+        },
+        "agents": {
+          "name": "Агенты",
+          "tools": {
+            "archive": "Убирать в архив",
+            "create": "Создавать",
+            "get": "Открывать",
+            "list": "Смотреть список",
+            "restore": "Возвращать из архива",
+            "update": "Изменять"
+          }
+        },
+        "runs": {
+          "name": "Запуски",
+          "tools": {
+            "cancel": "Остановить задачу",
+            "continue_run": "Добавить задаче шагов и бюджета",
+            "get": "Смотреть ход задачи",
+            "get_events": "Читать события задачи",
+            "list": "Смотреть список задач",
+            "list_artifacts": "Смотреть файлы задачи",
+            "list_pending_escalations": "Смотреть, что ждёт подтверждения",
+            "pause": "Поставить на паузу",
+            "resolve_escalation": "Подтвердить или отклонить действие",
+            "resume": "Снять с паузы",
+            "retry": "Повторить после ошибки",
+            "send_command": "Поправить задачу на ходу",
+            "send_input": "Ответить на вопрос агента",
+            "start": "Запустить агента"
+          }
+        },
+        "task_definitions": {
+          "name": "Сохранённые задачи",
+          "tools": {
+            "create": "Сохранить задачу",
+            "get": "Открывать",
+            "list": "Смотреть список",
+            "run": "Запустить"
+          }
+        },
+        "stream_events": {
+          "name": "События",
+          "tools": {
+            "monitor": "Следить за потоком",
+            "read_stream": "Читать события",
+            "stop_monitor": "Перестать следить"
+          }
+        },
+        "inbox": {
+          "name": "Входящие",
+          "tools": {
+            "list": "Смотреть список"
+          }
+        },
+        "messages": {
+          "name": "Сообщения",
+          "tools": {
+            "send_message": "Написать участнику"
+          }
+        },
+        "skills": {
+          "name": "Навыки",
+          "tools": {
+            "create": "Создавать",
+            "create_from_archive": "Загружать из архива",
+            "delete": "Удалять",
+            "edit_content": "Менять файлы навыка",
+            "edit_metadata": "Менять имя и описание",
+            "get": "Открывать",
+            "get_file": "Читать файл навыка",
+            "import_from_github": "Загружать с GitHub",
+            "list": "Смотреть список",
+            "list_files": "Смотреть файлы навыка"
+          }
+        },
+        "projects": {
+          "name": "Проекты",
+          "tools": {
+            "add_agent": "Добавлять агента",
+            "add_connection": "Добавлять подключение",
+            "add_skill": "Добавлять навык",
+            "create": "Создавать",
+            "delete": "Удалять",
+            "get": "Открывать",
+            "list": "Смотреть список",
+            "remove_agent": "Убирать агента",
+            "remove_connection": "Убирать подключение",
+            "remove_skill": "Убирать навык",
+            "update": "Изменять"
+          }
+        },
+        "triggers": {
+          "name": "Триггеры",
+          "tools": {
+            "create_cron": "Создавать расписание",
+            "create_stream": "Создавать запуск по событию",
+            "delete": "Удалять",
+            "disable": "Выключать",
+            "enable": "Включать",
+            "get": "Открывать",
+            "get_history": "Смотреть историю",
+            "list": "Смотреть список"
+          }
+        },
+        "streams": {
+          "name": "Потоки",
+          "tools": {
+            "create": "Создавать",
+            "create_forward": "Добавлять пересылку",
+            "create_processor": "Добавлять обработчик",
+            "create_source": "Добавлять источник",
+            "delete": "Удалять",
+            "delete_forward": "Удалять пересылку",
+            "delete_processor": "Удалять обработчик",
+            "delete_source": "Удалять источник",
+            "get": "Открывать",
+            "list": "Смотреть список",
+            "list_events": "Смотреть события",
+            "list_source_types": "Смотреть виды источников",
+            "list_sources": "Смотреть источники",
+            "list_subscriptions": "Смотреть, кто получает события",
+            "replay_event": "Повторить событие",
+            "resume_source": "Запустить остановленный источник",
+            "update_processor": "Менять обработчик",
+            "update_source": "Менять, кто может писать"
+          }
+        },
+        "connections": {
+          "name": "Подключения",
+          "tools": {
+            "create": "Создавать",
+            "delete": "Удалять",
+            "discover_tools": "Обновлять список инструментов",
+            "get": "Открывать",
+            "list": "Смотреть список",
+            "update": "Изменять"
+          }
+        },
+        "mcp_servers": {
+          "name": "MCP-серверы",
+          "tools": {
+            "create_spec": "Добавлять",
+            "delete_spec": "Удалять",
+            "get_spec": "Открывать",
+            "list_specs": "Смотреть список",
+            "update_spec": "Изменять"
+          }
+        },
+        "apps": {
+          "name": "Приложения",
+          "tools": {
+            "guide": "Читать, как собрать приложение",
+            "publish": "Публиковать",
+            "source": "Читать файлы приложения",
+            "use_version": "Возвращать прошлую версию",
+            "versions": "Смотреть версии"
+          }
+        },
+        "models": {
+          "name": "Модели",
+          "tools": {
+            "create_instance": "Добавлять",
+            "get": "Открывать",
+            "list_instances": "Смотреть добавленные",
+            "list_specs": "Смотреть доступные"
+          }
+        },
+        "network": {
+          "name": "Сеть",
+          "tools": {
+            "get_topology": "Смотреть схему связей"
+          }
+        },
+        "workspace_config": {
+          "name": "Настройки пространства",
+          "tools": {
+            "export": "Выгружать в файл"
+          }
+        },
+        "members": {
+          "name": "Участники",
+          "tools": {
+            "invite": "Приглашать",
+            "list": "Смотреть список",
+            "list_invitations": "Смотреть приглашения",
+            "remove": "Удалять",
+            "revoke_invitation": "Отзывать приглашение"
+          }
+        },
+        "policies": {
+          "name": "Политики",
+          "tools": {
+            "create": "Создавать",
+            "delete": "Удалять",
+            "get": "Открывать",
+            "get_run_policy": "Смотреть правила задачи",
+            "list": "Смотреть список",
+            "preview_effective_policy": "Проверять, что будет действовать",
+            "update": "Изменять"
+          }
+        },
+        "secrets": {
+          "name": "Секреты",
+          "tools": {
+            "create": "Создавать",
+            "delete": "Удалять",
+            "list": "Смотреть имена"
+          }
+        },
+        "providers": {
+          "name": "Провайдеры моделей",
+          "tools": {
+            "create_config": "Добавлять с ключом",
+            "delete_config": "Удалять",
+            "list_configs": "Смотреть добавленные",
+            "list_specs": "Смотреть доступные",
+            "update_config": "Изменять"
+          }
+        },
+        "clients": {
+          "name": "Харнессы",
+          "tools": {
+            "add_connection": "Давать подключение",
+            "add_platform_toolset": "Давать инструменты платформы",
+            "add_skill": "Давать навык",
+            "create": "Создавать",
+            "delete": "Удалять",
+            "get": "Открывать",
+            "list": "Смотреть список",
+            "remove_connection": "Забирать подключение",
+            "remove_platform_toolset": "Забирать инструменты платформы",
+            "remove_skill": "Забирать навык",
+            "update": "Изменять"
+          }
+        },
+        "audit": {
+          "name": "Аудит",
+          "tools": {
+            "list": "Смотреть журнал"
+          }
         }
       },
       "loadOpenapiConnectionsFailed": "Не удалось загрузить OpenAPI-подключения",
@@ -927,13 +1238,17 @@
       "configureInstanceTitle": "Настройка {name}",
       "editInstanceTitle": "Изменение {name}",
       "configureMcpServer": "Настройка MCP-сервера",
-      "agentToolsLead": "Что агент может вызывать: наборы платформы, MCP-серверы и OpenAPI-подключения.",
+      "agentToolsLead": "Что агент умеет делать сам и какими сервисами пользуется.",
       "connectionMissing": "Не подключено: в этом рабочем пространстве нет такого подключения, запуски его пропускают",
       "addTrigger": "Добавить",
       "triggersLoadFailed": "Не удалось загрузить расписания и каналы",
       "agentChannels": "Каналы",
       "agentAutomations": "Расписания и автоматизации",
-      "noChannels": "Нет каналов: писать агенту можно только из веба."
+      "noChannels": "Нет каналов: писать агенту можно только из веба.",
+      "connections": "Подключения",
+      "connectionsDescription": "Сервисы, которыми агент сможет пользоваться.",
+      "connection": "Подключение",
+      "connectionsEmpty": "Здесь появятся подключённые сервисы, например почта или CRM."
     },
     "browseCatalog": "Открыть каталог",
     "newTask": "Новая задача",

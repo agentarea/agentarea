@@ -5,13 +5,12 @@ import {
   Control,
   FieldErrors,
   UseFieldArrayAppend,
-  UseFieldArrayRemove,
   UseFieldArrayReturn,
   UseFormGetValues,
   UseFormSetValue,
   useWatch,
 } from "react-hook-form";
-import type { McpServerResponse, ToolResponse } from "@/api/client/types.gen";
+import type { McpServerResponse } from "@/api/client/types.gen";
 import { OpenAPIConnectionMark } from "@/app/w/[workspace]/(main)/connections/components/MCPCard";
 import type { OpenAPIConnection } from "@/app/w/[workspace]/(main)/connections/types";
 import AccordionControl from "@/components/AccordionControl";
@@ -20,13 +19,10 @@ import { ConnectionKindBadge } from "@/components/ConnectionKindBadge";
 import EntityMark from "@/components/EntityMark";
 import FormError from "@/components/FormError";
 import FormLabel from "@/components/FormLabel/FormLabel";
-import ToolsScene from "@/components/illustrations/ToolsScene";
 import { MCPInstanceConfigForm } from "@/components/MCPInstanceConfigForm";
 import { PickerPanel } from "@/components/ResourcePicker/PickerPanel";
-import { ResourcePickerList } from "@/components/ResourcePicker/ResourcePicker";
 import SectionLoadError from "@/components/SectionLoadError";
 import { Button } from "@/components/ui/button";
-import { CountSegmentedControl } from "@/components/ui/count-segmented-control";
 import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { Switch } from "@/components/ui/switch";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
@@ -45,13 +41,13 @@ import {
   listOpenAPIConnectionsAction as listOpenAPIConnections,
   updateMCPServerInstanceAction as updateMCPServerInstance,
 } from "@/lib/server-actions";
-import type { AgentFormValues, MCPToolConfig } from "../types";
-import { getBuiltinToolDisplayInfo } from "../utils/builtinToolUtils";
+import type {
+  AgentFormValues,
+  BuiltinToolConfig,
+  MCPToolConfig,
+} from "../types";
 import { getNestedErrorMessage } from "../utils/formUtils";
-import {
-  CodeToolModelSettings,
-  hasCodeToolModelSettings,
-} from "./CodeToolModelSettings";
+import { pickedCount, toolPacks, type Toolset } from "../utils/toolPacks";
 import {
   ConnectionsToolsTab,
   type ToolConnection,
@@ -62,21 +58,10 @@ import {
   type McpToolState,
 } from "./McpToolSettings";
 import { MethodsList } from "./MethodsList";
-import type { Method } from "./MethodsList";
 import { SelectedItemRow, SelectedItems } from "./SelectedItemRow";
+import { ToolPacks } from "./ToolPacks";
 
 type MCPServer = McpServerResponse;
-type ToolGroup = NonNullable<ToolResponse["group"]>;
-
-const TOOL_GROUP_MESSAGES: Record<
-  ToolGroup,
-  { label: string; description: string }
-> = {
-  sandbox: {
-    label: "create.toolGroups.sandbox.label",
-    description: "create.toolGroups.sandbox.description",
-  },
-};
 
 /** How many of a tool's methods the agent gets, quiet at the row's edge. */
 const countLabel = (picked: number, total: number) => (
@@ -84,15 +69,6 @@ const countLabel = (picked: number, total: number) => (
     {picked}/{total}
   </span>
 );
-
-interface BuiltinTool {
-  name: string;
-  display_name?: string;
-  category?: string;
-  description?: string;
-  available_methods?: Method[];
-  group?: ToolGroup | null;
-}
 
 type ToolConfigProps = {
   control: Control<AgentFormValues>;
@@ -113,17 +89,9 @@ type ToolConfigProps = {
   mcpInstanceList: McpInstance[];
   /** The MCP connections could not be listed (the page's server render). */
   mcpInstancesFailed?: boolean;
-  builtinTools: unknown[];
-  builtinToolFields?: UseFieldArrayReturn<
-    AgentFormValues,
-    "tools_config.builtin_tools",
-    "id"
-  >["fields"];
-  removeBuiltinTool?: UseFieldArrayRemove;
-  appendBuiltinTool?: UseFieldArrayAppend<
-    AgentFormValues,
-    "tools_config.builtin_tools"
-  >;
+  /** The catalogue of the platform's own toolsets. */
+  builtinTools: Toolset[];
+  onBuiltinToolsChange: (tools: BuiltinToolConfig[]) => void;
   openapiFields?: UseFieldArrayReturn<
     AgentFormValues,
     "tools_config.openapi_configs",
@@ -147,32 +115,12 @@ const ToolConfig = ({
   mcpServers,
   mcpInstanceList,
   mcpInstancesFailed = false,
-  builtinTools: builtinToolsInput,
-  builtinToolFields,
-  removeBuiltinTool,
-  appendBuiltinTool,
+  builtinTools,
+  onBuiltinToolsChange,
   openapiFields,
   removeOpenapiTool,
   appendOpenapiTool,
 }: ToolConfigProps) => {
-  const builtinTools = builtinToolsInput as BuiltinTool[];
-  // Toolsets sharing a group are one switch; they never appear one by one
-  const toolGroups = useMemo(() => {
-    const groups = new Map<ToolGroup, BuiltinTool[]>();
-    for (const tool of builtinTools) {
-      if (tool.group) {
-        groups.set(tool.group, [...(groups.get(tool.group) ?? []), tool]);
-      }
-    }
-    return [...groups.entries()];
-  }, [builtinTools]);
-  const ungroupedBuiltinTools = builtinTools.filter((tool) => !tool.group);
-  const groupedToolNames = new Set(
-    builtinTools.filter((tool) => tool.group).map((tool) => tool.name)
-  );
-  const visibleBuiltinToolFields = (builtinToolFields ?? []).filter(
-    (field) => !groupedToolNames.has(field.tool_name)
-  );
   const [accordionValue, setAccordionValue] = useState<string>("tools");
   // A refused save opens the section, so the tool it points at is seen.
   const hasToolErrors = Boolean(errors.tools_config);
@@ -180,22 +128,15 @@ const ToolConfig = ({
     if (hasToolErrors) setAccordionValue("tools");
   }, [hasToolErrors]);
   const [isSheetOpen, setIsSheetOpen] = useState(false);
-  const [toolTab, setToolTab] = useState<"builtin" | "connections">("builtin");
   const [toolQuery, setToolQuery] = useState("");
-  // Methods unticked on a toolset not added yet; an added one keeps them in
-  // its own disabled_methods.
-  const [draftDisabledMethods, setDraftDisabledMethods] = useState<
-    Record<string, Record<string, boolean>>
-  >({});
   const t = useTranslations("AgentsPage");
   const watchedOpenapiConfigs = useWatch({
     control,
     name: "tools_config.openapi_configs",
   });
-  const watchedBuiltinTools = useWatch({
-    control,
-    name: "tools_config.builtin_tools",
-  });
+  const selectedBuiltinTools =
+    useWatch({ control, name: "tools_config.builtin_tools" }) ?? [];
+  const packs = toolPacks(builtinTools, selectedBuiltinTools);
   const watchedMcpConfigs = useWatch({
     control,
     name: "tools_config.mcp_server_configs",
@@ -294,72 +235,6 @@ const ToolConfig = ({
     loadOpenapiConnections();
   }, [loadOpenapiConnections]);
 
-  // Which of a toolset's methods the agent gets: an added toolset reads its
-  // saved disabled_methods, one still in the sheet its draft.
-  const methodsSelection = (tool: BuiltinTool): Record<string, boolean> => {
-    const added = watchedBuiltinTools?.find(
-      (field) => field.tool_name === tool.name
-    );
-    const disabled = added
-      ? (added.disabled_methods ?? {})
-      : (draftDisabledMethods[tool.name] ?? {});
-    return Object.fromEntries(
-      (tool.available_methods ?? []).map((method) => [
-        method.name,
-        !(method.name in disabled),
-      ])
-    );
-  };
-
-  const handleAddBuiltinTool = (toolName: string) => {
-    if (
-      !appendBuiltinTool ||
-      builtinToolFields?.some((field) => field.tool_name === toolName)
-    )
-      return;
-    const disabled = draftDisabledMethods[toolName];
-    appendBuiltinTool({
-      tool_name: toolName,
-      disabled_methods:
-        disabled && Object.keys(disabled).length ? disabled : undefined,
-    });
-  };
-
-  const handleRemoveBuiltinTool = (toolName: string) => {
-    if (!removeBuiltinTool) return;
-
-    const index = builtinToolFields?.findIndex(
-      (field) => field.tool_name === toolName
-    );
-    if (index !== undefined && index !== -1) {
-      removeBuiltinTool(index);
-    }
-  };
-
-  const isToolGroupEnabled = (members: BuiltinTool[]) =>
-    members.every((member) =>
-      builtinToolFields?.some((field) => field.tool_name === member.name)
-    );
-
-  const setToolGroupEnabled = (members: BuiltinTool[], enabled: boolean) => {
-    if (enabled) {
-      const missing = members.filter(
-        (member) =>
-          !builtinToolFields?.some((field) => field.tool_name === member.name)
-      );
-      if (missing.length) {
-        appendBuiltinTool?.(
-          missing.map((member) => ({ tool_name: member.name }))
-        );
-      }
-      return;
-    }
-    const indices = (builtinToolFields ?? []).flatMap((field, index) =>
-      members.some((member) => member.name === field.tool_name) ? [index] : []
-    );
-    if (indices.length) removeBuiltinTool?.(indices);
-  };
-
   const handleAddOpenapiConnection = (connection: OpenAPIConnection) => {
     if (!appendOpenapiTool) return;
     const alreadyAdded = openapiFields?.some(
@@ -426,47 +301,6 @@ const ToolConfig = ({
     );
   };
 
-  const handleMethodToggle = (
-    toolName: string,
-    methodName: string,
-    checked: boolean
-  ) => {
-    const withToggle = (disabled: Record<string, boolean> = {}) => {
-      const next = { ...disabled };
-      if (checked) delete next[methodName];
-      else next[methodName] = false;
-      return next;
-    };
-
-    // Read through getValues, not the field array: its entries keep the
-    // values they were appended with, so a second toggle would undo the first.
-    const index = (getValues("tools_config.builtin_tools") ?? []).findIndex(
-      (field) => field.tool_name === toolName
-    );
-    if (index === -1) {
-      setDraftDisabledMethods((prev) => ({
-        ...prev,
-        [toolName]: withToggle(prev[toolName]),
-      }));
-      return;
-    }
-    const next = withToggle(
-      getValues(`tools_config.builtin_tools.${index}.disabled_methods`) ??
-        undefined
-    );
-    setValue(
-      `tools_config.builtin_tools.${index}.disabled_methods`,
-      Object.keys(next).length ? next : undefined,
-      { shouldDirty: true }
-    );
-  };
-
-  const getSelectedBuiltinTools = () =>
-    builtinToolFields?.map((field) => ({
-      tool_name: field.tool_name,
-      disabled_methods: field.disabled_methods || {},
-    })) || [];
-
   // Tools discovered for an MCP instance (top-level `tools` from verification,
   // or json_spec.available_tools for older/bundle specs) — normalized by the
   // shared resolver.
@@ -524,26 +358,6 @@ const ToolConfig = ({
       available_tools: [] as McpAvailableTool[],
     };
   };
-
-  // A toolset's methods, ticked in place under its row in the sheet.
-  const renderBuiltinMethods = (tool: BuiltinTool, wide = false) =>
-    tool.available_methods?.length ? (
-      <MethodsList
-        wide={wide}
-        methods={tool.available_methods}
-        selectedMethods={methodsSelection(tool)}
-        onMethodToggle={(methodName, checked) =>
-          handleMethodToggle(tool.name, methodName, checked)
-        }
-        toolName={tool.name}
-        showSelectAll
-        onSelectAll={(checked) =>
-          tool.available_methods?.forEach((method: Method) =>
-            handleMethodToggle(tool.name, method.name, checked)
-          )
-        }
-      />
-    ) : null;
 
   // An OpenAPI connection's operations, picked one by one; with "all tools"
   // on, every one is ticked.
@@ -724,10 +538,12 @@ const ToolConfig = ({
       <AccordionControl
         id="tools"
         count={
-          visibleBuiltinToolFields.length +
+          packs.filter(
+            ({ toolsets }) =>
+              pickedCount(selectedBuiltinTools, toolsets).picked > 0
+          ).length +
           toolFields.length +
-          (openapiFields?.length ?? 0) +
-          toolGroups.filter(([, members]) => isToolGroupEnabled(members)).length
+          (openapiFields?.length ?? 0)
         }
         accordionValue={accordionValue}
         setAccordionValue={setAccordionValue}
@@ -736,9 +552,9 @@ const ToolConfig = ({
         note={note}
         mainControl={
           <ConfigSheet
-            title={t("create.toolsMcp")}
-            description={t("create.toolsMcpDescription")}
-            triggerText={t("create.tool")}
+            title={t("create.connections")}
+            description={t("create.connectionsDescription")}
+            triggerText={t("create.connection")}
             className="ml-auto"
             triggerVariant="primaryOutline"
             open={isSheetOpen}
@@ -746,245 +562,115 @@ const ToolConfig = ({
             panel
           >
             <PickerPanel
-              title={t("create.toolsMcp")}
-              description={t("create.toolsMcpDescription")}
+              title={t("create.connections")}
+              description={t("create.connectionsDescription")}
               onSearch={setToolQuery}
-              tabs={
-                <CountSegmentedControl
-                  layoutId="tools-tabs"
-                  value={toolTab}
-                  onChange={setToolTab}
-                  items={[
-                    {
-                      value: "builtin",
-                      label: t("create.toolsTabBuiltin"),
-                      count: visibleBuiltinToolFields.length || undefined,
-                    },
-                    {
-                      value: "connections",
-                      label: t("create.toolsTabConnections"),
-                      count: selectedConnectionIds.length || undefined,
-                    },
-                  ]}
-                />
-              }
               manageText={t("create.manageConnections")}
-              manageHref={toolTab === "builtin" ? undefined : "/connections"}
+              manageHref="/connections"
             >
-              {toolTab === "builtin" && (
-                <ResourcePickerList
-                  query={toolQuery}
-                  heading={t("create.builtinTools")}
-                  items={ungroupedBuiltinTools.map((tool) => ({
-                    ...tool,
-                    id: tool.name,
-                  }))}
-                  selectedIds={getSelectedBuiltinTools().map(
-                    (tool) => tool.tool_name
-                  )}
-                  onAdd={(tool) => handleAddBuiltinTool(tool.name)}
-                  onRemove={(tool) => handleRemoveBuiltinTool(tool.name)}
-                  extractTitle={(tool) =>
-                    getBuiltinToolDisplayInfo(tool).displayName
+              <ConnectionsToolsTab
+                query={toolQuery}
+                connections={connectionItems}
+                servers={mcpServers}
+                selectedIds={selectedConnectionIds}
+                onAdd={(item) =>
+                  item.kind === "mcp"
+                    ? handleAddTools([item.instance])
+                    : handleAddOpenapiConnection(item.connection)
+                }
+                onRemove={(item) =>
+                  item.kind === "mcp"
+                    ? handleRemoveTool(item.id)
+                    : handleRemoveOpenapiConnection(item.id)
+                }
+                onConfigure={handleAddConfigurationTools}
+                extractSubtitle={(item) => {
+                  if (item.kind === "openapi") {
+                    return [
+                      item.connection.base_url,
+                      t("create.openapiOperations", {
+                        count: item.connection.available_tools?.length ?? 0,
+                      }),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ");
                   }
-                  extractSubtitle={(tool) =>
-                    getBuiltinToolDisplayInfo(tool).description
-                  }
-                  extractIcon={(tool) => {
-                    const { IconComponent } = getBuiltinToolDisplayInfo(tool);
-                    return <IconComponent strokeWidth={1.85} />;
-                  }}
-                  loading={false}
-                  failed={false}
-                  onRefresh={() => undefined}
-                  emptyVisual={<ToolsScene />}
-                  emptyTitle={t("create.noBuiltinTools")}
-                  renderExpanded={renderBuiltinMethods}
-                />
-              )}
-              {toolTab === "connections" && (
-                <ConnectionsToolsTab
-                  query={toolQuery}
-                  connections={connectionItems}
-                  servers={mcpServers}
-                  selectedIds={selectedConnectionIds}
-                  onAdd={(item) =>
-                    item.kind === "mcp"
-                      ? handleAddTools([item.instance])
-                      : handleAddOpenapiConnection(item.connection)
-                  }
-                  onRemove={(item) =>
-                    item.kind === "mcp"
-                      ? handleRemoveTool(item.id)
-                      : handleRemoveOpenapiConnection(item.id)
-                  }
-                  onConfigure={handleAddConfigurationTools}
-                  extractSubtitle={(item) => {
-                    if (item.kind === "openapi") {
-                      return [
-                        item.connection.base_url,
-                        t("create.openapiOperations", {
-                          count: item.connection.available_tools?.length ?? 0,
-                        }),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ");
-                    }
-                    const res = resolveMcpRef(
-                      item.id,
-                      activeInstances,
-                      mcpServers
-                    );
-                    return res.status === "instance"
-                      ? (res.server?.name ?? null)
-                      : null;
-                  }}
-                  renderAvatar={(item) =>
-                    item.kind === "openapi" ? (
-                      <OpenAPIConnectionMark
-                        connection={item.connection}
-                        className="h-8 w-8 rounded-[9px] text-[10px]"
-                      />
-                    ) : (
-                      <EntityMark
-                        identity={mcpRefIdentity(
-                          item.id,
-                          activeInstances,
-                          mcpServers
-                        )}
-                        className="h-8 w-8 shrink-0 rounded-[9px]"
-                      />
-                    )
-                  }
-                  renderExpanded={(item) =>
-                    item.kind === "openapi"
-                      ? renderOpenapiOperations(item.id)
-                      : null
-                  }
-                  // Each kind loads on its own: one failing still lists the
-                  // other, with the failure said inline.
-                  loading={
-                    loadingOpenapiConnections && connectionItems.length === 0
-                  }
-                  failed={Boolean(openapiLoadError) && mcpInstancesFailed}
-                  onRefresh={loadOpenapiConnections}
-                  loadErrors={
-                    <>
-                      {mcpInstancesFailed && (
-                        <SectionLoadError
-                          message={t("create.loadMcpConnectionsFailed")}
-                        />
+                  const res = resolveMcpRef(
+                    item.id,
+                    activeInstances,
+                    mcpServers
+                  );
+                  return res.status === "instance"
+                    ? (res.server?.name ?? null)
+                    : null;
+                }}
+                renderAvatar={(item) =>
+                  item.kind === "openapi" ? (
+                    <OpenAPIConnectionMark
+                      connection={item.connection}
+                      className="h-8 w-8 rounded-[9px] text-[10px]"
+                    />
+                  ) : (
+                    <EntityMark
+                      identity={mcpRefIdentity(
+                        item.id,
+                        activeInstances,
+                        mcpServers
                       )}
-                      {openapiLoadError && (
-                        <SectionLoadError
-                          message={openapiLoadError}
-                          onRetry={loadOpenapiConnections}
-                        />
-                      )}
-                    </>
-                  }
-                />
-              )}
+                      className="h-8 w-8 shrink-0 rounded-[9px]"
+                    />
+                  )
+                }
+                renderExpanded={(item) =>
+                  item.kind === "openapi"
+                    ? renderOpenapiOperations(item.id)
+                    : null
+                }
+                // Each kind loads on its own: one failing still lists the
+                // other, with the failure said inline.
+                loading={
+                  loadingOpenapiConnections && connectionItems.length === 0
+                }
+                failed={Boolean(openapiLoadError) && mcpInstancesFailed}
+                onRefresh={loadOpenapiConnections}
+                loadErrors={
+                  <>
+                    {mcpInstancesFailed && (
+                      <SectionLoadError
+                        message={t("create.loadMcpConnectionsFailed")}
+                      />
+                    )}
+                    {openapiLoadError && (
+                      <SectionLoadError
+                        message={openapiLoadError}
+                        onRetry={loadOpenapiConnections}
+                      />
+                    )}
+                  </>
+                }
+              />
             </PickerPanel>
           </ConfigSheet>
         }
       >
         <div className="space-y-2">
+          {packs.length > 0 && (
+            <ToolPacks
+              packs={packs}
+              selected={selectedBuiltinTools}
+              onChange={onBuiltinToolsChange}
+              control={control}
+              setValue={setValue}
+            />
+          )}
           <SelectedItems
             count={
-              toolGroups.length +
-              visibleBuiltinToolFields.length +
               toolFields.length +
               (openapiFields?.length ?? 0) +
               missingConnections.length
             }
-            empty={t("create.agentToolsDescription")}
+            empty={t("create.connectionsEmpty")}
           >
-            {/* A toolset group is one switch, first in the list; on or off it
-                stays, so it has no bin. */}
-            {toolGroups.map(([group, members]) => (
-              <SelectedItemRow
-                key={group}
-                avatar={
-                  <EntityAvatar
-                    hue={deterministicHue(group)}
-                    size={24}
-                    iconScale={0.45}
-                    icon={<Wrench strokeWidth={1.85} />}
-                    aria-hidden
-                  />
-                }
-                title={
-                  <label
-                    htmlFor={`tool-group-${group}`}
-                    className="cursor-pointer"
-                  >
-                    {t(TOOL_GROUP_MESSAGES[group].label)}
-                  </label>
-                }
-                subtitle={t(TOOL_GROUP_MESSAGES[group].description)}
-                end={
-                  <Switch
-                    id={`tool-group-${group}`}
-                    checked={isToolGroupEnabled(members)}
-                    onCheckedChange={(enabled) =>
-                      setToolGroupEnabled(members, enabled)
-                    }
-                  />
-                }
-              />
-            ))}
-            {(builtinToolFields ?? []).map((item, index) => {
-              const builtinTool = builtinTools.find(
-                (tool) => tool.name === item.tool_name
-              );
-              if (!builtinTool || builtinTool.group) return null;
-              const { IconComponent, displayName, description } =
-                getBuiltinToolDisplayInfo(builtinTool);
-              const methods = builtinTool.available_methods ?? [];
-              const selection = methodsSelection(builtinTool);
-              const picked = methods.filter(
-                (method) => selection[method.name]
-              ).length;
-              const key = `builtin-${builtinTool.name}`;
-              const hasSettings =
-                methods.length > 0 ||
-                hasCodeToolModelSettings(builtinTool.name);
-              return (
-                <SelectedItemRow
-                  key={key}
-                  open={openTools.includes(key)}
-                  onOpenChange={hasSettings ? () => toggleTool(key) : undefined}
-                  avatar={
-                    <EntityAvatar
-                      hue={deterministicHue(builtinTool.name)}
-                      size={24}
-                      iconScale={0.45}
-                      icon={<IconComponent strokeWidth={1.85} />}
-                      aria-hidden
-                    />
-                  }
-                  title={displayName}
-                  subtitle={description}
-                  end={methods.length > 0 && countLabel(picked, methods.length)}
-                  removeLabel={t("create.removeTool", { name: displayName })}
-                  onRemove={() => removeBuiltinTool?.(index)}
-                >
-                  {hasSettings && (
-                    <>
-                      <CodeToolModelSettings
-                        toolName={builtinTool.name}
-                        index={index}
-                        control={control}
-                        setValue={setValue}
-                      />
-                      {renderBuiltinMethods(builtinTool, true)}
-                    </>
-                  )}
-                </SelectedItemRow>
-              );
-            })}
-
             {toolFields.map((item, index) => {
               const trigger = resolveInstanceTrigger(item.mcp_server_id);
               const allowed = watchedMcpConfigs?.[index]?.allowed_tools ?? null;
