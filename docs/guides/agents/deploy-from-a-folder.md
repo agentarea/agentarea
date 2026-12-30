@@ -62,6 +62,7 @@ targets:
 | `defaults` | `model`, `reasoning_effort`, `reasoning_max_tokens` and `limits` for every agent that does not set its own | No |
 | `targets` | Named workspaces to deploy to, each with its own `setup` values | No |
 | `agents`, `connections`, `skills`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `apps`, `projects` | One section per kind of object | At least one |
+| `data` | Files the first deploy puts in the workspace — see [starting files](#starting-files) | No |
 | `workspace` | `policies` that bind every agent of the workspace — see [workspace policies](#workspace-policies) | No |
 
 Each section is a mapping:
@@ -497,6 +498,10 @@ else, or streams writing into each other in a cycle, blocks. If the workspace
 already has a stream with this `display_name`, the deploy reuses it instead of
 creating one.
 
+A redeploy adds, changes and removes only the sources, processors and forwards
+the bundle itself declared. One added to the stream in the workspace, by a
+person or an agent, stays.
+
 ```markdown
 <!-- schedules/triage-error.md -->
 ---
@@ -736,6 +741,34 @@ deploy; a project moved by hand under no parent stays where it was put.
 Names are the bundle's own: two bundles in one workspace may each have an
 agent `ceo` or a skill `seo-writer`, and each deploy updates only its own. A
 stream is the exception: the workspace holds one stream per name.
+
+## Starting files
+
+A skill says how to do the work; the facts it works on, such as the companies
+to watch, change every week and belong in the workspace's files. `data` puts
+the first version of them there:
+
+```yaml
+# agentarea.yaml
+data: {include: ./data/**}
+```
+
+```text
+data/
+  competitors/
+    acme.md
+    globex.md
+```
+
+`data/competitors/acme.md` becomes `competitors/acme.md` in the workspace's
+files. From then on the file belongs to the workspace: people and agents edit
+it there, and no deploy writes it again, not even after it was deleted. A path
+the workspace already holds is left as it is, and the plan says so. A file
+added to `data/` later is put in place by the next deploy.
+
+The files are text, live under `data/`, and cannot go into a project's folder
+(`projects/`). To follow one more company, add a file in the workspace; nothing
+has to be deployed.
 
 ## Workspace policies
 

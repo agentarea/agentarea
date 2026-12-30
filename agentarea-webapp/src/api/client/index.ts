@@ -526,6 +526,7 @@ export type {
   BundleApp,
   BundleAutomation,
   BundleChannel,
+  BundleFile,
   BundleInput,
   BundleInstallRef,
   BundleMcp,

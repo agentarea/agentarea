@@ -103,12 +103,13 @@ func runtimeToolsets() []CodeToolset {
 				"type: a file the shell made, a file a tool returned (inputs/tool-outputs/...). A run in a project saves " +
 				"into the project under projects/<project id>/. A new path needs no base_version. To replace a file, " +
 				"pass the version the last save or a refusal gave as base_version; a file changed since is refused, " +
-				"not overwritten.",
+				"not overwritten. The version it replaces stays in the file's history, where a person can restore it.",
 				Parameters: obj(map[string]any{"files": map[string]any{"type": "array", "maxItems": 100,
 					"items": obj(map[string]any{
 						"from":         str("Path of the file in this task's working directory."),
 						"path":         str("Path in the workspace's files, e.g. projects/<project id>/wiki/index.md."),
 						"base_version": str("Version of the file being replaced; omit for a new file."),
+						"reason":       str("What changed and why, in one line, with the source of a new fact. People read it in the file's history."),
 					}, "from", "path")}}, "files")},
 		}},
 		{Namespace: "agentarea/web", Description: "Search the web and read web pages into the conversation.", Methods: []CodeMethod{

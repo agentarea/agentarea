@@ -109,3 +109,34 @@ func TestEventsRenameCarriesHistory(t *testing.T) {
 		t.Fatalf("another workspace's history moved: %+v %v", kept, err)
 	}
 }
+
+func TestEventsKeepReasonAndPreviousVersion(t *testing.T) {
+	ctx := context.Background()
+	pool := openPool(t)
+	s, other := session(t, pool), session(t, pool)
+	var e Events
+	t0 := time.Date(2026, 12, 31, 9, 0, 0, 0, time.UTC)
+	if err := e.Insert(ctx, s, domain.ArtifactEvent{Path: "a.md", Action: domain.ActionModified, ActorType: domain.ActorUser, CreatedBy: "u1",
+		CreatedAt: t0, Reason: ptr("why"), PreviousPath: ptr(".trash/1/a.md")}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := e.History(ctx, s, "a.md")
+	if err != nil || len(got) != 1 || *got[0].Reason != "why" || *got[0].PreviousPath != ".trash/1/a.md" {
+		t.Fatalf("history %+v %v", got, err)
+	}
+	if err := e.Rename(ctx, s, "a.md", "b.md", t0); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := e.PathOfVersion(ctx, s, ".trash/1/a.md"); err != nil || path != "b.md" {
+		t.Fatalf("path = %q %v", path, err)
+	}
+	if path, err := e.PathOfVersion(ctx, other, ".trash/1/a.md"); err != nil || path != "" {
+		t.Fatalf("another workspace reads %q %v", path, err)
+	}
+	if err := e.ForgetVersion(ctx, s, ".trash/1/a.md", t0); err != nil {
+		t.Fatal(err)
+	}
+	if path, err := e.PathOfVersion(ctx, s, ".trash/1/a.md"); err != nil || path != "" {
+		t.Fatalf("forgotten version is still at %q %v", path, err)
+	}
+}

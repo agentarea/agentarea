@@ -209,7 +209,7 @@ func TestLoadTeamFolderRefusals(t *testing.T) {
 		{"no name", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "name: acme-content\n", "", 1)),
 			"agentarea.yaml: name is required: the bundle's name in the workspace"},
 		{"unknown top-level key", entry("hooks: {}\n"), "agentarea.yaml:18: unknown key 'hooks'; agentarea.yaml takes name, schema_version, display_name, description, setup, " +
-			"defaults, targets, agents, connections, skills, policies, schedules, channels, streams, tasks, apps, projects, workspace"},
+			"defaults, targets, agents, connections, skills, policies, schedules, channels, streams, tasks, apps, projects, data, workspace"},
 		{"skills in defaults", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "  limits:", "  skills: [pricing]\n  limits:", 1)),
 			"agentarea.yaml:10: defaults may not carry 'skills'; list skills on each agent, where a reviewer sees the access"},
 		{"unknown default", with(teamFiles(), "agentarea.yaml", strings.Replace(teamEntry, "  limits:", "  client: x\n  limits:", 1)),

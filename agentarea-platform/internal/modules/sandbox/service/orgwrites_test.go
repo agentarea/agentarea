@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/domain"
 )
@@ -85,5 +86,137 @@ func TestAnAgentSavesAFileItMadeInItsSandbox(t *testing.T) {
 		if _, err := w.SaveFromTask(ctx, wsID, agentActor(), api.SaveFromTask{TaskID: taskID, From: "wiki/index.md", Path: reserved}); err == nil {
 			t.Fatalf("saving to %s was allowed", reserved)
 		}
+	}
+}
+
+func TestAReplacedVersionStaysInTheHistoryAndComesBack(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	f.put(t, "competitors.md", "Acme")
+	if err := f.svc.TaskWorkspace().PutFiles(ctx, wsID, taskID, []api.WorkspaceFile{{Path: "c.md", Data: []byte("Acme, Bolt")}}, api.WriteOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.svc.OrgWrites().SaveFromTask(ctx, wsID, agentActor(), api.SaveFromTask{TaskID: taskID, From: "c.md", Path: "competitors.md",
+		BaseVersion: sha("Acme"), Reason: "Bolt launched, https://bolt.example"}); err != nil {
+		t.Fatal(err)
+	}
+	history := func(path string) []domain.ArtifactEvent {
+		t.Helper()
+		_, evs, err := f.svc.History(ctx, f.ws, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return evs
+	}
+	saved := history("competitors.md")[0]
+	if saved.Reason == nil || *saved.Reason != "Bolt launched, https://bolt.example" || saved.PreviousPath == nil {
+		t.Fatalf("event = %+v", saved)
+	}
+	version := *saved.PreviousPath
+
+	if _, err := f.svc.Move(ctx, f.ws, user1, "competitors.md", "market/rivals.md"); err != nil {
+		t.Fatal(err)
+	}
+	r, err := f.svc.Restore(ctx, f.ws, user1, version)
+	if err != nil || r.Path != "market/rivals.md" {
+		t.Fatalf("restore = %+v %v, want the file where it is now", r, err)
+	}
+	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, "market/rivals.md"); err != nil || string(data) != "Acme" {
+		t.Fatalf("restored = %q %v", data, err)
+	}
+	evs := history("market/rivals.md")
+	if evs[0].Action != domain.ActionRestored || evs[0].PreviousPath == nil {
+		t.Fatalf("restore event = %+v, want the replaced version kept", evs[0])
+	}
+	for _, e := range evs {
+		if e.PreviousPath != nil && *e.PreviousPath == version {
+			t.Fatalf("history still offers a version that was moved back: %+v", e)
+		}
+	}
+	if _, err := f.svc.Restore(ctx, f.ws, user1, *evs[0].PreviousPath); err != nil {
+		t.Fatalf("undoing the restore: %v", err)
+	}
+	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, "market/rivals.md"); err != nil || string(data) != "Acme, Bolt" {
+		t.Fatalf("undone = %q %v", data, err)
+	}
+}
+
+func TestAPersonsUploadKeepsTheVersionBeforeTheirSitting(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	f.put(t, "a.md", "by an agent")
+	for _, text := range []string{"draft", "draft two"} {
+		if _, err := f.svc.PlanUploads(ctx, f.ws, user1, []api.UploadEntry{{Path: "a.md", SHA256: sha(text)}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	_, evs, err := f.svc.History(ctx, f.ws, "a.md")
+	if err != nil || len(evs) != 2 || evs[1].PreviousPath == nil || evs[0].PreviousPath != nil {
+		t.Fatalf("history = %+v %v, want one version for one sitting", evs, err)
+	}
+	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, *evs[1].PreviousPath); err != nil || string(data) != "by an agent" {
+		t.Fatalf("kept = %q %v", data, err)
+	}
+}
+
+func TestABundleFileNeverReplacesTheWorkspacesOwn(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	c := authn.Caller{Principal: authn.Principal{UserID: user1}, Workspace: f.ws}
+	files := f.svc.BundleFiles()
+	if made, err := files.CreateFile(ctx, c, "competitors/acme.md", "seed"); err != nil || !made {
+		t.Fatalf("create = %v %v", made, err)
+	}
+	if made, err := files.CreateFile(ctx, c, "competitors/acme.md", "seed 2"); err != nil || made {
+		t.Fatalf("second create = %v %v", made, err)
+	}
+	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, "competitors/acme.md"); err != nil || string(data) != "seed" {
+		t.Fatalf("file = %q %v", data, err)
+	}
+	if err := files.DeleteFile(ctx, c, "competitors/acme.md", "other"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := files.FileExists(ctx, c, "competitors/acme.md"); err != nil || !ok {
+		t.Fatalf("a file edited since was deleted: %v %v", ok, err)
+	}
+	if err := files.DeleteFile(ctx, c, "competitors/acme.md", "seed"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := files.FileExists(ctx, c, "competitors/acme.md"); err != nil || ok {
+		t.Fatalf("file left = %v %v", ok, err)
+	}
+	for _, p := range []string{"projects/p1/a.md", "tasks/a", "apps/x/a", "../a"} {
+		if files.FileProblem(p) == "" {
+			t.Errorf("%s was allowed", p)
+		}
+	}
+}
+
+func TestAnEditAfterARenameOrARestoreKeepsWhatItReplaces(t *testing.T) {
+	f := newFixture(t, Deps{})
+	ctx := context.Background()
+	f.put(t, "a.md", "by an agent")
+	edit := func(path, text string) string {
+		t.Helper()
+		if _, err := f.svc.PlanUploads(ctx, f.ws, user1, []api.UploadEntry{{Path: path, SHA256: sha(text)}}); err != nil {
+			t.Fatal(err)
+		}
+		f.put(t, path, text)
+		_, evs, err := f.svc.History(ctx, f.ws, path)
+		if err != nil || evs[0].PreviousPath == nil {
+			t.Fatalf("event = %+v %v, want the replaced version", evs[0], err)
+		}
+		return *evs[0].PreviousPath
+	}
+	if _, err := f.svc.Move(ctx, f.ws, user1, "a.md", "b.md"); err != nil {
+		t.Fatal(err)
+	}
+	version := edit("b.md", "typed")
+	if _, err := f.svc.Restore(ctx, f.ws, user1, version); err != nil {
+		t.Fatal(err)
+	}
+	version = edit("b.md", "typed again")
+	if data, _, err := f.svc.Artifacts().Get(ctx, wsID, version); err != nil || string(data) != "by an agent" {
+		t.Fatalf("kept = %q %v", data, err)
 	}
 }

@@ -1,12 +1,22 @@
 -- name: InsertArtifactEvent :exec
-INSERT INTO artifact_events (id, created_at, updated_at, workspace_id, created_by, path, action, actor_type, agent_id, task_id)
-VALUES (@id, @now, @now, @workspace_id, @created_by, @path, @action, @actor_type, @agent_id, @task_id);
+INSERT INTO artifact_events (id, created_at, updated_at, workspace_id, created_by, path, action, actor_type, agent_id, task_id, reason, previous_path)
+VALUES (@id, @now, @now, @workspace_id, @created_by, @path, @action, @actor_type, @agent_id, @task_id, @reason, @previous_path);
 
 -- name: ArtifactHistory :many
-SELECT action, actor_type, created_by, agent_id, task_id, created_at
+SELECT action, actor_type, created_by, agent_id, task_id, created_at, reason, previous_path
 FROM artifact_events
 WHERE workspace_id = @workspace_id AND path = @path
 ORDER BY created_at DESC;
+
+-- name: ArtifactPathOfVersion :one
+SELECT path FROM artifact_events
+WHERE workspace_id = @workspace_id AND previous_path = @previous_path
+ORDER BY created_at DESC
+LIMIT 1;
+
+-- name: ForgetArtifactVersion :exec
+UPDATE artifact_events SET previous_path = NULL, updated_at = @now
+WHERE workspace_id = @workspace_id AND previous_path = @previous_path;
 
 -- name: RenameArtifactEvents :exec
 UPDATE artifact_events SET path = @destination, updated_at = @now

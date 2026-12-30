@@ -101,7 +101,7 @@ func TestUploadPlanListDownload(t *testing.T) {
 		"path": "notes/plan.md",
 		"events": []any{map[string]any{
 			"action": "created", "actor_type": "user", "created_by": w.People.Owner.ID,
-			"agent_id": nil, "task_id": nil, "created_at": h.AnyString,
+			"agent_id": nil, "task_id": nil, "created_at": h.AnyString, "reason": nil, "previous_path": nil,
 		}},
 	})
 }
@@ -153,7 +153,7 @@ func TestDirectoriesAndMove(t *testing.T) {
 	event := func(action string) map[string]any {
 		return map[string]any{
 			"action": action, "actor_type": "user", "created_by": w.People.Owner.ID,
-			"agent_id": nil, "task_id": nil, "created_at": h.AnyString,
+			"agent_id": nil, "task_id": nil, "created_at": h.AnyString, "reason": nil, "previous_path": nil,
 		}
 	}
 	w.Owner.Get(t, w.Path("/files/history?path=dst/a.txt")).Expect(http.StatusOK).Match(map[string]any{

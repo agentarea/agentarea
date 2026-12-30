@@ -308,6 +308,14 @@ type BundleStreamSpec struct {
 	Writers           []BundleStreamWriter
 }
 
+// BundleStreamBefore is a stream as the bundle's last deploy left it: Parts are
+// the ids of the sources and writers it declared, nil when that deploy did not
+// record them, and Spec is what they were declared as.
+type BundleStreamBefore struct {
+	Parts []string
+	Spec  BundleStreamSpec
+}
+
 // BundleStreams is what a bundle deploy reads and writes of streams (streams
 // module). ctx carries the caller. A refusal of the input is a *BundleRefusal.
 type BundleStreams interface {
@@ -317,14 +325,29 @@ type BundleStreams interface {
 	// StreamProblem is why the stream's sources or writers would be refused,
 	// "" when they would not; outputs are not checked.
 	StreamProblem(ctx context.Context, spec BundleStreamSpec) (string, error)
-	// CreateStream makes the stream with its sources and writers, or nothing of it.
-	CreateStream(ctx context.Context, spec BundleStreamSpec) (string, error)
+	// CreateStream makes the stream with its sources and writers, or nothing of
+	// it, and returns its id and theirs.
+	CreateStream(ctx context.Context, spec BundleStreamSpec) (id string, parts []string, err error)
 	// UpdateStream gives the stream spec's description, sources and writers: a
 	// source of the same type, kind and settings stays, the credentials given
-	// written over its own; every other source and writer is replaced.
-	// Triggers' subscriptions stay.
-	UpdateStream(ctx context.Context, id string, spec BundleStreamSpec) error
+	// written over its own; the bundle's other sources and writers are deleted.
+	// What someone added to the stream stays, and so do triggers' subscriptions.
+	// It returns the ids of the bundle's sources and writers now; a failure
+	// leaves none it added.
+	UpdateStream(ctx context.Context, id string, was BundleStreamBefore, spec BundleStreamSpec) (parts []string, err error)
 	DeleteStream(ctx context.Context, id string) error
+}
+
+// BundleFiles is what a bundle deploy reads and writes of the workspace's
+// files (sandbox module). A refusal of the input is a *BundleRefusal.
+type BundleFiles interface {
+	// FileProblem is why a file at path would be refused, "" when it would not.
+	FileProblem(path string) string
+	FileExists(ctx context.Context, c authn.Caller, path string) (bool, error)
+	// CreateFile writes the file unless there is one at path; false when there is.
+	CreateFile(ctx context.Context, c authn.Caller, path, content string) (bool, error)
+	// DeleteFile deletes the file if it still holds content.
+	DeleteFile(ctx context.Context, c authn.Caller, path, content string) error
 }
 
 // BundleOpenAPIParam is a header, query parameter or URL variable of an

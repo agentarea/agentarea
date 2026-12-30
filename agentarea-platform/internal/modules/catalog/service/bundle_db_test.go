@@ -33,7 +33,7 @@ func TestBundleInstallRecordsAndRedeploysByDigest(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := NewBundles(BundleDeps{DB: pools, Agents: f.agents, MCPs: fakeBundleMCPs{}, OpenAPIs: f.openapis, Triggers: f.triggers, Streams: f.streams, Tasks: f.tasks, Projects: f.projects, Apps: f.apps, Rules: f.rules, Members: fakeMembers{},
+	b, err := NewBundles(BundleDeps{DB: pools, Agents: f.agents, MCPs: fakeBundleMCPs{}, OpenAPIs: f.openapis, Triggers: f.triggers, Streams: f.streams, Tasks: f.tasks, Projects: f.projects, Apps: f.apps, Files: f.files, Rules: f.rules, Members: fakeMembers{},
 		Models: noModels{}, ModelNames: demoModels(), Log: slog.New(slog.DiscardHandler),
 		Admin:   func(context.Context) error { return nil },
 		MayEdit: func(context.Context, authn.Caller, string, string) (bool, error) { return true, nil }})
@@ -92,7 +92,7 @@ func newDBBundles(t *testing.T) (*Bundles, *deployFixture, context.Context) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b, err := NewBundles(BundleDeps{DB: pools, Agents: f.agents, MCPs: fakeBundleMCPs{}, OpenAPIs: f.openapis, Triggers: f.triggers, Streams: f.streams, Tasks: f.tasks, Projects: f.projects, Apps: f.apps, Rules: f.rules, Members: fakeMembers{},
+	b, err := NewBundles(BundleDeps{DB: pools, Agents: f.agents, MCPs: fakeBundleMCPs{}, OpenAPIs: f.openapis, Triggers: f.triggers, Streams: f.streams, Tasks: f.tasks, Projects: f.projects, Apps: f.apps, Files: f.files, Rules: f.rules, Members: fakeMembers{},
 		Models: noModels{}, ModelNames: demoModels(), Log: slog.New(slog.DiscardHandler),
 		Admin:   func(context.Context) error { return nil },
 		MayEdit: func(context.Context, authn.Caller, string, string) (bool, error) { return true, nil }})

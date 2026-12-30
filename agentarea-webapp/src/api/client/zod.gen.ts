@@ -290,6 +290,8 @@ export const zArtifactEventResponse = z.object({
   agent_id: z.string().nullish(),
   created_at: z.string(),
   created_by: z.string(),
+  previous_path: z.string().nullish(),
+  reason: z.string().nullish(),
   task_id: z.string().nullish(),
 });
 
@@ -429,6 +431,16 @@ export const zBundleChannel = z.object({
     .default("Handle the incoming message: {{ message_text }}"),
   renamed_from: z.string().nullish(),
   type: z.enum(["telegram", "generic"]).optional().default("telegram"),
+});
+
+/**
+ * BundleFile
+ *
+ * A file the first deploy leaves in the workspace; later deploys never write it.
+ */
+export const zBundleFile = z.object({
+  content: z.string(),
+  path: z.string().min(1),
 });
 
 /**
@@ -1229,6 +1241,7 @@ export const zEntityKind = z.enum([
   "task",
   "project",
   "app",
+  "file",
 ]);
 
 /**
@@ -1557,6 +1570,7 @@ export const zInstalledEntity = z.object({
   kind: zEntityKind,
   model_id: z.string().nullish(),
   name: z.string(),
+  parts: z.array(z.string()).nullish(),
 });
 
 /**
@@ -4550,6 +4564,7 @@ export const zBundleInput = z.object({
   automations: z.array(zBundleAutomation).optional(),
   channels: z.array(zBundleChannel).optional(),
   connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  data: z.array(zBundleFile).optional(),
   description: z.string().optional().default(""),
   display_name: z.string().max(255).nullish(),
   metadata: zBundleMetadata.optional(),
@@ -4595,6 +4610,7 @@ export const zBundleOutput = z.object({
   automations: z.array(zBundleAutomation).optional(),
   channels: z.array(zBundleChannel).optional(),
   connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  data: z.array(zBundleFile).optional(),
   description: z.string().optional().default(""),
   display_name: z.string().max(255).nullish(),
   metadata: zBundleMetadata.optional(),

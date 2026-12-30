@@ -119,8 +119,12 @@
       "created": "Added",
       "modified": "Modified",
       "deleted": "Deleted",
-      "moved": "Moved"
+      "moved": "Moved",
+      "archived": "Deleted",
+      "restored": "Restored"
     },
+    "restoreVersion": "Restore the previous version",
+    "restoreFailed": "Couldn't restore the version",
     "unnamedAgent": "an agent",
     "fileLoadFailed": "Couldn't load the file",
     "historyLoadFailed": "Couldn't load the file history",

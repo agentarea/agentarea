@@ -22,6 +22,8 @@ type Events interface {
 	LatestChanges(ctx context.Context, s db.Session, prefixes []string) (map[string]time.Time, error)
 	Rename(ctx context.Context, s db.Session, source, destination string, now time.Time) error
 	LockPath(ctx context.Context, s db.Session, path string) error
+	PathOfVersion(ctx context.Context, s db.Session, previous string) (string, error)
+	ForgetVersion(ctx context.Context, s db.Session, previous string, now time.Time) error
 }
 
 // Projects lists the workspace's project ids (projects module).
@@ -84,7 +86,7 @@ func New(d Deps) *Service {
 	if d.Out != nil {
 		s.http = &http.Client{Transport: d.Out.Transport(netguard.Internal)}
 	}
-	s.art = &Artifacts{Blob: d.Blob, Record: s.recordEvent, RecordMove: s.recordMove, Now: d.Now}
+	s.art = &Artifacts{Blob: d.Blob, Record: s.recordChange, RecordMove: s.recordMove, Now: d.Now}
 	s.ws = &Workspaces{Blob: d.Blob, Bucket: d.Bucket, Record: s.recordEvent, Limits: DefaultLimits()}
 	return s
 }

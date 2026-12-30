@@ -72,7 +72,7 @@ func (in *bundleInstaller) install(ctx context.Context, b *Bundle, supplied wire
 	}
 	in.result = InstallResult{BundleName: b.Name, SetupValues: rememberedSetup(b, supplied, prior)}
 	in.created, in.updatedInPlace, in.taskAgents = nil, false, nil
-	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installApps, in.installProjects, in.installStreams, in.installChannels,
+	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installFiles, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installApps, in.installProjects, in.installStreams, in.installChannels,
 		in.installAutomations, in.installPolicies, in.recordOrphans}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
@@ -127,6 +127,11 @@ func (in *bundleInstaller) partialResult() (InstallResult, error) {
 		}
 		ref.Fingerprint = fp
 		out.Entities = append(out.Entities, ref)
+	}
+	for _, ref := range in.prior.result.Entities {
+		if ref.Kind == KindFile && ref.Action == ActionReused && !reached[entityRef{ref.Kind, ref.Key}] {
+			out.Entities = append(out.Entities, ref)
+		}
 	}
 	return out, nil
 }
@@ -325,7 +330,7 @@ func (in *bundleInstaller) recordOrphans(ctx context.Context) error {
 			}
 			detail = orphanedTriggerDetail
 		}
-		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp})
+		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp, Parts: ref.Parts})
 	}
 	return nil
 }
