@@ -109,7 +109,7 @@ type PickProps = {
   /** Open every folder, e.g. while a search narrows the files. */
   expandAll?: boolean;
   /** With `checkedPaths`: folders get a checkbox that picks every file under them. */
-  onCheckFolder?: (paths: string[], checked: boolean) => void;
+  onCheckFolder?: (paths: string[], checked: boolean, folder: string) => void;
 };
 
 /** Every file path under a folder, however deep. */
@@ -309,7 +309,7 @@ function FolderRow({
               checked={folderCheck.all}
               indeterminate={!folderCheck.all && folderCheck.some}
               onCheckedChange={() =>
-                onCheckFolder?.(folderCheck.paths, !folderCheck.all)
+                onCheckFolder?.(folderCheck.paths, !folderCheck.all, node.path)
               }
               aria-label={node.name}
               className="mr-2 shrink-0"

@@ -66,6 +66,9 @@ func (e *ErrAgentArchivedError) Error() string {
 // ErrReasoningConflict is ReasoningConflictError.
 var ErrReasoningConflict = errors.New("set reasoning_effort or reasoning_max_tokens, not both")
 
+// ErrAgentChanged is an edit that others kept overtaking.
+var ErrAgentChanged = errors.New("the agent was changed by someone else while saving; load it again and repeat the change")
+
 // InvalidError is one of the domain errors Python's main.py maps to 400.
 type InvalidError struct {
 	Code   string
@@ -80,6 +83,7 @@ const (
 	CodeInvalidClientID  = "invalid_client_id"
 	CodeInvalidDelegate  = "invalid_delegate"
 	CodeInvalidTaskTool  = "invalid_task_tool"
+	CodeInvalidFiles     = "invalid_tool_files"
 	CodeInvalidMCPTool   = "invalid_mcp_tool"
 	CodeInvalidCodeTools = "bad_request"
 )

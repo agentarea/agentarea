@@ -31,7 +31,7 @@ func commands() []command {
 			run: (*Build).runDeclare},
 		{name: "dlq-replay", summary: "move dead letters back to the stream each came from: dlq-replay <dlq> [--start id] [--end id]",
 			run: (*Build).runDLQReplay},
-		{name: "check-migrations", summary: "report each migration set's applied and latest version; fail when one is behind",
+		{name: "check-migrations", summary: "report each migration set's applied and latest version and the graph migrations not applied; fail when anything is behind",
 			run: (*Build).runCheckMigrations},
 		{name: "status", summary: "print the listen address, database and Temporal connection as configured",
 			run: (*Build).runStatus},

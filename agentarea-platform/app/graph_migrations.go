@@ -20,7 +20,7 @@ import (
 
 // graphMigrations is every graph migration, in id order (agentarea_api/graph_migrations.py).
 func graphMigrations(log *slog.Logger) []kauthz.GraphMigration {
-	return []kauthz.GraphMigration{secrets.SecretOwners(log), identity.MembershipRows(log), identity.MemberRootAccess(log), projects.FolderObjects(log), agents.DelegateInvokers(log)}
+	return []kauthz.GraphMigration{secrets.SecretOwners(log), identity.MembershipRows(log), identity.MemberRootAccess(log), projects.FolderObjects(log), agents.DelegateInvokers(log), agents.AgentFiles(log)}
 }
 
 // applyGraphMigrations applies the steps graph_migrations has not recorded, after the schema

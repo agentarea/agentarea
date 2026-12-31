@@ -655,8 +655,8 @@ The authorization graph every agentarea process reads.
 {{- end }}
 
 {{/*
-Init container that holds a pod until the database holds every migration the
-pod's image ships (`agentarea check-migrations`). Renders one list item with no
+Init container that holds a pod until the database and the authorization graph
+hold every migration the pod's image ships (`agentarea check-migrations`). Renders one list item with no
 indentation, or nothing when global.database.migrations.waitForMigrations.enabled
 is false. Call as: include "agentarea.waitForMigrations" . | nindent N
 */}}

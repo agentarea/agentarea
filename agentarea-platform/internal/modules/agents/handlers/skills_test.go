@@ -49,6 +49,8 @@ func (g *skillGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([
 	return out, nil
 }
 
+func (g *skillGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+
 func (g *skillGraph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()

@@ -2583,6 +2583,62 @@
            }
           },
           "type": "connection_account"
+         },
+         {
+          "metadata": {
+           "module": "agentarea",
+           "relations": {
+            "can_read": {},
+            "can_write": {},
+            "reader": {
+             "directly_related_user_types": [
+              {
+               "type": "Agent"
+              }
+             ]
+            },
+            "writer": {
+             "directly_related_user_types": [
+              {
+               "type": "Agent"
+              }
+             ]
+            }
+           },
+           "source_info": {
+            "file": "model.fga"
+           }
+          },
+          "relations": {
+           "can_read": {
+            "union": {
+             "child": [
+              {
+               "computedUserset": {
+                "relation": "reader"
+               }
+              },
+              {
+               "computedUserset": {
+                "relation": "writer"
+               }
+              }
+             ]
+            }
+           },
+           "can_write": {
+            "computedUserset": {
+             "relation": "writer"
+            }
+           },
+           "reader": {
+            "this": {}
+           },
+           "writer": {
+            "this": {}
+           }
+          },
+          "type": "file"
          }
         ]
        }

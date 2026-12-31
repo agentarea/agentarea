@@ -62,6 +62,17 @@ func toolModels(v *[]domain.ToolModel, omitNil bool) any {
 	return out
 }
 
+func toolFiles(v *[]domain.ToolFile) any {
+	if v == nil {
+		return nil
+	}
+	out := make([]any, len(*v))
+	for i, f := range *v {
+		out[i] = wirejson.Object{{Key: "path", Value: f.Path}, {Key: "access", Value: f.Access}}
+	}
+	return out
+}
+
 func intOrNil(n *int) any {
 	if n == nil {
 		return nil
@@ -101,6 +112,7 @@ func settingsObject(t domain.Tool, omitNil bool) wirejson.Object {
 		add("image_model_id", strOrNil(s.ImageModelID), s.ImageModelID == nil)
 		add("video_model_id", strOrNil(s.VideoModelID), s.VideoModelID == nil)
 		add("models", toolModels(s.Models, omitNil), s.Models == nil)
+		add("files", toolFiles(s.Files), s.Files == nil)
 	case domain.ToolConnection:
 		add("allowed_tools", permissions(s.Allowed, omitNil), s.Allowed == nil)
 		add("load_mode", strOrNil(s.LoadMode), s.LoadMode == nil)
@@ -289,6 +301,7 @@ func parseSettings(tag string, o wirejson.Object, loc []any, errs *fieldErrs) *d
 		s.ImageModelID, _ = optString(o, "image_model_id", loc, errs)
 		s.VideoModelID, _ = optString(o, "video_model_id", loc, errs)
 		s.Models = parseToolModels(o, loc, errs)
+		s.Files = parseToolFiles(o, loc, errs)
 	case domain.ToolConnection:
 		s.Allowed = parsePermissions(o, loc, errs)
 		s.LoadMode, _ = optString(o, "load_mode", loc, errs)
@@ -368,6 +381,48 @@ func parseToolModels(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.To
 		m.ReasoningMaxTokens = optTokens(x, "reasoning_max_tokens", il, errs)
 		m.MaxTokens = optTokens(x, "max_tokens", il, errs)
 		out = append(out, m)
+	}
+	return &out
+}
+
+func parseToolFiles(o wirejson.Object, loc []any, errs *fieldErrs) *[]domain.ToolFile {
+	v, ok := o.Get("files")
+	if !ok || v == nil {
+		return nil
+	}
+	l := append(append([]any{}, loc...), "files")
+	arr, isArr := v.([]any)
+	if !isArr {
+		*errs = append(*errs, httpx.ListType(l...))
+		return nil
+	}
+	out := make([]domain.ToolFile, 0, len(arr))
+	for i, it := range arr {
+		il := append(append([]any{}, l...), i)
+		x, isObj := it.(wirejson.Object)
+		if !isObj {
+			*errs = append(*errs, httpx.FieldError{Type: "model_attributes_type", Loc: il,
+				Msg: "Input should be a valid dictionary or object to extract fields from"})
+			continue
+		}
+		p, valid := optString(x, "path", il, errs)
+		if !valid {
+			continue
+		}
+		if p == nil {
+			*errs = append(*errs, httpx.Missing(append(append([]any{}, il...), "path")...))
+			continue
+		}
+		f := domain.ToolFile{Path: *p, Access: domain.FileRead}
+		if access, _ := optString(x, "access", il, errs); access != nil {
+			f.Access = *access
+		}
+		if f.Access != domain.FileRead && f.Access != domain.FileWrite {
+			*errs = append(*errs, httpx.FieldError{Type: "literal_error", Loc: append(append([]any{}, il...), "access"),
+				Msg: "Input should be 'read' or 'write'"})
+			continue
+		}
+		out = append(out, f)
 	}
 	return &out
 }

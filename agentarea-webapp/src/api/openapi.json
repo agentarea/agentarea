@@ -4483,6 +4483,21 @@
             "description": "The image model instance the toolset generates with: its id, its name, or its model's name, as the agent's model; a literal or ${setup.x}.",
             "title": "Image Model"
           },
+          "files": {
+            "description": "agentarea/context: the files and folders of the workspace's files the agent may reach. A path alone is read; a BundleToolsetFile says read or write. A folder covers everything under it, and / is all of them. Left out, a new agent reaches all of them and a redeploy keeps the choice made in the workspace.",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "$ref": "#/components/schemas/BundleToolsetFile"
+                }
+              ]
+            },
+            "title": "Files",
+            "type": "array"
+          },
           "models": {
             "description": "agentarea/llm: the models the toolset may call, each named as the agent's model (a literal or ${setup.x}), or a BundleToolsetModel with its default reasoning and output budget.",
             "items": {
@@ -4520,6 +4535,33 @@
           "name"
         ],
         "title": "BundleToolset",
+        "type": "object"
+      },
+      "BundleToolsetFile": {
+        "additionalProperties": false,
+        "description": "A file or folder of the workspace's files agentarea/context may reach.",
+        "properties": {
+          "access": {
+            "default": "read",
+            "description": "read, or write to save there too.",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "path": {
+            "description": "A path in the workspace's files, such as context/product.md or prices/.",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "BundleToolsetFile",
         "type": "object"
       },
       "BundleToolsetModel": {
@@ -5765,6 +5807,31 @@
         "title": "CodeToolConfig",
         "type": "object"
       },
+      "CodeToolFile": {
+        "description": "A file or folder of the workspace's files agentarea/context may reach. The grant holds for the path: a folder covers everything under it, now and later.",
+        "properties": {
+          "access": {
+            "default": "read",
+            "description": "read, or write to save there too.",
+            "enum": [
+              "read",
+              "write"
+            ],
+            "title": "Access",
+            "type": "string"
+          },
+          "path": {
+            "description": "A path in the workspace's files, such as context/product.md or prices/; / is all of them.",
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "CodeToolFile",
+        "type": "object"
+      },
       "CodeToolModel": {
         "description": "A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.\n\nreasoning_effort and reasoning_max_tokens exclude each other; a decision model takes neither, nor max_tokens.",
         "properties": {
@@ -5819,7 +5886,7 @@
         "type": "object"
       },
       "CodeToolSettings": {
-        "description": "Settings for a built-in code toolset.\n\nThe model ids are model instances of the workspace, each of the kind its\ntoolset needs: ``agentarea/media`` takes an image and/or a video model,\n``agentarea/llm`` the chat and decision models it may call (``models``).\nNo other toolset takes one.",
+        "description": "Settings for a built-in code toolset.\n\nThe model ids are model instances of the workspace, each of the kind its\ntoolset needs: ``agentarea/media`` takes an image and/or a video model,\n``agentarea/llm`` the chat and decision models it may call (``models``).\nNo other toolset takes one. ``files`` is for ``agentarea/context`` alone.",
         "properties": {
           "disabled_methods": {
             "anyOf": [
@@ -5834,6 +5901,21 @@
               }
             ],
             "title": "Disabled Methods"
+          },
+          "files": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CodeToolFile"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "agentarea/context: the files and folders the agent may reach, at least one, each of which the caller may reach too. Null on a new agent is all of them; on an update it keeps the agent's current ones.",
+            "title": "Files"
           },
           "image_model_id": {
             "anyOf": [

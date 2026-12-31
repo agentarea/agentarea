@@ -76,26 +76,35 @@ func CheckMigrations(steps []GraphMigration) error {
 	return nil
 }
 
-// ApplyPendingGraphMigrations applies, in id order, every step the ledger has
-// not recorded, each in its own transaction, and returns the ids applied. A
-// failing step stops the run unrecorded and runs again next time. `migrate`
-// calls it right after the schema migration.
-func ApplyPendingGraphMigrations(ctx context.Context, ledger MigrationLedger, steps []GraphMigration, graph GraphProvider, log *slog.Logger) ([]string, error) {
+// PendingGraphMigrations is the steps the ledger has not recorded, in id order.
+func PendingGraphMigrations(ctx context.Context, ledger MigrationLedger, steps []GraphMigration) ([]GraphMigration, error) {
 	if err := CheckMigrations(steps); err != nil {
 		return nil, err
-	}
-	if log == nil {
-		log = slog.Default()
 	}
 	applied, err := ledger.Applied(ctx)
 	if err != nil {
 		return nil, err
 	}
+	return slices.DeleteFunc(slices.Clone(steps), func(s GraphMigration) bool {
+		_, done := applied[s.ID]
+		return done
+	}), nil
+}
+
+// ApplyPendingGraphMigrations applies, in id order, every step the ledger has
+// not recorded, each in its own transaction, and returns the ids applied. A
+// failing step stops the run unrecorded and runs again next time. `migrate`
+// calls it right after the schema migration.
+func ApplyPendingGraphMigrations(ctx context.Context, ledger MigrationLedger, steps []GraphMigration, graph GraphProvider, log *slog.Logger) ([]string, error) {
+	if log == nil {
+		log = slog.Default()
+	}
+	pending, err := PendingGraphMigrations(ctx, ledger, steps)
+	if err != nil {
+		return nil, err
+	}
 	ran := []string{}
-	for _, step := range steps {
-		if _, done := applied[step.ID]; done {
-			continue
-		}
+	for _, step := range pending {
 		log.InfoContext(ctx, "applying graph migration", "id", step.ID, "description", step.Description)
 		err := ledger.Record(ctx, step.ID, func(ctx context.Context, q db.Querier) error {
 			return step.Apply(ctx, q, graph)

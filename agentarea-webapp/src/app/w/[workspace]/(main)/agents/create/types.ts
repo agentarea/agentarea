@@ -44,6 +44,8 @@ export type BuiltinToolConfig = {
   disabled_methods?: { [methodName: string]: boolean };
   /** The models agentarea/llm may call; the form carries them unedited. */
   models?: CodeToolSettings["models"];
+  /** The workspace files agentarea/context reaches; absent is every one. */
+  files?: CodeToolSettings["files"];
 } & CodeToolModelIds;
 
 /**

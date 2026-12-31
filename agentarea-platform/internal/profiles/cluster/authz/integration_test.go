@@ -688,3 +688,62 @@ func TestAppsSharedIntoAFolder(t *testing.T) {
 		{"User:member", call, "resource:board", true},
 	})
 }
+
+// More grants than one write takes are replaced whole, in their workspace only.
+func TestSyncAgentFilesOnTheRealGraph(t *testing.T) {
+	c, _ := openGraph(t)
+	ctx := context.Background()
+	other := kauthz.FileTuple("ws2", "a1", kauthz.FileGrant{Path: "x"})
+	if _, err := kauthz.WriteIdempotent(ctx, c, other); err != nil {
+		t.Fatal(err)
+	}
+	many := make([]kauthz.FileGrant, 250)
+	for i := range many {
+		many[i] = kauthz.FileGrant{Path: fmt.Sprintf("context/%d.md", i), Write: i%2 == 0}
+	}
+	for _, grants := range [][]kauthz.FileGrant{many, many, many[240:], {{Path: "context/249.md", Write: true}}, nil} {
+		if err := kauthz.SyncAgentFiles(ctx, c, "ws1", "a1", grants); err != nil {
+			t.Fatal(err)
+		}
+		want := []kauthz.Tuple{other}
+		for _, g := range grants {
+			want = append(want, kauthz.FileTuple("ws1", "a1", g))
+		}
+		got, err := c.Read(ctx, kauthz.Query{Type: kauthz.TypeFile, User: kauthz.AgentSubject("a1")})
+		if err != nil || len(got) != len(want) || slices.ContainsFunc(want, func(t kauthz.Tuple) bool { return !slices.Contains(got, t) }) {
+			t.Fatalf("%d grants held, want %d: %v", len(got), len(want), err)
+		}
+	}
+}
+
+func TestFileGrantsOnTheRealGraph(t *testing.T) {
+	c, _ := openGraph(t)
+	ctx := context.Background()
+	for _, tp := range []kauthz.Tuple{
+		kauthz.FileTuple("ws1", "a1", kauthz.FileGrant{Path: "context"}),
+		kauthz.FileTuple("ws1", "a1", kauthz.FileGrant{Path: "wiki/index.md", Write: true}),
+		kauthz.FileTuple("ws1", "a2", kauthz.FileGrant{Write: true}),
+		{User: kauthz.AgentSubject("a1"), Relation: kauthz.RelReader, Object: kauthz.RootProject("ws1")},
+	} {
+		if _, err := kauthz.WriteIdempotent(ctx, c, tp); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// More files than one batch of checks takes.
+	paths := []string{"wiki/index.md", "wiki/other.md", "finance.md"}
+	for i := range 120 {
+		paths = append(paths, fmt.Sprintf("context/%d.md", i), fmt.Sprintf("root-%d.md", i))
+	}
+	for _, tc := range []struct {
+		ws, agent, relation string
+		want                int
+	}{
+		{"ws1", "a1", kauthz.CanRead, 121}, {"ws1", "a1", kauthz.CanWrite, 1}, {"ws1", "a2", kauthz.CanWrite, len(paths)},
+		{"ws2", "a2", kauthz.CanRead, 0}, {"ws1", "a3", kauthz.CanRead, 0},
+	} {
+		got, err := kauthz.FilesAllowed(ctx, c, kauthz.AgentSubject(tc.agent), tc.relation, tc.ws, paths)
+		if err != nil || len(got) != tc.want {
+			t.Errorf("%s %s in %s: %d files (%v), want %d", tc.agent, tc.relation, tc.ws, len(got), err, tc.want)
+		}
+	}
+}

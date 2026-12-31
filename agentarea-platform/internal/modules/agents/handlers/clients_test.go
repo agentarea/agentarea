@@ -33,6 +33,7 @@ func (g clientGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([
 	}
 	return out, nil
 }
+func (g clientGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error)  { return nil, nil }
 func (g clientGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
 
 func clientServer(t *testing.T, allow map[string]bool, cred authn.CredentialKind) http.Handler {

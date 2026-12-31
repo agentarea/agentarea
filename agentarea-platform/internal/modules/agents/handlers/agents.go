@@ -57,7 +57,7 @@ func MapError(err error) (*httpx.Error, bool) {
 		refused  *govapi.InstallRefusedError
 	)
 	switch {
-	case errors.Is(err, service.ErrPlatformAgent):
+	case errors.Is(err, service.ErrPlatformAgent), errors.Is(err, domain.ErrAgentChanged):
 		return httpx.HTTPError(http.StatusConflict, err.Error()), true
 	case errors.Is(err, domain.ErrAgentNotFound):
 		return httpx.HTTPError(http.StatusNotFound, "Agent not found"), true

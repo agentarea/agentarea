@@ -176,6 +176,8 @@ type BundleToolset struct {
 	Name                   string
 	ImageModel, VideoModel *string
 	Models                 []BundleToolsetModel
+	// Files are what agentarea/context may reach; nil when the bundle does not say.
+	Files []catalogapi.BundleToolFile
 }
 
 // BundleToolsetModel is a model a toolset calls, named as an agent's model
@@ -999,7 +1001,7 @@ func bundleToolsetFrom(c *checker, v any, loc []any) (BundleToolset, bool) {
 	}
 	o, ok := v.(wirejson.Object)
 	if !ok {
-		c.valueError("a toolset is its name, or a mapping of name, image_model, video_model and models", loc)
+		c.valueError("a toolset is its name, or a mapping of name, image_model, video_model, models and files", loc)
 		return BundleToolset{}, false
 	}
 	f := fields{o, loc}
@@ -1028,7 +1030,49 @@ func bundleToolsetFrom(c *checker, v any, loc []any) (BundleToolset, bool) {
 			}
 		}
 	}
-	c.extra(o, []string{"name", "image_model", "video_model", "models"}, loc)
+	if v, ok := f.get("files"); ok {
+		l, isList := v.([]any)
+		if !isList {
+			c.add(fieldErr("list_type", "Input should be a valid list", f.at("files")))
+		} else {
+			out.Files = []catalogapi.BundleToolFile{}
+			for i, x := range l {
+				if file, ok := toolsetFileFrom(c, x, f.atList("files", i)); ok {
+					out.Files = append(out.Files, file)
+				}
+			}
+		}
+	}
+	c.extra(o, []string{"name", "image_model", "video_model", "models", "files"}, loc)
+	return out, c.count() == before
+}
+
+const (
+	toolsetFileRead  = "read"
+	toolsetFileWrite = "write"
+)
+
+// toolsetFileFrom is a path the toolset reads, or a mapping of the path and the access to it.
+func toolsetFileFrom(c *checker, v any, loc []any) (catalogapi.BundleToolFile, bool) {
+	if s, ok := v.(string); ok && s != "" {
+		return catalogapi.BundleToolFile{Path: s, Access: toolsetFileRead}, true
+	}
+	o, ok := v.(wirejson.Object)
+	if !ok {
+		c.valueError("a file is its path, or a mapping of path and access", loc)
+		return catalogapi.BundleToolFile{}, false
+	}
+	f := fields{o, loc}
+	before := c.count()
+	out := catalogapi.BundleToolFile{Path: c.requiredStr(f, "path", 1, 0), Access: toolsetFileRead}
+	if v, ok := f.get("access"); ok {
+		access, _ := v.(string)
+		if access != toolsetFileRead && access != toolsetFileWrite {
+			c.valueError("access is read or write", f.at("access"))
+		}
+		out.Access = access
+	}
+	c.extra(o, []string{"path", "access"}, loc)
 	return out, c.count() == before
 }
 
@@ -1746,7 +1790,7 @@ func (a BundleAgent) dump() wirejson.Object {
 func toolsetList(l []BundleToolset) []any {
 	out := make([]any, len(l))
 	for i, t := range l {
-		if t.ImageModel == nil && t.VideoModel == nil && t.Models == nil {
+		if t.ImageModel == nil && t.VideoModel == nil && t.Models == nil && t.Files == nil {
 			out[i] = t.Name
 			continue
 		}
@@ -1763,6 +1807,16 @@ func toolsetList(l []BundleToolset) []any {
 				models[j] = m.dump()
 			}
 			o = append(o, wirejson.Member{Key: "models", Value: models})
+		}
+		if t.Files != nil {
+			files := make([]any, len(t.Files))
+			for j, f := range t.Files {
+				files[j] = f.Path
+				if f.Access != toolsetFileRead {
+					files[j] = wirejson.Object{{Key: "path", Value: f.Path}, {Key: "access", Value: f.Access}}
+				}
+			}
+			o = append(o, wirejson.Member{Key: "files", Value: files})
 		}
 		out[i] = o
 	}

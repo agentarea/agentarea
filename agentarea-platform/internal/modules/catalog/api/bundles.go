@@ -27,7 +27,13 @@ type BundleTool struct {
 	AgentID                    *string
 	ImageModelID, VideoModelID *string
 	Models                     []BundleToolModel
+	// Files are what agentarea/context may reach; nil leaves an agent's as they are, and gives a new one all.
+	Files []BundleToolFile
 }
+
+// BundleToolFile is a file or a folder of the workspace's files and the access
+// to it, "read" or "write"; "/" is all of them.
+type BundleToolFile struct{ Path, Access string }
 
 // BundleAgentTask is a saved task an agent runs as a tool.
 type BundleAgentTask struct{ ID, Name string }

@@ -11,6 +11,7 @@ import type {
   AnswerCheckFormValues,
   CodeToolModelIds,
 } from "../create/types";
+import { ALL_FILES, FILES_TOOLSET } from "../create/utils/toolFiles";
 
 type AgentTool = NonNullable<AgentResponse["tools"]>[number];
 
@@ -80,6 +81,7 @@ export function toToolsConfig(
           t.settings?.requires_user_confirmation ?? false,
         ...toModelIds(t.settings ?? {}),
         ...(t.settings?.models ? { models: t.settings.models } : {}),
+        ...(t.settings?.files ? { files: t.settings.files } : {}),
       })),
     carried_tools: tools.filter(
       (t) => t.type !== "code" && !isMcpConnection(t) && !isOpenApiConnection(t)
@@ -171,6 +173,10 @@ export function toToolsPayload(
         requires_user_confirmation: builtin.requires_user_confirmation ?? null,
         ...toModelIds(builtin),
         ...(builtin.models ? { models: builtin.models } : {}),
+        // Said outright: an update that names no files keeps the agent's current ones.
+        ...(builtin.tool_name === FILES_TOOLSET
+          ? { files: builtin.files ?? ALL_FILES }
+          : {}),
       },
     });
   }

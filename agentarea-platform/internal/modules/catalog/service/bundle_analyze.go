@@ -1454,7 +1454,7 @@ func agentDeps(b *Bundle, ag BundleAgent) []entityRef {
 func codeTools(ctx context.Context, checks deployChecks, ag BundleAgent, values wirejson.Object) ([]catalogapi.BundleTool, string, error) {
 	out := make([]catalogapi.BundleTool, 0, len(ag.Toolsets))
 	for _, ts := range ag.Toolsets {
-		t := catalogapi.BundleTool{Type: "code", Name: ts.Name}
+		t := catalogapi.BundleTool{Type: "code", Name: ts.Name, Files: ts.Files}
 		for _, m := range []struct {
 			setting, kind string
 			ref           *string

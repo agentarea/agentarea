@@ -144,6 +144,8 @@ func (g a2aTestGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) (
 	return out, nil
 }
 
+func (a2aTestGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+
 func (a2aTestGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
 
 type a2aReq struct {

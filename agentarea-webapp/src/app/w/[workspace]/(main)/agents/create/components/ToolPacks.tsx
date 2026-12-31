@@ -20,6 +20,7 @@ import { EntityAvatar } from "@/components/ui/entity-avatar";
 import { Switch } from "@/components/ui/switch";
 import { deterministicHue } from "@/lib/avatar-hue";
 import type { AgentFormValues, BuiltinToolConfig } from "../types";
+import { FILES_TOOLSET } from "../utils/toolFiles";
 import {
   hasMethod,
   isCustomSet,
@@ -36,6 +37,7 @@ import {
   hasCodeToolModelSettings,
 } from "./CodeToolModelSettings";
 import { SelectedItemRow } from "./SelectedItemRow";
+import { ToolFiles } from "./ToolFiles";
 
 const PACK_ICONS: Record<ToolPack["id"], LucideIcon> = {
   sandbox: Terminal,
@@ -69,8 +71,8 @@ function PackAvatar({ id }: { id: ToolPack["id"] }) {
   );
 }
 
-/** The models a pack's toolsets run on, asked for as soon as one is on. */
-function PackModels({
+/** What a pack's toolsets need set, asked for as soon as one is on. */
+function PackSettings({
   pack,
   selected,
   control,
@@ -80,18 +82,28 @@ function PackModels({
 }) {
   return pack.toolsets.map(({ name }) => {
     const index = selected.findIndex((entry) => entry.tool_name === name);
-    if (index === -1 || !hasCodeToolModelSettings(name)) return null;
+    if (index === -1) return null;
+    const settings = hasCodeToolModelSettings(name) ? (
+      <CodeToolModelSettings
+        toolName={name}
+        index={index}
+        control={control}
+        setValue={setValue}
+      />
+    ) : name === FILES_TOOLSET ? (
+      <ToolFiles
+        index={index}
+        value={selected[index].files}
+        setValue={setValue}
+      />
+    ) : null;
+    if (!settings) return null;
     return (
       <div
         key={name}
         className="border-b pb-4 pl-12 pr-3 pt-2 last:border-b-0 dark:border-border"
       >
-        <CodeToolModelSettings
-          toolName={name}
-          index={index}
-          control={control}
-          setValue={setValue}
-        />
+        {settings}
       </div>
     );
   });
@@ -289,7 +301,7 @@ export function ToolPacks({
               ))}
             </SelectedItemRow>
           )}
-          <PackModels
+          <PackSettings
             pack={pack}
             selected={selected}
             control={control}

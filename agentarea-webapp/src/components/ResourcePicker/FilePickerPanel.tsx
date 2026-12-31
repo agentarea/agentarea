@@ -30,6 +30,7 @@ export function FilePickerPanel({
   files,
   selected,
   onChange,
+  onCheckFolder,
   loading,
   failed,
   onRefresh,
@@ -40,6 +41,11 @@ export function FilePickerPanel({
   /** Picked paths. */
   selected: string[];
   onChange: (next: string[]) => void;
+  /**
+   * For picks that hold a folder as a folder: called in place of `onChange`,
+   * except while a search shows only some of the folder's files.
+   */
+  onCheckFolder?: (folder: string, checked: boolean) => void;
   loading: boolean;
   failed: boolean;
   onRefresh: () => void;
@@ -124,13 +130,17 @@ export function FilePickerPanel({
             selectedPath={null}
             checkedPaths={selected}
             // A folder's box picks or drops every file under it at once.
-            onCheckFolder={(paths, checked) =>
+            onCheckFolder={(paths, checked, folder) => {
+              if (onCheckFolder && !needle) {
+                onCheckFolder(folder, checked);
+                return;
+              }
               onChange(
                 checked
                   ? [...selected, ...paths.filter((p) => !selected.includes(p))]
                   : selected.filter((p) => !paths.includes(p))
-              )
-            }
+              );
+            }}
             // While a search narrows the files, every match is shown.
             expandAll={Boolean(needle)}
             className="border-0 py-0"

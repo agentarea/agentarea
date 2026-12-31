@@ -213,6 +213,14 @@ func TestMigrateAppliesCoreThenExtensions(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = conn.Close() }()
+	steps := graphMigrations(nil)
+	last := steps[len(steps)-1].ID
+	if _, err := conn.ExecContext(ctx, "DELETE FROM public.graph_migrations WHERE id = $1", last); err != nil {
+		t.Fatal(err)
+	}
+	if err := b.Run(ctx, []string{"check-migrations"}); !errors.Is(err, ErrMigrationsPending) {
+		t.Fatalf("check-migrations before graph migration %s: %v", last, err)
+	}
 	var n int
 	if err := conn.QueryRowContext(ctx, "SELECT count(*) FROM agentarea_extra.goose_db_version WHERE version_id = 1").Scan(&n); err != nil || n != 1 {
 		t.Fatalf("extension set not applied: %d %v", n, err)

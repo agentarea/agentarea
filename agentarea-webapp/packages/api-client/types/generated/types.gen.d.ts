@@ -2490,6 +2490,12 @@ export type BundleToolset = {
      */
     image_model?: string | null;
     /**
+     * Files
+     *
+     * agentarea/context: the files and folders of the workspace's files the agent may reach. A path alone is read; a BundleToolsetFile says read or write. A folder covers everything under it, and / is all of them. Left out, a new agent reaches all of them and a redeploy keeps the choice made in the workspace.
+     */
+    files?: Array<string | BundleToolsetFile>;
+    /**
      * Models
      *
      * agentarea/llm: the models the toolset may call, each named as the agent's model (a literal or ${setup.x}), or a BundleToolsetModel with its default reasoning and output budget.
@@ -2505,6 +2511,25 @@ export type BundleToolset = {
      * The video model instance the toolset generates with, named as image_model.
      */
     video_model?: string | null;
+};
+/**
+ * BundleToolsetFile
+ *
+ * A file or folder of the workspace's files agentarea/context may reach.
+ */
+export type BundleToolsetFile = {
+    /**
+     * Access
+     *
+     * read, or write to save there too.
+     */
+    access?: 'read' | 'write';
+    /**
+     * Path
+     *
+     * A path in the workspace's files, such as context/product.md or prices/.
+     */
+    path: string;
 };
 /**
  * BundleToolsetModel
@@ -3244,6 +3269,25 @@ export type CodeToolConfig = {
     type?: 'code';
 };
 /**
+ * CodeToolFile
+ *
+ * A file or folder of the workspace's files agentarea/context may reach. The grant holds for the path: a folder covers everything under it, now and later.
+ */
+export type CodeToolFile = {
+    /**
+     * Access
+     *
+     * read, or write to save there too.
+     */
+    access?: 'read' | 'write';
+    /**
+     * Path
+     *
+     * A path in the workspace's files, such as context/product.md or prices/; / is all of them.
+     */
+    path: string;
+};
+/**
  * CodeToolModel
  *
  * A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.
@@ -3284,13 +3328,19 @@ export type CodeToolModel = {
  * The model ids are model instances of the workspace, each of the kind its
  * toolset needs: ``agentarea/media`` takes an image and/or a video model,
  * ``agentarea/llm`` the chat and decision models it may call (``models``).
- * No other toolset takes one.
+ * No other toolset takes one. ``files`` is for ``agentarea/context`` alone.
  */
 export type CodeToolSettings = {
     /**
      * Disabled Methods
      */
     disabled_methods?: Array<string> | null;
+    /**
+     * Files
+     *
+     * agentarea/context: the files and folders the agent may reach, at least one, each of which the caller may reach too. Null on a new agent is all of them; on an update it keeps the agent's current ones.
+     */
+    files?: Array<CodeToolFile> | null;
     /**
      * Image Model Id
      *

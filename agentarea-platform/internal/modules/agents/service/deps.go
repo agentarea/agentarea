@@ -18,11 +18,12 @@ import (
 )
 
 // Graph is the authorization graph agents checks and writes through. It never
-// lists: a list selects its rows and asks about each (ADR-0070).
+// lists: a list selects its rows and asks about each (ADR-0070). It reads only
+// the tuples it is about to replace, never to decide an access.
 type Graph interface {
 	authz.Checker
 	authz.BatchChecker
-	authz.Writer
+	authz.ReadWriter
 }
 
 // Models reads model instances (models module).

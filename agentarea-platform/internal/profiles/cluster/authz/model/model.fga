@@ -104,3 +104,15 @@ type connection_account
     define connection: [resource]
     define owner: [EndUser]
     define can_use: owner
+
+# A file or a folder of a workspace's files, by its path (authz.FileObjectID).
+# An agent reaches the ones granted to it and no other: nothing is inherited
+# from the workspace, which every agent reads. A folder's grant holds for what
+# is under it: the check names the path and every folder above it. People are
+# checked on the project folder a file lives in, not here.
+type file
+  relations
+    define reader: [Agent]
+    define writer: [Agent]
+    define can_read: reader or writer
+    define can_write: writer

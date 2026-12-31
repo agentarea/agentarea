@@ -179,6 +179,25 @@ change the object; changing its `name` does — see
     On a redeploy the agent's toolset takes the models the file names, and a
     change of any of them, or of an entry's budget, is an update in the plan.
 
+    `agentarea/context` reads and saves the workspace's files. `files` names the
+    ones this agent reaches; an entry is a path, to read, or a mapping of `path`
+    and `access`, where `write` lets it save there too:
+
+    ```yaml
+    toolsets:
+      - name: agentarea/context
+        files:
+          - context/product.md
+          - path: prices/
+            access: write
+    ```
+
+    A folder holds for everything under it, files added later included, and `/`
+    is all of them. Without `files` a new agent reaches every file, and a
+    redeploy keeps what was chosen in the workspace. You can give only what you
+    may read or change yourself. See
+    [The file model](/concepts/sandbox/the-file-model#which-files-an-agent-reaches).
+
     A model name that matches no instance, or several, blocks the plan and
     lists the candidates. `<cur>` in a limit is the deployment's billing
     currency in lower case; another currency blocks the plan. An agent's own

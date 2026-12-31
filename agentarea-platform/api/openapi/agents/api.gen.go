@@ -238,6 +238,24 @@ func (e CodeToolConfigType) Valid() bool {
 	}
 }
 
+// Defines values for CodeToolFileAccess.
+const (
+	CodeToolFileAccessRead  CodeToolFileAccess = "read"
+	CodeToolFileAccessWrite CodeToolFileAccess = "write"
+)
+
+// Valid indicates whether the value is a known member of the CodeToolFileAccess enum.
+func (e CodeToolFileAccess) Valid() bool {
+	switch e {
+	case CodeToolFileAccessRead:
+		return true
+	case CodeToolFileAccessWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConnectionToolConfigKind.
 const (
 	ConnectionToolConfigKindMcp     ConnectionToolConfigKind = "mcp"
@@ -1004,6 +1022,18 @@ type CodeToolConfig struct {
 // CodeToolConfigType defines model for CodeToolConfig.Type.
 type CodeToolConfigType string
 
+// CodeToolFile A file or folder of the workspace's files agentarea/context may reach. The grant holds for the path: a folder covers everything under it, now and later.
+type CodeToolFile struct {
+	// Access read, or write to save there too.
+	Access *CodeToolFileAccess `json:"access,omitempty"`
+
+	// Path A path in the workspace's files, such as context/product.md or prices/; / is all of them.
+	Path string `json:"path"`
+}
+
+// CodeToolFileAccess read, or write to save there too.
+type CodeToolFileAccess string
+
 // CodeToolModel A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.
 //
 // reasoning_effort and reasoning_max_tokens exclude each other; a decision model takes neither, nor max_tokens.
@@ -1026,9 +1056,12 @@ type CodeToolModel struct {
 // The model ids are model instances of the workspace, each of the kind its
 // toolset needs: “agentarea/media“ takes an image and/or a video model,
 // “agentarea/llm“ the chat and decision models it may call (“models“).
-// No other toolset takes one.
+// No other toolset takes one. “files“ is for “agentarea/context“ alone.
 type CodeToolSettings struct {
 	DisabledMethods *[]string `json:"disabled_methods"`
+
+	// Files agentarea/context: the files and folders the agent may reach, at least one, each of which the caller may reach too. Null on a new agent is all of them; on an update it keeps the agent's current ones.
+	Files *[]CodeToolFile `json:"files"`
 
 	// ImageModelId agentarea/media: model instance generating images.
 	ImageModelId *string `json:"image_model_id"`

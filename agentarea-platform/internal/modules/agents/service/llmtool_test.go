@@ -45,7 +45,7 @@ func TestToolModelsRoundTrip(t *testing.T) {
 		`"image_model_id":null,"video_model_id":null,"models":[` +
 		`{"model_id":"m1","reasoning_effort":null,"reasoning_max_tokens":null,"max_tokens":null},` +
 		`{"model_id":"m2","reasoning_effort":"high","reasoning_max_tokens":null,"max_tokens":4000},` +
-		`{"model_id":"m3","reasoning_effort":null,"reasoning_max_tokens":2048,"max_tokens":null}]}}`
+		`{"model_id":"m3","reasoning_effort":null,"reasoning_max_tokens":2048,"max_tokens":null}],"files":null}}`
 	if string(resp) != wantResp {
 		t.Errorf("response %s", resp)
 	}

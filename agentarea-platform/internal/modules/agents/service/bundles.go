@@ -42,8 +42,8 @@ func bundleTool(t catalogapi.BundleTool) domain.Tool {
 	switch {
 	case t.AgentID != nil:
 		out.Settings = &domain.Settings{AgentID: t.AgentID}
-	case t.ImageModelID != nil || t.VideoModelID != nil || t.Models != nil:
-		out.Settings = &domain.Settings{ImageModelID: t.ImageModelID, VideoModelID: t.VideoModelID, Models: toolModelsOf(t.Models)}
+	case t.ImageModelID != nil || t.VideoModelID != nil || t.Models != nil || t.Files != nil:
+		out.Settings = &domain.Settings{ImageModelID: t.ImageModelID, VideoModelID: t.VideoModelID, Models: toolModelsOf(t.Models), Files: toolFilesOf(t.Files)}
 	}
 	return out
 }
@@ -59,14 +59,29 @@ func toolModelsOf(l []catalogapi.BundleToolModel) *[]domain.ToolModel {
 	return &out
 }
 
+func toolFilesOf(l []catalogapi.BundleToolFile) *[]domain.ToolFile {
+	if l == nil {
+		return nil
+	}
+	out := make([]domain.ToolFile, len(l))
+	for i, f := range l {
+		out[i] = domain.ToolFile(f)
+	}
+	return &out
+}
+
 // withFolderModels is a code tool with the image, video and called models the
-// folder sets on it; its other settings stay.
+// folder sets on it, and the files where it lists any; its other settings
+// stay, the files chosen in the workspace among them.
 func withFolderModels(t domain.Tool, d catalogapi.BundleTool) domain.Tool {
 	st := domain.Settings{}
 	if t.Settings != nil {
 		st = *t.Settings
 	}
 	st.ImageModelID, st.VideoModelID, st.Models = d.ImageModelID, d.VideoModelID, toolModelsOf(d.Models)
+	if d.Files != nil {
+		st.Files = toolFilesOf(d.Files)
+	}
 	t.Settings = nil
 	if st != (domain.Settings{}) {
 		t.Settings = &st
@@ -131,6 +146,9 @@ func (b BundleAgents) AgentProblem(ctx context.Context, c authn.Caller, cfg cata
 		return "", err
 	}
 	if err := s.validateToolModels(ctx, c.Workspace, tools); err != nil {
+		return problem(err)
+	}
+	if err := validateToolFiles(tools); err != nil {
 		return problem(err)
 	}
 	modelID := cfg.ModelID
