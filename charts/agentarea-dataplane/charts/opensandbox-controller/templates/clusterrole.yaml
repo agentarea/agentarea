@@ -82,14 +82,9 @@ rules:
   - get
   - list
   - watch
-- apiGroups:
-  - ""
-  resources:
-  - secrets
-  verbs:
-  - get
-  - list
-  - watch
+{{- /* Changed from upstream, which also reads every Secret of the cluster: the
+     controller only names Secrets in the pods it creates, and the kubelet mounts
+     those. Nothing in release-1.2.0 reads one through the API. */}}
 - apiGroups:
   - batch
   resources:
