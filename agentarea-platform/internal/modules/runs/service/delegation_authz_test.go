@@ -30,6 +30,10 @@ func (g *invokeGraph) Check(_ context.Context, subject, relation, objectType, id
 	return relation == authz.CanInvoke && objectType == authz.TypeResource && g.grants[subject+" "+id], nil
 }
 
+func (g *invokeGraph) BatchCheck(context.Context, []authz.CheckItem) ([]bool, error) {
+	return nil, errors.New("delegation asks one question at a time")
+}
+
 var errReachedDB = errors.New("reached the database")
 
 // reachedDB stops a delegation at its first read or write: it got past every check.
@@ -164,6 +168,14 @@ type everyInvoke struct{}
 
 func (everyInvoke) Check(context.Context, string, string, string, string) (bool, error) {
 	return true, nil
+}
+
+func (everyInvoke) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i := range out {
+		out[i] = true
+	}
+	return out, nil
 }
 
 func TestASavedTaskCalledAsAToolRunsOnTheAgentsGrant(t *testing.T) {

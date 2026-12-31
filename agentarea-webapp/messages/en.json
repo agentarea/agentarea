@@ -895,6 +895,20 @@
         "showAll": "Show all ({count})",
         "showLess": "Show less"
       },
+      "toolFiles": {
+        "label": "Which files",
+        "all": "All",
+        "chosen": "Chosen",
+        "everything": "All files",
+        "pick": "Choose files",
+        "pickTitle": "Company files",
+        "pickHint": "The agent reaches a ticked folder's files, new ones too.",
+        "pickAtLeastOne": "Choose at least one file or folder",
+        "read": "Reads",
+        "write": "Reads and changes",
+        "access": "Access to {path}",
+        "remove": "Remove {path}"
+      },
       "toolPacks": {
         "modePacks": "Ready-made",
         "modeCustom": "Custom",

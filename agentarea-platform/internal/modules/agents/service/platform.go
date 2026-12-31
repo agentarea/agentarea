@@ -83,23 +83,26 @@ func (s *Service) ensurePlatform(ctx context.Context, c authn.Caller) (domain.Ag
 		Description: ptr(platformAgentDescription), Instruction: ptr(platformAgentInstruction),
 		ModelID: modelID, Tools: raw, AgentType: "stateless",
 	}
+	object := authz.ObjectRef(authz.TypeResource, a.ID)
 	if err := s.write(ctx, ws, func(sess db.Session) error {
-		return s.insertAgent(ctx, sess, c, &a, nil, nil, s.d.Now())
+		if err := s.insertAgent(ctx, sess, c, &a, nil, nil, s.d.Now()); err != nil {
+			return err
+		}
+		for _, t := range []authz.Tuple{
+			{User: authz.ObjectRef(authz.TypeWorkspace, ws.ID()) + "#" + authz.RelMembers, Relation: authz.RelInvoker, Object: object},
+			{User: authz.AgentSubject(a.ID), Relation: authz.RelWriter, Object: authz.RootProject(ws.ID())},
+		} {
+			if _, err := authz.WriteIdempotent(ctx, s.d.Graph, t); err != nil {
+				return err
+			}
+		}
+		return s.syncFiles(ctx, ws.ID(), a.ID, s.platformTools())
 	}); err != nil {
 		// A concurrent first visit created it: theirs stands.
 		if existing, ok, lerr := s.load(ctx, ws, uuid.MustParse(a.ID), false); lerr == nil && ok {
 			return existing, nil
 		}
 		return domain.Agent{}, err
-	}
-	object := authz.ObjectRef(authz.TypeResource, a.ID)
-	for _, t := range []authz.Tuple{
-		{User: authz.ObjectRef(authz.TypeWorkspace, ws.ID()) + "#" + authz.RelMembers, Relation: authz.RelInvoker, Object: object},
-		{User: authz.AgentSubject(a.ID), Relation: authz.RelWriter, Object: authz.RootProject(ws.ID())},
-	} {
-		if _, err := authz.WriteIdempotent(ctx, s.d.Graph, t); err != nil {
-			return domain.Agent{}, err
-		}
 	}
 	a.CreatedBy, a.WorkspaceID = c.UserID, ws.ID()
 	return a, nil

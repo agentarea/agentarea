@@ -144,8 +144,8 @@ global:
       command: ["agentarea", "migrate"]
       # Pods that run the agentarea image (backend, worker, event service, MCP
       # manager, operator) start an init container that runs
-      # `agentarea check-migrations` until the database holds every migration
-      # the pod's image ships. This lets a breaking migration roll out by plain
+      # `agentarea check-migrations` until the database and the authorization
+      # graph hold every migration the pod's image ships. This lets a breaking migration roll out by plain
       # auto-deploy: new pods wait for the migration Job, and old pods keep
       # serving (Deployment rolling update) until the new ones are ready.
       waitForMigrations:

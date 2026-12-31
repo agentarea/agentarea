@@ -26,6 +26,8 @@ type ExportTool struct {
 	Type    any
 	Name    string
 	HasName bool
+	// Files are what agentarea/context lists, nil when it lists none.
+	Files []ToolFile
 }
 
 // ExportAgent is an agent of AgentService.list() with its skills loaded.
@@ -493,9 +495,18 @@ func exportAgents(agents []ExportAgent, skillKeys, mcpKeys map[string]string, bu
 			}
 			switch t.Type {
 			case "code":
-				if !has(toolsets, t.Name) {
-					toolsets = append(toolsets, t.Name)
+				if has(toolsets, t.Name) {
+					continue
 				}
+				if t.Files == nil {
+					toolsets = append(toolsets, t.Name)
+					continue
+				}
+				files := make([]any, len(t.Files))
+				for i, f := range t.Files {
+					files[i] = YAMLMap{{"path", f.Path}, {"access", f.Access}}
+				}
+				toolsets = append(toolsets, YAMLMap{{"name", t.Name}, {"files", files}})
 			case ToolConnection:
 				k, ok := mcpKeys[t.Name]
 				if !ok {

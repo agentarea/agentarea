@@ -240,6 +240,9 @@ func (s *Service) missingFrom(ctx context.Context, c authn.Caller, spec domain.V
 			if err == nil {
 				err = s.validateToolModels(ctx, ws, one)
 			}
+			if err == nil {
+				err = validateToolFiles(one)
+			}
 			if err := note(err, Missing{Kind: "tool", ID: t.Name, Name: t.Name}); err != nil {
 				return nil, err
 			}
@@ -328,6 +331,10 @@ func (s *Service) restorePatch(ctx context.Context, ws scope.Workspace, a domain
 			}
 		case domain.ToolTask:
 			kind, id = "task", taskToolID(t)
+		}
+		if isContextTool(t) && (t.Settings == nil || t.Settings.Files == nil) {
+			// Said outright: an edit that names no files keeps the ones the agent has now.
+			t = withFiles(t, allFiles())
 		}
 		if !missing(kind, id, name) {
 			tools = append(tools, t)

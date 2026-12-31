@@ -1,6 +1,7 @@
 package service
 
 import (
+	"reflect"
 	"testing"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/httpx/wirejson"
@@ -55,7 +56,7 @@ func TestExportToolsReadsTheStoredColumn(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 	for i := range want {
-		if got[i] != want[i] {
+		if !reflect.DeepEqual(got[i], want[i]) {
 			t.Errorf("[%d] = %+v, want %+v", i, got[i], want[i])
 		}
 	}

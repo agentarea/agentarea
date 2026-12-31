@@ -173,6 +173,24 @@ func (e BundleStreamSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for BundleToolsetFileAccess.
+const (
+	Read  BundleToolsetFileAccess = "read"
+	Write BundleToolsetFileAccess = "write"
+)
+
+// Valid indicates whether the value is a known member of the BundleToolsetFileAccess enum.
+func (e BundleToolsetFileAccess) Valid() bool {
+	switch e {
+	case Read:
+		return true
+	case Write:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BundleTriggerOnMode.
 const (
 	Digest BundleTriggerOnMode = "digest"
@@ -1363,6 +1381,9 @@ type BundleTask_Connections_Item struct {
 
 // BundleToolset A built-in toolset with its settings. agentarea/media needs image_model or video_model; agentarea/llm needs models.
 type BundleToolset struct {
+	// Files agentarea/context: the files and folders of the workspace's files the agent may reach. A path alone is read; a BundleToolsetFile says read or write. A folder covers everything under it, and / is all of them. Left out, a new agent reaches all of them and a redeploy keeps the choice made in the workspace.
+	Files *[]BundleToolset_Files_Item `json:"files,omitempty"`
+
 	// ImageModel The image model instance the toolset generates with: its id, its name, or its model's name, as the agent's model; a literal or ${setup.x}.
 	ImageModel *string `json:"image_model"`
 
@@ -1374,6 +1395,14 @@ type BundleToolset struct {
 	VideoModel *string `json:"video_model"`
 }
 
+// BundleToolsetFiles0 defines model for BundleToolset.Files.0.
+type BundleToolsetFiles0 = string
+
+// BundleToolset_Files_Item defines model for BundleToolset.files.Item.
+type BundleToolset_Files_Item struct {
+	union json.RawMessage
+}
+
 // BundleToolsetModels0 defines model for BundleToolset.Models.0.
 type BundleToolsetModels0 = string
 
@@ -1381,6 +1410,18 @@ type BundleToolsetModels0 = string
 type BundleToolset_Models_Item struct {
 	union json.RawMessage
 }
+
+// BundleToolsetFile A file or folder of the workspace's files agentarea/context may reach.
+type BundleToolsetFile struct {
+	// Access read, or write to save there too.
+	Access *BundleToolsetFileAccess `json:"access,omitempty"`
+
+	// Path A path in the workspace's files, such as context/product.md or prices/.
+	Path string `json:"path"`
+}
+
+// BundleToolsetFileAccess read, or write to save there too.
+type BundleToolsetFileAccess string
 
 // BundleToolsetModel A model agentarea/llm may call and the reasoning and output budget a call gets unless it sets its own; reasoning_effort and reasoning_max_tokens exclude each other.
 type BundleToolsetModel struct {
@@ -2783,6 +2824,68 @@ func (t BundleTask_Connections_Item) MarshalJSON() ([]byte, error) {
 }
 
 func (t *BundleTask_Connections_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsBundleToolsetFiles0 returns the union data inside the BundleToolset_Files_Item as a BundleToolsetFiles0
+func (t BundleToolset_Files_Item) AsBundleToolsetFiles0() (BundleToolsetFiles0, error) {
+	var body BundleToolsetFiles0
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleToolsetFiles0 overwrites any union data inside the BundleToolset_Files_Item as the provided BundleToolsetFiles0
+func (t *BundleToolset_Files_Item) FromBundleToolsetFiles0(v BundleToolsetFiles0) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBundleToolsetFiles0 performs a merge with any union data inside the BundleToolset_Files_Item, using the provided BundleToolsetFiles0
+func (t *BundleToolset_Files_Item) MergeBundleToolsetFiles0(v BundleToolsetFiles0) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsBundleToolsetFile returns the union data inside the BundleToolset_Files_Item as a BundleToolsetFile
+func (t BundleToolset_Files_Item) AsBundleToolsetFile() (BundleToolsetFile, error) {
+	var body BundleToolsetFile
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromBundleToolsetFile overwrites any union data inside the BundleToolset_Files_Item as the provided BundleToolsetFile
+func (t *BundleToolset_Files_Item) FromBundleToolsetFile(v BundleToolsetFile) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeBundleToolsetFile performs a merge with any union data inside the BundleToolset_Files_Item, using the provided BundleToolsetFile
+func (t *BundleToolset_Files_Item) MergeBundleToolsetFile(v BundleToolsetFile) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t BundleToolset_Files_Item) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *BundleToolset_Files_Item) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

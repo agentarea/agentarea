@@ -141,6 +141,14 @@ func exportTools(raw []byte) []domain.ExportTool {
 			t.HasName = true
 			t.Name = exportPyStrOf(exportYAMLValue(name))
 		}
+		if settings, ok := o.Get("settings"); ok {
+			if so, ok := settings.(wirejson.Object); ok {
+				var errs fieldErrs
+				if files := parseToolFiles(so, nil, &errs); files != nil {
+					t.Files = *files
+				}
+			}
+		}
 		out = append(out, t)
 	}
 	return out

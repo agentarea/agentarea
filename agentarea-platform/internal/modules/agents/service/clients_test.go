@@ -85,6 +85,8 @@ func (g *clientFakeGraph) ListObjects(context.Context, string, string, string) (
 	return out, nil
 }
 
+func (g *clientFakeGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
+
 func (g *clientFakeGraph) Write(_ context.Context, writes, _ []authz.Tuple) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()

@@ -6,27 +6,32 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
 
+	kauthz "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/config"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	kdurable "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/durable/temporal"
 	agentsservice "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
+	clusterauthz "github.com/agentarea/agentarea/agentarea-platform/internal/profiles/cluster/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/schema"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/serve"
 )
 
-// ErrMigrationsPending is check-migrations finding a set its migrations have not reached.
+// ErrMigrationsPending is check-migrations finding a set its migrations have not reached, or a
+// graph migration not applied.
 var ErrMigrationsPending = errors.New("database needs migration")
 
 // ErrSkillJobFailed is a skills job that finished with failures.
 var ErrSkillJobFailed = errors.New("some skills failed")
 
 // runCheckMigrations is `agentarea-api check-migrations`: each migration set's applied and
-// latest version; a set behind fails.
+// latest version, and the graph migrations not applied; anything behind fails. A pod that waits
+// for it starts once the graph holds the grants its release asks about.
 func (b *Build) runCheckMigrations(ctx context.Context, args []string) error {
 	if len(args) > 0 {
 		return fmt.Errorf("%w: check-migrations takes no arguments", ErrUsage)
@@ -42,6 +47,14 @@ func (b *Build) runCheckMigrations(ctx context.Context, args []string) error {
 		pending = pending || !st.UpToDate()
 	}
 	if pending {
+		return ErrMigrationsPending
+	}
+	steps, err := b.pendingGraphMigrations(ctx)
+	if err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintln(b.stdout, describeGraph(steps))
+	if len(steps) > 0 {
 		return ErrMigrationsPending
 	}
 	_, _ = fmt.Fprintln(b.stdout, "Database is up to date")
@@ -106,12 +119,21 @@ func (b *Build) runValidate(ctx context.Context, args []string) error {
 		return err
 	}
 	_, _ = fmt.Fprintln(b.stdout, "Database connection successful")
+	schemaReady := true
 	for _, st := range states {
 		if st.UpToDate() {
 			_, _ = fmt.Fprintf(b.stdout, "%s: migrations up to date\n", st.Set)
 		} else {
+			schemaReady = false
 			_, _ = fmt.Fprintf(b.stdout, "%s: database needs migration (current %s, head %d)\n", st.Set, describeCurrent(st), st.Head)
 		}
+	}
+	if schemaReady {
+		steps, err := b.pendingGraphMigrations(ctx)
+		if err != nil {
+			return err
+		}
+		_, _ = fmt.Fprintln(b.stdout, describeGraph(steps))
 	}
 	_, _ = fmt.Fprintln(b.stdout, "Validation passed")
 	return nil
@@ -140,6 +162,34 @@ func (b *Build) migrationStates(ctx context.Context) ([]schema.State, error) {
 		states = append(states, st)
 	}
 	return states, nil
+}
+
+// pendingGraphMigrations is the graph migrations `migrate` has yet to apply, by the ledger the
+// core schema holds: read it once that schema is up to date.
+func (b *Build) pendingGraphMigrations(ctx context.Context) ([]kauthz.GraphMigration, error) {
+	l := config.New(b.lookup)
+	dbc := db.LoadConfig(l)
+	if err := l.Err(); err != nil {
+		return nil, fmt.Errorf("configuration: %w", err)
+	}
+	log := slog.New(slog.DiscardHandler)
+	pools, err := db.Open(ctx, dbc, log)
+	if err != nil {
+		return nil, fmt.Errorf("database: %w", err)
+	}
+	defer pools.Close()
+	return kauthz.PendingGraphMigrations(ctx, clusterauthz.Ledger{Global: pools.Global()}, graphMigrations(log))
+}
+
+func describeGraph(pending []kauthz.GraphMigration) string {
+	if len(pending) == 0 {
+		return "graph: migrations up to date"
+	}
+	ids := make([]string, len(pending))
+	for i, step := range pending {
+		ids[i] = step.ID
+	}
+	return "graph: not applied " + strings.Join(ids, ", ")
 }
 
 func describeCurrent(st schema.State) string {

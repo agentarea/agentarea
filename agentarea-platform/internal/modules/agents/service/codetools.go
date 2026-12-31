@@ -68,7 +68,7 @@ func sandboxCodeToolsets() []CodeToolset {
 			Description: "The workspace's files: the organization library and the projects' folders. " +
 				"Read them, and save files of the task into them.",
 			Methods: []CodeToolMethod{
-				method("list_org_files", "List company files", "read", "List the workspace's files."),
+				method("list_org_files", "List company files", "read", "List the workspace's files the agent may read."),
 				method("read_org_file", "Read company files", "read", "Read a text file of the workspace."),
 				method("save_org_files", "Save to company files", "write", "Save files of this task into the workspace's files or a project's folder."),
 			}},

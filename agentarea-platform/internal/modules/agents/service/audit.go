@@ -13,10 +13,14 @@ import (
 // audit is @audited's record (audit/decorator.py): written after the action
 // in its transaction; a failure is logged and never fails the action.
 func (s *Service) audit(ctx context.Context, sess db.Session, c authn.Caller, action, resourceType, resourceID string) {
+	s.auditWith(ctx, sess, c, action, resourceType, resourceID, map[string]any{})
+}
+
+// auditWith is audit with metadata of the action's own; meta is written to.
+func (s *Service) auditWith(ctx context.Context, sess db.Session, c authn.Caller, action, resourceType, resourceID string, meta map[string]any) {
 	if s.d.Audit == nil {
 		return
 	}
-	meta := map[string]any{}
 	if cr := c.Credential; cr != nil {
 		meta["credential"] = string(cr.Kind)
 		meta["surface"] = string(cr.Surface)

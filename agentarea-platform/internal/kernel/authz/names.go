@@ -17,6 +17,8 @@ const (
 	// TypeConnectionAccount their own account behind a connection (ADR-0084).
 	TypeEndUser           = "EndUser"
 	TypeConnectionAccount = "connection_account"
+	// TypeFile is a file or a folder of a workspace's files, by path.
+	TypeFile = "file"
 )
 
 // Relations of the packaged model.

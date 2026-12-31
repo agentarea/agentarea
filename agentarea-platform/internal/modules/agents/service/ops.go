@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -41,6 +42,10 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 	if err := s.validateToolModels(ctx, ws, tools); err != nil {
 		return View{}, err
 	}
+	if err := validateToolFiles(tools); err != nil {
+		return View{}, err
+	}
+	foldAllFiles(tools)
 	if err := s.validateDelegates(ctx, ws, tools, nil); err != nil {
 		return View{}, err
 	}
@@ -51,6 +56,9 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 		return View{}, err
 	}
 	if err := s.requireDelegates(ctx, c, "", tools, nil); err != nil {
+		return View{}, err
+	}
+	if err := s.requireFiles(ctx, c, tools, nil); err != nil {
 		return View{}, err
 	}
 	modelID, err := s.validateModelID(ctx, ws, in.ModelID)
@@ -94,7 +102,11 @@ func (s *Service) Create(ctx context.Context, c authn.Caller, in Create) (View, 
 			if err := s.syncDelegates(ctx, a.ID, tools, nil); err != nil {
 				return err
 			}
-			return s.syncApprovals(ctx, sess, c, a.ID, targets, false)
+			s.auditFiles(ctx, sess, c, a.ID, tools, nil)
+			if err := s.syncApprovals(ctx, sess, c, a.ID, targets, false); err != nil {
+				return err
+			}
+			return s.syncFiles(ctx, ws.ID(), a.ID, tools)
 		})
 	})
 	if err != nil {
@@ -434,9 +446,36 @@ func (s *Service) Update(ctx context.Context, c authn.Caller, identifier string,
 	return s.update(ctx, c, id, p, changeBy(c, domain.VersionEdit))
 }
 
+// updateAttempts is how many times an edit of tools starts over because
+// another changed them after this one was checked.
+const updateAttempts = 3
+
+// toolsChangedError is an agent whose tools are no longer the ones an edit was
+// checked against, with the tools it has now.
+type toolsChangedError struct{ tools []byte }
+
+func (e *toolsChangedError) Error() string { return "the agent's tools changed meanwhile" }
+
+// update checks an edit against the agent as it is and saves it. What an edit
+// may leave out or need not hold depends on the tools the agent has, so an edit
+// that finds others by the time it saves is checked again against those.
 func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Patch, ch versionChange) (View, error) {
+	var changed *toolsChangedError
+	for range updateAttempts {
+		v, err := s.updateOnce(ctx, c, id, p, ch, changed)
+		if !errors.As(err, &changed) {
+			return v, err
+		}
+	}
+	return View{}, domain.ErrAgentChanged
+}
+
+// updateOnce is one attempt of update; changed is what the attempt before found.
+func (s *Service) updateOnce(ctx context.Context, c authn.Caller, id uuid.UUID, p Patch, ch versionChange, changed *toolsChangedError) (View, error) {
 	ws := c.Workspace
 	if p.Tools != nil {
+		own := slices.Clone(*p.Tools)
+		p.Tools = &own
 		if err := s.validateCodeNames(*p.Tools); err != nil {
 			return View{}, err
 		}
@@ -461,17 +500,26 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 	if err := editable(a, p); err != nil {
 		return View{}, err
 	}
-	previous := toolsFromColumn(a.Tools)
+	checked := a.Tools
+	if changed != nil {
+		checked = changed.tools
+	}
+	previous := toolsFromColumn(checked)
 	var targets []string
 	var edited []domain.Tool
 	if p.Tools != nil {
 		edited = *p.Tools
+		keepToolFiles(edited, previous)
 		if err := s.bindMCP(ctx, c, edited, true); err != nil {
 			return View{}, err
 		}
 		if err := s.validateToolModels(ctx, ws, edited); err != nil {
 			return View{}, err
 		}
+		if err := validateToolFiles(edited); err != nil {
+			return View{}, err
+		}
+		foldAllFiles(edited)
 		if err := s.validateDelegates(ctx, ws, edited, previous); err != nil {
 			return View{}, err
 		}
@@ -482,6 +530,9 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 			return View{}, err
 		}
 		if err := s.requireDelegates(ctx, c, a.ID, edited, previous); err != nil {
+			return View{}, err
+		}
+		if err := s.requireFiles(ctx, c, edited, previous); err != nil {
 			return View{}, err
 		}
 	}
@@ -522,11 +573,13 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 		if err := editable(a, p); err != nil {
 			return err
 		}
+		if p.Tools != nil && !bytes.Equal(a.Tools, checked) {
+			return &toolsChangedError{tools: a.Tools}
+		}
 		// What a release without versions saved is a version of its own, not part of this edit.
 		if err := s.recordVersion(ctx, sess, id, nil, versionChange{origin: domain.VersionMigration, userID: a.CreatedBy}); err != nil {
 			return err
 		}
-		previous := toolsFromColumn(a.Tools)
 		p.apply(&a, column)
 		if p.Tools != nil && s.d.Approvals != nil {
 			if err := s.d.Approvals.Release(ctx, sess, c, a.ID, untickedTargets(edited)); err != nil {
@@ -566,7 +619,11 @@ func (s *Service) update(ctx context.Context, c authn.Caller, id uuid.UUID, p Pa
 		if err := s.syncDelegates(ctx, a.ID, stored, previous); err != nil {
 			return err
 		}
-		return s.syncLoans(ctx, a.ID, stored, previous)
+		if err := s.syncLoans(ctx, a.ID, stored, previous); err != nil {
+			return err
+		}
+		s.auditFiles(ctx, sess, c, a.ID, stored, previous)
+		return s.syncFiles(ctx, ws.ID(), a.ID, stored)
 	}); err != nil {
 		return View{}, err
 	}
@@ -721,16 +778,15 @@ func (s *Service) unmake(ctx context.Context, c authn.Caller, id string, tools [
 		if err := s.syncDelegates(ctx, id, nil, tools); err != nil {
 			return err
 		}
-		if s.d.Approvals == nil {
-			return nil
+		if s.d.Approvals != nil {
+			if err := s.d.Approvals.Sync(ctx, sess, c, id, nil); err != nil {
+				return err
+			}
 		}
-		return s.d.Approvals.Sync(ctx, sess, c, id, nil)
+		return s.syncFiles(ctx, c.Workspace.ID(), id, nil)
 	})
 	if err != nil {
 		return err
 	}
-	if rw, ok := s.d.Graph.(authz.ReadWriter); ok {
-		return authz.RevokeResource(ctx, rw, id)
-	}
-	return nil
+	return authz.RevokeResource(ctx, s.d.Graph, id)
 }

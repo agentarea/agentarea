@@ -50,7 +50,8 @@ at any other Alembic revision is refused.
     each pod that runs the platform image (backend, worker, event service, MCP
     manager, operator) starts a `wait-for-migrations` init container that runs
     `agentarea check-migrations` every `global.database.migrations.waitForMigrations.interval`
-    seconds until the schema holds every migration that pod's image ships. New
+    seconds until the schema holds every migration that pod's image ships and the
+    authorization graph has its graph migrations. New
     pods stay in `Init` while the old ones keep serving, so a migration that drops
     columns rolls out with a plain `helm upgrade` or auto-deploy. After
     `waitForMigrations.timeout` (default `600s`) the init container exits non-zero
@@ -108,8 +109,8 @@ at any other Alembic revision is refused.
     agentarea check-migrations
     ```
 
-    prints each set's applied and latest version and exits non-zero when one is
-    behind. `agentarea validate` loads the configuration, reaches the database and
+    prints each set's applied and latest version, then the graph migrations not
+    applied yet, and exits non-zero when anything is behind. `agentarea validate` loads the configuration, reaches the database and
     reports the same. Inside a running container:
 
     ```bash

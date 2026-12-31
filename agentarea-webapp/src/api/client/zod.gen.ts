@@ -663,6 +663,16 @@ export const zBundleTask = z.object({
 });
 
 /**
+ * BundleToolsetFile
+ *
+ * A file or folder of the workspace's files agentarea/context may reach.
+ */
+export const zBundleToolsetFile = z.object({
+  access: z.enum(["read", "write"]).optional().default("read"),
+  path: z.string().min(1),
+});
+
+/**
  * BundleToolsetModel
  *
  * A model agentarea/llm may call and the reasoning and output budget a call gets unless it sets its own; reasoning_effort and reasoning_max_tokens exclude each other.
@@ -681,6 +691,7 @@ export const zBundleToolsetModel = z.object({
  */
 export const zBundleToolset = z.object({
   image_model: z.string().nullish(),
+  files: z.array(z.union([z.string(), zBundleToolsetFile])).optional(),
   models: z.array(z.union([z.string(), zBundleToolsetModel])).optional(),
   name: z.string().min(1),
   video_model: z.string().nullish(),
@@ -1003,6 +1014,16 @@ export const zClientUpdate = z.object({
 });
 
 /**
+ * CodeToolFile
+ *
+ * A file or folder of the workspace's files agentarea/context may reach. The grant holds for the path: a folder covers everything under it, now and later.
+ */
+export const zCodeToolFile = z.object({
+  access: z.enum(["read", "write"]).optional().default("read"),
+  path: z.string(),
+});
+
+/**
  * CodeToolModel
  *
  * A model instance agentarea/llm may call, with the reasoning and output budget a call gets unless it sets its own.
@@ -1024,10 +1045,11 @@ export const zCodeToolModel = z.object({
  * The model ids are model instances of the workspace, each of the kind its
  * toolset needs: ``agentarea/media`` takes an image and/or a video model,
  * ``agentarea/llm`` the chat and decision models it may call (``models``).
- * No other toolset takes one.
+ * No other toolset takes one. ``files`` is for ``agentarea/context`` alone.
  */
 export const zCodeToolSettings = z.object({
   disabled_methods: z.array(z.string()).nullish(),
+  files: z.array(zCodeToolFile).nullish(),
   image_model_id: z.string().nullish(),
   models: z.array(zCodeToolModel).nullish(),
   requires_user_confirmation: z.boolean().nullish(),

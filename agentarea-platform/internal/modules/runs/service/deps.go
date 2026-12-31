@@ -30,6 +30,13 @@ type Principal struct {
 	AgentID     string
 }
 
+// Graph is the authorization graph a run asks at each delegation and each
+// workspace file it reads or saves.
+type Graph interface {
+	authz.Checker
+	authz.BatchChecker
+}
+
 // ErrNotFound: a definition a port was asked for does not exist (or is not visible).
 var ErrNotFound = errors.New("not found")
 
@@ -359,8 +366,9 @@ type Deps struct {
 	Media     modelsapi.Media
 	VideoJobs modelsapi.VideoJobs
 	Tools     map[string]ToolCaller
-	// Graph decides whether the run's agent may invoke the agent it delegates to.
-	Graph authz.Checker
+	// Graph decides whether the run's agent may invoke the agent it delegates to, and
+	// which of the workspace's files it may reach.
+	Graph Graph
 	// RemoteTasks reads and stops the tasks remote delegates run; nil leaves them unreachable.
 	RemoteTasks RemoteTaskCaller
 	// Servers stops what ran for one task alone; nil leaves it to its idle timeout.

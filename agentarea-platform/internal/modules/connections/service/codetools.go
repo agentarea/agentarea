@@ -93,11 +93,11 @@ func runtimeToolsets() []CodeToolset {
 	return []CodeToolset{
 		{Namespace: "agentarea/context", Description: "The workspace's files: the organization library and the projects' " +
 			"folders (projects/<project id>/). Read them, and save files of this task into them.", Methods: []CodeMethod{
-			{Method: "list_org_files", Description: "List the workspace's files. These are the organization's durable " +
+			{Method: "list_org_files", Description: "List the workspace's files you may read. These are the organization's durable " +
 				"shared files and the projects' folders, distinct from your own task files (the files tool).",
 				Parameters: obj(map[string]any{"prefix": map[string]any{"type": "string", "default": "",
 					"description": "Only paths starting with this; empty lists all."}})},
-			{Method: "read_org_file", Description: "Read a text file of the workspace.",
+			{Method: "read_org_file", Description: "Read a text file of the workspace, one of those list_org_files names.",
 				Parameters: obj(map[string]any{"path": str("Path as list_org_files returns it.")}, "path")},
 			{Method: "save_org_files", Description: "Save files of this task into the workspace's files, any size or " +
 				"type: a file the shell made, a file a tool returned (inputs/tool-outputs/...). A run in a project saves " +

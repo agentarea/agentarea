@@ -75,6 +75,11 @@ func DelegateInvokers(log *slog.Logger) authz.GraphMigration {
 	return service.DelegateInvokersMigration(store.Agents{}, log)
 }
 
+// AgentFiles is the graph migration granting agents the workspace files their tools give them.
+func AgentFiles(log *slog.Logger) authz.GraphMigration {
+	return service.AgentFilesMigration(store.Agents{}, log)
+}
+
 // New constructs the module.
 func New(d Deps) *Module {
 	if d.Log == nil {

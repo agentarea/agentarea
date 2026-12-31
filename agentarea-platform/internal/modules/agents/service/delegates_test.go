@@ -44,6 +44,18 @@ func (g *tupleGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([
 	return out, nil
 }
 
+func (g *tupleGraph) Read(_ context.Context, q authz.Query) ([]authz.Tuple, error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	var out []authz.Tuple
+	for t := range g.tuples {
+		if q.Matches(t) {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}
+
 func (g *tupleGraph) Write(_ context.Context, writes, deletes []authz.Tuple) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -189,8 +201,6 @@ func (g graphOf) Write(ctx context.Context, writes, deletes []authz.Tuple) error
 func (graphOf) ListObjects(context.Context, string, string, string) ([]string, error) {
 	return nil, nil
 }
-
-func (graphOf) Read(context.Context, authz.Query) ([]authz.Tuple, error) { return nil, nil }
 
 // TestAnAgentsDelegatesAreGrantedAndWithdrawn needs AGENTAREA_DB_TEST_URL.
 func TestAnAgentsDelegatesAreGrantedAndWithdrawn(t *testing.T) {

@@ -26,6 +26,16 @@ type ToolModel struct {
 	MaxTokens          *int
 }
 
+// What an agent may do with a file or folder agentarea/context lists: FileWrite reads as well.
+const (
+	FileRead  = "read"
+	FileWrite = "write"
+)
+
+// ToolFile is a file or a folder of the workspace's files agentarea/context
+// gives the agent; "/" is all of them.
+type ToolFile struct{ Path, Access string }
+
 // Settings is every tool type's settings; a type reads and renders only its own.
 type Settings struct {
 	RequiresUserConfirmation *bool
@@ -33,8 +43,10 @@ type Settings struct {
 	ImageModelID             *string
 	VideoModelID             *string
 	Models                   *[]ToolModel
-	Allowed                  *[]ToolPermission
-	DescriptionOverride      *string
+	// Files are what agentarea/context may reach; nil is all the workspace's files.
+	Files               *[]ToolFile
+	Allowed             *[]ToolPermission
+	DescriptionOverride *string
 	// AgentID is the agent a delegate hands work to; of a task, the agent the saved task
 	// runs, filled in when the tool is saved.
 	AgentID          *string

@@ -9,7 +9,7 @@ related:
   - /concepts/execution/artifacts
   - /concepts/sandbox/isolation
   - /concepts/governance/authorization-basics
-last_updated: 2026-12-04
+last_updated: 2026-12-31
 ---
 
 An agent reads and writes files across three surfaces, and they are not
@@ -66,6 +66,22 @@ passes the version it was given (`base_version`): a file that a person or anothe
 task changed since is refused, not overwritten. Each save is recorded with the
 agent, the task and the user the run acts for, and the tool's policy can allow
 it, ask for approval or deny it.
+
+### Which files an agent reaches
+
+An agent with `agentarea/context` reaches every file of the workspace until
+somebody lists the ones it needs: in the agent's settings under **Company
+files**, or as [`files` in a bundle](/guides/agents/deploy-from-a-folder). Each
+entry is a file or a folder, to read or to change. A listing shows the agent only
+what it may read, and a file it may not read is refused in the same words as one
+that does not exist.
+
+The grants are relations in the authorization graph, asked at each list, read and
+save, so a change in the settings holds from the agent's next call. A grant is
+for a path: a folder's covers what is put there later, and a file moved elsewhere
+leaves its grant behind. Nobody gives an agent more than they hold: a person has
+to read the workspace, and an agent that creates agents passes on only its own
+files. The audit trail records each grant and withdrawal as `agent.files`.
 
 **The task workspace holds one object per file, scoped by both workspace and
 task.** Every key starts with the workspace ID and task ID:
@@ -205,11 +221,12 @@ users working in the same workspace read the same organization context, and ther
 is no `{user_id}` prefix in the workspace repository's key layout. A per-user
 memory surface is not part of the current model.
 
-**The org context store is workspace-wide, with no narrowing below that.** Any
-task in a workspace can read everything in that workspace's context store. There
-is no per-agent, per-user, or per-task restriction on which context files are
-visible, so anything placed there is readable by every agent that runs in the
-workspace.
+**File grants bound the `agentarea/context` toolset, not every way in.** A task
+started in a project gets a copy of that project's files, whatever its agent was
+granted. A Codex or Claude Code agent whose client carries the
+`workspace_files` toolset reads the workspace's files through it. To keep a file
+from an agent, keep the agent out of the file's project and that toolset off its
+client.
 
 **When the sandbox file API is unavailable, writes become durable-only and the
 shell cannot see them.** If the control plane returns 503 — for example on a

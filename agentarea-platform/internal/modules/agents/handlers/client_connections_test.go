@@ -31,6 +31,7 @@ func (openGraph) BatchCheck(_ context.Context, items []authz.CheckItem) ([]bool,
 	}
 	return out, nil
 }
+func (openGraph) Read(context.Context, authz.Query) ([]authz.Tuple, error)  { return nil, nil }
 func (openGraph) Write(context.Context, []authz.Tuple, []authz.Tuple) error { return nil }
 
 // kindedConnections sees the connections in kinds, each of its kind.
