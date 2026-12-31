@@ -100,7 +100,7 @@ export function SidebarBalance() {
             title={t("paidFrom", { account })}
             className="truncate pb-1 pl-8 pr-2 text-caption text-muted-foreground group-data-[collapsible=icon]:hidden"
           >
-            {t("paidBy", { account })}
+            {account}
           </p>
         )}
       </SidebarMenuItem>
