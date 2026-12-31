@@ -78,6 +78,10 @@ func (g linkGraph) Check(_ context.Context, subject, relation, _, id string) (bo
 	return g.can[subject+" "+relation+" "+id], nil
 }
 
+func (g linkGraph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	return checkEach(ctx, g, items)
+}
+
 type oneFolder struct{ id, name string }
 
 func (f oneFolder) Named(_ context.Context, _ scope.Workspace, ids []string) (map[string]projectsapi.Folder, error) {

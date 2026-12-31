@@ -4,7 +4,7 @@
 
 import type { McpTransport } from "@/api/client/types.gen";
 
-export type MCPConnectionType = Exclude<McpTransport, "bundle">;
+export type MCPConnectionType = Exclude<McpTransport, "bundle" | "page">;
 
 /** How a connection is reached, as the instance's `transport` records it. */
 export const TRANSPORT_LABEL: Record<McpTransport, string> = {
@@ -12,6 +12,7 @@ export const TRANSPORT_LABEL: Record<McpTransport, string> = {
   docker: "Docker",
   command: "Command",
   bundle: "Bundle",
+  page: "App",
 };
 export type MCPVerificationStatus =
   | "succeeded"

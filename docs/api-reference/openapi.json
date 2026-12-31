@@ -2299,6 +2299,17 @@
             "title": "Exhausted",
             "type": "boolean"
           },
+          "free_compute": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/FreeComputeResponse"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Money given each month that pays for compute only; null when the payer gets none."
+          },
           "locked": {
             "title": "Locked",
             "type": "boolean"
@@ -10228,7 +10239,8 @@
           "url",
           "docker",
           "command",
-          "bundle"
+          "bundle",
+          "page"
         ],
         "title": "MCPTransport",
         "type": "string"
@@ -21009,7 +21021,15 @@
           "group": {
             "anyOf": [
               {
-                "const": "sandbox",
+                "enum": [
+                  "sandbox",
+                  "web",
+                  "library",
+                  "media",
+                  "tasks",
+                  "platform",
+                  "access"
+                ],
                 "type": "string"
               },
               {
@@ -23118,6 +23138,19 @@
             "title": "Access",
             "type": "string"
           },
+          "archived_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the workspace was archived; null for one in use.",
+            "title": "Archived At"
+          },
           "can_administer": {
             "title": "Can Administer",
             "type": "boolean"
@@ -24526,7 +24559,7 @@
       },
       "SidebarPin": {
         "additionalProperties": false,
-        "description": "Something a person keeps in their sidebar.",
+        "description": "Something kept at hand: an app or a page, in one place.",
         "properties": {
           "kind": {
             "enum": [
@@ -24540,6 +24573,17 @@
             "description": "For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.",
             "maxLength": 512,
             "title": "Ref",
+            "type": "string"
+          },
+          "place": {
+            "default": "sidebar",
+            "description": "Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.",
+            "enum": [
+              "sidebar",
+              "dashboard",
+              "overview"
+            ],
+            "title": "Place",
             "type": "string"
           }
         },
@@ -26219,6 +26263,30 @@
           "truncated",
           "missing"
         ]
+      },
+      "FreeComputeResponse": {
+        "properties": {
+          "left": {
+            "title": "Left",
+            "type": "string"
+          },
+          "monthly": {
+            "title": "Monthly",
+            "type": "string"
+          },
+          "renews_at": {
+            "format": "date-time",
+            "title": "Renews At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "left",
+          "monthly",
+          "renews_at"
+        ],
+        "title": "FreeComputeResponse",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -27654,8 +27722,22 @@
     },
     "/v1/workspaces": {
       "get": {
-        "description": "List every workspace the current user can reach (personal + joined).\n\nProvisions the caller's personal workspace on first call, so a brand\nnew user always gets at least one entry. Baseline governance policies are\nseeded by the workspace-creation hook (see ``get_workspace_service``).",
+        "description": "List every workspace the current user can reach (owned + joined), archived ones left out.\n\nSomeone in no workspace, not even an archived one, gets a personal workspace here, so a brand\nnew user always gets at least one entry. With archived=true, the archived workspaces the user\nmay restore instead.",
         "operationId": "list_workspaces_v1_workspaces_get",
+        "parameters": [
+          {
+            "description": "List the archived workspaces the user may restore instead of those in use.",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "List the archived workspaces the user may restore instead of those in use.",
+              "title": "Archived",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -27670,6 +27752,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "security": [
@@ -34550,6 +34642,114 @@
           "v1",
           "protected",
           "workspace-invitations"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/archive": {
+      "post": {
+        "description": "Archive a workspace the caller administers.\n\nNobody enters it until it is restored: its runs are cancelled, its triggers and stream sources\nstop, and its API keys and MCP address are refused. Nothing is deleted.",
+        "operationId": "archive_workspace_v1_workspaces__workspace__archive_post",
+        "parameters": [
+          {
+            "description": "Slug or id of the workspace to archive",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug or id of the workspace to archive",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Archive Workspace",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/restore": {
+      "post": {
+        "description": "Restore an archived workspace the caller administers, with everything it had.\n\nRuns cancelled by archiving stay cancelled.",
+        "operationId": "restore_workspace_v1_workspaces__workspace__restore_post",
+        "parameters": [
+          {
+            "description": "Slug or id of the workspace to restore",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug or id of the workspace to restore",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Restore Workspace",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
         ]
       }
     },
@@ -49763,6 +49963,128 @@
           }
         ],
         "summary": "Set My Pins",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      }
+    },
+    "/v1/workspaces/{workspace}/pins": {
+      "get": {
+        "description": "What the workspace keeps at hand for every member, in order.",
+        "operationId": "list_workspace_pins_v1_pins_get",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidebarPins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "An agent's turn has no pins"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Workspace Pins",
+        "tags": [
+          "v1",
+          "protected",
+          "workspaces"
+        ]
+      },
+      "put": {
+        "description": "Replace what the workspace keeps at hand for every member; for an administrator.",
+        "operationId": "set_workspace_pins_v1_pins_put",
+        "parameters": [
+          {
+            "description": "Slug of the workspace the request acts in",
+            "in": "path",
+            "name": "workspace",
+            "required": true,
+            "schema": {
+              "description": "Slug of the workspace the request acts in",
+              "maxLength": 120,
+              "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+              "title": "Workspace",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SidebarPins"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SidebarPins"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "403": {
+            "description": "Not an administrator, or an agent's turn"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Workspace Pins",
         "tags": [
           "v1",
           "protected",

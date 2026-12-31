@@ -24,6 +24,8 @@ export type Caller = {
   taskId?: string;
   /** The tool the token is for, when the request is exactly one tools/call. */
   tool?: string;
+  /** The platform checked that the person may edit the app and calls to build it. */
+  manage?: boolean;
 };
 
 export class CallerContextError extends Error {}
@@ -87,6 +89,7 @@ export async function verifyContextToken(token: string, options: VerifyOptions):
       clientId: text(claims.client_id),
       taskId: undefined,
       tool: text(claims.tool),
+      manage: claims.manage === true ? true : undefined,
     };
   }
   throw new CallerContextError("caller context names neither a person nor an agent");

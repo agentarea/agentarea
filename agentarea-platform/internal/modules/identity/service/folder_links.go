@@ -179,7 +179,7 @@ func (s *Service) linkByToken(ctx context.Context, token string, admitting bool)
 	if err != nil {
 		return domain.FolderLink{}, domain.Workspace{}, err
 	}
-	if !ok {
+	if !ok || w.ArchivedAt != nil {
 		return domain.FolderLink{}, domain.Workspace{}, domain.ErrFolderLinkNotFound
 	}
 	return l, w, nil

@@ -7,6 +7,7 @@ import {
   openMcpAppLinkAction,
   type OpenedMcpApp,
 } from "@/app/w/[workspace]/(main)/apps/actions";
+import { HtmlPreview } from "@/components/files/html-preview";
 import McpAppFrame from "@/components/McpAppFrame/McpAppFrame";
 import { Button } from "@/components/ui/button";
 import type { McpAppLink } from "@/lib/apps/links";
@@ -203,7 +204,16 @@ function ChatMcpAppView({ app, folded }: { app: ChatMcpApp; folded: boolean }) {
           <p className="mt-1 break-words text-muted-foreground">{view.error}</p>
         </div>
       )}
-      {open && !linked && view.phase === "ready" && (
+      {open && !linked && view.phase === "ready" && view.app.page && (
+        <div className="h-[480px] overflow-hidden rounded-xl border border-border">
+          <HtmlPreview
+            html={view.app.resource.html}
+            title={view.app.title}
+            app={view.app.page}
+          />
+        </div>
+      )}
+      {open && !linked && view.phase === "ready" && !view.app.page && (
         <McpAppFrame
           instanceId={app.instanceId}
           toolName={app.toolName}

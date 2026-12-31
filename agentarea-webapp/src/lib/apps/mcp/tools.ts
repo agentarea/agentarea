@@ -7,6 +7,7 @@ import {
   type McpUiResourceCsp,
   type McpUiResourcePermissions,
 } from "@modelcontextprotocol/ext-apps/app-bridge";
+import { z } from "zod";
 
 /**
  * What the app helpers read of an MCP instance: a workspace's instance
@@ -14,6 +15,8 @@ import {
  */
 export type McpAppInstance = {
   id: string;
+  /** What an app is called in its links; without one it opens by its id. */
+  slug?: string | null;
   name: string;
   transport: string;
   verification: { status?: unknown };
@@ -35,9 +38,49 @@ export type McpAppCaller = "host" | "app" | "link";
  */
 export const STANDALONE_META_KEY = "ai.agentarea/standalone";
 
+/**
+ * The `_meta` key of an app published from files (`agentarea/apps`): an agent
+ * can read those files and publish a new version of it.
+ */
+export const BUILT_FROM_FILES_META_KEY = "ai.agentarea/built-from-files";
+
+/**
+ * The `_meta` keys of an app the platform serves itself (transport "page").
+ * Its screens are live pages: they read connections through HtmlPreview. The
+ * first two are the app's version and who published it (a user id), on each
+ * screen's tool; the third lists its tiles, on the tool that opens the app.
+ */
+export const PAGE_META_KEY = "ai.agentarea/page";
+export const PAGE_AUTHOR_META_KEY = "ai.agentarea/page-author";
+export const TILES_META_KEY = "ai.agentarea/tiles";
+
+export const TILE_SIZES = ["small", "medium", "large"] as const;
+export type TileSize = (typeof TILE_SIZES)[number];
+
+const zAppTile = z.object({
+  name: z.string(),
+  title: z.string(),
+  size: z.enum(TILE_SIZES),
+  resourceUri: z.string().startsWith("ui://"),
+  /** The tool of the screen it leads to. */
+  opens: z.string(),
+});
+
+/** A small view of an app, for a dashboard. */
+export type AppTile = z.infer<typeof zAppTile>;
+
+/** A published version of an app whose screens are live pages. */
+export type PageApp = {
+  id: string;
+  slug?: string | null;
+  version: string;
+  authorId?: string;
+};
+
 /** A model-visible tool that renders an MCP App. */
 export type McpAppEntry = {
   instanceId: string;
+  slug?: string | null;
   instanceName: string;
   toolName: string;
   title?: string;
@@ -46,6 +89,12 @@ export type McpAppEntry = {
   requiresInput: boolean;
   /** Marked with STANDALONE_META_KEY and callable without arguments. */
   standalone: boolean;
+  /** Marked with BUILT_FROM_FILES_META_KEY. */
+  builtFromFiles: boolean;
+  /** Set when the app's screens are live pages. */
+  page?: PageApp;
+  /** The app's tiles, on the entry that opens it. */
+  tiles?: AppTile[];
 };
 
 export type McpAppUiResource = {
@@ -119,6 +168,28 @@ function unavailableReason(instance: McpAppInstance): string | null {
   return null;
 }
 
+// Only the platform serves live pages, so from any other server the marks mean nothing.
+function pageMarks(
+  instance: McpAppInstance,
+  tool: Tool
+): Pick<McpAppEntry, "page" | "tiles"> {
+  const mark = (key: string) => {
+    const value = tool._meta?.[key];
+    return typeof value === "string" ? value : undefined;
+  };
+  const version = mark(PAGE_META_KEY);
+  if (instance.transport !== "page" || !version) return {};
+  return {
+    page: {
+      id: instance.id,
+      slug: instance.slug,
+      version,
+      authorId: mark(PAGE_AUTHOR_META_KEY),
+    },
+    tiles: z.array(zAppTile).safeParse(tool._meta?.[TILES_META_KEY]).data,
+  };
+}
+
 /** Apps a workspace can open: model-visible tools with a UI resource. */
 export function mcpAppEntries(
   instances: readonly McpAppInstance[]
@@ -133,6 +204,7 @@ export function mcpAppEntries(
       return [
         {
           instanceId: instance.id,
+          slug: instance.slug,
           instanceName: instance.name,
           toolName: tool.name,
           title: tool.title,
@@ -141,6 +213,8 @@ export function mcpAppEntries(
           requiresInput,
           standalone:
             tool._meta?.[STANDALONE_META_KEY] === true && !requiresInput,
+          builtFromFiles: tool._meta?.[BUILT_FROM_FILES_META_KEY] === true,
+          ...pageMarks(instance, tool),
         },
       ];
     });

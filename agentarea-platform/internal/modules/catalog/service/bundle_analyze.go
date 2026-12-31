@@ -31,7 +31,7 @@ func supportedCommands() []string {
 }
 
 func editGuarded() []EntityKind {
-	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindStream, KindChannel, KindAutomation}
+	return []EntityKind{KindMCP, KindOpenAPI, KindSkill, KindAgent, KindTask, KindApp, KindStream, KindChannel, KindAutomation}
 }
 
 func ownedAction(a InstallAction) bool {
@@ -109,6 +109,10 @@ func bundleEntities(b *Bundle, kind EntityKind) []bundleSpec {
 		return specsOf(b.Tasks)
 	case KindProject:
 		return specsOf(b.Projects)
+	case KindApp:
+		return specsOf(b.Apps)
+	case KindFile:
+		return specsOf(b.Data)
 	}
 	return nil
 }
@@ -343,6 +347,15 @@ func (p *priorInstall) fingerprint(kind EntityKind, key string) (*string, error)
 	if spec == nil {
 		return nil, nil
 	}
+	fp, err := specFingerprint(&p.bundle, spec, p.values())
+	if err != nil {
+		return nil, err
+	}
+	return &fp, nil
+}
+
+// values are the setup values the last install was written with, secrets left out.
+func (p *priorInstall) values() wirejson.Object {
 	values := wirejson.Object{}
 	for _, f := range p.bundle.Setup {
 		if given(f.Default) {
@@ -352,11 +365,7 @@ func (p *priorInstall) fingerprint(kind EntityKind, key string) (*string, error)
 	for _, m := range p.result.SetupValues {
 		values.Set(m.Key, m.Value)
 	}
-	fp, err := specFingerprint(&p.bundle, spec, values)
-	if err != nil {
-		return nil, err
-	}
-	return &fp, nil
+	return values
 }
 
 type entityRef struct {
@@ -427,6 +436,11 @@ type deployChecks interface {
 	billingCurrency() string
 	streamProblem(ctx context.Context, spec catalogapi.BundleStreamSpec) (string, error)
 	openAPIProblem(ctx context.Context, spec catalogapi.BundleOpenAPISpec) (string, error)
+	// appProblem is why publishing the app would be refused, "" when it would
+	// not, and the names it reads whose connection is not ready to use.
+	appProblem(ctx context.Context, spec catalogapi.BundleAppSpec) (problem string, notReady []string, err error)
+	// fileProblem is why the workspace refuses a file at path, "" when it does not.
+	fileProblem(path string) string
 	// isAdmin is the policy API's admin check of the caller.
 	isAdmin(ctx context.Context) (bool, error)
 	// ceilingProblem is why the rule loosens a ceiling of the workspace, "" when it does not.
@@ -723,6 +737,8 @@ func (a *bundleAnalyzer) analyze(ctx context.Context, b *Bundle) (ImportPreview,
 		func() error { return a.populateAgentEntities(ctx, b, &entities) },
 		func() error { return a.analyzeTasks(ctx, b, agentKeys, &entities, &issues) },
 		func() error { a.agentsWithMovedTasks(b, entities); a.movedTaskProblems(b, &issues); return nil },
+		func() error { return a.analyzeApps(ctx, b, &entities, &issues) },
+		func() error { return a.analyzeFiles(ctx, b, &entities, &issues) },
 		func() error {
 			return a.analyzeProjects(ctx, b, map[EntityKind]map[string]bool{KindAgent: agentKeys, KindSkill: skillKeys}, &entities, &issues)
 		},
@@ -1150,7 +1166,7 @@ func (a *bundleAnalyzer) checkDuplicateKeys(b *Bundle, issues *[]PreviewIssue) {
 		keys  []string
 	}{{"setup", setupKeys}, {"connection", append(keysOf(KindMCP), keysOf(KindOpenAPI)...)}, {"skill", keysOf(KindSkill)}, {"agent", keysOf(KindAgent)},
 		{"channel", keysOf(KindChannel)}, {"automation", keysOf(KindAutomation)}, {"policy", keysOf(KindPolicy)}, {"stream", keysOf(KindStream)},
-		{"task", keysOf(KindTask)}, {"project", keysOf(KindProject)}} {
+		{"task", keysOf(KindTask)}, {"project", keysOf(KindProject)}, {"app", keysOf(KindApp)}, {"file", keysOf(KindFile)}} {
 		seen := map[string]bool{}
 		for _, k := range group.keys {
 			if seen[k] {

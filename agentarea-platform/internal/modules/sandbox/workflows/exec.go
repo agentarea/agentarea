@@ -83,7 +83,7 @@ type execMark struct {
 }
 
 // SandboxExec runs a shell command once. A command that never started fails retryably as
-// SandboxUnavailable; one interrupted after it started is answered as such, not run again.
+// SandboxUnavailable, unless its sandbox was refused for a reason the agent is told; one interrupted after it started is answered as such, not run again.
 func (a *ExecActivities) SandboxExec(ctx context.Context, req api.ExecRequest) (api.ExecResult, error) {
 	info := activity.GetInfo(ctx)
 	log := a.d.Log.With("workflow_id", info.WorkflowExecution.ID, "task_id", req.FilesTaskID,
@@ -144,9 +144,12 @@ func (a *ExecActivities) exec(ctx context.Context, log *slog.Logger, info activi
 		hb.unmark()
 		started = false
 	}
+	var refused interface{ FailureReason() string }
 	switch {
 	case ctx.Err() != nil:
 		return api.ToolOutcome{}, ctx.Err()
+	case errors.As(err, &refused):
+		return service.ToolError(refused.FailureReason()), nil
 	case errors.Is(err, sandboxcontract.ErrInvalidExecution):
 		return service.ToolError(err.Error()), nil
 	case err != nil && !started:

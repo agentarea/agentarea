@@ -49,6 +49,9 @@ try:
             r"|^/oauth2/"
             r"|/oauth/"
             r"|/asyncapi"
+            # Every call goes to the caller's own workspace: once it is archived, the
+            # rest of the run is answered 403 and checks nothing.
+            r"|^/v1/workspaces/\{workspace\}/archive$"
         ),
     )
 except (httpx.HTTPError, LoaderError) as exc:

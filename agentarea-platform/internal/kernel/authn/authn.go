@@ -278,11 +278,15 @@ const (
 	DetailMalformedWorkspace = "Malformed workspace reference in the path"
 	DetailInsufficientScope  = "This OAuth token was not granted access to this API"
 	DetailWorkspaceScope     = "Your access to this workspace is limited to the folders shared with you"
+	DetailWorkspaceArchived  = "This workspace is archived"
 )
 
 // CodeWorkspaceScope is the problem code of a person with folder access
 // calling a route that does not check per object.
 const CodeWorkspaceScope = "workspace_scope"
+
+// CodeWorkspaceArchived is the problem code of a call into an archived workspace.
+const CodeWorkspaceArchived = "workspace_archived"
 
 // Challenge is the WWW-Authenticate value of every 401 (RFC 9728), with the
 // API's public URL (AGENTAREA_API_URL).
@@ -549,4 +553,17 @@ func CallerFrom(ctx context.Context) (Caller, bool) {
 // caller; what lets a person act without a credential of theirs asks it itself.
 type Blocks interface {
 	Blocked(ctx context.Context, userID string) (bool, error)
+}
+
+// Archives knows the archived workspaces. The gate asks it of every caller;
+// what starts work without one (a schedule, a webhook, a poller) asks it itself.
+type Archives interface {
+	// ArchivedWorkspaces is which of ids are archived.
+	ArchivedWorkspaces(ctx context.Context, ids []string) ([]string, error)
+}
+
+// Archived asks a about one workspace.
+func Archived(ctx context.Context, a Archives, workspaceID string) (bool, error) {
+	ids, err := a.ArchivedWorkspaces(ctx, []string{workspaceID})
+	return len(ids) > 0, err
 }

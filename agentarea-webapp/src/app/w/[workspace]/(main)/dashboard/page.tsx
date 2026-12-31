@@ -1,26 +1,35 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import { Suspense } from "react";
 import ContentBlock from "@/components/ContentBlock/ContentBlock";
-import { DashboardData } from "./components/DashboardData";
+import { Dashboard } from "./components/Dashboard";
+import { DashboardEditor } from "./components/DashboardEditor";
 import DashboardSkeleton from "./components/DashboardSkeleton";
 
 export const metadata: Metadata = {
   title: "Dashboard",
 };
 
-export default async function DashboardPage() {
-  const t = await getTranslations("DashboardPage");
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}) {
+  const [t, { edit }] = await Promise.all([
+    getTranslations("DashboardPage"),
+    searchParams,
+  ]);
+  const editing = edit === "1";
 
   return (
     <ContentBlock
       header={{
         breadcrumb: [{ label: t("title") }],
       }}
-      className="!p-0"
+      className={editing ? undefined : "!p-0"}
     >
-      <Suspense fallback={<DashboardSkeleton />}>
-        <DashboardData />
+      <Suspense key={String(editing)} fallback={<DashboardSkeleton />}>
+        {editing ? <DashboardEditor /> : <Dashboard />}
       </Suspense>
     </ContentBlock>
   );

@@ -31,7 +31,7 @@ func newPlatformRig(t *testing.T) platformRig {
 	ws := storetest.Workspace(t, pool)
 	graph := &storetest.Graph{AllowAll: true}
 	agent := uuid.NewString()
-	svc := service.New(service.Deps{DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}}})
+	svc := service.New(service.Deps{Archives: storetest.Archives{}, DB: storetest.DB{Pool: pool}, Graph: graph, Agents: storetest.Agents{Known: map[string]bool{agent: true}}})
 	return platformRig{
 		c: authn.Caller{Principal: authn.Principal{UserID: "u1"}, Workspace: ws}, agent: agent,
 		graph: graph, streams: handlers.NewPlatformStreams(svc, nil), events: handlers.NewPlatformStreamEvents(svc),

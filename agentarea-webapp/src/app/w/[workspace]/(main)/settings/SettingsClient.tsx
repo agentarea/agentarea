@@ -4,6 +4,7 @@ import { useTranslations } from "next-intl";
 import type { SettingsFlow } from "@ory/client-fetch";
 import type { OryClientConfiguration } from "@ory/elements-react";
 import type { Workspace } from "@/lib/workspaces";
+import ArchiveWorkspaceButton from "./components/ArchiveWorkspaceButton";
 import ExportWorkspaceButton from "./components/ExportWorkspaceButton";
 import LanguageSelect from "./components/LanguageSelect";
 import ProfileForm from "./components/ProfileForm";
@@ -56,6 +57,12 @@ export default function SettingsClient({
             description={t("workspace.exportDescription")}
           >
             <ExportWorkspaceButton />
+          </SettingsRow>
+          <SettingsRow
+            title={t("workspace.archiveTitle")}
+            description={t("workspace.archiveDescription")}
+          >
+            <ArchiveWorkspaceButton name={workspace.name} />
           </SettingsRow>
         </SettingsSection>
       )}

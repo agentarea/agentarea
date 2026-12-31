@@ -102,7 +102,7 @@ func newMineRig(t *testing.T, workspaces int) (*mineRig, []scope.Workspace) {
 }
 
 func (r *mineRig) svc() *service.Service {
-	return service.New(service.Deps{DB: *r.db, Graph: r.graph, SourceTypes: oneSourceType{}, MineTimeout: 2 * time.Second})
+	return service.New(service.Deps{Archives: storetest.Archives{}, DB: *r.db, Graph: r.graph, SourceTypes: oneSourceType{}, MineTimeout: 2 * time.Second})
 }
 
 func (r *mineRig) enter(_ context.Context, p authn.Principal, ref string) (authn.Caller, error) {

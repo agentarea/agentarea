@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -54,5 +55,26 @@ func TestTheMCPRoleTakesARuntimeItCannotObserve(t *testing.T) {
 	}
 	if sandboxHooks([]ext.WorkloadHooks{{}}) != nil {
 		t.Fatal("hooks without observers attached something")
+	}
+}
+
+type checkedRuntime struct {
+	sandboxruntime.ManagedRuntime
+	check func(ctx context.Context, workspaceID, taskID string) error
+}
+
+func (r *checkedRuntime) SetStartCheck(f func(ctx context.Context, workspaceID, taskID string) error) {
+	r.check = f
+}
+
+func TestAnyOverlayMayRefuseASandboxStart(t *testing.T) {
+	refused := errors.New("refused")
+	allow := func(context.Context, string, string) error { return nil }
+	rt := &checkedRuntime{}
+	if err := sandboxHooks([]ext.WorkloadHooks{{SandboxStart: allow}, {SandboxStart: func(context.Context, string, string) error { return refused }}})[0](rt, "e2b"); err != nil || rt.check == nil {
+		t.Fatalf("check not attached: %v", err)
+	}
+	if err := rt.check(context.Background(), "ws", "task"); !errors.Is(err, refused) {
+		t.Fatalf("check answered %v", err)
 	}
 }

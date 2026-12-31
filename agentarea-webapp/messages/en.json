@@ -73,6 +73,8 @@
     "pageGone": "This page is no longer in the files",
     "showSource": "Show source",
     "pageReadAsk": "The page needs data on your behalf",
+    "pageReadAskShort": "Wants to read as you: {names}",
+    "pageReadWhy": "What for: {why}",
     "pageReadAllow": "Allow",
     "pageReadRefuse": "Don't allow",
     "pageReadRefused": "You did not let the page read this data",
@@ -81,6 +83,18 @@
     "pageNoTool": "{connector} has no tool {tool} that only reads",
     "pageNeedsWrong": "The page describes what it needs wrongly",
     "pageFailed": "Couldn't show the page",
+    "pageBadLink": "The link was not opened: its address is not in the page's data ({href})",
+    "sources": "Data:",
+    "sourcesReadAt": "Updated at",
+    "sourcesReading": "Reading:",
+    "madeFrom": "Made from",
+    "sourceReading": "Reading…",
+    "sourceFailed": "Did not answer",
+    "sourceElsewhere": "For other screens",
+    "sourceNotConnected": "Not connected",
+    "sourceConnection": "Open the connection",
+    "sourceNotRead": "This screen read nothing from here",
+    "sourceRequest": "What was asked",
     "closePreview": "Close",
     "copyContents": "Copy contents",
     "copied": "Copied",
@@ -105,8 +119,12 @@
       "created": "Added",
       "modified": "Modified",
       "deleted": "Deleted",
-      "moved": "Moved"
+      "moved": "Moved",
+      "archived": "Deleted",
+      "restored": "Restored"
     },
+    "restoreVersion": "Restore the previous version",
+    "restoreFailed": "Couldn't restore the version",
     "unnamedAgent": "an agent",
     "fileLoadFailed": "Couldn't load the file",
     "historyLoadFailed": "Couldn't load the file history",
@@ -646,7 +664,13 @@
       "logoRemoveFailed": "Could not remove the logo",
       "logoDrop": "Drop an image or <browse>browse</browse>",
       "logoFormats": "PNG, JPEG or WebP · up to 1 MB · square works best",
-      "logoUnsupported": "Unsupported format — use PNG, JPEG or WebP."
+      "logoUnsupported": "Unsupported format — use PNG, JPEG or WebP.",
+      "archiveTitle": "Archive workspace",
+      "archiveDescription": "Closes the workspace for everyone in it. Nothing is deleted, and you can restore it.",
+      "archive": "Archive",
+      "archiveFailed": "Could not archive the workspace",
+      "archiveConfirmTitle": "Archive {name}?",
+      "archiveConfirmDescription": "Everyone in it loses access, running tasks are cancelled, and triggers and API keys stop working. The data stays: restore the workspace from “All workspaces” at any time."
     },
     "security": {
       "title": "Security",
@@ -783,26 +807,19 @@
         "selectModel": "Select a model",
         "noModels": "No LLM models configured. Please add models in Admin → Model Instances"
       },
-      "toolsMcp": "Tools",
-      "toolsMcpDescription": "Pick built-in tools and connections for your agent.",
       "addTool": "Add Tool",
       "selectedTools": "Selected {count, plural, =0 {0 Tools} one {# Tool} other {# Tools}}",
       "selected": "Selected",
       "added": "Added",
       "remove": "Remove",
-      "tool": "Tool",
-      "toolsTabBuiltin": "Platform",
-      "toolsTabConnections": "Connections",
       "connectionsHeading": "Connections",
       "noConnections": "No connections yet",
       "noConnectionsHint": "Connect an MCP server or an API, then give its tools to any agent.",
       "addConnection": "Add a connection",
-      "noBuiltinTools": "No built-in tools available.",
       "openapiOperations": "{count, plural, one {# operation} other {# operations}}",
       "manageConnections": "Manage connections",
       "openapiOperationsLabel": "Operations",
       "configureMcp": "Configure",
-      "builtinTools": "Built-in Tools",
       "codeToolModels": {
         "placeholder": "Select a model",
         "addModel": "Add a model",
@@ -831,7 +848,6 @@
       "agentTriggersNoteDescription": "Select when you want your agent to be activated. You can add multiple triggers.",
       "trigger": "Trigger",
       "agentTools": "Tools",
-      "agentToolsDescription": "Add built-in tools or connections to give your agent tools.",
       "agentName": "Name",
       "agentNamePlaceholder": "Enter agent name",
       "description": "Description / Goal",
@@ -875,16 +891,50 @@
         },
         "reset": "Start from scratch",
         "willFill": "Fills in {items}.",
-        "emptyDescription": "No tools, skills or triggers",
+        "emptyDescription": "Just the basic tools",
         "showAll": "Show all ({count})",
         "showLess": "Show less"
       },
-      "toolGroups": {
+      "toolPacks": {
+        "modePacks": "Ready-made",
+        "modeCustom": "Custom",
+        "search": "Find a tool",
+        "nothingFound": "No such tool",
+        "count": "{picked} of {total}",
         "sandbox": {
-          "label": "Sandbox",
-          "description": "Run commands and work with files in the agent's sandbox."
+          "label": "Files and commands",
+          "description": "Works with the task's files and runs programs"
+        },
+        "web": {
+          "label": "Internet",
+          "description": "Searches the web and reads sites"
+        },
+        "library": {
+          "label": "Company files",
+          "description": "Reads shared files and saves results to them"
+        },
+        "media": {
+          "label": "Images and video",
+          "description": "Made from a description, with the model you pick"
+        },
+        "tasks": {
+          "label": "Tasks and messages",
+          "description": "Follows tasks, runs saved ones, writes to members"
+        },
+        "platform": {
+          "label": "AgentArea setup",
+          "description": "Changes agents, skills, projects, schedules and connections"
+        },
+        "access": {
+          "label": "Access and secrets",
+          "description": "Changes members, policies, keys and secrets"
+        },
+        "other": {
+          "label": "Other",
+          "description": "Set up through the API"
         }
       },
+      "toolNames": {},
       "loadOpenapiConnectionsFailed": "Couldn't load OpenAPI connections",
       "loadMcpConnectionsFailed": "Couldn't load MCP connections",
       "loadingOpenapiConnections": "Loading OpenAPI connections...",
@@ -902,13 +952,17 @@
       "configureInstanceTitle": "Set up {name}",
       "editInstanceTitle": "Edit {name}",
       "configureMcpServer": "Set up an MCP server",
-      "agentToolsLead": "What the agent can call: platform toolsets, MCP servers and OpenAPI connections.",
+      "agentToolsLead": "What the agent can do itself and which services it uses.",
       "connectionMissing": "Not connected: this workspace has no such connection, so runs skip it",
       "addTrigger": "Add",
       "triggersLoadFailed": "Could not load schedules and channels",
       "agentChannels": "Channels",
       "agentAutomations": "Schedules and automations",
-      "noChannels": "No channels: the agent is reached from the web only."
+      "noChannels": "No channels: the agent is reached from the web only.",
+      "connections": "Connections",
+      "connectionsDescription": "Services the agent will be able to use.",
+      "connection": "Connection",
+      "connectionsEmpty": "Connected services, such as mail or a CRM, appear here."
     },
     "browseCatalog": "Browse the catalog",
     "newTask": "New task",
@@ -1410,6 +1464,7 @@
         "label": "Connection sections",
         "overview": "Overview",
         "tools": "Tools",
+        "events": "Events",
         "activity": "Activity",
         "access": "Access",
         "settings": "Settings"
@@ -1446,6 +1501,13 @@
       },
       "authorization": {
         "title": "Authorization"
+      },
+      "events": {
+        "event": "Event",
+        "when": "When it comes",
+        "howToReceive": "To receive these events, add the connection as a source of a <link>stream</link>.",
+        "empty": "No events yet",
+        "emptyDescription": "The server can send events but has not named any yet."
       }
     },
     "table": {
@@ -1626,11 +1688,13 @@
     "sharing": {
       "title": "Access",
       "personal": "Personal",
-      "personalHint": "Only whoever added it, and the agents they attach it to, can use it",
+      "personalHint": "Only whoever added it, the people they give it to and the agents it is attached to can use it",
       "share": "Share with workspace",
       "shared": "Shared with the workspace: every member and their agents can use it.",
       "personalOwn": "Personal: only you and the agents you attach it to can use it.",
-      "personalOther": "Personal: only whoever added it and the agents they attach it to can use it.",
+      "personalPeople": "Personal: only you, the people turned on below and the agents you or they attach it to can use it.",
+      "giveTo": "Give access to {name}",
+      "personalOther": "Personal: only whoever added it, the people they give it to and the agents it is attached to can use it.",
       "ownerOnly": "Only whoever added it can share it.",
       "saveFailed": "Could not change who can use this connection"
     },
@@ -3720,6 +3784,21 @@
       "createAgentPlaceholder": "Create an agent to start…",
       "noAgent": "No agent"
     },
+    "start": {
+      "title": "Where shall we start?",
+      "connect": "Connect a service",
+      "connectHint": "Mail, spreadsheets, messengers",
+      "connectAction": "Choose",
+      "connected": "{count, plural, one {# service connected} other {# services connected}}",
+      "connectMore": "Add more",
+      "chat": "Connect your Claude or ChatGPT",
+      "chatHint": "Paste this address in its settings, under Connectors",
+      "model": "Give your agents a model",
+      "modelHint": "A ChatGPT subscription or your own key will do",
+      "modelAction": "Connect a model",
+      "agentHint": "The model is connected, now create an agent",
+      "agentAction": "Create agent"
+    },
     "policiesLoadFailed": "Couldn't load task policies"
   },
   "BuiltinToolIconGrid": {
@@ -3962,7 +4041,20 @@
     "agentsWork": "What agents did",
     "nextRuns": "Up next",
     "allRuns": "Full schedule",
-    "lastDone": "Latest task"
+    "lastDone": "Latest task",
+    "edit": "Edit",
+    "editDone": "Done",
+    "tileAdd": "Add a tile",
+    "tileAddOne": "Add {title}",
+    "tileNew": "Build a new one",
+    "tileRemove": "Remove {title}",
+    "tileMenu": "Tile {title}",
+    "tileEarlier": "Earlier",
+    "tileLater": "Later",
+    "tileForEveryone": "Show to everyone",
+    "tileChange": "Change with an agent",
+    "newTilePrompt": "Build an app with a tile for my dashboard with the \"apps\" tools. What to show: ",
+    "apps": "Apps"
   },
   "BudgetsPage": {
     "couldntLoadTitle": "Couldn't load budget data",
@@ -4241,11 +4333,15 @@
   },
   "AppsPage": {
     "title": "Apps",
-    "description": "Interactive interfaces from your MCP connections.",
+    "description": "Small programs with their own data and screen, for people and agents.",
     "connection": "Connection",
-    "emptyTitle": "No MCP Apps available",
-    "emptyDescription": "Connect an MCP server that exposes an interactive app to see it here.",
+    "emptyTitle": "No apps yet",
+    "emptyDescription": "Describe what you need and an agent builds the app, or connect an MCP server that has one.",
     "connectAction": "Browse connections",
+    "newApp": "New app",
+    "newAppPrompt": "Build a new app in this workspace with the \"apps\" tools and give me the link to it. What the app is for: ",
+    "changeApp": "Change with an agent",
+    "changeAppPrompt": "Change the app \"{name}\" (app_id {id}) with the \"apps\" tools and publish the new version. What to change: ",
     "needsInput": "This app needs input",
     "needsInputDescription": "This app requires values before it can be launched. Input forms are not available here yet.",
     "loading": "Loading app…",
@@ -4258,8 +4354,18 @@
     "back": "Back",
     "folderAppEmptyTitle": "No app to open",
     "folderAppEmptyDescription": "This connection has no interactive app, or it has not been verified yet.",
-    "pin": "Pin to sidebar",
-    "unpin": "Unpin"
+    "mainView": "Main",
+    "pin": "Pin",
+    "pinFor": {
+      "mine": "Pin for me",
+      "shared": "Pin for everyone"
+    },
+    "pinPlace": {
+      "sidebar": "In the sidebar",
+      "dashboard": "On the dashboard",
+      "overview": "In the overview of all workspaces"
+    },
+    "changeTilePrompt": "Change the tile \"{tile}\" of the app \"{name}\" (app_id {id}) with the \"apps\" tools and publish the new version. What to change: "
   },
   "AdminOnly": {
     "membersLink": "See who administers this workspace",
@@ -5476,13 +5582,21 @@
     "exhaustedShort": "Balance is out",
     "exhaustedHint": "Agents on AgentArea models do not start",
     "paidByOwner": "Paid by the owner",
+    "paidBy": "Paid by {account}",
+    "paidFrom": "Billing account: {account}",
     "unavailable": "Unavailable",
     "topUp": "Top up",
     "runway": "Enough for ~{days, plural, one {# day} other {# days}} at {perDay}/day",
     "runwayUnderDay": "Enough for less than a day at {perDay}/day",
     "lockedTitle": "Payment is not set up for this workspace",
     "lockedPayer": "Agents here do not run until payment is set up.",
-    "lockedMember": "Agents here do not run until the workspace owner sets up payment."
+    "lockedMember": "Agents here do not run until the workspace owner sets up payment.",
+    "free": "Free limit",
+    "freeTitle": "Free limit: {percent}%",
+    "freeBody": "Renews on {date}",
+    "freeUsedTitle": "You've used up the free limit",
+    "freeShare": "of the free limit",
+    "choosePlan": "Choose a plan"
   },
   "ChannelsPage": {
     "title": "Channels",
@@ -5567,7 +5681,19 @@
     "lastResult": "Last result",
     "spendMtd": "Spend this month",
     "overviewEmpty": "No workspaces yet",
-    "overviewEmptyDescription": "Create a workspace and it shows up here."
+    "overviewEmptyDescription": "Create a workspace, and its agents and tasks show up here.",
+    "create": "New workspace",
+    "archived": "Archived",
+    "archivedFailed": "Couldn't load the archived workspaces",
+    "restore": "Restore",
+    "restoreFailed": "Could not restore the workspace"
+  },
+  "CreateWorkspace": {
+    "title": "New workspace",
+    "description": "A workspace has its own members, budgets, policies and model providers. Invite people into it from its Members page.",
+    "name": "Name",
+    "create": "Create",
+    "creating": "Creating…"
   },
   "MarkdownEditor": {
     "placeholder": "Write, or press / for a block",

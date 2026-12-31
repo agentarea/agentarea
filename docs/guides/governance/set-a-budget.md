@@ -28,11 +28,11 @@ Claude Code), starts and goes on past a reached monthly cap; the token and loop
 limits bound it, and its own run cap counts what its tools spend. So a monthly cap of `0` means "subscriptions only": agents on
 paid models are refused, the others work.
 
-In such a task AgentArea's own tools and the connections that declare their
-calls free keep working, except the tools that call other models
-(`agentarea/llm`, `agentarea/media`). A tool with a price is refused, and so is one whose
-connection declares no cost, since it may be paid for elsewhere. Set the cost
-of a connection to `{"source": "free"}` when its calls cost nothing; see
+In such a task AgentArea's own tools keep working, except the tools that call
+other models (`agentarea/llm`, `agentarea/media`), and so do connections on your
+own keys that name no price: AgentArea charges nothing for them and cannot count
+them. A tool with a price is refused. If the vendor behind a connection bills you
+per call, set the cost on that connection, so that caps count it and stop it; see
 [tool costs](/reference/tool-costs). What is left of the plan is on the provider's
 card in **Models**: ChatGPT counts the whole account, so work done outside
 AgentArea is in it too.

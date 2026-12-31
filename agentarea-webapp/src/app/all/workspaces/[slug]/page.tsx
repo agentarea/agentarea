@@ -1,4 +1,4 @@
-import { DashboardData } from "@/app/w/[workspace]/(main)/dashboard/components/DashboardData";
+import { Dashboard } from "@/app/w/[workspace]/(main)/dashboard/components/Dashboard";
 import DashboardSkeleton from "@/app/w/[workspace]/(main)/dashboard/components/DashboardSkeleton";
 import { AllWorkspacesPage } from "../../components/AllWorkspacesPage";
 import { allWorkspacePage } from "./workspaceControls";
@@ -18,7 +18,7 @@ export default async function AllWorkspaceSummaryPage({
       controls={controls}
       fallback={<DashboardSkeleton />}
     >
-      <DashboardData workspace={workspace.slug} />
+      <Dashboard workspace={workspace.slug} />
     </AllWorkspacesPage>
   );
 }

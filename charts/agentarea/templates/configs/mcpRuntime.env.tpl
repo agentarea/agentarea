@@ -23,6 +23,7 @@ AGENTAREA_MCP_SWEEP_INTERVAL: "{{ .Values.mcpManager.serverless.sweepInterval }}
 AGENTAREA_MCP_LEASE_TTL: "{{ .Values.mcpManager.serverless.requestLeaseTTL }}"
 AGENTAREA_MCP_STARTUP_TIMEOUT: "{{ .Values.mcpManager.serverless.startupTimeout }}"
 AGENTAREA_MCP_BASE_IMAGE: "{{ .Values.mcpManager.mcpBase.image.repository }}:{{ default .Chart.AppVersion .Values.mcpManager.mcpBase.image.tag }}"
+AGENTAREA_MCP_APPS_IMAGE: "{{ .Values.mcpManager.mcpApps.image.repository }}:{{ default .Chart.AppVersion .Values.mcpManager.mcpApps.image.tag }}"
 AGENTAREA_MCP_PACKAGE_REPO: "{{ .Values.mcpManager.packageImages.repository }}"
 AGENTAREA_MCP_IMPORT_TIMEOUT: "{{ .Values.mcpManager.packageImages.importTimeout }}"
 {{- end }}
@@ -123,6 +124,11 @@ AGENTAREA_MCP_IMPORT_TIMEOUT: "{{ .Values.mcpManager.packageImages.importTimeout
     configMapKeyRef:
       name: {{ include "agentarea.fullname" . }}-env-mcpruntime
       key: AGENTAREA_MCP_BASE_IMAGE
+- name: AGENTAREA_MCP_APPS_IMAGE
+  valueFrom:
+    configMapKeyRef:
+      name: {{ include "agentarea.fullname" . }}-env-mcpruntime
+      key: AGENTAREA_MCP_APPS_IMAGE
 - name: AGENTAREA_MCP_PACKAGE_REPO
   valueFrom:
     configMapKeyRef:

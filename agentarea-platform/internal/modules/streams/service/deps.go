@@ -133,6 +133,8 @@ type Deps struct {
 	// Blocks refuses a sender whose linked account an operator shut out: a chat message shows no
 	// credential for the gate to refuse.
 	Blocks authn.Blocks
+	// Archives is asked before a trigger fires or a webhook is taken: an archived workspace starts nothing.
+	Archives authn.Archives
 	// Owners reads who owns a workspace (may_run).
 	Owners identityapi.WorkspaceOwners
 	// Members reads who belongs to a workspace: the check on a trigger's creator before it fires

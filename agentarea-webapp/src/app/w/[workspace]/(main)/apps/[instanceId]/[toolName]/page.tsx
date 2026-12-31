@@ -1,8 +1,10 @@
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
-import { zGetConnectionV1ConnectionsConnectionIdGetPath } from "@/api/client/zod.gen";
+import { Bot } from "lucide-react";
+import { AppViews } from "@/components/AppViews";
 import ContentBlock from "@/components/ContentBlock";
 import EntityMark from "@/components/EntityMark";
+import { HtmlPreview } from "@/components/files/html-preview";
 import { McpAppWorkspace } from "@/components/McpAppFrame";
 import { PinButton } from "@/components/SidebarPins/PinButton";
 import { Button } from "@/components/ui/button";
@@ -16,23 +18,19 @@ import {
 } from "@/lib/apps/mcp/tools";
 import { mcpIdentity } from "@/lib/entity-identity";
 import { optionalApiData, requireApiData } from "@/lib/server-resource";
-import { appPin } from "@/lib/sidebarPins";
+import { appPin, appUrl } from "@/lib/sidebarPins";
 import { getMCPConnectionTitle } from "../../../connections/utils";
 
 interface Props {
+  /** instanceId is the connection's id or the app's slug. */
   params: Promise<{ instanceId: string; toolName: string }>;
 }
 
 export default async function McpAppPage({ params }: Props) {
   const { instanceId, toolName } = await params;
   const t = await getTranslations("AppsPage");
-  const path =
-    zGetConnectionV1ConnectionsConnectionIdGetPath.safeParse({
-      connection_id: instanceId,
-    });
-  if (!path.success) notFound();
   const instance = requireApiData(
-    await getMCPServerInstance(path.data.connection_id),
+    await getMCPServerInstance(instanceId),
     "MCP connection"
   );
   const decodedToolName = decodeURIComponent(toolName);
@@ -70,11 +68,27 @@ export default async function McpAppPage({ params }: Props) {
     typeof instance.json_spec?.endpoint_url === "string"
       ? instance.json_spec.endpoint_url
       : serverSpec?.remote_url;
-  const displayTitle = mcpAppName(app, connectionTitle, entries);
+  const displayTitle = app.page
+    ? connectionTitle
+    : mcpAppName(app, connectionTitle, entries);
 
   return (
     <ContentBlock
       className="p-0 overflow-hidden"
+      subheader={
+        app.page && entries.length > 1 ? (
+          <AppViews
+            views={entries.map((entry) => ({
+              value: entry.toolName,
+              label: entry.standalone
+                ? t("mainView")
+                : entry.title || entry.toolName,
+              href: appUrl(entry),
+            }))}
+            current={app.toolName}
+          />
+        ) : undefined
+      }
       header={{
         breadcrumb: [
           { label: t("title"), href: "/apps" },
@@ -82,6 +96,22 @@ export default async function McpAppPage({ params }: Props) {
         ],
         controls: (
           <div className="flex shrink-0 items-center gap-2">
+            {app.builtFromFiles && (
+              <Button asChild variant="outline" size="xs">
+                <WorkspaceLink
+                  href={`/workplace?prompt=${encodeURIComponent(
+                    t("changeAppPrompt", {
+                      name: displayTitle,
+                      id: app.instanceId,
+                    })
+                  )}`}
+                  aria-label={t("changeApp")}
+                >
+                  <Bot />
+                  <span className="hidden sm:inline">{t("changeApp")}</span>
+                </WorkspaceLink>
+              </Button>
+            )}
             <Button asChild variant="outline" size="xs">
               <WorkspaceLink
                 href={`/connections/${encodeURIComponent(app.instanceId)}`}
@@ -91,7 +121,7 @@ export default async function McpAppPage({ params }: Props) {
                   identity={mcpIdentity(instance, serverSpec, endpointUrl)}
                   className="h-3.5 w-3.5 rounded-[3px]"
                 />
-                {t("connection")}
+                <span className="hidden sm:inline">{t("connection")}</span>
               </WorkspaceLink>
             </Button>
             <PinButton pin={appPin(app)} />
@@ -121,6 +151,13 @@ export default async function McpAppPage({ params }: Props) {
               </p>
             </div>
           </div>
+        ) : resource && app.page ? (
+          <HtmlPreview
+            key={`${app.toolName}@${app.page.version}`}
+            html={resource.html}
+            title={displayTitle}
+            app={app.page}
+          />
         ) : resource ? (
           <McpAppWorkspace
             instanceId={app.instanceId}

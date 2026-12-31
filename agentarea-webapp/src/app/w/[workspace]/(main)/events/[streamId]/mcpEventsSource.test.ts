@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SourceType } from "@/lib/sourceTypes";
 import {
   argumentFields,
+  eventSummary,
   mcpEventKinds,
   mcpEventsReady,
   mcpEventsServers,
@@ -153,5 +154,26 @@ describe("toMcpEventsRequest", () => {
         arguments: '{"queue":"support"}',
       },
     });
+  });
+});
+
+describe("eventSummary", () => {
+  const summary = (description?: string) =>
+    eventSummary({ name: "deal.created", description, delivery: [] });
+
+  it("is the first sentence", () => {
+    expect(summary("A deal was created. Narrow it by owner.")).toBe(
+      "A deal was created."
+    );
+    expect(summary("Создана сделка. Отбор по владельцу.")).toBe(
+      "Создана сделка."
+    );
+  });
+
+  it("is not cut at an abbreviation, and is whole without a second sentence", () => {
+    expect(summary("A deal moved, e.g. to won")).toBe(
+      "A deal moved, e.g. to won"
+    );
+    expect(summary()).toBe("");
   });
 });

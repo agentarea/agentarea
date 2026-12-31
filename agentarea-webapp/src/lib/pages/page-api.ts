@@ -2,7 +2,7 @@
  * What a live page finds as `tools`: `await tools["my-crm"].list_deals({...})`
  * calls a connection's tool. The page has no network and no key: every call is
  * a message to the file viewer around it, so a page opened anywhere else has
- * nobody to ask.
+ * nobody to ask. Its links go the same way.
  */
 const PAGE_API = `(() => {
   // Whoever put markup into this page's text gets no script to run from a
@@ -55,6 +55,19 @@ const PAGE_API = `(() => {
   const named = (make) => new Proxy(Object.freeze({}), {
     get: (_, name) => typeof name === "string" && name !== "then" ? make(name) : undefined,
   });
+  // The page has nowhere to go itself: the viewer opens its links. Last, so a
+  // page that handles a click on its own link keeps it.
+  const follow = (event) => {
+    if (event.defaultPrevented) return;
+    const link = event.composedPath().find((element) => element instanceof Element && /^a$/i.test(element.tagName) && getAttribute.call(element, "href") !== null);
+    const href = link && getAttribute.call(link, "href");
+    if (!href || href.startsWith("#")) return;
+    event.preventDefault();
+    if (event.type === "auxclick" && event.button !== 1) return;
+    parent.postMessage({ method: "agentarea/link", session, href, newTab: event.metaKey || event.ctrlKey || event.button === 1 }, "*");
+  };
+  for (const kind of ["click", "auxclick"]) addEventListener(kind, follow);
+
   const tools = named((connector) => named((tool) => (args = {}) => call(connector, tool, args)));
   Object.defineProperty(window, "tools", { value: tools });
   parent.postMessage({ method: "agentarea/open", session }, "*");
@@ -66,9 +79,20 @@ const PAGE_API = `(() => {
  */
 const NO_INLINE_HANDLERS = `<meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'">`;
 
-/** `html` with the API in place before any script of its own runs. */
-export function withPageApi(html: string): string {
-  const added = `${NO_INLINE_HANDLERS}<script>${PAGE_API}</script>`;
+/**
+ * `html` with the API in place before any script of its own runs, and the
+ * viewer's theme as `data-theme` on its root. `css` goes before the page's own,
+ * which may override it.
+ */
+export function withPageApi(
+  html: string,
+  theme?: "light" | "dark",
+  css?: string
+): string {
+  const themed = theme
+    ? `document.documentElement.dataset.theme="${theme}";`
+    : "";
+  const added = `${NO_INLINE_HANDLERS}${css ? `<style>${css}</style>` : ""}<script>${themed}${PAGE_API}</script>`;
   const at =
     afterTag(html, /<head(?=[\s>])/i) ??
     afterTag(html, /<html(?=[\s>])/i) ??

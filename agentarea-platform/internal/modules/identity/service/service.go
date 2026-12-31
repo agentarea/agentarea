@@ -213,6 +213,9 @@ func (s *Service) AcceptInvitation(ctx context.Context, p authn.Principal, token
 		case !s.utc().Before(found.ExpiresAt):
 			return domain.ErrInvitationExpired
 		}
+		if err := s.openWorkspace(ctx, q, found.WorkspaceID); err != nil {
+			return err
+		}
 		at := s.utc()
 		if err := s.d.Store.MarkAccepted(ctx, q, uuid.MustParse(found.ID), p.UserID, at, s.local()); err != nil {
 			return err
@@ -225,6 +228,18 @@ func (s *Service) AcceptInvitation(ctx context.Context, p authn.Principal, token
 		return domain.Invitation{}, err
 	}
 	return inv, s.admit(ctx, inv, p.UserID)
+}
+
+// openWorkspace refuses an invitation into an archived workspace; it stays pending for a restore.
+func (s *Service) openWorkspace(ctx context.Context, q db.Querier, workspaceID string) error {
+	w, ok, err := s.d.Store.GetWorkspace(ctx, q, workspaceID)
+	if err != nil {
+		return err
+	}
+	if ok && w.ArchivedAt != nil {
+		return domain.ErrInvitationArchived
+	}
+	return nil
 }
 
 // admit grants the membership an accepted invitation promised, once.

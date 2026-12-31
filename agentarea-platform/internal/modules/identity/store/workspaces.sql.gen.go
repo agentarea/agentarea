@@ -12,7 +12,7 @@ import (
 )
 
 const getWorkspace = `-- name: GetWorkspace :one
-SELECT id, slug, name, owner_user_id, logo_key FROM workspaces WHERE id = $1
+SELECT id, slug, name, owner_user_id, logo_key, archived_at FROM workspaces WHERE id = $1
 `
 
 type GetWorkspaceRow struct {
@@ -21,6 +21,7 @@ type GetWorkspaceRow struct {
 	Name        string
 	OwnerUserID string
 	LogoKey     pgtype.Text
+	ArchivedAt  pgtype.Timestamptz
 }
 
 func (q *Queries) GetWorkspace(ctx context.Context, id string) (GetWorkspaceRow, error) {
@@ -32,6 +33,7 @@ func (q *Queries) GetWorkspace(ctx context.Context, id string) (GetWorkspaceRow,
 		&i.Name,
 		&i.OwnerUserID,
 		&i.LogoKey,
+		&i.ArchivedAt,
 	)
 	return i, err
 }
@@ -39,7 +41,7 @@ func (q *Queries) GetWorkspace(ctx context.Context, id string) (GetWorkspaceRow,
 const insertWorkspace = `-- name: InsertWorkspace :one
 INSERT INTO workspaces (id, slug, name, owner_user_id)
 VALUES ($1, $2, $3, $4)
-RETURNING id, slug, name, owner_user_id, logo_key
+RETURNING id, slug, name, owner_user_id, logo_key, archived_at
 `
 
 type InsertWorkspaceParams struct {
@@ -55,6 +57,7 @@ type InsertWorkspaceRow struct {
 	Name        string
 	OwnerUserID string
 	LogoKey     pgtype.Text
+	ArchivedAt  pgtype.Timestamptz
 }
 
 func (q *Queries) InsertWorkspace(ctx context.Context, arg InsertWorkspaceParams) (InsertWorkspaceRow, error) {
@@ -71,6 +74,7 @@ func (q *Queries) InsertWorkspace(ctx context.Context, arg InsertWorkspaceParams
 		&i.Name,
 		&i.OwnerUserID,
 		&i.LogoKey,
+		&i.ArchivedAt,
 	)
 	return i, err
 }
@@ -107,7 +111,7 @@ func (q *Queries) JoinedWorkspaceOwners(ctx context.Context) ([]JoinedWorkspaceO
 }
 
 const listWorkspacesForUser = `-- name: ListWorkspacesForUser :many
-SELECT id, slug, name, owner_user_id, logo_key FROM workspaces
+SELECT id, slug, name, owner_user_id, logo_key, archived_at FROM workspaces
 WHERE owner_user_id = $1 OR id = ANY($2::text[])
 ORDER BY created_at
 `
@@ -123,6 +127,7 @@ type ListWorkspacesForUserRow struct {
 	Name        string
 	OwnerUserID string
 	LogoKey     pgtype.Text
+	ArchivedAt  pgtype.Timestamptz
 }
 
 func (q *Queries) ListWorkspacesForUser(ctx context.Context, arg ListWorkspacesForUserParams) ([]ListWorkspacesForUserRow, error) {
@@ -140,6 +145,7 @@ func (q *Queries) ListWorkspacesForUser(ctx context.Context, arg ListWorkspacesF
 			&i.Name,
 			&i.OwnerUserID,
 			&i.LogoKey,
+			&i.ArchivedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -175,6 +181,31 @@ func (q *Queries) OwnedWorkspaceIDs(ctx context.Context, ownerUserID string) ([]
 	return items, nil
 }
 
+const setWorkspaceArchived = `-- name: SetWorkspaceArchived :execrows
+UPDATE workspaces SET archived_at = $1, archived_by = $2, updated_at = $3
+WHERE id = $4 AND (archived_at IS NULL) = ($1::timestamptz IS NOT NULL)
+`
+
+type SetWorkspaceArchivedParams struct {
+	ArchivedAt pgtype.Timestamptz
+	ArchivedBy pgtype.Text
+	Now        pgtype.Timestamp
+	ID         string
+}
+
+func (q *Queries) SetWorkspaceArchived(ctx context.Context, arg SetWorkspaceArchivedParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setWorkspaceArchived,
+		arg.ArchivedAt,
+		arg.ArchivedBy,
+		arg.Now,
+		arg.ID,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const setWorkspaceLogo = `-- name: SetWorkspaceLogo :exec
 UPDATE workspaces SET logo_key = $1, updated_at = $2 WHERE id = $3
 `
@@ -188,6 +219,35 @@ type SetWorkspaceLogoParams struct {
 func (q *Queries) SetWorkspaceLogo(ctx context.Context, arg SetWorkspaceLogoParams) error {
 	_, err := q.db.Exec(ctx, setWorkspaceLogo, arg.LogoKey, arg.Now, arg.ID)
 	return err
+}
+
+const workspaceByRef = `-- name: WorkspaceByRef :one
+SELECT id, slug, name, owner_user_id, logo_key, archived_at FROM workspaces
+WHERE id = $1::text OR slug = $1::text
+ORDER BY (id = $1::text) DESC LIMIT 1
+`
+
+type WorkspaceByRefRow struct {
+	ID          string
+	Slug        string
+	Name        string
+	OwnerUserID string
+	LogoKey     pgtype.Text
+	ArchivedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) WorkspaceByRef(ctx context.Context, ref string) (WorkspaceByRefRow, error) {
+	row := q.db.QueryRow(ctx, workspaceByRef, ref)
+	var i WorkspaceByRefRow
+	err := row.Scan(
+		&i.ID,
+		&i.Slug,
+		&i.Name,
+		&i.OwnerUserID,
+		&i.LogoKey,
+		&i.ArchivedAt,
+	)
+	return i, err
 }
 
 const workspaceSlugTaken = `-- name: WorkspaceSlugTaken :one

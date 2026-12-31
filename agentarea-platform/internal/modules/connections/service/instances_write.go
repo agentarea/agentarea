@@ -15,6 +15,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authz"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	ksecrets "github.com/agentarea/agentarea/agentarea-platform/internal/kernel/secrets"
 	catalogapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/catalog/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/connections/domain"
@@ -37,6 +38,15 @@ type InstanceCreate struct {
 	// (ADR-0077).
 	RunOn       *string
 	DataplaneID *string
+	// VerifiedByCaller leaves the first verification to whoever creates it.
+	VerifiedByCaller bool
+	// Page makes an app the platform serves itself (domain.TransportPage).
+	Page bool
+	// SlugBase makes the connection an app that opens by a slug: this one, or
+	// the next free one after it.
+	SlugBase string
+	// OwnedByPerson makes the person a run works for the owner, not its agent.
+	OwnedByPerson bool
 }
 
 // InstancePatchIn is MCPServerInstanceUpdate: only the fields set change.
@@ -62,7 +72,7 @@ type InstancePatchIn struct {
 func autoSpec(in InstanceCreate) (catalogapi.MCPSpecNew, error) {
 	spec := domain.NormalizeURLKeys(in.JSONSpec)
 	t, _ := spec["type"].(string)
-	if t != domain.TransportURL && t != domain.TransportDocker && t != domain.TransportCommand {
+	if t != domain.TransportURL && t != domain.TransportDocker && t != domain.TransportCommand && (!in.Page || t != domain.TransportPage) {
 		return catalogapi.MCPSpecNew{}, domain.Refused("json_spec.type must be one of: url, docker, command")
 	}
 	transport := map[string]any{}
@@ -448,9 +458,19 @@ func (s *Service) createInstance(ctx context.Context, c authn.Caller, in Instanc
 				return err
 			}
 		}
+		var slug *string
+		if in.SlugBase != "" {
+			free, err := scope.UniqueSlug(in.SlugBase, func(candidate string) (bool, error) {
+				return s.d.Instances.SlugTaken(ctx, tx, candidate)
+			})
+			if err != nil {
+				return err
+			}
+			slug = &free
+		}
 		inst, err := s.d.Instances.Insert(ctx, tx, store.InstanceNew{ID: id, CreatedBy: c.UserID, Name: in.Name,
 			Description: in.Description, ServerSpecID: spec.ID, Transport: plan.transport, JSONSpec: plan.stored,
-			AuthConfigID: authID, RunOn: plan.placement.runOn, DataplaneID: plan.placement.machine, Now: s.d.Now()})
+			AuthConfigID: authID, RunOn: plan.placement.runOn, DataplaneID: plan.placement.machine, Slug: slug, Now: s.d.Now()})
 		if err != nil {
 			return err
 		}
@@ -480,14 +500,20 @@ func (s *Service) createInstance(ctx context.Context, c authn.Caller, in Instanc
 	if err != nil {
 		return InstanceView{}, err
 	}
-	if err := s.grantOwner(ctx, c, createdSpec, id.String()); err != nil {
+	owner := c.GraphSubject()
+	if in.OwnedByPerson {
+		owner = person(c).GraphSubject()
+	}
+	if err := s.grantOwner(ctx, c.Workspace, owner, createdSpec, id.String()); err != nil {
 		return InstanceView{}, err
 	}
-	if plan.transport == domain.TransportURL {
+	switch {
+	case in.VerifiedByCaller:
+	case plan.transport == domain.TransportURL:
 		if _, err := s.Verify(ctx, c.Workspace, id, false); err != nil {
 			s.d.Log.ErrorContext(ctx, "verification of a new MCP instance failed", "instance_id", id.String(), "error", err)
 		}
-	} else {
+	default:
 		s.VerifyInBackground(c.Workspace, id)
 	}
 	return s.InstanceViewOf(ctx, c, id, false)
@@ -495,17 +521,17 @@ func (s *Service) createInstance(ctx context.Context, c authn.Caller, in Instanc
 
 // grantOwner is _grant_creator_ownership of the spec created with the
 // instance, then of the instance, which starts personal.
-func (s *Service) grantOwner(ctx context.Context, c authn.Caller, specID, instanceID string) error {
+func (s *Service) grantOwner(ctx context.Context, ws scope.Workspace, owner, specID, instanceID string) error {
 	w, err := s.instanceGraphWriter()
 	if err != nil {
 		return err
 	}
 	if specID != "" {
-		if err := authz.GrantResourceOwner(ctx, w, specID, c.Workspace.ID(), c.GraphSubject(), authz.OwnerRelations()); err != nil {
+		if err := authz.GrantResourceOwner(ctx, w, specID, ws.ID(), owner, authz.OwnerRelations()); err != nil {
 			return err
 		}
 	}
-	if err := authz.GrantResourceOwner(ctx, w, instanceID, c.Workspace.ID(), c.GraphSubject(), authz.OwnerRelations()); err != nil {
+	if err := authz.GrantResourceOwner(ctx, w, instanceID, ws.ID(), owner, authz.OwnerRelations()); err != nil {
 		return err
 	}
 	return authz.MakePersonal(ctx, w, instanceID)

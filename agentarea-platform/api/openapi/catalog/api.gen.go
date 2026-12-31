@@ -251,8 +251,10 @@ func (e CatalogToolPriceBasis) Valid() bool {
 // Defines values for EntityKind.
 const (
 	EntityKindAgent      EntityKind = "agent"
+	EntityKindApp        EntityKind = "app"
 	EntityKindAutomation EntityKind = "automation"
 	EntityKindChannel    EntityKind = "channel"
+	EntityKindFile       EntityKind = "file"
 	EntityKindMcp        EntityKind = "mcp"
 	EntityKindOpenapi    EntityKind = "openapi"
 	EntityKindPolicy     EntityKind = "policy"
@@ -267,9 +269,13 @@ func (e EntityKind) Valid() bool {
 	switch e {
 	case EntityKindAgent:
 		return true
+	case EntityKindApp:
+		return true
 	case EntityKindAutomation:
 		return true
 	case EntityKindChannel:
+		return true
+	case EntityKindFile:
 		return true
 	case EntityKindMcp:
 		return true
@@ -863,11 +869,13 @@ type AnalyzeRequest struct {
 // BundleInput The canonical, fully-inlined package object.
 type BundleInput struct {
 	Agents      *[]BundleAgent      `json:"agents,omitempty"`
+	Apps        *[]BundleApp        `json:"apps,omitempty"`
 	Automations *[]BundleAutomation `json:"automations,omitempty"`
 	Channels    *[]BundleChannel    `json:"channels,omitempty"`
 
 	// Connections The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
 	Connections *[]BundleInput_Connections_Item `json:"connections,omitempty"`
+	Data        *[]BundleFile                   `json:"data,omitempty"`
 	Description *string                         `json:"description,omitempty"`
 	DisplayName *string                         `json:"display_name"`
 
@@ -895,11 +903,13 @@ type BundleInput_Connections_Item struct {
 // BundleOutput The canonical, fully-inlined package object.
 type BundleOutput struct {
 	Agents      *[]BundleAgent      `json:"agents,omitempty"`
+	Apps        *[]BundleApp        `json:"apps,omitempty"`
 	Automations *[]BundleAutomation `json:"automations,omitempty"`
 	Channels    *[]BundleChannel    `json:"channels,omitempty"`
 
 	// Connections The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
 	Connections *[]BundleOutput_Connections_Item `json:"connections,omitempty"`
+	Data        *[]BundleFile                    `json:"data,omitempty"`
 	Description *string                          `json:"description,omitempty"`
 	DisplayName *string                          `json:"display_name"`
 
@@ -967,6 +977,14 @@ type BundleAgent_Toolsets_Item struct {
 	union json.RawMessage
 }
 
+// BundleApp An app to publish: pages over the bundle's connections, or a small table of its own.
+type BundleApp struct {
+	// Files The app's files by name: app.yaml and its pages. A name in app.yaml's uses is a key of the bundle's connections, or agentarea for the workspace itself.
+	Files map[string]string `json:"files"`
+	Key   string            `json:"key"`
+	Name  string            `json:"name"`
+}
+
 // BundleAutomation A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
 //
 // Automations are imported disabled by default; the user enables them after
@@ -1030,6 +1048,14 @@ type BundleChannel struct {
 
 // BundleChannelType Webhook provider for the created trigger.
 type BundleChannelType string
+
+// BundleFile A file the first deploy leaves in the workspace; later deploys never write it.
+type BundleFile struct {
+	Content string `json:"content"`
+
+	// Path The file's path in the workspace.
+	Path string `json:"path"`
+}
 
 // BundleInstallRef The install of a bundle a plan updates.
 type BundleInstallRef struct {
@@ -1210,10 +1236,13 @@ type BundlePolicyInput_Subject struct {
 	union json.RawMessage
 }
 
-// BundleProject A project grouping the bundle's agents, connections and skills by key.
+// BundleProject A project grouping the bundle's agents, connections, skills and apps by key.
 type BundleProject struct {
 	// Agents BundleAgent keys.
 	Agents *[]string `json:"agents,omitempty"`
+
+	// Apps BundleApp keys: the apps the project's members open.
+	Apps *[]string `json:"apps,omitempty"`
 
 	// Connections Keys of the bundle's connections, of either kind.
 	Connections  *[]string `json:"connections,omitempty"`
@@ -1583,6 +1612,9 @@ type InstalledEntity struct {
 	// ModelId For an agent whose model is given by name: the model instance the name resolved to when the agent was last written.
 	ModelId *string `json:"model_id"`
 	Name    string  `json:"name"`
+
+	// Parts Ids of the sources and writers the bundle declared on a stream; a redeploy changes only these.
+	Parts *[]string `json:"parts"`
 }
 
 // IssueSeverity defines model for IssueSeverity.

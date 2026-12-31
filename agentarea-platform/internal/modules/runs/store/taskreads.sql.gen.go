@@ -130,6 +130,39 @@ func (q *Queries) TaskStatuses(ctx context.Context, arg TaskStatusesParams) ([]T
 	return items, nil
 }
 
+const unfinishedRuns = `-- name: UnfinishedRuns :many
+SELECT id, status, execution_id FROM tasks
+WHERE workspace_id = $1
+  AND status NOT IN ('blocked', 'completed', 'failed', 'cancelled')
+ORDER BY created_at
+`
+
+type UnfinishedRunsRow struct {
+	ID          uuid.UUID
+	Status      string
+	ExecutionID pgtype.Text
+}
+
+func (q *Queries) UnfinishedRuns(ctx context.Context, workspaceID string) ([]UnfinishedRunsRow, error) {
+	rows, err := q.db.Query(ctx, unfinishedRuns, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []UnfinishedRunsRow
+	for rows.Next() {
+		var i UnfinishedRunsRow
+		if err := rows.Scan(&i.ID, &i.Status, &i.ExecutionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const unfinishedRunsBy = `-- name: UnfinishedRunsBy :many
 SELECT id, status, execution_id FROM tasks
 WHERE workspace_id = $1

@@ -51,6 +51,9 @@ func mountConnectionOps(g group) {
 	route(base, request{pathUUIDs: id}, http.MethodPost, one+"/test-auth", testConnectionAuth, edit, sends, mcp("test-auth"))
 	route(base, request{pathUUIDs: id}, http.MethodPost, one+"/discover-tools", discoverTools, edit, sends)
 	route(base, request{pathUUIDs: id, body: sharingBody}, http.MethodPut, one+"/sharing", setSharing, view)
+	route(base, request{pathUUIDs: id}, http.MethodGet, one+"/people", connectionPeople, view)
+	route(base, request{pathUUIDs: id}, http.MethodPut, one+"/people/{user_id}", setPerson(true), view)
+	route(base, request{pathUUIDs: id}, http.MethodDelete, one+"/people/{user_id}", setPerson(false), view)
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/environment", connectionEnvironment, mcp("environment"))
 	route(admin, request{pathUUIDs: id}, http.MethodGet, one+"/oauth-links", connectionOAuthLinks, mcp("oauth-links"))
 	if ports.Runtime {
@@ -226,6 +229,34 @@ func setSharing(w http.ResponseWriter, r *http.Request, svc *service.Service) er
 		return err
 	}
 	return ok(w, itemJSON(it))
+}
+
+// connectionPeople answers with the members a personal connection is lent to.
+func connectionPeople(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
+	c, err := caller(r.Context())
+	if err != nil {
+		return err
+	}
+	ids, err := svc.People(r.Context(), c, pathID(r, "connection_id").String())
+	if err != nil {
+		return err
+	}
+	return ok(w, wirejson.Object{{Key: "user_ids", Value: ids}})
+}
+
+// setPerson lends a connection to one member, or takes it back from them.
+func setPerson(lent bool) func(http.ResponseWriter, *http.Request, *service.Service) error {
+	return func(w http.ResponseWriter, r *http.Request, svc *service.Service) error {
+		c, err := caller(r.Context())
+		if err != nil {
+			return err
+		}
+		if err := svc.SetPerson(r.Context(), c, pathID(r, "connection_id").String(), chi.URLParam(r, "user_id"), lent); err != nil {
+			return err
+		}
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
 }
 
 func connectionEnvironment(w http.ResponseWriter, r *http.Request, svc *service.Service) error {

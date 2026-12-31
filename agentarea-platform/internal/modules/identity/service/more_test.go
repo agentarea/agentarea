@@ -51,6 +51,21 @@ func (g *graph) Check(_ context.Context, subject, relation, objectType, objectID
 	return g.allowed, g.checkFail
 }
 
+func (g *graph) BatchCheck(ctx context.Context, items []authz.CheckItem) ([]bool, error) {
+	return checkEach(ctx, g, items)
+}
+
+func checkEach(ctx context.Context, c authz.Checker, items []authz.CheckItem) ([]bool, error) {
+	out := make([]bool, len(items))
+	for i, it := range items {
+		var err error
+		if out[i], err = c.Check(ctx, it.Subject, it.Relation, it.ObjectType, it.ObjectID); err != nil {
+			return nil, err
+		}
+	}
+	return out, nil
+}
+
 func (f *fakeStore) GetWorkspace(_ context.Context, _ db.Querier, id string) (domain.Workspace, bool, error) {
 	w, ok := f.workspaces[id]
 	return w, ok, nil
@@ -404,27 +419,26 @@ func TestListWorkspacesProvisionsOnlyForASignedInUser(t *testing.T) {
 	members(g, shared, user)
 	members(g, other, user)
 	key := authn.Principal{UserID: user, Email: "jane@x.co", Credential: &authn.Credential{Kind: authn.KindAPIKey}, AccessibleWorkspaces: []string{shared}, AdminWorkspaces: []string{}}
+	session := key
+	session.Credential = &authn.Credential{Kind: authn.KindSession}
+	if got, err := svc.ListWorkspaces(context.Background(), session); err != nil || len(got) != 2 {
+		t.Fatalf("an invited person sees %+v %v, want the two workspaces they are in and no personal one", got, err)
+	}
+	newcomer := authn.Principal{UserID: uuid.NewString(), Email: "jane@x.co", Credential: key.Credential, AccessibleWorkspaces: []string{}, AdminWorkspaces: []string{}}
 	got, err := svc.ListWorkspaces(context.Background(), key)
 	if err != nil || len(got) != 1 || got[0].ID != shared || got[0].CanAdminister {
 		t.Fatalf("api key sees %+v %v", got, err)
 	}
-	if _, ok := st.workspaces[user]; ok {
-		t.Fatal("an API key provisioned a personal workspace")
+	if got, err := svc.ListWorkspaces(context.Background(), newcomer); err != nil || len(got) != 0 || len(st.workspaces) != 2 {
+		t.Fatalf("an API key provisioned a personal workspace: %+v %v", got, err)
 	}
-	session := key
-	session.Credential = &authn.Credential{Kind: authn.KindSession}
-	got, err = svc.ListWorkspaces(context.Background(), session)
-	if err != nil || len(got) != 3 {
-		t.Fatalf("session sees %+v %v", got, err)
+	newcomer.Credential = session.Credential
+	got, err = svc.ListWorkspaces(context.Background(), newcomer)
+	if err != nil || len(got) != 1 || !got[0].CanAdminister {
+		t.Fatalf("someone in no workspace sees %+v %v", got, err)
 	}
-	personal := st.workspaces[user]
-	if personal.Slug != "jane" || personal.Name != "Personal" || personal.OwnerUserID != user {
-		t.Fatalf("personal %+v", personal)
-	}
-	for _, w := range got {
-		if w.CanAdminister != (w.ID == user) {
-			t.Fatalf("can_administer %+v", w)
-		}
+	if w := got[0]; w.ID != newcomer.UserID || w.Slug != "jane" || w.Name != "Personal" || w.OwnerUserID != newcomer.UserID {
+		t.Fatalf("personal %+v", w)
 	}
 }
 

@@ -53,6 +53,7 @@ import {
   type FetchHistoryFn,
   type FetchUrlFn,
   type RenameFileFn,
+  type RestoreVersionFn,
   type SaveFileFn,
 } from "./file-viewer";
 import { FolderTable } from "./folder-table";
@@ -114,6 +115,7 @@ export function FileBrowser({
   onNewFile,
   onSave,
   onRename,
+  onRestore,
   onBrowseFiles,
   onBrowseFolder,
   rootLabel,
@@ -152,6 +154,8 @@ export function FileBrowser({
   onSave?: SaveFileFn;
   /** Lets the name in a file's header rename it. */
   onRename?: RenameFileFn;
+  /** Lets a file's history bring a replaced version back. */
+  onRestore?: RestoreVersionFn;
   /** What else can be done with an HTML file, shown above it. */
   pageActions?: (path: string) => ReactNode;
   onBrowseFiles?: () => void;
@@ -527,6 +531,7 @@ export function FileBrowser({
                           onDelete={onDelete}
                           onSave={onSave}
                           onRename={onRename}
+                          onRestore={onRestore}
                           pageActions={pageActions}
                         />
                       </TaskFileLinkContext.Provider>
@@ -645,5 +650,6 @@ export type {
   FetchUrlFn,
   FetchHistoryFn,
   RenameFileFn,
+  RestoreVersionFn,
   SaveFileFn,
 };

@@ -4,6 +4,7 @@ import {
   isPagePath,
   pagePin,
   pinnedItems,
+  pinsOf,
   togglePin,
 } from "./sidebarPins";
 
@@ -38,6 +39,14 @@ describe("what is pinned in the sidebar", () => {
     ]);
   });
 
+  it("opens an app that has a slug by it, and pins it by its id", () => {
+    const named = { ...board, slug: "our-board" };
+    expect(appPin(named)).toEqual(appPin(board));
+    expect(pinnedItems([appPin(board)], [named])[0].url).toBe(
+      "/apps/our-board/show_board"
+    );
+  });
+
   it("leaves out an app that is gone", () => {
     expect(
       pinnedItems([appPin(board), { kind: "app", ref: "gone/app" }], [board])
@@ -45,10 +54,21 @@ describe("what is pinned in the sidebar", () => {
   });
 
   it("pins at the end and unpins in place, sending only what the API keeps", () => {
-    const a = appPin(board);
-    const b = pagePin("Пульт.html");
-    expect(togglePin([a], b)).toEqual([a, b]);
-    expect(togglePin(pinnedItems([a, b], [board]), a)).toEqual([b]);
+    const a = { ...appPin(board), place: "sidebar" as const };
+    const b = { ...pagePin("Пульт.html"), place: "sidebar" as const };
+    expect(togglePin([appPin(board)], b)).toEqual([a, b]);
+    expect(togglePin(pinnedItems([a, b], [board]), appPin(board))).toEqual([b]);
+  });
+
+  it("keeps each place apart and shows nothing twice in one", () => {
+    const inMenu = appPin(board);
+    const onDashboard = { ...appPin(board), place: "dashboard" as const };
+    expect(togglePin([inMenu], onDashboard)).toHaveLength(2);
+    const page = { ...pagePin("a.html"), place: "dashboard" as const };
+    expect(
+      pinsOf("dashboard", [onDashboard], [inMenu, page, onDashboard])
+    ).toEqual([onDashboard, page]);
+    expect(pinsOf("sidebar", [], [inMenu, onDashboard])).toEqual([inMenu]);
   });
 
   it("takes only HTML files for pages", () => {

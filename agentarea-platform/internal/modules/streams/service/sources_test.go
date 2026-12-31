@@ -59,7 +59,7 @@ func newSourcesQuota(t *testing.T, quota int, daily domain.DailyLimits, counts *
 	f := sourceFixture{ctx: ctx, secrets: secrets, bus: &storetest.Bus{}, blob: &storetest.Blob{}, db: storetest.DB{Pool: pool}, ws: ws.ID()}
 	settings := service.DefaultSettings()
 	settings.WriteQuota, settings.Daily = quota, daily
-	f.svc = service.New(service.Deps{
+	f.svc = service.New(service.Deps{Archives: storetest.Archives{},
 		DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true},
 		SourceTypes:   storetest.ShippedSourceTypes(t, catalogapi.SourceTypeRow{Slug: "ender", Spec: json.RawMessage(enderType)}),
 		Secrets:       secrets,

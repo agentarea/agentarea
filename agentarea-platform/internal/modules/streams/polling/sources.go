@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
+	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/authn"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/db"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/streams/store"
@@ -29,6 +31,7 @@ type MCPInstances interface {
 // StoredSources is Sources over stream_sources, the catalog and connections.
 type StoredSources struct {
 	DB        db.Database
+	Archives  authn.Archives
 	Entries   Entries
 	Instances MCPInstances
 	Now       func() time.Time
@@ -52,6 +55,7 @@ func (s StoredSources) write(ctx context.Context, fn func(ctx context.Context, q
 // provider. A source that cannot be acted on now (config not JSON, type not in the catalog,
 // a webhook type that registers nothing) comes back Held: one bad source must not stop every
 // other, and a type the catalog lost for a while must not read as a deleted source.
+// An archived workspace's sources are left out, as deleted ones are, until it is restored.
 func (s StoredSources) Load(ctx context.Context) ([]Source, error) {
 	q, release, err := s.DB.Global().Read(ctx)
 	if err != nil {
@@ -59,6 +63,14 @@ func (s StoredSources) Load(ctx context.Context) ([]Source, error) {
 	}
 	rows, bad, err := store.Polling{}.Sources(ctx, q)
 	release()
+	if err != nil {
+		return nil, err
+	}
+	workspaces := make([]string, len(rows))
+	for i, r := range rows {
+		workspaces[i] = r.WorkspaceID
+	}
+	archived, err := s.Archives.ArchivedWorkspaces(ctx, workspaces)
 	if err != nil {
 		return nil, err
 	}
@@ -74,6 +86,9 @@ func (s StoredSources) Load(ctx context.Context) ([]Source, error) {
 		return nil, err
 	}
 	for _, r := range rows {
+		if slices.Contains(archived, r.WorkspaceID) {
+			continue
+		}
 		e, ok := entries[r.Slug]
 		if !ok || (r.Kind == KindWebhook && e.Entry.Registration == nil) {
 			out = append(out, Source{ID: r.ID, WorkspaceID: r.WorkspaceID, Kind: r.Kind, Slug: r.Slug,

@@ -206,6 +206,28 @@ func (m *Surface) MembershipEndedHandler(members identityapi.Memberships) events
 	}
 }
 
+// WorkspaceArchivedHandler acts on an archiving from the outbox (workspace.archived): every run of
+// the workspace that has not finished is cancelled, unless the workspace was restored since.
+func (m *Surface) WorkspaceArchivedHandler(archive identityapi.WorkspaceArchive) events.OutboxHandler {
+	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
+		ws, err := identityapi.ArchivedWorkspaceOf(e)
+		if err != nil {
+			return err
+		}
+		if ws != sess.Workspace().ID() {
+			return fmt.Errorf("%s %s names workspace %s, queued in %s", e.EventType, e.EventID, ws, sess.Workspace().ID())
+		}
+		if archived, err := archive.Archived(ctx, sess.Q(), ws); err != nil || !archived {
+			return err
+		}
+		n, err := m.s.CancelRunsIn(ctx, sess)
+		if n > 0 && m.d.Service.Log != nil {
+			m.d.Service.Log.InfoContext(ctx, "Runs cancelled: their workspace was archived", "workspace_id", ws, "runs", n)
+		}
+		return err
+	}
+}
+
 // HeldCalls passes calls outside a run that the policy holds through their approval.
 func (m *Surface) HeldCalls() api.HeldCalls { return m.s }
 

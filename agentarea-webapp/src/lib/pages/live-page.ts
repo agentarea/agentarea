@@ -7,7 +7,23 @@ export const zPageReads = z
   .record(zName, z.array(zName).min(1).max(20))
   .refine((reads) => Object.keys(reads).length <= 10, "At most 10 connections");
 
-const zPageNeeds = z.strictObject({ reads: zPageReads });
+/** What a page asks of connections: which reads, and which connection a name is. */
+export const zPageAsks = z.object({
+  reads: zPageReads,
+  /** Name in `reads` to the connection's own name or id; the name itself when left out. */
+  connections: z.record(zName, zName).optional(),
+});
+
+const zPageNeeds = zPageAsks.strict().extend({
+  /** Connection name to why the page reads it, in its author's words. */
+  why: z.record(zName, z.string().max(1000)).optional(),
+});
+
+/**
+ * The name a page declares to read the workspace itself: its runs, saved tasks,
+ * streams and inbox. A connection of the same name goes by its id.
+ */
+export const WORKSPACE_SOURCE = "agentarea";
 
 /** What a page declares it needs; it gets nothing it did not declare. */
 export type PageNeeds = z.infer<typeof zPageNeeds>;
@@ -92,6 +108,13 @@ const zPageMessage = z.discriminatedUnion("method", [
     method: z.literal("agentarea/read"),
     session: zSession,
     id: z.number().int(),
+  }),
+  z.object({
+    method: z.literal("agentarea/link"),
+    session: zSession,
+    href: z.string().max(4096),
+    /** Asked for with the modifier key or the middle button. */
+    newTab: z.boolean(),
   }),
 ]);
 

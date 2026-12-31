@@ -20,10 +20,28 @@ func decodeNumbers(raw []byte, v any) error {
 // opens its MCP App outside a conversation; the webapp lists such apps.
 const StandaloneMetaKey = "ai.agentarea/standalone"
 
+// BuiltFromFilesMetaKey is the _meta key the app runtime sets, to true, on the
+// tool that opens an app published from files; the webapp then offers to have
+// an agent change it.
+const BuiltFromFilesMetaKey = "ai.agentarea/built-from-files"
+
+// PageMetaKey, PageAuthorMetaKey and TilesMetaKey are the _meta keys of an app
+// the platform serves itself: its version and the id of the user who published
+// it, strings, on a tool whose screen is a live page (it reads the viewer's
+// connections through the page around it), and the list of its tiles, on the
+// tool that opens the app. The webapp takes them only from connections of
+// transport "page".
+const (
+	PageMetaKey       = "ai.agentarea/page"
+	PageAuthorMetaKey = "ai.agentarea/page-author"
+	TilesMetaKey      = "ai.agentarea/tiles"
+)
+
 // SerializeTool is serialize_mcp_tool: the stored shape of a listed tool
 // (name, description, inputSchema, title, the hints the server set, and of
-// _meta only the MCP Apps ui, with the flat ui/resourceUri folded in, and a
-// true StandaloneMetaKey).
+// _meta only the MCP Apps ui, with the flat ui/resourceUri folded in, and
+// StandaloneMetaKey and BuiltFromFilesMetaKey when true, and the keys of
+// an app of pages when set).
 func SerializeTool(t map[string]any) map[string]any {
 	out := map[string]any{"name": t["name"]}
 	desc, _ := t["description"].(string)
@@ -63,8 +81,18 @@ func SerializeTool(t map[string]any) map[string]any {
 		if len(ui) > 0 {
 			kept["ui"] = ui
 		}
-		if meta[StandaloneMetaKey] == true {
-			kept[StandaloneMetaKey] = true
+		for _, key := range []string{StandaloneMetaKey, BuiltFromFilesMetaKey} {
+			if meta[key] == true {
+				kept[key] = true
+			}
+		}
+		for _, key := range []string{PageMetaKey, PageAuthorMetaKey} {
+			if v, ok := meta[key].(string); ok && v != "" {
+				kept[key] = v
+			}
+		}
+		if tiles, ok := meta[TilesMetaKey].([]any); ok && len(tiles) > 0 {
+			kept[TilesMetaKey] = tiles
 		}
 		if len(kept) > 0 {
 			out["_meta"] = kept

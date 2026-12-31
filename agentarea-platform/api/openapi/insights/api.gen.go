@@ -144,13 +144,16 @@ type AnalyticsResponse struct {
 
 // BalanceResponse defines model for BalanceResponse.
 type BalanceResponse struct {
-	Amount        *string `json:"amount"`
-	Currency      string  `json:"currency"`
-	Exhausted     bool    `json:"exhausted"`
-	Locked        bool    `json:"locked"`
-	RunwayDays    *string `json:"runway_days"`
-	SpendPerDay   *string `json:"spend_per_day"`
-	ViewerIsPayer bool    `json:"viewer_is_payer"`
+	Amount    *string `json:"amount"`
+	Currency  string  `json:"currency"`
+	Exhausted bool    `json:"exhausted"`
+
+	// FreeCompute Money given each month that pays for compute only; null when the payer gets none.
+	FreeCompute   *FreeComputeResponse `json:"free_compute"`
+	Locked        bool                 `json:"locked"`
+	RunwayDays    *string              `json:"runway_days"`
+	SpendPerDay   *string              `json:"spend_per_day"`
+	ViewerIsPayer bool                 `json:"viewer_is_payer"`
 }
 
 // BlockedTaskBlocker defines model for BlockedTaskBlocker.
@@ -259,6 +262,13 @@ type FailedTaskBlocker struct {
 	Error      *string            `json:"error"`
 	OccurredAt time.Time          `json:"occurred_at"`
 	TaskId     openapi_types.UUID `json:"task_id"`
+}
+
+// FreeComputeResponse defines model for FreeComputeResponse.
+type FreeComputeResponse struct {
+	Left     string    `json:"left"`
+	Monthly  string    `json:"monthly"`
+	RenewsAt time.Time `json:"renews_at"`
 }
 
 // FrequentSchedule defines model for FrequentSchedule.

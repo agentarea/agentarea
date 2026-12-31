@@ -7,10 +7,12 @@ import {
   useWorkspacePathname,
   useWorkspaceRouter,
 } from "@/hooks/useWorkspaceNavigation";
+import { ENTITY_ICONS } from "@/lib/entity-icons";
 
 const TABS = [
   { key: "", icon: Gauge, labelKey: "overview" },
-  { key: "tools", icon: Wrench, labelKey: "tools", counted: true },
+  { key: "tools", icon: Wrench, labelKey: "tools" },
+  { key: "events", icon: ENTITY_ICONS.stream, labelKey: "events" },
   { key: "activity", icon: ScrollText, labelKey: "activity" },
   { key: "access", icon: Users, labelKey: "access" },
   { key: "settings", icon: Settings, labelKey: "settings" },
@@ -24,13 +26,13 @@ type TabKey = (typeof TABS)[number]["key"];
  */
 export default function ConnectionDetailTabs({
   basePath,
-  toolCount,
+  counts = {},
   without = [],
 }: {
   /** The overview's path, e.g. `/connections/<id>`; the tabs hang off it. */
   basePath: string;
-  /** Discovered tools, shown next to the Tools tab. */
-  toolCount?: number;
+  /** How many a tab lists, shown next to it. */
+  counts?: Partial<Record<TabKey, number>>;
   /** Tabs this kind of connection has nothing for. */
   without?: TabKey[];
 }) {
@@ -62,10 +64,7 @@ export default function ConnectionDetailTabs({
                 {t(tab.labelKey)}
               </span>
             ),
-            count:
-              "counted" in tab && tab.counted && toolCount
-                ? toolCount
-                : undefined,
+            count: counts[tab.key] || undefined,
           };
         })}
         value={activeTab}

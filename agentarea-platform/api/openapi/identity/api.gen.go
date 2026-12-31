@@ -440,8 +440,10 @@ func (e ResolveRequestResourceKind) Valid() bool {
 
 // Defines values for SidebarPinKind.
 const (
-	App  SidebarPinKind = "app"
-	Page SidebarPinKind = "page"
+	App   SidebarPinKind = "app"
+	Block SidebarPinKind = "block"
+	Page  SidebarPinKind = "page"
+	Tile  SidebarPinKind = "tile"
 )
 
 // Valid indicates whether the value is a known member of the SidebarPinKind enum.
@@ -449,7 +451,32 @@ func (e SidebarPinKind) Valid() bool {
 	switch e {
 	case App:
 		return true
+	case Block:
+		return true
 	case Page:
+		return true
+	case Tile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SidebarPinPlace.
+const (
+	Dashboard SidebarPinPlace = "dashboard"
+	Overview  SidebarPinPlace = "overview"
+	Sidebar   SidebarPinPlace = "sidebar"
+)
+
+// Valid indicates whether the value is a known member of the SidebarPinPlace enum.
+func (e SidebarPinPlace) Valid() bool {
+	switch e {
+	case Dashboard:
+		return true
+	case Overview:
+		return true
+	case Sidebar:
 		return true
 	default:
 		return false
@@ -988,16 +1015,22 @@ type ResolveResponse struct {
 	Verb              string        `json:"verb"`
 }
 
-// SidebarPin Something a person keeps in their sidebar.
+// SidebarPin Something kept at hand: an app, a page or a tile, in one place.
 type SidebarPin struct {
 	Kind SidebarPinKind `json:"kind"`
 
-	// Ref For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
+	// Place Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.
+	Place *SidebarPinPlace `json:"place,omitempty"`
+
+	// Ref For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files. For a tile of an app, on the dashboard or the overview: <MCP connection id>/<tile name>. For a block, one of the platform's own tiles, on the dashboard only: attention, agents, spend or schedule, a slash and its size, such as spend/small.
 	Ref string `json:"ref"`
 }
 
 // SidebarPinKind defines model for SidebarPin.Kind.
 type SidebarPinKind string
+
+// SidebarPinPlace Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.
+type SidebarPinPlace string
 
 // SidebarPins defines model for SidebarPins.
 type SidebarPins struct {
@@ -1046,13 +1079,16 @@ type ValidationError_Loc_Item struct {
 // WorkspaceResponse defines model for WorkspaceResponse.
 type WorkspaceResponse struct {
 	// Access all: the person reads every folder of the workspace; selected: only the folders shared with them.
-	Access        *WorkspaceResponseAccess `json:"access,omitempty"`
-	CanAdminister bool                     `json:"can_administer"`
-	Id            string                   `json:"id"`
-	LogoUrl       *string                  `json:"logo_url"`
-	Name          string                   `json:"name"`
-	OwnerUserId   string                   `json:"owner_user_id"`
-	Slug          string                   `json:"slug"`
+	Access *WorkspaceResponseAccess `json:"access,omitempty"`
+
+	// ArchivedAt When the workspace was archived; null for one in use.
+	ArchivedAt    *time.Time `json:"archived_at"`
+	CanAdminister bool       `json:"can_administer"`
+	Id            string     `json:"id"`
+	LogoUrl       *string    `json:"logo_url"`
+	Name          string     `json:"name"`
+	OwnerUserId   string     `json:"owner_user_id"`
+	Slug          string     `json:"slug"`
 }
 
 // WorkspaceResponseAccess all: the person reads every folder of the workspace; selected: only the folders shared with them.
@@ -1062,6 +1098,12 @@ type WorkspaceResponseAccess string
 type AgentareaApiApiV1AccessControlSyncResponse struct {
 	Collections int `json:"collections"`
 	Written     int `json:"written"`
+}
+
+// ListWorkspacesV1WorkspacesGetParams defines parameters for ListWorkspacesV1WorkspacesGet.
+type ListWorkspacesV1WorkspacesGetParams struct {
+	// Archived List the archived workspaces the user may restore instead of those in use.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
 }
 
 // ListRelationshipsV1AccessControlRelationshipsGetParams defines parameters for ListRelationshipsV1AccessControlRelationshipsGet.
@@ -1131,6 +1173,9 @@ type UploadWorkspaceLogoV1LogoPutMultipartRequestBody = BodyUploadWorkspaceLogoV
 
 // SetMyPinsV1MePinsPutJSONRequestBody defines body for SetMyPinsV1MePinsPut for application/json ContentType.
 type SetMyPinsV1MePinsPutJSONRequestBody = SidebarPins
+
+// SetWorkspacePinsV1PinsPutJSONRequestBody defines body for SetWorkspacePinsV1PinsPut for application/json ContentType.
+type SetWorkspacePinsV1PinsPutJSONRequestBody = SidebarPins
 
 // SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody defines body for SetFolderLinkV1ProjectsProjectIdLinkPut for application/json ContentType.
 type SetFolderLinkV1ProjectsProjectIdLinkPutJSONRequestBody = FolderLinkSet
@@ -1234,7 +1279,7 @@ type ServerInterface interface {
 	PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost(w http.ResponseWriter, r *http.Request, provider string)
 	// ListWorkspacesV1WorkspacesGet List Workspaces
 	// (GET /v1/workspaces)
-	ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request)
+	ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request, params ListWorkspacesV1WorkspacesGetParams)
 	// CreateWorkspaceV1WorkspacesPost Create Workspace
 	// (POST /v1/workspaces)
 	CreateWorkspaceV1WorkspacesPost(w http.ResponseWriter, r *http.Request)
@@ -1271,6 +1316,9 @@ type ServerInterface interface {
 	// GetApiKeyV1ApiKeysTokenIdGet Get Api Key
 	// (GET /v1/workspaces/{workspace}/api-keys/{token_id})
 	GetApiKeyV1ApiKeysTokenIdGet(w http.ResponseWriter, r *http.Request, workspace string, tokenId openapi_types.UUID)
+	// ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost Archive Workspace
+	// (POST /v1/workspaces/{workspace}/archive)
+	ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(w http.ResponseWriter, r *http.Request, workspace string)
 	// ListInvitationsV1InvitationsGet List Invitations
 	// (GET /v1/workspaces/{workspace}/invitations)
 	ListInvitationsV1InvitationsGet(w http.ResponseWriter, r *http.Request, workspace string)
@@ -1301,6 +1349,12 @@ type ServerInterface interface {
 	// MemberWorkV1MembersUserIdWorkGet Member Work
 	// (GET /v1/workspaces/{workspace}/members/{user_id}/work)
 	MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r *http.Request, workspace string, userId string)
+	// ListWorkspacePinsV1PinsGet List Workspace Pins
+	// (GET /v1/workspaces/{workspace}/pins)
+	ListWorkspacePinsV1PinsGet(w http.ResponseWriter, r *http.Request, workspace string)
+	// SetWorkspacePinsV1PinsPut Set Workspace Pins
+	// (PUT /v1/workspaces/{workspace}/pins)
+	SetWorkspacePinsV1PinsPut(w http.ResponseWriter, r *http.Request, workspace string)
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams)
@@ -1325,6 +1379,9 @@ type ServerInterface interface {
 	// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch Update Folder Permission
 	// (PATCH /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
 	UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string)
+	// RestoreWorkspaceV1WorkspacesWorkspaceRestorePost Restore Workspace
+	// (POST /v1/workspaces/{workspace}/restore)
+	RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(w http.ResponseWriter, r *http.Request, workspace string)
 }
 
 // Unimplemented server implementation that returns http.StatusNotImplemented for each endpoint.
@@ -1387,7 +1444,7 @@ func (_ Unimplemented) PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPrevie
 
 // ListWorkspacesV1WorkspacesGet List Workspaces
 // (GET /v1/workspaces)
-func (_ Unimplemented) ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request) {
+func (_ Unimplemented) ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request, params ListWorkspacesV1WorkspacesGetParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1463,6 +1520,12 @@ func (_ Unimplemented) GetApiKeyV1ApiKeysTokenIdGet(w http.ResponseWriter, r *ht
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost Archive Workspace
+// (POST /v1/workspaces/{workspace}/archive)
+func (_ Unimplemented) ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListInvitationsV1InvitationsGet List Invitations
 // (GET /v1/workspaces/{workspace}/invitations)
 func (_ Unimplemented) ListInvitationsV1InvitationsGet(w http.ResponseWriter, r *http.Request, workspace string) {
@@ -1523,6 +1586,18 @@ func (_ Unimplemented) MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter, r
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListWorkspacePinsV1PinsGet List Workspace Pins
+// (GET /v1/workspaces/{workspace}/pins)
+func (_ Unimplemented) ListWorkspacePinsV1PinsGet(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SetWorkspacePinsV1PinsPut Set Workspace Pins
+// (PUT /v1/workspaces/{workspace}/pins)
+func (_ Unimplemented) SetWorkspacePinsV1PinsPut(w http.ResponseWriter, r *http.Request, workspace string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ResolvePrincipalsV1PrincipalsGet Resolve Principals
 // (GET /v1/workspaces/{workspace}/principals)
 func (_ Unimplemented) ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams) {
@@ -1568,6 +1643,12 @@ func (_ Unimplemented) RevokeFolderPermissionV1ProjectsProjectIdPermissionsPermi
 // UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch Update Folder Permission
 // (PATCH /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
 func (_ Unimplemented) UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, projectId openapi_types.UUID, permissionId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RestoreWorkspaceV1WorkspacesWorkspaceRestorePost Restore Workspace
+// (POST /v1/workspaces/{workspace}/restore)
+func (_ Unimplemented) RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(w http.ResponseWriter, r *http.Request, workspace string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1769,8 +1850,27 @@ func (siw *ServerInterfaceWrapper) PreviewLinkOfferV1MeExternalIdentitiesProvide
 // ListWorkspacesV1WorkspacesGet operation middleware
 func (siw *ServerInterfaceWrapper) ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request) {
 
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkspacesV1WorkspacesGetParams
+
+	// ------------- Optional query parameter "archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "archived", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListWorkspacesV1WorkspacesGet(w, r)
+		siw.Handler.ListWorkspacesV1WorkspacesGet(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2130,6 +2230,32 @@ func (siw *ServerInterfaceWrapper) GetApiKeyV1ApiKeysTokenIdGet(w http.ResponseW
 	handler.ServeHTTP(w, r)
 }
 
+// ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInvitationsV1InvitationsGet operation middleware
 func (siw *ServerInterfaceWrapper) ListInvitationsV1InvitationsGet(w http.ResponseWriter, r *http.Request) {
 
@@ -2424,6 +2550,58 @@ func (siw *ServerInterfaceWrapper) MemberWorkV1MembersUserIdWorkGet(w http.Respo
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MemberWorkV1MembersUserIdWorkGet(w, r, workspace, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkspacePinsV1PinsGet operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkspacePinsV1PinsGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkspacePinsV1PinsGet(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetWorkspacePinsV1PinsPut operation middleware
+func (siw *ServerInterfaceWrapper) SetWorkspacePinsV1PinsPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetWorkspacePinsV1PinsPut(w, r, workspace)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -2738,6 +2916,32 @@ func (siw *ServerInterfaceWrapper) UpdateFolderPermissionV1ProjectsProjectIdPerm
 	handler.ServeHTTP(w, r)
 }
 
+// RestoreWorkspaceV1WorkspacesWorkspaceRestorePost operation middleware
+func (siw *ServerInterfaceWrapper) RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(w, r, workspace)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -2918,6 +3122,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/api-keys/{token_id}", wrapper.GetApiKeyV1ApiKeysTokenIdGet)
 	})
 	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/archive", wrapper.ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/invitations", wrapper.ListInvitationsV1InvitationsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -2948,6 +3155,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/members/{user_id}/work", wrapper.MemberWorkV1MembersUserIdWorkGet)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/pins", wrapper.ListWorkspacePinsV1PinsGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/pins", wrapper.SetWorkspacePinsV1PinsPut)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/principals", wrapper.ResolvePrincipalsV1PrincipalsGet)
 	})
 	r.Group(func(r chi.Router) {
@@ -2970,6 +3183,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Patch(options.BaseURL+"/v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id}", wrapper.UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/restore", wrapper.RestoreWorkspaceV1WorkspacesWorkspaceRestorePost)
 	})
 
 	return r
@@ -3305,6 +3521,7 @@ func (response PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPreviewPost422
 }
 
 type ListWorkspacesV1WorkspacesGetRequestObject struct {
+	Params ListWorkspacesV1WorkspacesGetParams
 }
 
 type ListWorkspacesV1WorkspacesGetResponseObject interface {
@@ -3321,6 +3538,20 @@ func (response ListWorkspacesV1WorkspacesGet200JSONResponse) VisitListWorkspaces
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkspacesV1WorkspacesGet422JSONResponse HTTPValidationError
+
+func (response ListWorkspacesV1WorkspacesGet422JSONResponse) VisitListWorkspacesV1WorkspacesGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3754,6 +3985,42 @@ func (response GetApiKeyV1ApiKeysTokenIdGet422JSONResponse) VisitGetApiKeyV1ApiK
 	return err
 }
 
+type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostRequestObject struct {
+	Workspace string `json:"workspace"`
+}
+
+type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponseObject interface {
+	VisitArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse(w http.ResponseWriter) error
+}
+
+type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost200JSONResponse WorkspaceResponse
+
+func (response ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost200JSONResponse) VisitArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost422JSONResponse HTTPValidationError
+
+func (response ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost422JSONResponse) VisitArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListInvitationsV1InvitationsGetRequestObject struct {
 	Workspace string `json:"workspace"`
 }
@@ -4128,6 +4395,95 @@ func (response MemberWorkV1MembersUserIdWorkGet200JSONResponse) VisitMemberWorkV
 type MemberWorkV1MembersUserIdWorkGet422JSONResponse HTTPValidationError
 
 func (response MemberWorkV1MembersUserIdWorkGet422JSONResponse) VisitMemberWorkV1MembersUserIdWorkGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkspacePinsV1PinsGetRequestObject struct {
+	Workspace string `json:"workspace"`
+}
+
+type ListWorkspacePinsV1PinsGetResponseObject interface {
+	VisitListWorkspacePinsV1PinsGetResponse(w http.ResponseWriter) error
+}
+
+type ListWorkspacePinsV1PinsGet200JSONResponse SidebarPins
+
+func (response ListWorkspacePinsV1PinsGet200JSONResponse) VisitListWorkspacePinsV1PinsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWorkspacePinsV1PinsGet403Response struct {
+}
+
+func (response ListWorkspacePinsV1PinsGet403Response) VisitListWorkspacePinsV1PinsGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListWorkspacePinsV1PinsGet422JSONResponse HTTPValidationError
+
+func (response ListWorkspacePinsV1PinsGet422JSONResponse) VisitListWorkspacePinsV1PinsGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWorkspacePinsV1PinsPutRequestObject struct {
+	Workspace string `json:"workspace"`
+	Body      *SetWorkspacePinsV1PinsPutJSONRequestBody
+}
+
+type SetWorkspacePinsV1PinsPutResponseObject interface {
+	VisitSetWorkspacePinsV1PinsPutResponse(w http.ResponseWriter) error
+}
+
+type SetWorkspacePinsV1PinsPut200JSONResponse SidebarPins
+
+func (response SetWorkspacePinsV1PinsPut200JSONResponse) VisitSetWorkspacePinsV1PinsPutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetWorkspacePinsV1PinsPut403Response struct {
+}
+
+func (response SetWorkspacePinsV1PinsPut403Response) VisitSetWorkspacePinsV1PinsPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type SetWorkspacePinsV1PinsPut422JSONResponse HTTPValidationError
+
+func (response SetWorkspacePinsV1PinsPut422JSONResponse) VisitSetWorkspacePinsV1PinsPutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -4548,6 +4904,42 @@ func (response UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdP
 	return err
 }
 
+type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostRequestObject struct {
+	Workspace string `json:"workspace"`
+}
+
+type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponseObject interface {
+	VisitRestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse(w http.ResponseWriter) error
+}
+
+type RestoreWorkspaceV1WorkspacesWorkspaceRestorePost200JSONResponse WorkspaceResponse
+
+func (response RestoreWorkspaceV1WorkspacesWorkspaceRestorePost200JSONResponse) VisitRestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestoreWorkspaceV1WorkspacesWorkspaceRestorePost422JSONResponse HTTPValidationError
+
+func (response RestoreWorkspaceV1WorkspacesWorkspaceRestorePost422JSONResponse) VisitRestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// PreviewFolderLinkV1FolderLinksTokenGet Preview Folder Link
@@ -4616,6 +5008,9 @@ type StrictServerInterface interface {
 	// GetApiKeyV1ApiKeysTokenIdGet Get Api Key
 	// (GET /v1/workspaces/{workspace}/api-keys/{token_id})
 	GetApiKeyV1ApiKeysTokenIdGet(ctx context.Context, request GetApiKeyV1ApiKeysTokenIdGetRequestObject) (GetApiKeyV1ApiKeysTokenIdGetResponseObject, error)
+	// ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost Archive Workspace
+	// (POST /v1/workspaces/{workspace}/archive)
+	ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(ctx context.Context, request ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostRequestObject) (ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponseObject, error)
 	// ListInvitationsV1InvitationsGet List Invitations
 	// (GET /v1/workspaces/{workspace}/invitations)
 	ListInvitationsV1InvitationsGet(ctx context.Context, request ListInvitationsV1InvitationsGetRequestObject) (ListInvitationsV1InvitationsGetResponseObject, error)
@@ -4646,6 +5041,12 @@ type StrictServerInterface interface {
 	// MemberWorkV1MembersUserIdWorkGet Member Work
 	// (GET /v1/workspaces/{workspace}/members/{user_id}/work)
 	MemberWorkV1MembersUserIdWorkGet(ctx context.Context, request MemberWorkV1MembersUserIdWorkGetRequestObject) (MemberWorkV1MembersUserIdWorkGetResponseObject, error)
+	// ListWorkspacePinsV1PinsGet List Workspace Pins
+	// (GET /v1/workspaces/{workspace}/pins)
+	ListWorkspacePinsV1PinsGet(ctx context.Context, request ListWorkspacePinsV1PinsGetRequestObject) (ListWorkspacePinsV1PinsGetResponseObject, error)
+	// SetWorkspacePinsV1PinsPut Set Workspace Pins
+	// (PUT /v1/workspaces/{workspace}/pins)
+	SetWorkspacePinsV1PinsPut(ctx context.Context, request SetWorkspacePinsV1PinsPutRequestObject) (SetWorkspacePinsV1PinsPutResponseObject, error)
 	// ResolvePrincipalsV1PrincipalsGet Resolve Principals
 	// (GET /v1/workspaces/{workspace}/principals)
 	ResolvePrincipalsV1PrincipalsGet(ctx context.Context, request ResolvePrincipalsV1PrincipalsGetRequestObject) (ResolvePrincipalsV1PrincipalsGetResponseObject, error)
@@ -4670,6 +5071,9 @@ type StrictServerInterface interface {
 	// UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch Update Folder Permission
 	// (PATCH /v1/workspaces/{workspace}/projects/{project_id}/permissions/{permission_id})
 	UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatch(ctx context.Context, request UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchRequestObject) (UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponseObject, error)
+	// RestoreWorkspaceV1WorkspacesWorkspaceRestorePost Restore Workspace
+	// (POST /v1/workspaces/{workspace}/restore)
+	RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(ctx context.Context, request RestoreWorkspaceV1WorkspacesWorkspaceRestorePostRequestObject) (RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponseObject, error)
 }
 
 type StrictHandlerFunc func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error)
@@ -4973,8 +5377,10 @@ func (sh *strictHandler) PreviewLinkOfferV1MeExternalIdentitiesProviderOfferPrev
 }
 
 // ListWorkspacesV1WorkspacesGet operation middleware
-func (sh *strictHandler) ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request) {
+func (sh *strictHandler) ListWorkspacesV1WorkspacesGet(w http.ResponseWriter, r *http.Request, params ListWorkspacesV1WorkspacesGetParams) {
 	var request ListWorkspacesV1WorkspacesGetRequestObject
+
+	request.Params = params
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
 		return sh.ssi.ListWorkspacesV1WorkspacesGet(ctx, request.(ListWorkspacesV1WorkspacesGetRequestObject))
@@ -5352,6 +5758,32 @@ func (sh *strictHandler) GetApiKeyV1ApiKeysTokenIdGet(w http.ResponseWriter, r *
 	}
 }
 
+// ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost operation middleware
+func (sh *strictHandler) ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostRequestObject
+
+	request.Workspace = workspace
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost(ctx, request.(ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ArchiveWorkspaceV1WorkspacesWorkspaceArchivePost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponseObject); ok {
+		if err := validResponse.VisitArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListInvitationsV1InvitationsGet operation middleware
 func (sh *strictHandler) ListInvitationsV1InvitationsGet(w http.ResponseWriter, r *http.Request, workspace string) {
 	var request ListInvitationsV1InvitationsGetRequestObject
@@ -5637,6 +6069,65 @@ func (sh *strictHandler) MemberWorkV1MembersUserIdWorkGet(w http.ResponseWriter,
 	}
 }
 
+// ListWorkspacePinsV1PinsGet operation middleware
+func (sh *strictHandler) ListWorkspacePinsV1PinsGet(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request ListWorkspacePinsV1PinsGetRequestObject
+
+	request.Workspace = workspace
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListWorkspacePinsV1PinsGet(ctx, request.(ListWorkspacePinsV1PinsGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWorkspacePinsV1PinsGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWorkspacePinsV1PinsGetResponseObject); ok {
+		if err := validResponse.VisitListWorkspacePinsV1PinsGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetWorkspacePinsV1PinsPut operation middleware
+func (sh *strictHandler) SetWorkspacePinsV1PinsPut(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request SetWorkspacePinsV1PinsPutRequestObject
+
+	request.Workspace = workspace
+
+	var body SetWorkspacePinsV1PinsPutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetWorkspacePinsV1PinsPut(ctx, request.(SetWorkspacePinsV1PinsPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetWorkspacePinsV1PinsPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetWorkspacePinsV1PinsPutResponseObject); ok {
+		if err := validResponse.VisitSetWorkspacePinsV1PinsPutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ResolvePrincipalsV1PrincipalsGet operation middleware
 func (sh *strictHandler) ResolvePrincipalsV1PrincipalsGet(w http.ResponseWriter, r *http.Request, workspace string, params ResolvePrincipalsV1PrincipalsGetParams) {
 	var request ResolvePrincipalsV1PrincipalsGetRequestObject
@@ -5869,6 +6360,32 @@ func (sh *strictHandler) UpdateFolderPermissionV1ProjectsProjectIdPermissionsPer
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponseObject); ok {
 		if err := validResponse.VisitUpdateFolderPermissionV1ProjectsProjectIdPermissionsPermissionIdPatchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestoreWorkspaceV1WorkspacesWorkspaceRestorePost operation middleware
+func (sh *strictHandler) RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(w http.ResponseWriter, r *http.Request, workspace string) {
+	var request RestoreWorkspaceV1WorkspacesWorkspaceRestorePostRequestObject
+
+	request.Workspace = workspace
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestoreWorkspaceV1WorkspacesWorkspaceRestorePost(ctx, request.(RestoreWorkspaceV1WorkspacesWorkspaceRestorePostRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestoreWorkspaceV1WorkspacesWorkspaceRestorePost")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponseObject); ok {
+		if err := validResponse.VisitRestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

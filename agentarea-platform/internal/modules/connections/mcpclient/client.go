@@ -537,7 +537,7 @@ func (c *Client) cancelled(id int64, h http.Header) {
 }
 
 func cloneMap(m map[string]any) map[string]any {
-	out := make(map[string]any, len(m)+4)
+	out := make(map[string]any, len(m))
 	for k, v := range m {
 		out[k] = v
 	}

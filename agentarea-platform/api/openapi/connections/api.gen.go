@@ -556,6 +556,11 @@ type ConnectionList struct {
 	Total int `json:"total"`
 }
 
+// ConnectionPeopleResponse defines model for ConnectionPeopleResponse.
+type ConnectionPeopleResponse struct {
+	UserIds []string `json:"user_ids"`
+}
+
 // ConnectionResponse A connection of either kind (ADR-0071): its own fields, the caller's rights on it, and its kind's fields in the object named by its kind; the other kind's object is null.
 type ConnectionResponse struct {
 	AuthConfigId *string `json:"auth_config_id"`
@@ -1339,7 +1344,7 @@ type ServerInterface interface {
 	DeleteConnectionV1ConnectionsConnectionIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
 	// GetConnectionV1ConnectionsConnectionIdGet Get Connection
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id})
-	GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId string)
 	// UpdateConnectionV1ConnectionsConnectionIdPatch Update Connection
 	// (PATCH /v1/workspaces/{workspace}/connections/{connection_id})
 	UpdateConnectionV1ConnectionsConnectionIdPatch(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
@@ -1382,6 +1387,15 @@ type ServerInterface interface {
 	// ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 	ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet List Connection People
+	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/people)
+	ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
+	// WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete Withdraw Connection From Person
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id})
+	WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, userId string)
+	// LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut Lend Connection To Person
+	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id})
+	LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, userId string)
 	// ProbeConnectionV1ConnectionsConnectionIdProbePost Probe Connection
 	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/probe)
 	ProbeConnectionV1ConnectionsConnectionIdProbePost(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID)
@@ -1642,7 +1656,7 @@ func (_ Unimplemented) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.Re
 
 // GetConnectionV1ConnectionsConnectionIdGet Get Connection
 // (GET /v1/workspaces/{workspace}/connections/{connection_id})
-func (_ Unimplemented) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+func (_ Unimplemented) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -1727,6 +1741,24 @@ func (_ Unimplemented) KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskId
 // ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 // (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 func (_ Unimplemented) ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet List Connection People
+// (GET /v1/workspaces/{workspace}/connections/{connection_id}/people)
+func (_ Unimplemented) ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete Withdraw Connection From Person
+// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id})
+func (_ Unimplemented) WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, userId string) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut Lend Connection To Person
+// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id})
+func (_ Unimplemented) LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, userId string) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -2779,9 +2811,9 @@ func (siw *ServerInterfaceWrapper) GetConnectionV1ConnectionsConnectionIdGet(w h
 	}
 
 	// ------------- Path parameter "connection_id" -------------
-	var connectionId openapi_types.UUID
+	var connectionId string
 
-	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
 	if err != nil {
 		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
 		return
@@ -3322,6 +3354,129 @@ func (siw *ServerInterfaceWrapper) ListConnectionOauthLinksV1ConnectionsConnecti
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet operation middleware
+func (siw *ServerInterfaceWrapper) ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(w, r, workspace, connectionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete operation middleware
+func (siw *ServerInterfaceWrapper) WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user_id" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(w, r, workspace, connectionId, userId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut operation middleware
+func (siw *ServerInterfaceWrapper) LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspace" -------------
+	var workspace string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspace", chi.URLParam(r, "workspace"), &workspace, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspace", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connection_id" -------------
+	var connectionId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connection_id", chi.URLParam(r, "connection_id"), &connectionId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connection_id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "user_id" -------------
+	var userId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "user_id", chi.URLParam(r, "user_id"), &userId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "user_id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(w, r, workspace, connectionId, userId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4267,6 +4422,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/oauth-links", wrapper.ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/people", wrapper.ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}", wrapper.WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}", wrapper.LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/v1/workspaces/{workspace}/connections/{connection_id}/probe", wrapper.ProbeConnectionV1ConnectionsConnectionIdProbePost)
@@ -5461,8 +5625,8 @@ func (response DeleteConnectionV1ConnectionsConnectionIdDelete422JSONResponse) V
 }
 
 type GetConnectionV1ConnectionsConnectionIdGetRequestObject struct {
-	Workspace    string             `json:"workspace"`
-	ConnectionId openapi_types.UUID `json:"connection_id"`
+	Workspace    string `json:"workspace"`
+	ConnectionId string `json:"connection_id"`
 }
 
 type GetConnectionV1ConnectionsConnectionIdGetResponseObject interface {
@@ -5984,6 +6148,155 @@ func (response ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet200
 type ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet422JSONResponse HTTPValidationError
 
 func (response ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet422JSONResponse) VisitListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+}
+
+type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponseObject interface {
+	VisitListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse(w http.ResponseWriter) error
+}
+
+type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet200JSONResponse ConnectionPeopleResponse
+
+func (response ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet200JSONResponse) VisitListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet403Response struct {
+}
+
+func (response ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet403Response) VisitListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet404Response struct {
+}
+
+func (response ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet404Response) VisitListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet422JSONResponse HTTPValidationError
+
+func (response ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet422JSONResponse) VisitListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	UserId       string             `json:"user_id"`
+}
+
+type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponseObject interface {
+	VisitWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse(w http.ResponseWriter) error
+}
+
+type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete204Response struct {
+}
+
+func (response WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete204Response) VisitWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete403Response struct {
+}
+
+func (response WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete403Response) VisitWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete404Response struct {
+}
+
+func (response WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete404Response) VisitWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete422JSONResponse HTTPValidationError
+
+func (response WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete422JSONResponse) VisitWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutRequestObject struct {
+	Workspace    string             `json:"workspace"`
+	ConnectionId openapi_types.UUID `json:"connection_id"`
+	UserId       string             `json:"user_id"`
+}
+
+type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponseObject interface {
+	VisitLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse(w http.ResponseWriter) error
+}
+
+type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut204Response struct {
+}
+
+func (response LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut204Response) VisitLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut403Response struct {
+}
+
+func (response LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut403Response) VisitLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(403)
+	return nil
+}
+
+type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut404Response struct {
+}
+
+func (response LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut404Response) VisitLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse(w http.ResponseWriter) error {
+	w.WriteHeader(404)
+	return nil
+}
+
+type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut422JSONResponse HTTPValidationError
+
+func (response LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut422JSONResponse) VisitLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6797,6 +7110,15 @@ type StrictServerInterface interface {
 	// ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet List Connection Oauth Links
 	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/oauth-links)
 	ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGet(ctx context.Context, request ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetRequestObject) (ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponseObject, error)
+	// ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet List Connection People
+	// (GET /v1/workspaces/{workspace}/connections/{connection_id}/people)
+	ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(ctx context.Context, request ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetRequestObject) (ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponseObject, error)
+	// WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete Withdraw Connection From Person
+	// (DELETE /v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id})
+	WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(ctx context.Context, request WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteRequestObject) (WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponseObject, error)
+	// LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut Lend Connection To Person
+	// (PUT /v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id})
+	LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(ctx context.Context, request LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutRequestObject) (LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponseObject, error)
 	// ProbeConnectionV1ConnectionsConnectionIdProbePost Probe Connection
 	// (POST /v1/workspaces/{workspace}/connections/{connection_id}/probe)
 	ProbeConnectionV1ConnectionsConnectionIdProbePost(ctx context.Context, request ProbeConnectionV1ConnectionsConnectionIdProbePostRequestObject) (ProbeConnectionV1ConnectionsConnectionIdProbePostResponseObject, error)
@@ -7811,7 +8133,7 @@ func (sh *strictHandler) DeleteConnectionV1ConnectionsConnectionIdDelete(w http.
 }
 
 // GetConnectionV1ConnectionsConnectionIdGet operation middleware
-func (sh *strictHandler) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+func (sh *strictHandler) GetConnectionV1ConnectionsConnectionIdGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId string) {
 	var request GetConnectionV1ConnectionsConnectionIdGetRequestObject
 
 	request.Workspace = workspace
@@ -8244,6 +8566,89 @@ func (sh *strictHandler) ListConnectionOauthLinksV1ConnectionsConnectionIdOauthL
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponseObject); ok {
 		if err := validResponse.VisitListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet operation middleware
+func (sh *strictHandler) ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID) {
+	var request ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet(ctx, request.(ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListConnectionPeopleV1ConnectionsConnectionIdPeopleGet")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponseObject); ok {
+		if err := validResponse.VisitListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete operation middleware
+func (sh *strictHandler) WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, userId string) {
+	var request WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(ctx, request.(WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponseObject); ok {
+		if err := validResponse.VisitWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut operation middleware
+func (sh *strictHandler) LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(w http.ResponseWriter, r *http.Request, workspace string, connectionId openapi_types.UUID, userId string) {
+	var request LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutRequestObject
+
+	request.Workspace = workspace
+	request.ConnectionId = connectionId
+	request.UserId = userId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(ctx, request.(LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponseObject); ok {
+		if err := validResponse.VisitLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

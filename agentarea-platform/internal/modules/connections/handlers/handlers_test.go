@@ -132,6 +132,10 @@ func (i worldInstances) Kinds(_ context.Context, _ db.Session, ids []uuid.UUID) 
 	return out, nil
 }
 
+func (worldInstances) IDBySlug(context.Context, db.Session, string) (uuid.UUID, bool, error) {
+	return uuid.Nil, false, nil
+}
+
 // worldConns adapts the connection reads to service.ConnectionStore.
 type worldConns struct{ *world }
 

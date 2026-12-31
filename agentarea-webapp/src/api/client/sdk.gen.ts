@@ -49,6 +49,9 @@ import type {
   AnalyzeBundleV1BundlesAnalyzePostData,
   AnalyzeBundleV1BundlesAnalyzePostErrors,
   AnalyzeBundleV1BundlesAnalyzePostResponses,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostData,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses,
   BrowseCatalogV1RegistriesCatalogBrowseGetData,
   BrowseCatalogV1RegistriesCatalogBrowseGetErrors,
   BrowseCatalogV1RegistriesCatalogBrowseGetResponses,
@@ -592,6 +595,9 @@ import type {
   KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostData,
   KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostErrors,
   KeepTaskFilesV1ConnectionsConnectionIdFilesFromTaskTaskIdPostResponses,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutData,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses,
   ListAgentPresetsV1AgentsPresetsGetData,
   ListAgentPresetsV1AgentsPresetsGetErrors,
   ListAgentPresetsV1AgentsPresetsGetResponses,
@@ -631,6 +637,9 @@ import type {
   ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetData,
   ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetErrors,
   ListConnectionOauthLinksV1ConnectionsConnectionIdOauthLinksGetResponses,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetData,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses,
   ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetData,
   ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetErrors,
   ListConnectionsToolPoliciesV1ConnectionsToolPoliciesGetResponses,
@@ -783,10 +792,14 @@ import type {
   ListWorkspaceFilesV1FilesGetData,
   ListWorkspaceFilesV1FilesGetErrors,
   ListWorkspaceFilesV1FilesGetResponses,
+  ListWorkspacePinsV1PinsGetData,
+  ListWorkspacePinsV1PinsGetErrors,
+  ListWorkspacePinsV1PinsGetResponses,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetData,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetErrors,
   ListWorkspaceRegistriesV1WorkspaceRegistriesGetResponses,
   ListWorkspacesV1WorkspacesGetData,
+  ListWorkspacesV1WorkspacesGetErrors,
   ListWorkspacesV1WorkspacesGetResponses,
   MemberWorkV1MembersUserIdWorkGetData,
   MemberWorkV1MembersUserIdWorkGetErrors,
@@ -927,6 +940,9 @@ import type {
   RestoreWorkspaceFileV1FilesRestoreFilePathPostData,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostErrors,
   RestoreWorkspaceFileV1FilesRestoreFilePathPostResponses,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostData,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostData,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostErrors,
   ResumeAgentTaskV1AgentsAgentIdTasksTaskIdResumePostResponses,
@@ -993,6 +1009,9 @@ import type {
   SetMyPinsV1MePinsPutData,
   SetMyPinsV1MePinsPutErrors,
   SetMyPinsV1MePinsPutResponses,
+  SetWorkspacePinsV1PinsPutData,
+  SetWorkspacePinsV1PinsPutErrors,
+  SetWorkspacePinsV1PinsPutResponses,
   ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutData,
   ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutErrors,
   ShareConnectionIntoProjectV1ProjectsProjectIdSharesConnectionsConnectionIdPutResponses,
@@ -1142,6 +1161,9 @@ import type {
   VerifyConnectionV1ConnectionsConnectionIdVerifyPostResponses,
   WebhookHealthCheckWebhooksHealthGetData,
   WebhookHealthCheckWebhooksHealthGetResponses,
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteData,
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors,
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses,
   WorkspaceFileHistoryV1FilesHistoryGetData,
   WorkspaceFileHistoryV1FilesHistoryGetErrors,
   WorkspaceFileHistoryV1FilesHistoryGetResponses,
@@ -2222,11 +2244,11 @@ export const uploadTaskFileV1RunnerTasksTaskIdFilesFilePathPut = <
 /**
  * List Workspaces
  *
- * List every workspace the current user can reach (personal + joined).
+ * List every workspace the current user can reach (owned + joined), archived ones left out.
  *
- * Provisions the caller's personal workspace on first call, so a brand
- * new user always gets at least one entry. Baseline governance policies are
- * seeded by the workspace-creation hook (see ``get_workspace_service``).
+ * Someone in no workspace, not even an archived one, gets a personal workspace here, so a brand
+ * new user always gets at least one entry. With archived=true, the archived workspaces the user
+ * may restore instead.
  */
 export const listWorkspacesV1WorkspacesGet = <
   ThrowOnError extends boolean = false,
@@ -2234,12 +2256,12 @@ export const listWorkspacesV1WorkspacesGet = <
   options?: Options<ListWorkspacesV1WorkspacesGetData, ThrowOnError>
 ): RequestResult<
   ListWorkspacesV1WorkspacesGetResponses,
-  unknown,
+  ListWorkspacesV1WorkspacesGetErrors,
   ThrowOnError
 > =>
   (options?.client ?? client).get<
     ListWorkspacesV1WorkspacesGetResponses,
-    unknown,
+    ListWorkspacesV1WorkspacesGetErrors,
     ThrowOnError
   >({
     security: [
@@ -5551,6 +5573,77 @@ export const revokeInvitationV1InvitationsInvitationIdDelete = <
       },
     ],
     url: "/v1/workspaces/{workspace}/invitations/{invitation_id}",
+    ...options,
+  });
+
+/**
+ * Archive Workspace
+ *
+ * Archive a workspace the caller administers.
+ *
+ * Nobody enters it until it is restored: its runs are cancelled, its triggers and stream sources
+ * stop, and its API keys and MCP address are refused. Nothing is deleted.
+ */
+export const archiveWorkspaceV1WorkspacesWorkspaceArchivePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses,
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses,
+    ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/archive",
+    ...options,
+  });
+
+/**
+ * Restore Workspace
+ *
+ * Restore an archived workspace the caller administers, with everything it had.
+ *
+ * Runs cancelled by archiving stay cancelled.
+ */
+export const restoreWorkspaceV1WorkspacesWorkspaceRestorePost = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostData,
+    ThrowOnError
+  >
+): RequestResult<
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).post<
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/restore",
     ...options,
   });
 
@@ -12368,6 +12461,68 @@ export const setMyPinsV1MePinsPut = <ThrowOnError extends boolean = false>(
   });
 
 /**
+ * List Workspace Pins
+ *
+ * What the workspace keeps at hand for every member, in order.
+ */
+export const listWorkspacePinsV1PinsGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options?: Options<ListWorkspacePinsV1PinsGetData, ThrowOnError>
+): RequestResult<
+  ListWorkspacePinsV1PinsGetResponses,
+  ListWorkspacePinsV1PinsGetErrors,
+  ThrowOnError
+> =>
+  (options?.client ?? client).get<
+    ListWorkspacePinsV1PinsGetResponses,
+    ListWorkspacePinsV1PinsGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/pins",
+    ...options,
+  });
+
+/**
+ * Set Workspace Pins
+ *
+ * Replace what the workspace keeps at hand for every member; for an administrator.
+ */
+export const setWorkspacePinsV1PinsPut = <ThrowOnError extends boolean = false>(
+  options: Options<SetWorkspacePinsV1PinsPutData, ThrowOnError>
+): RequestResult<
+  SetWorkspacePinsV1PinsPutResponses,
+  SetWorkspacePinsV1PinsPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    SetWorkspacePinsV1PinsPutResponses,
+    SetWorkspacePinsV1PinsPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/pins",
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...options.headers,
+    },
+  });
+
+/**
  * List Connections
  *
  * One page of the connections of either kind the caller may read, MCP servers first, and how many there are (ADR-0071).
@@ -12837,6 +12992,104 @@ export const setConnectionSharingV1ConnectionsConnectionIdSharingPut = <
       "Content-Type": "application/json",
       ...options.headers,
     },
+  });
+
+/**
+ * List Connection People
+ *
+ * List the members a personal connection is lent to, besides whoever added it. Only they may ask.
+ */
+export const listConnectionPeopleV1ConnectionsConnectionIdPeopleGet = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetData,
+    ThrowOnError
+  >
+): RequestResult<
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses,
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).get<
+    ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses,
+    ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/people",
+    ...options,
+  });
+
+/**
+ * Withdraw Connection From Person
+ *
+ * Take a personal connection back from a member. Only whoever added it may.
+ */
+export const withdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete =
+  <ThrowOnError extends boolean = false>(
+    options: Options<
+      WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteData,
+      ThrowOnError
+    >
+  ): RequestResult<
+    WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses,
+    WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors,
+    ThrowOnError
+  > =>
+    (options.client ?? client).delete<
+      WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses,
+      WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors,
+      ThrowOnError
+    >({
+      security: [
+        {
+          key: "HTTPBearer",
+          scheme: "bearer",
+          type: "http",
+        },
+      ],
+      url: "/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}",
+      ...options,
+    });
+
+/**
+ * Lend Connection To Person
+ *
+ * Lend a personal connection to one member of the workspace. Only whoever added it may.
+ */
+export const lendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut = <
+  ThrowOnError extends boolean = false,
+>(
+  options: Options<
+    LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutData,
+    ThrowOnError
+  >
+): RequestResult<
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses,
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors,
+  ThrowOnError
+> =>
+  (options.client ?? client).put<
+    LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses,
+    LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors,
+    ThrowOnError
+  >({
+    security: [
+      {
+        key: "HTTPBearer",
+        scheme: "bearer",
+        type: "http",
+      },
+    ],
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}",
+    ...options,
   });
 
 /**

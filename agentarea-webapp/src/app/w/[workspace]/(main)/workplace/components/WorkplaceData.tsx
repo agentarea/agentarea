@@ -7,13 +7,18 @@ import type {
 import { getAgents } from "@/components/actions";
 import { WorkplaceChat } from "@/components/Chat/WorkplaceChat";
 import { WorkplaceOnboarding } from "@/components/Chat/WorkplaceOnboarding";
+import { WorkplaceStart } from "@/components/Chat/WorkplaceStart";
+import { FreeComputeNotice } from "@/components/FreeComputeNotice";
 import {
   getConnection,
+  listConnections,
   listModelInstances,
   listPolicies,
   listProjects,
 } from "@/lib/api";
+import { getBalance } from "@/lib/api-dashboard";
 import { apiErrorMessage } from "@/lib/api-errors";
+import { onlyOwnModelsRun } from "@/lib/free-compute";
 import { loadRunOptions } from "@/lib/run-options";
 import { getViewerCapabilities } from "@/lib/workspace-context";
 import { loadWorkplaceSuggestions } from "./loadWorkplaceSuggestions";
@@ -75,7 +80,10 @@ export async function WorkplaceData({
   }
 
   type AgentWithDisplay = AgentResponse & { icon?: string | null };
-  const runOptions = await loadRunOptions();
+  const [runOptions, balance] = await Promise.all([
+    loadRunOptions(),
+    getBalance(),
+  ]);
   // Only the agents the viewer may run: picking one they may not only ends in
   // "Permission denied" on send. The workspace's AgentArea agent comes first.
   const runnable = (
@@ -130,8 +138,25 @@ export async function WorkplaceData({
 
   // A link may name the agent; otherwise the chat goes to the AgentArea agent,
   // and only a workspace without one falls back to the first agent.
+  // With neither a plan nor money only an agent on a harness or on a model of
+  // the workspace's own can run, so that one comes first, and without any the
+  // composer gives way to what does work.
+  const ownModels = new Set(
+    runOptions?.models
+      .filter((model) => model.instance.managed_by !== "platform")
+      .map((model) => model.id)
+  );
+  const ownOnly =
+    runOptions !== null &&
+    balance.status === "ready" &&
+    onlyOwnModelsRun(balance.balance);
+  const runsOnOwn = agents.find(
+    (agent) =>
+      agent.client || (agent.modelId !== null && ownModels.has(agent.modelId))
+  );
   const defaultAgent =
     agents.find((agent) => agent.id === agentId) ??
+    (ownOnly ? runsOnOwn : undefined) ??
     agents.find((agent) => agent.id === platformAgentId) ??
     agents[0] ??
     null;
@@ -139,30 +164,37 @@ export async function WorkplaceData({
   // Only the onboarding screen asks whether a model exists, and it is the
   // screen nobody sees twice — so the read happens on that branch alone
   // instead of on every visit to a working workplace.
-  const body = defaultAgent ? (
-    <WorkplaceChat
-      initialAgent={defaultAgent}
-      initialInput={prompt}
-      initialConnections={initialConnections}
-      availableAgents={agents}
-      availableProjects={projects}
-      availableTaskPolicies={taskPolicies}
-      runOptions={runOptions}
-      badgeSuggestions={badgeSuggestions}
-    />
-  ) : (
-    <WorkplaceOnboarding
-      hasModels={await hasAnyModel()}
-      badgeSuggestions={badgeSuggestions}
-    />
-  );
+  const body =
+    ownOnly && !runsOnOwn ? (
+      <WorkplaceStart
+        connectionCount={await countConnections()}
+        hasOwnModel={ownModels.size > 0}
+      />
+    ) : defaultAgent ? (
+      <WorkplaceChat
+        initialAgent={defaultAgent}
+        initialInput={prompt}
+        initialConnections={initialConnections}
+        availableAgents={agents}
+        availableProjects={projects}
+        availableTaskPolicies={taskPolicies}
+        runOptions={runOptions}
+        badgeSuggestions={badgeSuggestions}
+      />
+    ) : (
+      <WorkplaceOnboarding
+        hasModels={await hasAnyModel()}
+        badgeSuggestions={badgeSuggestions}
+      />
+    );
 
   return (
     <div className="relative h-full w-full overflow-hidden">
       <div className="absolute inset-0 bg-[url('/lines.png')] dark:bg-[url('/lines-dark.png')] bg-[size:450px_450px] bg-center bg-repeat opacity-20 pointer-events-none" />
       <div className="relative z-1 flex h-full flex-col p-4">
+        <FreeComputeNotice className="mx-auto w-full max-w-3xl shrink-0" />
         <div className="min-h-0 flex-1">{body}</div>
-        {defaultAgent && policiesNotice && (
+        {defaultAgent && !(ownOnly && !runsOnOwn) && policiesNotice && (
           <p
             role={policiesNotice.isError ? "alert" : undefined}
             className={
@@ -184,6 +216,12 @@ export async function WorkplaceData({
 async function hasAnyModel(): Promise<boolean> {
   const { data } = await listModelInstances();
   return (data?.length ?? 0) > 0;
+}
+
+/** The connections people made here, without those the platform supplies. */
+async function countConnections(): Promise<number> {
+  const { data } = await listConnections();
+  return (data ?? []).filter((connection) => !connection.managed_by).length;
 }
 
 function formatPolicyName(policy: PolicyRuleResponse) {

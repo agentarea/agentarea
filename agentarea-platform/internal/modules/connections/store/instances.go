@@ -31,7 +31,9 @@ type InstanceNew struct {
 	// or machines (ADR-0077).
 	RunOn       string
 	DataplaneID *uuid.UUID
-	Now         time.Time
+	// Slug is the app's name in its links; nil for a connection that is not an app.
+	Slug *string
+	Now  time.Time
 }
 
 // InstancePatch is the fields update writes, all replaced.
@@ -92,6 +94,7 @@ func instanceFrom(r GetInstanceRow) (domain.Instance, error) {
 		JSONSpec: spec, VerificationRaw: ver, LastDispatch: last, Events: events,
 		AuthConfigID: fromNullUUID(r.AuthConfigID), ManagedBy: fromText(r.ManagedBy), Cost: cost,
 		CreatedAt: fromTimestamp(r.CreatedAt), UpdatedAt: fromTimestamp(r.UpdatedAt), RunOn: r.RunOn, DataplaneID: fromNullUUID(r.DataplaneID),
+		Slug: fromText(r.Slug),
 	}
 	if l, ok := tools.([]any); ok {
 		i.Tools, i.ToolsSet = l, true
@@ -204,6 +207,20 @@ func (Instances) Lock(ctx context.Context, s db.Session, id uuid.UUID) (domain.I
 	return i, err == nil, err
 }
 
+// SlugTaken reports whether a connection of the workspace has this slug.
+func (Instances) SlugTaken(ctx context.Context, s db.Session, slug string) (bool, error) {
+	return New(s.Q()).ConnectionSlugTaken(ctx, ConnectionSlugTakenParams{WorkspaceID: s.Workspace().ID(), Slug: slug})
+}
+
+// IDBySlug is the workspace's connection that has this slug.
+func (Instances) IDBySlug(ctx context.Context, s db.Session, slug string) (uuid.UUID, bool, error) {
+	id, err := New(s.Q()).ConnectionIDBySlug(ctx, ConnectionIDBySlugParams{WorkspaceID: s.Workspace().ID(), Slug: slug})
+	if IsNoRows(err) {
+		return uuid.Nil, false, nil
+	}
+	return id, err == nil, err
+}
+
 func (Instances) Insert(ctx context.Context, s db.Session, n InstanceNew) (domain.Instance, error) {
 	var cost []byte
 	if n.Cost != nil {
@@ -213,7 +230,7 @@ func (Instances) Insert(ctx context.Context, s db.Session, n InstanceNew) (domai
 		ID: n.ID, WorkspaceID: s.Workspace().ID(), CreatedBy: n.CreatedBy, Name: n.Name,
 		Description: text(n.Description), ServerSpecID: n.ServerSpecID, Transport: n.Transport,
 		JsonSpec: jsonObject(n.JSONSpec), Verification: verificationJSON(domain.DefaultVerification()),
-		AuthConfigID: nullUUID(n.AuthConfigID), Cost: cost, RunOn: n.RunOn, DataplaneID: nullUUID(n.DataplaneID), Now: naive(n.Now),
+		AuthConfigID: nullUUID(n.AuthConfigID), Cost: cost, RunOn: n.RunOn, DataplaneID: nullUUID(n.DataplaneID), Slug: text(n.Slug), Now: naive(n.Now),
 	})
 	if err != nil {
 		return domain.Instance{}, err

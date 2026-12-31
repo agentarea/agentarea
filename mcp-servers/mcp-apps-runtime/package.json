@@ -1,0 +1,29 @@
+{
+  "name": "mcp-apps-runtime",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun scripts/build.ts",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "mcp": "bun ../mcp-apps-kit/store/dev-server.ts --dir .storage --port 3431 --instance dev --token dev -- bun dist/server.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/express": "2.0.2",
+    "@modelcontextprotocol/ext-apps": "^2.0.0",
+    "@modelcontextprotocol/node": "2.1.2",
+    "@modelcontextprotocol/server": "2.4.0",
+    "express": "^5.1.0",
+    "zod": "^4.2.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.4.0",
+    "@types/bun": "1.4.3",
+    "@types/express": "^5.0.0",
+    "@types/node": "24.19.2",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "hono": "^4.13.19"
+  }
+}

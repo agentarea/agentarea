@@ -22,7 +22,7 @@ type created struct {
 }
 
 // bundleInstaller writes a bundle through the owners of each kind, in
-// dependency order: MCPs, OpenAPI connections, skills, agents, tasks,
+// dependency order: MCPs, OpenAPI connections, skills, agents, tasks, apps,
 // projects, streams, channels, automations, policies. An
 // install that only creates is all-or-nothing by compensation; once a
 // redeploy has updated in place, a failure keeps what it created.
@@ -42,7 +42,7 @@ type bundleInstaller struct {
 	// taskAgents are the ids of the agents this install gave tasks.
 	taskAgents []string
 
-	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs, projectIDs map[string]string
+	mcpIDs, skillIDs, agentIDs, streamIDs, openapiIDs, taskIDs, projectIDs, appIDs map[string]string
 }
 
 func refusalOf(err error) (string, bool) {
@@ -72,7 +72,7 @@ func (in *bundleInstaller) install(ctx context.Context, b *Bundle, supplied wire
 	}
 	in.result = InstallResult{BundleName: b.Name, SetupValues: rememberedSetup(b, supplied, prior)}
 	in.created, in.updatedInPlace, in.taskAgents = nil, false, nil
-	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installProjects, in.installStreams, in.installChannels,
+	steps := []func(context.Context) error{in.installMCPs, in.installOpenAPIs, in.installFiles, in.installSkills, in.installAgents, in.installTasks, in.installAgentTasks, in.installApps, in.installProjects, in.installStreams, in.installChannels,
 		in.installAutomations, in.installPolicies, in.recordOrphans}
 	for _, step := range steps {
 		if err := step(ctx); err != nil {
@@ -127,6 +127,11 @@ func (in *bundleInstaller) partialResult() (InstallResult, error) {
 		}
 		ref.Fingerprint = fp
 		out.Entities = append(out.Entities, ref)
+	}
+	for _, ref := range in.prior.result.Entities {
+		if ref.Kind == KindFile && ref.Action == ActionReused && !reached[entityRef{ref.Kind, ref.Key}] {
+			out.Entities = append(out.Entities, ref)
+		}
 	}
 	return out, nil
 }
@@ -325,7 +330,7 @@ func (in *bundleInstaller) recordOrphans(ctx context.Context) error {
 			}
 			detail = orphanedTriggerDetail
 		}
-		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp})
+		in.add(InstalledEntity{Kind: ref.Kind, Key: ref.Key, Name: ref.Name, Action: ActionOrphaned, ID: ref.ID, Detail: &detail, Fingerprint: fp, Parts: ref.Parts})
 	}
 	return nil
 }

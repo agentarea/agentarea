@@ -75,16 +75,27 @@ func (w orgWrites) SaveFromTask(ctx context.Context, workspaceID string, actor a
 		if current != in.BaseVersion {
 			return &api.VersionConflict{Path: dest, Base: in.BaseVersion, Current: current, ChangedBy: w.lastWriter(ctx, sess, dest, current)}
 		}
+		saved.Action = domain.ActionCreated
+		var previous *string
+		if head != nil {
+			saved.Action = domain.ActionModified
+			kept, err := s.art.KeepVersion(ctx, workspaceID, dest)
+			if err != nil {
+				return err
+			}
+			previous = &kept
+		}
 		if err := s.d.Blob.Copy(ctx, src.key, destKey, blob.CopyOptions{}); err != nil {
 			return err
 		}
-		saved.Action = domain.ActionCreated
-		if head != nil {
-			saved.Action = domain.ActionModified
+		var reason *string
+		if in.Reason != "" {
+			reason = &in.Reason
 		}
 		return s.d.Events.Insert(ctx, sess, domain.ArtifactEvent{
 			Path: dest, Action: saved.Action, ActorType: actor.ActorType, CreatedBy: actor.UserID,
 			AgentID: actor.AgentID, TaskID: actor.TaskID, CreatedAt: s.d.Now(),
+			Reason: reason, PreviousPath: previous,
 		})
 	})
 	if err != nil {

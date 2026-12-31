@@ -315,16 +315,16 @@ func (e PlatformToolsetMethodEffect) Valid() bool {
 
 // Defines values for SkillResponseRegistryScope.
 const (
-	Platform  SkillResponseRegistryScope = "platform"
-	Workspace SkillResponseRegistryScope = "workspace"
+	SkillResponseRegistryScopePlatform  SkillResponseRegistryScope = "platform"
+	SkillResponseRegistryScopeWorkspace SkillResponseRegistryScope = "workspace"
 )
 
 // Valid indicates whether the value is a known member of the SkillResponseRegistryScope enum.
 func (e SkillResponseRegistryScope) Valid() bool {
 	switch e {
-	case Platform:
+	case SkillResponseRegistryScopePlatform:
 		return true
-	case Workspace:
+	case SkillResponseRegistryScopeWorkspace:
 		return true
 	default:
 		return false
@@ -483,13 +483,31 @@ func (e ToolMethodResponseEffect) Valid() bool {
 
 // Defines values for ToolResponseGroup.
 const (
-	Sandbox ToolResponseGroup = "sandbox"
+	ToolResponseGroupAccess   ToolResponseGroup = "access"
+	ToolResponseGroupLibrary  ToolResponseGroup = "library"
+	ToolResponseGroupMedia    ToolResponseGroup = "media"
+	ToolResponseGroupPlatform ToolResponseGroup = "platform"
+	ToolResponseGroupSandbox  ToolResponseGroup = "sandbox"
+	ToolResponseGroupTasks    ToolResponseGroup = "tasks"
+	ToolResponseGroupWeb      ToolResponseGroup = "web"
 )
 
 // Valid indicates whether the value is a known member of the ToolResponseGroup enum.
 func (e ToolResponseGroup) Valid() bool {
 	switch e {
-	case Sandbox:
+	case ToolResponseGroupAccess:
+		return true
+	case ToolResponseGroupLibrary:
+		return true
+	case ToolResponseGroupMedia:
+		return true
+	case ToolResponseGroupPlatform:
+		return true
+	case ToolResponseGroupSandbox:
+		return true
+	case ToolResponseGroupTasks:
+		return true
+	case ToolResponseGroupWeb:
 		return true
 	default:
 		return false

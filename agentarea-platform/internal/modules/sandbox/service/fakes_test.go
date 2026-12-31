@@ -98,6 +98,32 @@ func (m *memEvents) LockPath(_ context.Context, s db.Session, path string) error
 	return nil
 }
 
+func (m *memEvents) PathOfVersion(_ context.Context, s db.Session, previous string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k, evs := range m.evs {
+		for _, e := range evs {
+			if path, ok := strings.CutPrefix(k, s.Workspace().ID()+"|"); ok && e.PreviousPath != nil && *e.PreviousPath == previous {
+				return path, nil
+			}
+		}
+	}
+	return "", nil
+}
+
+func (m *memEvents) ForgetVersion(_ context.Context, _ db.Session, previous string, _ time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, evs := range m.evs {
+		for i, e := range evs {
+			if e.PreviousPath != nil && *e.PreviousPath == previous {
+				evs[i].PreviousPath = nil
+			}
+		}
+	}
+	return nil
+}
+
 func (m *memEvents) seed(wsID string, e domain.ArtifactEvent) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

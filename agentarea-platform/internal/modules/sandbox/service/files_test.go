@@ -112,7 +112,7 @@ func TestArchiveRestoreRoundTrip(t *testing.T) {
 	if _, err := f.svc.Restore(ctx, f.ws, user1, archived); httpStatus(t, err) != http.StatusNotFound {
 		t.Fatal(err)
 	}
-	if got := f.events.actions(wsID, "a/b.txt"); len(got) == 0 || got[0] != "archived" {
+	if got := f.events.actions(wsID, "a/b.txt"); !reflect.DeepEqual(got, []string{"archived", "restored"}) {
 		t.Fatalf("events = %v", got)
 	}
 }

@@ -28,12 +28,14 @@ func suiteModel(t *testing.T, w *h.Workspace) string {
 	}).Expect(http.StatusOK).Object()["id"].(string)
 }
 
+const suiteSections = "agents: {include: ./agents/*.md}\nskills: {include: ./skills/*/}\nschedules: {include: ./schedules/*.md}\n"
+
 func folder(model, instruction string, extra map[string]any) map[string]any {
 	files := map[string]any{
-		"agent.yaml":            "name: suite-deploy\ndescription: Deployed by the suite\nmodel: " + model + "\n",
-		"instructions.md":       instruction,
+		"agentarea.yaml":        "schema_version: 2\nname: suite-deploy\ndescription: Deployed by the suite\n" + suiteSections,
+		"agents/agent.md":       "---\nname: agent\nmodel: " + model + "\nskills: [notes]\n---\n" + instruction,
 		"skills/notes/SKILL.md": "---\nname: notes\ndescription: Takes notes\n---\n# Notes\n",
-		"schedules/daily.md":    "---\ncron: '0 9 * * *'\ntimezone: UTC\nenabled: false\n---\nSummarize the day.\n",
+		"schedules/daily.md":    "---\nname: daily\nagent: agent\ncron: '0 9 * * *'\ntimezone: UTC\nenabled: false\n---\nSummarize the day.\n",
 	}
 	for k, v := range extra {
 		files[k] = v
@@ -77,7 +79,7 @@ func TestBundleAnalyzeRefusesBadRequests(t *testing.T) {
 	}
 	w.Member.Post(t, w.Path("/bundles/analyze"), map[string]any{"source": "x", "source_url": "https://example.com/b.yaml"}).
 		Expect(http.StatusUnprocessableEntity)
-	w.Member.Post(t, w.Path("/bundles/analyze"), map[string]any{"files": map[string]any{"../agent.yaml": "name: x"}}).
+	w.Member.Post(t, w.Path("/bundles/analyze"), map[string]any{"files": map[string]any{"../agentarea.yaml": "name: x"}}).
 		Expect(http.StatusUnprocessableEntity)
 	w.Member.Post(t, w.Path("/bundles/analyze"), map[string]any{"source": "- just\n- a list\n"}).
 		Expect(http.StatusUnprocessableEntity).Match(h.Problem(http.StatusUnprocessableEntity, "http_error", "package must be a mapping at the top level"))
@@ -115,7 +117,7 @@ func TestBundleDeployCreatesThenRedeploysInPlace(t *testing.T) {
 		}
 	}
 	agent := w.Owner.Get(t, w.Path("/agents/"+agentID)).Expect(http.StatusOK).Object()
-	if agent["instruction"] != "Be thorough.\n" || agent["name"] != "suite-deploy" {
+	if agent["instruction"] != "Be thorough." || agent["name"] != "agent" {
 		t.Fatalf("agent = %v", agent)
 	}
 
@@ -157,8 +159,49 @@ func TestBundleDeployCreatesThenRedeploysInPlace(t *testing.T) {
 	if updated["installed_bundle_id"] != result["installed_bundle_id"] {
 		t.Fatalf("redeploy recorded a second bundle: %v vs %v", updated["installed_bundle_id"], result["installed_bundle_id"])
 	}
-	if got := w.Owner.Get(t, w.Path("/agents/"+agentID)).Expect(http.StatusOK).Object(); got["instruction"] != "Be brief.\n" {
+	if got := w.Owner.Get(t, w.Path("/agents/"+agentID)).Expect(http.StatusOK).Object(); got["instruction"] != "Be brief." {
 		t.Fatalf("agent after redeploy = %v", got["instruction"])
+	}
+}
+
+// An app deployed with its folder is published once, and again when its files change.
+func TestBundleDeploysAnApp(t *testing.T) {
+	w := h.NewWorkspace(t)
+	files := func(page string) map[string]any {
+		return map[string]any{
+			"agentarea.yaml":        "schema_version: 2\nname: suite-app\napps: {include: ./apps/*/}\nprojects: {owners: {apps: [pulse]}}\n",
+			"apps/pulse/app.yaml":   "name: Pulse\nabout: What the agents do\nuses:\n  agentarea: {why: Shows the tasks, read: [runs_list]}\n",
+			"apps/pulse/index.html": page,
+		}
+	}
+	plan := analyze(t, w.Owner, w, map[string]any{"files": files("<p>1</p>")})
+	if got, want := statuses(t, plan["entities"], "status"), map[string]string{"app:pulse": "will_create", "project:owners": "will_create"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("plan = %v, issues %v", got, plan["issues"])
+	}
+	result := install(w.Owner, t, w, plan, nil).Expect(http.StatusOK).Object()
+	appID := ""
+	for _, e := range result["entities"].([]any) {
+		if m := e.(map[string]any); m["kind"] == "app" {
+			appID = m["id"].(string)
+		}
+	}
+	if app := w.Owner.Get(t, w.Path("/connections/pulse")).Expect(http.StatusOK).Object(); app["name"] != "Pulse" || app["id"] != appID {
+		t.Fatalf("app = %v", app)
+	}
+	again := analyze(t, w.Owner, w, map[string]any{"files": files("<p>1</p>"), "into": result["install_id"]})
+	if got := statuses(t, again["entities"], "status"); got["app:pulse"] != "unchanged" {
+		t.Fatalf("replan = %v", got)
+	}
+	changed := analyze(t, w.Owner, w, map[string]any{"files": files("<p>2</p>"), "into": result["install_id"]})
+	updated := install(w.Owner, t, w, changed, nil).Expect(http.StatusOK).Object()
+	if got := statuses(t, updated["entities"], "action"); got["app:pulse"] != "updated" || got["project:owners"] != "unchanged" {
+		t.Fatalf("redeploy = %v", got)
+	}
+	broken := files("")
+	delete(broken, "apps/pulse/index.html")
+	bad := analyze(t, w.Owner, w, map[string]any{"files": broken, "into": result["install_id"]})
+	if bad["installable"] != false {
+		t.Fatalf("an app without index.html is installable: %v", bad["issues"])
 	}
 }
 
@@ -166,7 +209,7 @@ func TestBundleInstallRefusesMissingRequiredSetup(t *testing.T) {
 	w := h.NewWorkspace(t)
 	model := suiteModel(t, w)
 	files := folder(model, "Use the token.\n", map[string]any{
-		"agent.yaml": "name: suite-setup\nsetup:\n  - {key: token, label: Token, type: secret, required: true}\n",
+		"agentarea.yaml": "schema_version: 2\nname: suite-setup\nsetup:\n  token: {label: Token, type: secret, required: true}\n" + suiteSections,
 	})
 	preview := analyze(t, w.Owner, w, map[string]any{"files": files})
 	if preview["installable"] != false {
@@ -186,8 +229,8 @@ func TestBundleWithAPolicyIsForAdmins(t *testing.T) {
 	w := h.NewWorkspace(t)
 	model := suiteModel(t, w)
 	files := folder(model, "Never email.\n", map[string]any{
-		"agent.yaml":             "name: suite-policy\nmodel: " + model + "\n",
-		"policies/no_email.yaml": "target: 'tool:send_email'\neffect: deny\n",
+		"agentarea.yaml":         "schema_version: 2\nname: suite-policy\npolicies: {include: ./policies/*.yaml}\n" + suiteSections,
+		"policies/no_email.yaml": "name: no_email\nsubject: agent\ntarget: 'tool:send_email'\neffect: deny\n",
 	})
 	preview := analyze(t, w.Member, w, map[string]any{"files": files})
 	install(w.Member, t, w, preview, nil).Expect(http.StatusForbidden)

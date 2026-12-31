@@ -135,6 +135,7 @@ var (
 	ErrRemovalNeedsDirectory  = &Refusal{Status: 500, Detail: "Member removal needs the identity directory"}
 	ErrLogoTooLarge           = &Refusal{Status: 413, Detail: "Logo exceeds the 1048576-byte limit"}
 	ErrLogoType               = &Refusal{Status: 422, Detail: "Logo must be a PNG, JPEG or WebP image"}
+	ErrInvitationArchived     = &Refusal{Status: 410, Detail: "This workspace is archived"}
 	ErrWorkspaceNotFound      = &Refusal{Status: 404, Detail: "Workspace not found"}
 	ErrNoLogoStore            = errors.New("workspace logos need the object store, which is not wired")
 	ErrPersonalWorkspaceNamed = errors.New("personal workspace cannot be named")

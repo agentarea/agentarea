@@ -11,6 +11,9 @@ const (
 	TransportDocker  = "docker"
 	TransportCommand = "command"
 	TransportBundle  = "bundle"
+	// TransportPage is an app that is only screens: the platform serves it
+	// itself. Only publishing an app makes one.
+	TransportPage = "page"
 )
 
 // IsContainer reports a transport whose workload the runtime runs.
@@ -85,8 +88,11 @@ type Instance struct {
 	// DataplaneID is the machine the connection runs on; nil runs it on the
 	// platform (ADR-0077).
 	DataplaneID *string
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	// Slug is an app's name in its links, given when it is made and kept when
+	// it is renamed; nil for one that opens by its id only.
+	Slug      *string
+	CreatedAt time.Time
+	UpdatedAt time.Time
 }
 
 // PlatformManaged reports a connection the deployment supplies.

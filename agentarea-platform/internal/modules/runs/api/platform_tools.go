@@ -27,12 +27,14 @@ type RunStarted struct {
 	ScheduledAt *string `json:"scheduled_at"`
 }
 
-// RunSummary is one entry of runs_list.
+// RunSummary is one entry of runs_list, its Title cut there: runs_get has the whole of it.
 type RunSummary struct {
 	RunID   string  `json:"run_id"`
 	Title   string  `json:"title"`
 	Status  string  `json:"status"`
 	AgentID *string `json:"agent_id"`
+	// CreatedAt is ISO 8601.
+	CreatedAt string `json:"created_at"`
 }
 
 // RunDetail is runs_get's output; Provenance is TaskProvenance as JSON.

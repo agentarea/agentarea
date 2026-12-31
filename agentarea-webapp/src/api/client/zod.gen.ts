@@ -290,6 +290,8 @@ export const zArtifactEventResponse = z.object({
   agent_id: z.string().nullish(),
   created_at: z.string(),
   created_by: z.string(),
+  previous_path: z.string().nullish(),
+  reason: z.string().nullish(),
   task_id: z.string().nullish(),
 });
 
@@ -337,22 +339,6 @@ export const zAuditEventResponse = z.object({
 export const zAuditLogListResponse = z.object({
   events: z.array(zAuditEventResponse),
   next_cursor: z.string().nullable(),
-});
-
-/**
- * BalanceResponse
- */
-export const zBalanceResponse = z.object({
-  amount: z.string().nullable(),
-  currency: z.string(),
-  exhausted: z.boolean(),
-  locked: z.boolean(),
-  runway_days: z
-    .string()
-    .regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)
-    .nullish(),
-  spend_per_day: z.string().nullish(),
-  viewer_is_payer: z.boolean(),
 });
 
 /**
@@ -414,6 +400,17 @@ export const zBrokenTrigger = z.object({
 export const zBudgetPeriod = z.enum(["execution", "daily", "monthly"]);
 
 /**
+ * BundleApp
+ *
+ * An app to publish: pages over the bundle's connections, or a small table of its own.
+ */
+export const zBundleApp = z.object({
+  files: z.record(z.string(), z.string()),
+  key: z.string().min(1),
+  name: z.string().min(1).max(255),
+});
+
+/**
  * BundleChannel
  *
  * An inbound webhook trigger bound to one of the package's agents.
@@ -434,6 +431,16 @@ export const zBundleChannel = z.object({
     .default("Handle the incoming message: {{ message_text }}"),
   renamed_from: z.string().nullish(),
   type: z.enum(["telegram", "generic"]).optional().default("telegram"),
+});
+
+/**
+ * BundleFile
+ *
+ * A file the first deploy leaves in the workspace; later deploys never write it.
+ */
+export const zBundleFile = z.object({
+  content: z.string(),
+  path: z.string().min(1),
 });
 
 /**
@@ -557,10 +564,11 @@ export const zBundlePolicyInput = z.object({
 /**
  * BundleProject
  *
- * A project grouping the bundle's agents, connections and skills by key.
+ * A project grouping the bundle's agents, connections, skills and apps by key.
  */
 export const zBundleProject = z.object({
   agents: z.array(z.string()).optional(),
+  apps: z.array(z.string()).optional(),
   connections: z.array(z.string()).optional(),
   description: z.string().optional().default(""),
   instructions: z.string().nullish(),
@@ -1062,6 +1070,13 @@ export const zCollectionUpdateRequest = z.object({
 });
 
 /**
+ * ConnectionPeopleResponse
+ */
+export const zConnectionPeopleResponse = z.object({
+  user_ids: z.array(z.string()),
+});
+
+/**
  * ConnectionSharingRequest
  */
 export const zConnectionSharingRequest = z.object({
@@ -1225,6 +1240,8 @@ export const zEntityKind = z.enum([
   "openapi",
   "task",
   "project",
+  "app",
+  "file",
 ]);
 
 /**
@@ -1553,6 +1570,7 @@ export const zInstalledEntity = z.object({
   kind: zEntityKind,
   model_id: z.string().nullish(),
   name: z.string(),
+  parts: z.array(z.string()).nullish(),
 });
 
 /**
@@ -1839,7 +1857,13 @@ export const zMcpServerUpdate = z.object({
  *
  * How a connection is reached: the instance's ``transport`` column, set once at creation.
  */
-export const zMcpTransport = z.enum(["url", "docker", "command", "bundle"]);
+export const zMcpTransport = z.enum([
+  "url",
+  "docker",
+  "command",
+  "bundle",
+  "page",
+]);
 
 /**
  * MCPServerInstanceResponse
@@ -1860,6 +1884,7 @@ export const zMcpServerInstanceResponse = z.object({
   name: z.string(),
   personal: z.boolean().optional().default(false),
   server_spec_id: z.string(),
+  slug: z.string().nullish(),
   tools: z.array(z.record(z.string(), z.unknown())).nullish(),
   transport: zMcpTransport,
   updated_at: z.iso.datetime(),
@@ -4406,7 +4431,9 @@ export const zToolResponse = z.object({
   category: z.string().optional().default(""),
   description: z.string(),
   display_name: z.string().optional().default(""),
-  group: z.literal("sandbox").nullish(),
+  group: z
+    .enum(["sandbox", "web", "library", "media", "tasks", "platform", "access"])
+    .nullish(),
   input_schema: z.record(z.string(), z.unknown()).optional(),
   mcp_instance_id: z.uuid().nullish(),
   mcp_instance_name: z.string().nullish(),
@@ -4535,9 +4562,11 @@ export const zBundleAutomation = z.object({
  */
 export const zBundleInput = z.object({
   agents: z.array(zBundleAgent).optional(),
+  apps: z.array(zBundleApp).optional(),
   automations: z.array(zBundleAutomation).optional(),
   channels: z.array(zBundleChannel).optional(),
   connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  data: z.array(zBundleFile).optional(),
   description: z.string().optional().default(""),
   display_name: z.string().max(255).nullish(),
   metadata: zBundleMetadata.optional(),
@@ -4579,9 +4608,11 @@ export const zAnalyzeRequest = z.object({
  */
 export const zBundleOutput = z.object({
   agents: z.array(zBundleAgent).optional(),
+  apps: z.array(zBundleApp).optional(),
   automations: z.array(zBundleAutomation).optional(),
   channels: z.array(zBundleChannel).optional(),
   connections: z.array(z.union([zBundleMcp, zBundleOpenApi])).optional(),
+  data: z.array(zBundleFile).optional(),
   description: z.string().optional().default(""),
   display_name: z.string().max(255).nullish(),
   metadata: zBundleMetadata.optional(),
@@ -5132,6 +5163,7 @@ export const zWorkspaceRegistryUpdate = z.object({
  */
 export const zWorkspaceResponse = z.object({
   access: z.enum(["all", "selected"]).optional().default("all"),
+  archived_at: z.iso.datetime().nullish(),
   can_administer: z.boolean(),
   id: z.string(),
   logo_url: z.string().nullish(),
@@ -5579,11 +5611,15 @@ export const zMyInboxResponse = z.object({
 /**
  * SidebarPin
  *
- * Something a person keeps in their sidebar.
+ * Something kept at hand: an app, a page or a tile, in one place.
  */
 export const zSidebarPin = z.object({
-  kind: z.enum(["app", "page"]),
+  kind: z.enum(["app", "page", "tile", "block"]),
   ref: z.string().max(512),
+  place: z
+    .enum(["sidebar", "dashboard", "overview"])
+    .optional()
+    .default("sidebar"),
 });
 
 /**
@@ -6258,6 +6294,32 @@ export const zMyAlertList = z.object({
 });
 
 /**
+ * FreeComputeResponse
+ */
+export const zFreeComputeResponse = z.object({
+  left: z.string(),
+  monthly: z.string(),
+  renews_at: z.iso.datetime(),
+});
+
+/**
+ * BalanceResponse
+ */
+export const zBalanceResponse = z.object({
+  amount: z.string().nullable(),
+  currency: z.string(),
+  exhausted: z.boolean(),
+  free_compute: zFreeComputeResponse.nullish(),
+  locked: z.boolean(),
+  runway_days: z
+    .string()
+    .regex(/^(?!^[-+.]*$)[+-]?0*\d*\.?\d*$/)
+    .nullish(),
+  spend_per_day: z.string().nullish(),
+  viewer_is_payer: z.boolean(),
+});
+
+/**
  * ConnectionToolConfig
  *
  * A connection entry: an MCP server or an API connection, named by the connection's id. An agent's response gives the connection's kind, or missing when the workspace does not see it: the run skips that entry. A preset names connections as its spec does. A request may send an entry back as it came.
@@ -6621,6 +6683,10 @@ export const zUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutPath = z.object({
  */
 export const zUploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse =
   z.void();
+
+export const zListWorkspacesV1WorkspacesGetQuery = z.object({
+  archived: z.boolean().optional().default(false),
+});
 
 /**
  * Response List Workspaces V1 Workspaces Get
@@ -7566,6 +7632,18 @@ export const zRevokeInvitationV1InvitationsInvitationIdDeletePath = z.object({
  */
 export const zRevokeInvitationV1InvitationsInvitationIdDeleteResponse =
   z.void();
+
+/**
+ * Successful Response
+ */
+export const zArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse =
+  zWorkspaceResponse;
+
+/**
+ * Successful Response
+ */
+export const zRestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse =
+  zWorkspaceResponse;
 
 /**
  * Successful Response
@@ -9831,6 +9909,18 @@ export const zSetMyPinsV1MePinsPutBody = zSidebarPins;
  */
 export const zSetMyPinsV1MePinsPutResponse = zSidebarPins;
 
+/**
+ * Successful Response
+ */
+export const zListWorkspacePinsV1PinsGetResponse = zSidebarPins;
+
+export const zSetWorkspacePinsV1PinsPutBody = zSidebarPins;
+
+/**
+ * Successful Response
+ */
+export const zSetWorkspacePinsV1PinsPutResponse = zSidebarPins;
+
 export const zListConnectionsV1ConnectionsGetQuery = z.object({
   kind: z.enum(["mcp", "openapi"]).nullish(),
   limit: z.int().gte(1).lte(1000).optional().default(100),
@@ -9862,7 +9952,7 @@ export const zDeleteConnectionV1ConnectionsConnectionIdDeleteResponse =
   z.record(z.string(), z.unknown());
 
 export const zGetConnectionV1ConnectionsConnectionIdGetPath = z.object({
-  connection_id: z.uuid(),
+  connection_id: z.string(),
 });
 
 /**
@@ -9967,6 +10057,41 @@ export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutPath =
  */
 export const zSetConnectionSharingV1ConnectionsConnectionIdSharingPutResponse =
   zConnectionResponse;
+
+export const zListConnectionPeopleV1ConnectionsConnectionIdPeopleGetPath =
+  z.object({
+    connection_id: z.uuid(),
+  });
+
+/**
+ * Successful Response
+ */
+export const zListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse =
+  zConnectionPeopleResponse;
+
+export const zWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeletePath =
+  z.object({
+    connection_id: z.uuid(),
+    user_id: z.string().min(1).max(255),
+  });
+
+/**
+ * Successful Response
+ */
+export const zWithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse =
+  z.void();
+
+export const zLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutPath =
+  z.object({
+    connection_id: z.uuid(),
+    user_id: z.string().min(1).max(255),
+  });
+
+/**
+ * Successful Response
+ */
+export const zLendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse =
+  z.void();
 
 export const zGetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetPath =
   z.object({

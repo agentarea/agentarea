@@ -95,6 +95,10 @@ type Firing struct {
 	Execution *ExecutionRef
 }
 
+// ReasonWorkspaceArchived is why nothing fires in an archived workspace; no execution is recorded,
+// so its schedules leave no history until it is restored.
+const ReasonWorkspaceArchived = "workspace is archived"
+
 // Fire fires a trigger of ws once (TriggerService.fire). domain.ErrNotFound for a trigger that is gone.
 func (s *Service) Fire(ctx context.Context, ws scope.Workspace, r FireRequest) (Firing, error) {
 	if s.d.Tasks == nil {
@@ -103,6 +107,14 @@ func (s *Service) Fire(ctx context.Context, ws scope.Workspace, r FireRequest) (
 	t, err := s.triggerIn(ctx, ws, r.TriggerID)
 	if err != nil {
 		return Firing{}, err
+	}
+	archived, err := authn.Archived(ctx, s.d.Archives, ws.ID())
+	if err != nil {
+		return Firing{}, err
+	}
+	if archived {
+		s.log.InfoContext(ctx, "Trigger skipped: its workspace is archived", "trigger_id", t.ID, "workspace_id", ws.ID())
+		return Firing{Outcome: OutcomeSkipped, Reason: ReasonWorkspaceArchived}, nil
 	}
 	r.Data = scrubEventData(r.Data)
 	if r.Event != nil {

@@ -117,7 +117,8 @@ func newMessagingWith(t *testing.T, with func(*service.Deps)) messaging {
 	m := messaging{ctx: ctx, tg: &telegramServer{}, graph: &storetest.Graph{AllowAll: true},
 		links: &links{accounts: map[string][]string{}}, files: &sandboxFiles{files: map[string]string{}}}
 	deps := service.Deps{
-		DB: storetest.DB{Pool: pool}, Graph: m.graph, SourceTypes: storetest.ShippedSourceTypes(t),
+		Archives: storetest.Archives{},
+		DB:       storetest.DB{Pool: pool}, Graph: m.graph, SourceTypes: storetest.ShippedSourceTypes(t),
 		Secrets: secrets, SecretCatalog: secrets.Catalog, Blob: &storetest.Blob{}, Bus: &storetest.Bus{},
 		Dedup: &storetest.Dedup{}, Quota: &storetest.Quota{}, Out: m.tg, APIURL: "https://api.example.test",
 		Links: m.links, Owners: owners{owner: "owner"}, Notices: &storetest.Dedup{}, TaskFiles: m.files,

@@ -5,7 +5,9 @@ import { cache } from "react";
 import type {
   AgentOverviewResponse,
   BalanceResponse,
+  ConnectionList,
   DashboardResponse,
+  SidebarPins,
   WorkspaceSettingsResponse,
 } from "@/api/client";
 import { env } from "@/env";
@@ -74,6 +76,24 @@ async function request<T>(
 export function getDashboard(workspace?: string) {
   return request<DashboardResponse>(
     "/v1/workspaces/{workspace}/dashboard",
+    undefined,
+    workspace
+  );
+}
+
+/** What is pinned in a workspace: by the caller, and for every member. */
+export function getPins(whose: "mine" | "shared", workspace?: string) {
+  return request<SidebarPins>(
+    `/v1/workspaces/{workspace}/${whose === "mine" ? "me/pins" : "pins"}`,
+    undefined,
+    workspace
+  );
+}
+
+/** The MCP connections the caller may use in a workspace, apps among them. */
+export function getMcpConnections(workspace?: string) {
+  return request<ConnectionList>(
+    "/v1/workspaces/{workspace}/connections?kind=mcp&limit=1000",
     undefined,
     workspace
   );

@@ -22,9 +22,14 @@ const (
 	EgressExitSpecKey      = "egress_exit"
 	EgressSpecKey          = "egress"
 	StateSpecKey           = "state"
+	StorageSpecKey         = "storage"
 	ToolTimeoutKey         = "tool_timeout_seconds"
 	MaxToolTimeoutSeconds  = 1800
 )
+
+// AppImage is the image every app built from files names. It carries no tag:
+// the runtime starts such an instance on the image it is configured with.
+const AppImage = "agentarea/agentarea-mcp-apps-runtime"
 
 // EgressExitsUnsupported is EgressExitsNotSupportedError: this edition has no exits.
 const EgressExitsUnsupported = "egress exits need the enterprise edition"
@@ -299,6 +304,7 @@ func ValidateJSONSpec(spec map[string]any) []string {
 				errs = append(errs, "Field 'port' must be an integer between 1 and 65535")
 			}
 		}
+	case TransportPage:
 	case nil:
 		errs = append(errs, "Required field 'type' is missing (url, docker or command)")
 	default:

@@ -1,32 +1,82 @@
 "use server";
 
 import type { SidebarPin } from "@/api/client/types.gen";
-import { listMCPServerInstances, listMyPins, setMyPins } from "@/lib/api";
+import {
+  listMCPServerInstances,
+  listMyPins,
+  listWorkspacePins,
+  setMyPins,
+  setWorkspacePins,
+} from "@/lib/api";
 import { mcpAppEntries } from "@/lib/apps/mcp/tools";
-import { pinnedItems, type PinnedItem } from "@/lib/sidebarPins";
+import { tileOf } from "@/lib/dashboard-tiles";
+import {
+  pinnedItems,
+  pinsOf,
+  togglePin,
+  type PinnedItem,
+} from "@/lib/sidebarPins";
+import { getViewerCapabilities } from "@/lib/workspace-context";
 
-/** What the caller pinned; an app is named as the Apps page names it. */
-export async function getSidebarPinsAction(): Promise<{
-  data: PinnedItem[] | null;
+export type WorkspacePins = {
+  mine: SidebarPin[];
+  /** What the administrators pinned for every member. */
+  shared: SidebarPin[];
+  /** What the sidebar shows of both. */
+  sidebar: PinnedItem[];
+  canShare: boolean;
+};
+
+/** What is pinned for the caller; an app is named as the Apps page names it. */
+export async function getPinsAction(): Promise<{
+  data: WorkspacePins | null;
   error?: unknown;
 }> {
-  const [pins, instances] = await Promise.all([
+  const [mine, shared, instances, viewer] = await Promise.all([
     listMyPins(),
+    listWorkspacePins(),
     listMCPServerInstances(),
+    getViewerCapabilities(),
   ]);
-  if (pins.error || instances.error) {
-    return { data: null, error: pins.error ?? instances.error };
-  }
+  const error = mine.error ?? shared.error ?? instances.error;
+  if (error) return { data: null, error };
+  const apps = mcpAppEntries(instances.data ?? []);
+  const own = mine.data?.pins ?? [];
+  const everyones = shared.data?.pins ?? [];
   return {
-    data: pinnedItems(
-      pins.data?.pins ?? [],
-      mcpAppEntries(instances.data ?? [])
-    ),
+    data: {
+      mine: own,
+      shared: everyones,
+      sidebar: pinsOf(
+        "sidebar",
+        pinnedItems(everyones, apps),
+        pinnedItems(own, apps)
+      ),
+      canShare: viewer.canAdminister,
+    },
   };
 }
 
-/** Keeps exactly these pinned, in this order. */
-export async function setSidebarPinsAction(pins: SidebarPin[]) {
-  const { error } = await setMyPins(pins);
-  return { error };
+/** Pins `pin`, or unpins it if it is pinned: for the caller, or for every member. */
+export async function togglePinAction(
+  whose: "mine" | "shared",
+  pin: SidebarPin
+): Promise<{ error?: unknown }> {
+  if (whose === "shared") {
+    const { data, error } = await listWorkspacePins();
+    if (!data) return { error };
+    return { error: (await setWorkspacePins(togglePin(data.pins, pin))).error };
+  }
+  const [mine, instances] = await Promise.all([
+    listMyPins(),
+    listMCPServerInstances(),
+  ]);
+  if (!mine.data || !instances.data) {
+    return { error: mine.error ?? instances.error };
+  }
+  const apps = mcpAppEntries(instances.data);
+  // An app gone for the caller leaves their own pins, never everyone's: others
+  // may still reach it.
+  const own = mine.data.pins.filter((each) => tileOf(each, apps));
+  return { error: (await setMyPins(togglePin(own, pin))).error };
 }

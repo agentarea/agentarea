@@ -343,6 +343,28 @@ func ConnectionLoan(connectionID, agentID string) Tuple {
 	return Tuple{User: AgentSubject(agentID), Relation: RelConnectionUser, Object: ObjectRef(TypeResource, connectionID)}
 }
 
+// PersonLoan lets a member call through someone's personal connection.
+func PersonLoan(connectionID, userID string) Tuple {
+	return Tuple{User: UserSubject(userID), Relation: RelConnectionUser, Object: ObjectRef(TypeResource, connectionID)}
+}
+
+// ConnectionPeople are the users a connection is lent to, sorted; the agents
+// it is lent to are not among them.
+func ConnectionPeople(ctx context.Context, r Reader, connectionID string) ([]string, error) {
+	tuples, err := r.Read(ctx, Query{Type: TypeResource, ID: connectionID, Relation: RelConnectionUser})
+	if err != nil {
+		return nil, err
+	}
+	ids := []string{}
+	for _, t := range tuples {
+		if id, ok := strings.CutPrefix(t.User, TypeUser+":"); ok {
+			ids = append(ids, id)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), nil
+}
+
 // LendConnection writes ConnectionLoan.
 func LendConnection(ctx context.Context, w Writer, connectionID, agentID string) error {
 	_, err := WriteIdempotent(ctx, w, ConnectionLoan(connectionID, agentID))

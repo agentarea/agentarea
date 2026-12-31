@@ -90,6 +90,7 @@ describe("mcpAppEntries", () => {
         resourceUri: "ui://charts/app.html",
         requiresInput: false,
         standalone: false,
+        builtFromFiles: false,
       },
     ]);
   });
@@ -115,6 +116,46 @@ describe("mcpAppEntries", () => {
       ["show-region", false],
       ["show-other", false],
     ]);
+  });
+
+  it("tells an app published from files by its server's mark", () => {
+    const built = {
+      ...entryTool,
+      _meta: { ...entryTool._meta, "ai.agentarea/built-from-files": true },
+    };
+    const entries = mcpAppEntries([
+      instance([built, { ...entryTool, name: "show-other" }]),
+    ]);
+    expect(entries.map((entry) => entry.builtFromFiles)).toEqual([true, false]);
+  });
+
+  it("takes live pages from the platform's own apps alone", () => {
+    const tile = {
+      name: "count",
+      title: "This week",
+      size: "small",
+      resourceUri: "ui://app/count.html",
+      opens: "open",
+    };
+    const page = {
+      ...entryTool,
+      _meta: {
+        ...entryTool._meta,
+        "ai.agentarea/page": "3",
+        "ai.agentarea/page-author": "u1",
+        "ai.agentarea/tiles": [tile],
+      },
+    };
+    const [own] = mcpAppEntries([instance([page], { transport: "page" })]);
+    expect(own.page).toEqual({
+      id: own.instanceId,
+      version: "3",
+      authorId: "u1",
+    });
+    expect(own.tiles).toEqual([tile]);
+    const [foreign] = mcpAppEntries([instance([page])]);
+    expect(foreign.page).toBeUndefined();
+    expect(foreign.tiles).toBeUndefined();
   });
 
   it("skips bundles and connections that are not verified", () => {

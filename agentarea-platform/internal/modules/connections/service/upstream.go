@@ -30,6 +30,9 @@ type CallerContext struct {
 	Metadata                    map[string]any
 	// Tool is the single tools/call this request carries; empty otherwise.
 	Tool string
+	// Manage: the platform calls for a person it checked may edit the
+	// connection, to change what the connection itself is (an app's files).
+	Manage bool
 }
 
 // Upstream is where a request to an instance goes and what it carries.
@@ -95,6 +98,9 @@ func contextValues(workspaceID string, cc CallerContext) map[string]any {
 	}
 	if cc.ClientID != "" {
 		v["client_id"] = cc.ClientID
+	}
+	if cc.Manage {
+		v["manage"] = true
 	}
 	return v
 }
@@ -184,6 +190,9 @@ func (s *Service) targetOf(inst domain.Instance, spec map[string]any) (target, e
 		}
 		t.url, t.gateway, t.declared = gatewayURL(inst.ID), true, "streamable-http"
 		t.transport = mcpclient.GatewayRetry(mcpclient.HandlerTransport(s.d.Runtime.Gateway()), mcpclient.GatewayStartWait)
+	case inst.Transport == domain.TransportPage:
+		t.url, t.declared = gatewayURL(inst.ID), "streamable-http"
+		t.transport = mcpclient.HandlerTransport(s.pageServer(inst))
 	case inst.Transport == domain.TransportURL:
 		if s.d.Out == nil {
 			return t, &domain.Unavailable{Msg: "outbound HTTP is not configured"}

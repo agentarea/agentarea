@@ -6,7 +6,7 @@
 -- name: ListInstances :many
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.run_on, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id, c.slug
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.workspace_id = @workspace_id OR c.managed_by = 'platform'
 ORDER BY c.created_at, c.id;
@@ -14,32 +14,32 @@ ORDER BY c.created_at, c.id;
 -- name: GetInstance :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.run_on, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id, c.slug
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform');
 
 -- name: GetInstancesByIDs :many
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.run_on, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id, c.slug
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = ANY(@ids::uuid[]) AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform');
 
 -- name: LockInstance :one
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.run_on, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id, c.slug
 FROM connections c JOIN mcp_server_instances i ON i.id = c.id
 WHERE c.id = @id AND (c.workspace_id = @workspace_id OR c.managed_by = 'platform')
 FOR UPDATE;
 
 -- name: InsertInstance :one
 WITH c AS (
-    INSERT INTO connections (id, workspace_id, kind, created_by, name, description, auth_config_id, cost, created_at, updated_at)
+    INSERT INTO connections (id, workspace_id, kind, created_by, name, description, auth_config_id, cost, created_at, updated_at, slug)
     VALUES (@id, @workspace_id, 'mcp', @created_by, @name, sqlc.narg('description'), sqlc.narg('auth_config_id'),
-            sqlc.narg('cost'), @now, @now)
+            sqlc.narg('cost'), @now, @now, sqlc.narg('slug'))
     RETURNING id, workspace_id, created_by, name, description, last_dispatch, auth_config_id, managed_by, cost,
-              created_at, updated_at
+              created_at, updated_at, slug
 ), i AS (
     INSERT INTO mcp_server_instances (id, server_spec_id, transport, json_spec, verification, network_scope, run_on, dataplane_id)
     SELECT c.id, @server_spec_id::text, @transport::text, @json_spec::jsonb, @verification::jsonb, 'private', @run_on::text, sqlc.narg('dataplane_id')::uuid FROM c
@@ -47,7 +47,7 @@ WITH c AS (
 )
 SELECT c.id, c.workspace_id, c.created_by, c.name, c.description, i.server_spec_id, i.transport, i.json_spec,
        i.verification, c.last_dispatch, i.tools, i.events, c.auth_config_id, c.managed_by, c.cost,
-       c.created_at, c.updated_at, i.run_on, i.dataplane_id
+       c.created_at, c.updated_at, i.run_on, i.dataplane_id, c.slug
 FROM c JOIN i ON i.id = c.id;
 
 -- name: UpdateInstance :execrows
@@ -98,6 +98,14 @@ SELECT EXISTS (
     SELECT 1 FROM connections
     WHERE workspace_id = @workspace_id AND kind = 'mcp' AND name = @name AND id <> @except_id
 )::bool;
+
+-- name: ConnectionSlugTaken :one
+SELECT EXISTS (
+    SELECT 1 FROM connections WHERE workspace_id = @workspace_id AND slug = @slug::text
+)::bool;
+
+-- name: ConnectionIDBySlug :one
+SELECT id FROM connections WHERE workspace_id = @workspace_id AND slug = @slug::text;
 
 -- Global: the monitor's sweeps and the proxy's workspace binding span workspaces.
 

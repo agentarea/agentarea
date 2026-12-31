@@ -310,6 +310,29 @@ func (in *bundleInstaller) streamSpec(ctx context.Context, s BundleStream) (cata
 	return streamSpecOf(s, in.values, func(o string) string { return ids[o] }), nil
 }
 
+// priorStreamSpec is the stream as the last install declared it, empty when it did not.
+func (in *bundleInstaller) priorStreamSpec(ctx context.Context, key string) (catalogapi.BundleStreamSpec, error) {
+	s, ok := in.prior.spec(KindStream, key).(BundleStream)
+	if !ok {
+		return catalogapi.BundleStreamSpec{}, nil
+	}
+	ids := map[string]string{}
+	for _, o := range s.outputs() {
+		if id := in.prior.recorded(KindStream, o); id != nil {
+			ids[o] = *id
+			continue
+		}
+		id, ok, err := in.w.b.d.Streams.StreamNamed(ctx, o)
+		if err != nil {
+			return catalogapi.BundleStreamSpec{}, err
+		}
+		if ok {
+			ids[o] = id
+		}
+	}
+	return streamSpecOf(s, in.prior.values(), func(o string) string { return ids[o] }), nil
+}
+
 func (in *bundleInstaller) installStreams(ctx context.Context) error {
 	st := in.w.b.d.Streams
 	in.streamIDs = map[string]string{}
@@ -332,6 +355,7 @@ func (in *bundleInstaller) installStreams(ctx context.Context) error {
 				return err
 			}
 			action := ActionUnchanged
+			parts := in.prior.owned(KindStream, s.Key).Parts
 			if update || suppliesSecret(in.pkg, s, in.supplied) {
 				if err := in.authorizeUpdate(ctx, KindStream, s.Key, *id); err != nil {
 					return err
@@ -340,13 +364,18 @@ func (in *bundleInstaller) installStreams(ctx context.Context) error {
 				if err != nil {
 					return err
 				}
-				if err := refusedInstall(st.UpdateStream(ctx, *id, spec)); err != nil {
+				was, err := in.priorStreamSpec(ctx, s.Key)
+				if err != nil {
 					return err
+				}
+				parts, err = st.UpdateStream(ctx, *id, catalogapi.BundleStreamBefore{Parts: parts, Spec: was}, spec)
+				if err != nil {
+					return refusedInstall(err)
 				}
 				in.updatedInPlace = true
 				action = ActionUpdated
 			}
-			in.add(InstalledEntity{Kind: KindStream, Key: s.Key, Name: s.Name, Action: action, ID: id, Detail: &detail, Fingerprint: fp})
+			in.add(InstalledEntity{Kind: KindStream, Key: s.Key, Name: s.Name, Action: action, ID: id, Detail: &detail, Fingerprint: fp, Parts: parts})
 			continue
 		}
 		existing, ok, err := st.StreamNamed(ctx, s.Name)
@@ -362,13 +391,13 @@ func (in *bundleInstaller) installStreams(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		made, err := st.CreateStream(ctx, spec)
+		made, parts, err := st.CreateStream(ctx, spec)
 		if err != nil {
 			return refusedInstall(err)
 		}
 		in.track(fmt.Sprintf("stream '%s'", s.Name), func(ctx context.Context) error { return st.DeleteStream(ctx, made) })
 		in.streamIDs[s.Key] = made
-		in.add(InstalledEntity{Kind: KindStream, Key: s.Key, Name: s.Name, Action: ActionCreated, ID: &made, Detail: &detail, Fingerprint: fp})
+		in.add(InstalledEntity{Kind: KindStream, Key: s.Key, Name: s.Name, Action: ActionCreated, ID: &made, Detail: &detail, Fingerprint: fp, Parts: parts})
 	}
 	return nil
 }

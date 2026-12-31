@@ -71,6 +71,8 @@ import type {
   ProviderSpecResponse,
   ProviderSpecWithModelsResponse,
   RemoveMemberV1MembersUserIdDeleteData,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors,
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
   ScheduleTaskCreate,
   SidebarPin,
   SkillContentResponse,
@@ -859,6 +861,36 @@ export const setConnectionSharing = async (
   return withStatus(result);
 };
 
+/** Who a personal connection is lent to; only its owner may ask. */
+export const listConnectionPeople = async (connectionId: string) =>
+  withStatus(
+    await sdk.listConnectionPeopleV1ConnectionsConnectionIdPeopleGet({
+      client: serverClient,
+      path: { connection_id: connectionId },
+    })
+  );
+
+/** Lends a personal connection to one member, or takes it back from them. */
+export const lendConnection = async (
+  connectionId: string,
+  userId: string,
+  lent: boolean
+) => {
+  const request = {
+    client: serverClient,
+    path: { connection_id: connectionId, user_id: userId },
+  };
+  return withStatus(
+    lent
+      ? await sdk.lendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPut(
+          request
+        )
+      : await sdk.withdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDelete(
+          request
+        )
+  );
+};
+
 export const setConnectionAccounts = async (
   connectionId: string,
   accounts: ConnectionAccountsRequest["accounts"]
@@ -1609,7 +1641,24 @@ export const resolvePrincipals = async (ids: string[]) => {
   return { data, error };
 };
 
-/** What the caller keeps in their own sidebar of the workspace, in their order. */
+/** What the workspace's administrators pinned for all its members. */
+export const listWorkspacePins = async () => {
+  const { data, error } = await sdk.listWorkspacePinsV1PinsGet({
+    client: serverClient,
+  });
+  return { data, error };
+};
+
+/** Replaces the pins every member sees; for administrators. */
+export const setWorkspacePins = async (pins: SidebarPin[]) => {
+  const { data, error } = await sdk.setWorkspacePinsV1PinsPut({
+    client: serverClient,
+    body: { pins },
+  });
+  return { data, error };
+};
+
+/** What the caller pinned for themselves in the workspace, in their order. */
 export const listMyPins = async () => {
   const { data, error } = await sdk.listMyPinsV1MePinsGet({
     client: serverClient,
@@ -1912,6 +1961,35 @@ export const createWorkspace = async (name: string) => {
     body: { name },
   });
   return { data, error };
+};
+
+/** The archived workspaces the caller may restore. */
+export const listArchivedWorkspaces = async () => {
+  const result = await sdk.listWorkspacesV1WorkspacesGet({
+    client: serverClient,
+    query: { archived: true },
+  });
+  return withStatus(result);
+};
+
+/** Archives the page's workspace. */
+export const archiveWorkspace = async () => {
+  const result = await sdk.archiveWorkspaceV1WorkspacesWorkspaceArchivePost({
+    client: serverClient,
+  });
+  return withStatus(result);
+};
+
+/**
+ * Restores the workspace `slug` names. An archived workspace has no page, so
+ * its slug goes into the URL instead of the page's.
+ */
+export const restoreWorkspace = async (slug: string) => {
+  const result = await serverClient.post<
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses,
+    RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors
+  >({ url: `/v1/workspaces/${encodeURIComponent(slug)}/restore` });
+  return withStatus(result);
 };
 
 export const uploadWorkspaceLogo = async (file: File) => {
@@ -2615,6 +2693,14 @@ export const workspaceFileHistory = async (filePath: string) => {
   const result = await sdk.workspaceFileHistoryV1FilesHistoryGet({
     client: serverClient,
     query: { path: filePath },
+  });
+  return withStatus(result);
+};
+
+export const restoreWorkspaceFile = async (previousPath: string) => {
+  const result = await sdk.restoreWorkspaceFileV1FilesRestoreFilePathPost({
+    client: serverClient,
+    path: { file_path: previousPath },
   });
   return withStatus(result);
 };

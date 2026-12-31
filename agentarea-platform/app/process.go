@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -187,7 +189,7 @@ func (b *Build) runParts(ctx context.Context, name string, p parts) (err error) 
 	}
 
 	d := coreDeps{
-		DB: profile.DB, Graph: profile.Graph, Blocks: profile.Blocks, APIURL: cfg.Edge.APIURL, AppURL: cfg.AppURL, Log: log, Lookup: b.lookup, Connections: connectionsCfg,
+		DB: profile.DB, Graph: profile.Graph, Blocks: profile.Blocks, Archives: profile.Archives, APIURL: cfg.Edge.APIURL, AppURL: cfg.AppURL, Log: log, Lookup: b.lookup, Connections: connectionsCfg,
 		Broker: profile.Broker, Redis: profile.Redis, Blob: profile.Blob, Secrets: profile.Secrets,
 		Durable: dur, Extensions: exts, Directory: directory, Mailer: mailer, Counter: &analytics.Handle{}, Sandbox: sandboxCfg, Outbound: outbound, Agents: agentsCfg, Insights: insightsCfg,
 		LiveTurns: profile.LiveTurns, TurnTokens: profile.TurnTokens, RunSettings: runSettings, Telemetry: telemetry, ToolMetrics: toolMetrics,
@@ -395,8 +397,8 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 		log.Warn("no transactional mail (SMTP_HOST or SMTP_CONNECTION_URI) or identity directory; nobody is mailed when a trigger fails or a source reaches its daily limit")
 	}
 	taskReplies = append(taskReplies, failureMail...)
-	name, onRemoval := m.membershipEndedHandlers()
-	relay := kevents.NewRelay(profile.DB, bus, log, kevents.RelayOptions{Handlers: map[string][]kevents.OutboxHandler{name: onRemoval}})
+	handlers := m.outboxHandlers()
+	relay := kevents.NewRelay(profile.DB, bus, log, kevents.RelayOptions{Handlers: handlers})
 	g.Add(lifecycle.Loop("outbox relay", relay.Run))
 	trimmer := kevents.Trimmer{Broker: profile.Broker, Routes: kevents.ConfiguredRoutes(pcfg.Events.Partitions), Log: log}
 	g.Add(lifecycle.Loop("bus trimmer", trimmer.Run))
@@ -413,6 +415,6 @@ func addEvents(g *lifecycle.Group, profile *cluster.Profile, pcfg cluster.Config
 		g.Add(c)
 	}
 	log.Info("events configured", "worker_id", pollCfg.WorkerID, "poll_interval", pollCfg.Interval,
-		"max_pollers", pollCfg.MaxPollers, "relay_handlers", []string{name})
+		"max_pollers", pollCfg.MaxPollers, "relay_handlers", slices.Sorted(maps.Keys(handlers)))
 	return nil
 }

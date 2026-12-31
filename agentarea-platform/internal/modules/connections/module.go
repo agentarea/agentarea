@@ -198,7 +198,7 @@ func (m *Module) build() {
 	}
 	m.svc = service.New(service.Deps{
 		DB: d.DB, Auth: store.Auth{}, Links: store.Links{}, Connections: store.OpenAPI{}, OpenAPIWrites: store.OpenAPI{}, Accounts: store.Accounts{},
-		Instances: store.Instances{}, Secrets: d.Secrets, Catalog: d.Catalog, Graph: d.Graph,
+		Instances: store.Instances{}, AppVersions: store.AppVersions{}, Secrets: d.Secrets, Catalog: d.Catalog, Graph: d.Graph,
 		Specs: d.Specs, Runtime: d.Runtime, Agents: d.Agents, Policies: d.Policies, Approvals: d.Approvals, RuleRefs: d.RuleRefs, Out: d.Out, KV: d.KV,
 		Config: d.Config, Stamps: m.stamps, Verdicts: m.verdicts, Admin: d.Admin, APIURL: d.APIURL, AppURL: d.AppURL, Log: d.Log, Now: d.Now,
 		ClientBundles: d.ClientBundles, SavedTasks: d.SavedTasks, Audit: d.Audit, Counter: d.Counter,
@@ -259,13 +259,13 @@ func (m *Module) LentConnections(ctx context.Context, ws scope.Workspace, userID
 	return l.LentConnections(ctx, ws, userID)
 }
 
-// MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): with
-// stop, every loan of a personal connection the member added before the removal is withdrawn,
+// MembershipEndedHandler acts on a removal from the outbox (workspace.membership.ended): what was
+// lent to the member is taken back, and with stop every loan of a personal connection the member added before the removal is withdrawn,
 // unless members says the removal no longer stands (they are back, or were removed again since).
 func (m *Module) MembershipEndedHandler(members identityapi.Memberships) events.OutboxHandler {
 	return func(ctx context.Context, sess db.Session, e events.Envelope) error {
 		ended, err := identityapi.MembershipEndedOf(e)
-		if err != nil || ended.Work != identityapi.WorkStop {
+		if err != nil {
 			return err
 		}
 		if stands, err := members.Ended(ctx, sess, ended); err != nil || !stands {
@@ -277,6 +277,9 @@ func (m *Module) MembershipEndedHandler(members identityapi.Memberships) events.
 		l, ok := m.loans()
 		if !ok {
 			return ErrLoansNeedGraph
+		}
+		if _, err := l.WithdrawFrom(ctx, sess, ended.UserID); err != nil || ended.Work != identityapi.WorkStop {
+			return err
 		}
 		n, err := l.WithdrawAllOf(ctx, sess, ended.UserID, ended.OccurredAt)
 		if n > 0 && m.d.Log != nil {

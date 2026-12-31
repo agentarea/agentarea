@@ -104,6 +104,7 @@ import {
   getTask,
   installAgent,
   installSkill,
+  lendConnection,
   listAgents,
   listAgentTasks,
   listClients,
@@ -157,6 +158,7 @@ import {
   updateProviderConfig,
   updateSkill,
   upsertModelSpec,
+  restoreWorkspaceFile,
   workspaceFileHistory,
 } from "@/lib/api";
 import type { TaskResponse } from "@/lib/api";
@@ -346,6 +348,17 @@ export async function setConnectionSharingAction(
     revalidatePath(await requestWorkspacePath("/connections"));
     revalidatePath(await requestWorkspacePath(`/connections/${connectionId}`));
   }
+  return result;
+}
+
+/** Lend a personal connection to one member, or take it back from them. */
+export async function lendConnectionAction(
+  connectionId: string,
+  userId: string,
+  lent: boolean
+) {
+  const result = await lendConnection(connectionId, userId, lent);
+  if (!result.error) await revalidateConnection(connectionId);
   return result;
 }
 
@@ -1302,6 +1315,10 @@ export async function workspaceFileHistoryAction(filePath: string) {
       })),
     },
   };
+}
+
+export async function restoreWorkspaceFileAction(previousPath: string) {
+  return await restoreWorkspaceFile(previousPath);
 }
 
 export async function previewOpenAPISpecAction(body: {

@@ -1133,6 +1133,18 @@ export type ArtifactEventResponse = {
    */
   created_by: string;
   /**
+   * Previous Path
+   *
+   * The archived version this change replaced; POST /files/restore/{path} brings it back.
+   */
+  previous_path?: string | null;
+  /**
+   * Reason
+   *
+   * Why the file changed, when whoever changed it said so.
+   */
+  reason?: string | null;
+  /**
    * Task Id
    */
   task_id?: string | null;
@@ -1258,6 +1270,10 @@ export type BalanceResponse = {
    * Exhausted
    */
   exhausted: boolean;
+  /**
+   * Money given each month that pays for compute only; null when the payer gets none.
+   */
+  free_compute?: FreeComputeResponse | null;
   /**
    * Locked
    */
@@ -1506,6 +1522,10 @@ export type BundleInput = {
    */
   agents?: Array<BundleAgent>;
   /**
+   * Apps
+   */
+  apps?: Array<BundleApp>;
+  /**
    * Automations
    */
   automations?: Array<BundleAutomation>;
@@ -1519,6 +1539,10 @@ export type BundleInput = {
    * The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
    */
   connections?: Array<BundleMcp | BundleOpenApi>;
+  /**
+   * Data
+   */
+  data?: Array<BundleFile>;
   /**
    * Description
    */
@@ -1577,6 +1601,10 @@ export type BundleOutput = {
    */
   agents?: Array<BundleAgent>;
   /**
+   * Apps
+   */
+  apps?: Array<BundleApp>;
+  /**
    * Automations
    */
   automations?: Array<BundleAutomation>;
@@ -1590,6 +1618,10 @@ export type BundleOutput = {
    * The bundle's connections, MCP servers and API connections alike; each entry's kind says which, and the rest of it is that kind's fields.
    */
   connections?: Array<BundleMcp | BundleOpenApi>;
+  /**
+   * Data
+   */
+  data?: Array<BundleFile>;
   /**
    * Description
    */
@@ -1720,6 +1752,30 @@ export type BundleAgent = {
 };
 
 /**
+ * BundleApp
+ *
+ * An app to publish: pages over the bundle's connections, or a small table of its own.
+ */
+export type BundleApp = {
+  /**
+   * Files
+   *
+   * The app's files by name: app.yaml and its pages. A name in app.yaml's uses is a key of the bundle's connections, or agentarea for the workspace itself.
+   */
+  files: {
+    [key: string]: string;
+  };
+  /**
+   * Key
+   */
+  key: string;
+  /**
+   * Name
+   */
+  name: string;
+};
+
+/**
  * BundleAutomation
  *
  * A run of one of the package's agents: on a cron schedule, or on the events of a stream (`on`). Exactly one of `cron` and `on`, and either `task` or `agent` with `prompt`.
@@ -1844,6 +1900,24 @@ export type BundleChannel = {
    * Webhook provider for the created trigger.
    */
   type?: "telegram" | "generic";
+};
+
+/**
+ * BundleFile
+ *
+ * A file the first deploy leaves in the workspace; later deploys never write it.
+ */
+export type BundleFile = {
+  /**
+   * Content
+   */
+  content: string;
+  /**
+   * Path
+   *
+   * The file's path in the workspace.
+   */
+  path: string;
 };
 
 /**
@@ -2225,7 +2299,7 @@ export type BundlePolicyInput = {
 /**
  * BundleProject
  *
- * A project grouping the bundle's agents, connections and skills by key.
+ * A project grouping the bundle's agents, connections, skills and apps by key.
  */
 export type BundleProject = {
   /**
@@ -2234,6 +2308,12 @@ export type BundleProject = {
    * BundleAgent keys.
    */
   agents?: Array<string>;
+  /**
+   * Apps
+   *
+   * BundleApp keys: the apps the project's members open.
+   */
+  apps?: Array<string>;
   /**
    * Connections
    *
@@ -3437,6 +3517,16 @@ export type CollectionUpdateRequest = {
 };
 
 /**
+ * ConnectionPeopleResponse
+ */
+export type ConnectionPeopleResponse = {
+  /**
+   * User Ids
+   */
+  user_ids: Array<string>;
+};
+
+/**
  * ConnectionSharingRequest
  */
 export type ConnectionSharingRequest = {
@@ -4107,7 +4197,9 @@ export type EntityKind =
   | "stream"
   | "openapi"
   | "task"
-  | "project";
+  | "project"
+  | "app"
+  | "file";
 
 /**
  * EntityStatus
@@ -5068,6 +5160,12 @@ export type InstalledEntity = {
    * Name
    */
   name: string;
+  /**
+   * Parts
+   *
+   * Ids of the sources and writers the bundle declared on a stream; a redeploy changes only these.
+   */
+  parts?: Array<string> | null;
 };
 
 /**
@@ -5746,6 +5844,12 @@ export type McpServerInstanceResponse = {
    */
   server_spec_id: string;
   /**
+   * Slug
+   *
+   * An app's name in its links; null for a connection that opens by its id only.
+   */
+  slug?: string | null;
+  /**
    * Tools
    */
   tools?: Array<{
@@ -5957,7 +6061,7 @@ export type McpServerUpdate = {
  *
  * How a connection is reached: the instance's ``transport`` column, set once at creation.
  */
-export type McpTransport = "url" | "docker" | "command" | "bundle";
+export type McpTransport = "url" | "docker" | "command" | "bundle" | "page";
 
 /**
  * ConnectionsToolPolicies
@@ -12011,7 +12115,15 @@ export type ToolResponse = {
   /**
    * Group
    */
-  group?: "sandbox" | null;
+  group?:
+    | "sandbox"
+    | "web"
+    | "library"
+    | "media"
+    | "tasks"
+    | "platform"
+    | "access"
+    | null;
   /**
    * Input Schema
    */
@@ -13196,6 +13308,12 @@ export type WorkspaceResponse = {
    */
   access?: "all" | "selected";
   /**
+   * Archived At
+   *
+   * When the workspace was archived; null for one in use.
+   */
+  archived_at?: string | null;
+  /**
    * Can Administer
    */
   can_administer: boolean;
@@ -13973,19 +14091,25 @@ export type MyInboxResponse = {
 /**
  * SidebarPin
  *
- * Something a person keeps in their sidebar.
+ * Something kept at hand: an app, a page or a tile, in one place.
  */
 export type SidebarPin = {
   /**
    * Kind
    */
-  kind: "app" | "page";
+  kind: "app" | "page" | "tile" | "block";
   /**
    * Ref
    *
-   * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files.
+   * For an app: <MCP connection id>/<tool name>. For a page: the path of an .html file in the workspace files. For a tile of an app, on the dashboard or the overview: <MCP connection id>/<tile name>. For a block, one of the platform's own tiles, on the dashboard only: attention, agents, spend or schedule, a slash and its size, such as spend/small.
    */
   ref: string;
+  /**
+   * Place
+   *
+   * Where it is shown: the sidebar, the workspace's dashboard, or the overview of all of a person's workspaces.
+   */
+  place?: "sidebar" | "dashboard" | "overview";
 };
 
 /**
@@ -15015,6 +15139,24 @@ export type MyAlertList = {
    * Workspaces the answer says nothing about; the others are complete.
    */
   missing: Array<MissingWorkspace>;
+};
+
+/**
+ * FreeComputeResponse
+ */
+export type FreeComputeResponse = {
+  /**
+   * Left
+   */
+  left: string;
+  /**
+   * Monthly
+   */
+  monthly: string;
+  /**
+   * Renews At
+   */
+  renews_at: string;
 };
 
 /**
@@ -16327,9 +16469,26 @@ export type UploadTaskFileV1RunnerTasksTaskIdFilesFilePathPutResponse =
 export type ListWorkspacesV1WorkspacesGetData = {
   body?: never;
   path?: never;
-  query?: never;
+  query?: {
+    /**
+     * Archived
+     *
+     * List the archived workspaces the user may restore instead of those in use.
+     */
+    archived?: boolean;
+  };
   url: "/v1/workspaces";
 };
+
+export type ListWorkspacesV1WorkspacesGetErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListWorkspacesV1WorkspacesGetError =
+  ListWorkspacesV1WorkspacesGetErrors[keyof ListWorkspacesV1WorkspacesGetErrors];
 
 export type ListWorkspacesV1WorkspacesGetResponses = {
   /**
@@ -19592,6 +19751,60 @@ export type RevokeInvitationV1InvitationsInvitationIdDeleteResponses = {
 
 export type RevokeInvitationV1InvitationsInvitationIdDeleteResponse =
   RevokeInvitationV1InvitationsInvitationIdDeleteResponses[keyof RevokeInvitationV1InvitationsInvitationIdDeleteResponses];
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/archive";
+};
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostError =
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors[keyof ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostErrors];
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkspaceResponse;
+};
+
+export type ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponse =
+  ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses[keyof ArchiveWorkspaceV1WorkspacesWorkspaceArchivePostResponses];
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/restore";
+};
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors = {
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostError =
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors[keyof RestoreWorkspaceV1WorkspacesWorkspaceRestorePostErrors];
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses = {
+  /**
+   * Successful Response
+   */
+  200: WorkspaceResponse;
+};
+
+export type RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponse =
+  RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses[keyof RestoreWorkspaceV1WorkspacesWorkspaceRestorePostResponses];
 
 export type DeleteWorkspaceLogoV1LogoDeleteData = {
   body?: never;
@@ -26865,6 +27078,68 @@ export type SetMyPinsV1MePinsPutResponses = {
 export type SetMyPinsV1MePinsPutResponse =
   SetMyPinsV1MePinsPutResponses[keyof SetMyPinsV1MePinsPutResponses];
 
+export type ListWorkspacePinsV1PinsGetData = {
+  body?: never;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/pins";
+};
+
+export type ListWorkspacePinsV1PinsGetErrors = {
+  /**
+   * An agent's turn has no pins
+   */
+  403: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListWorkspacePinsV1PinsGetError =
+  ListWorkspacePinsV1PinsGetErrors[keyof ListWorkspacePinsV1PinsGetErrors];
+
+export type ListWorkspacePinsV1PinsGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: SidebarPins;
+};
+
+export type ListWorkspacePinsV1PinsGetResponse =
+  ListWorkspacePinsV1PinsGetResponses[keyof ListWorkspacePinsV1PinsGetResponses];
+
+export type SetWorkspacePinsV1PinsPutData = {
+  body: SidebarPins;
+  path?: never;
+  query?: never;
+  url: "/v1/workspaces/{workspace}/pins";
+};
+
+export type SetWorkspacePinsV1PinsPutErrors = {
+  /**
+   * Not an administrator, or an agent's turn
+   */
+  403: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type SetWorkspacePinsV1PinsPutError =
+  SetWorkspacePinsV1PinsPutErrors[keyof SetWorkspacePinsV1PinsPutErrors];
+
+export type SetWorkspacePinsV1PinsPutResponses = {
+  /**
+   * Successful Response
+   */
+  200: SidebarPins;
+};
+
+export type SetWorkspacePinsV1PinsPutResponse =
+  SetWorkspacePinsV1PinsPutResponses[keyof SetWorkspacePinsV1PinsPutResponses];
+
 export type ListConnectionsV1ConnectionsGetData = {
   body?: never;
   path?: never;
@@ -26975,6 +27250,8 @@ export type GetConnectionV1ConnectionsConnectionIdGetData = {
   path: {
     /**
      * Connection Id
+     *
+     * The connection's id, or an app's slug
      */
     connection_id: string;
   };
@@ -27320,6 +27597,140 @@ export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses = {
 
 export type SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponse =
   SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses[keyof SetConnectionSharingV1ConnectionsConnectionIdSharingPutResponses];
+
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetData = {
+  body?: never;
+  path: {
+    /**
+     * Connection Id
+     */
+    connection_id: string;
+  };
+  query?: never;
+  url: "/v1/workspaces/{workspace}/connections/{connection_id}/people";
+};
+
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors = {
+  /**
+   * Only whoever added the connection may
+   */
+  403: unknown;
+  /**
+   * Connection or member not found
+   */
+  404: unknown;
+  /**
+   * Validation Error
+   */
+  422: HttpValidationError;
+};
+
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetError =
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors[keyof ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetErrors];
+
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses = {
+  /**
+   * Successful Response
+   */
+  200: ConnectionPeopleResponse;
+};
+
+export type ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponse =
+  ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses[keyof ListConnectionPeopleV1ConnectionsConnectionIdPeopleGetResponses];
+
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+      /**
+       * User Id
+       */
+      user_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}";
+  };
+
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors =
+  {
+    /**
+     * Only whoever added the connection may
+     */
+    403: unknown;
+    /**
+     * Connection or member not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteError =
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors[keyof WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteErrors];
+
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponse =
+  WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses[keyof WithdrawConnectionFromPersonV1ConnectionsConnectionIdPeopleUserIdDeleteResponses];
+
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutData =
+  {
+    body?: never;
+    path: {
+      /**
+       * Connection Id
+       */
+      connection_id: string;
+      /**
+       * User Id
+       */
+      user_id: string;
+    };
+    query?: never;
+    url: "/v1/workspaces/{workspace}/connections/{connection_id}/people/{user_id}";
+  };
+
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors =
+  {
+    /**
+     * Only whoever added the connection may
+     */
+    403: unknown;
+    /**
+     * Connection or member not found
+     */
+    404: unknown;
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+  };
+
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutError =
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors[keyof LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutErrors];
+
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses =
+  {
+    /**
+     * Successful Response
+     */
+    204: void;
+  };
+
+export type LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponse =
+  LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses[keyof LendConnectionToPersonV1ConnectionsConnectionIdPeopleUserIdPutResponses];
 
 export type GetConnectionEnvironmentV1ConnectionsConnectionIdEnvironmentGetData =
   {

@@ -52,8 +52,8 @@ export function AppSidebarContent({
   access?: WorkspaceAccess;
 }) {
   const selected = access === "selected";
-  const { pins } = useSidebarPins();
-  // What the person pinned sits under the daily pages, in their order.
+  const { sidebar: pins } = useSidebarPins();
+  // What they or the administrators pinned sits under the daily pages, in their order.
   const navSections = React.useMemo(() => {
     const sections = navSectionsForAccess(access, data.navSections);
     if (selected || pins.length === 0) return sections;

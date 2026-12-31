@@ -191,6 +191,13 @@ So the write is one tool, `save_org_files`, that a policy can gate, that refuses
 to overwrite a file changed since the agent saw it, and that records who saved
 what. The shell and the file tools still cannot reach the store.
 
+A save does not wait for a person. What makes it safe is that it can be undone:
+the version a save replaces is kept, the file's history shows who changed it,
+when and the reason they gave, and any member who may edit the file can bring
+the earlier version back. Bringing one back is itself a change in the history,
+so it can be undone too. A person's own edits within ten minutes count as one
+change.
+
 ## Limits
 
 **There is no per-user file surface.** Scoping is by workspace and by task. Two

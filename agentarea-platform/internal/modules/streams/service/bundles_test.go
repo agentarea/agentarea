@@ -3,6 +3,7 @@ package service_test
 import (
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/google/uuid"
@@ -25,7 +26,7 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 	secretID := uuid.NewString()
 	f.secrets.Named[secretID] = ksecrets.Secret{ID: secretID, Name: "ender_token"} // pragma: allowlist secret
 	f.secrets.Values["ender_token"] = "tok"
-	archive, err := b.CreateStream(f.ctx, catalogapi.BundleStreamSpec{Name: "archive-" + uuid.NewString()[:6]})
+	archive, _, err := b.CreateStream(f.ctx, catalogapi.BundleStreamSpec{Name: "archive-" + uuid.NewString()[:6]})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,7 +37,7 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 	if problem, err := b.StreamProblem(f.ctx, spec); problem != "" || err != nil {
 		t.Fatalf("problem = %q, %v", problem, err)
 	}
-	id, err := b.CreateStream(f.ctx, spec)
+	id, parts, err := b.CreateStream(f.ctx, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,10 +63,24 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 		processor = subs[1].ID
 	}
 
+	if len(parts) != 3 {
+		t.Fatalf("parts = %v, want the source and both writers", parts)
+	}
+	// The same type and settings as the bundle's own: only its id tells them apart.
+	token := "by-hand"
+	byHand, _, err := f.svc.AddSource(f.ctx, id, service.NewSource{SourceType: "ender", Kind: "webhook",
+		Credentials: map[string]service.Credential{"token": {Value: &token}}, Config: map[string]string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	forward, err := f.svc.CreateForward(f.ctx, id, []string{f.stream}, domain.EventFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
 	spec.Description = "Inbound, qualified"
 	spec.Sources[0] = enderSource(map[string]string{"token": "plain"}, nil)
 	spec.Writers = spec.Writers[:1]
-	if err := b.UpdateStream(f.ctx, id, spec); err != nil {
+	if parts, err = b.UpdateStream(f.ctx, id, catalogapi.BundleStreamBefore{Parts: parts}, spec); err != nil {
 		t.Fatal(err)
 	}
 	st, err := f.svc.GetStream(f.ctx, id)
@@ -73,6 +88,7 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 		t.Fatalf("stream = %+v, %v", st, err)
 	}
 	after, err := f.svc.ListSources(f.ctx, id)
+	after = slices.DeleteFunc(after, func(s domain.Source) bool { return s.ID == byHand.ID })
 	if err != nil || len(after) != 1 || after[0].ID != sources[0].ID {
 		t.Fatalf("sources after = %+v, %v (the matching source stays)", after, err)
 	}
@@ -84,18 +100,28 @@ func TestBundleStreamCreateAndUpdateKeepWhatMatches(t *testing.T) {
 		t.Fatalf("refs after = %+v", refs)
 	}
 	subs, err = f.svc.ListSubscriptions(f.ctx, id)
+	subs = slices.DeleteFunc(subs, func(s domain.Subscription) bool { return s.ID == forward.ID })
 	if err != nil || len(subs) != 1 || subs[0].ID != processor {
 		t.Fatalf("subscriptions after = %+v, %v (the processor stays, the forward goes)", subs, err)
 	}
 
 	changed := processCode + "# v2\n"
-	spec.Writers[0].Code = &changed
-	if err := b.UpdateStream(f.ctx, id, spec); err != nil {
+	spec.Sources, spec.Writers = nil, []catalogapi.BundleStreamWriter{{Code: &changed, Outputs: []string{archive}}}
+	if _, err = b.UpdateStream(f.ctx, id, catalogapi.BundleStreamBefore{Parts: parts}, spec); err != nil {
 		t.Fatal(err)
 	}
 	subs, err = f.svc.ListSubscriptions(f.ctx, id)
+	subs = slices.DeleteFunc(subs, func(s domain.Subscription) bool { return s.ID == forward.ID })
 	if err != nil || len(subs) != 1 || subs[0].ID == processor || *subs[0].Code != changed {
 		t.Fatalf("subscriptions after a code change = %+v, %v", subs, err)
+	}
+	left, err := f.svc.ListSources(f.ctx, id)
+	if err != nil || len(left) != 1 || left[0].ID != byHand.ID {
+		t.Fatalf("sources = %+v, %v (the bundle's own goes, the one added by hand stays)", left, err)
+	}
+	all, err := f.svc.ListSubscriptions(f.ctx, id)
+	if err != nil || !slices.ContainsFunc(all, func(s domain.Subscription) bool { return s.ID == forward.ID }) {
+		t.Fatalf("subscriptions = %+v, %v (a forward added by hand stays)", all, err)
 	}
 }
 
@@ -127,7 +153,7 @@ func TestBundleStreamRefusesWhatTheRoutesRefuse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = b.CreateStream(f.ctx, catalogapi.BundleStreamSpec{Name: "half-" + uuid.NewString()[:6],
+	_, _, err = b.CreateStream(f.ctx, catalogapi.BundleStreamSpec{Name: "half-" + uuid.NewString()[:6],
 		Sources: []catalogapi.BundleStreamSource{enderSource(nil, map[string]string{"token": "no_such_secret"})}})
 	var refusal *catalogapi.BundleRefusal
 	if !errors.As(err, &refusal) || refusal.Msg != "workspace secret 'no_such_secret' does not exist" {
@@ -235,5 +261,57 @@ func TestBundleFindsThePlatformStreamOfAWorkspaceWithNoTasksYet(t *testing.T) {
 	again, ok, err := b.StreamNamed(f.ctx, domain.PlatformStreamName)
 	if err != nil || !ok || again != first {
 		t.Fatalf("second lookup = %q %v %v, want %q", again, ok, err, first)
+	}
+}
+
+func TestBundleStreamUpdateFromARecordWithoutParts(t *testing.T) {
+	f := newSources(t, 100)
+	b := service.BundleStreams{S: f.svc}
+	code := processCode
+	spec := catalogapi.BundleStreamSpec{Name: "old-" + uuid.NewString()[:6],
+		Sources: []catalogapi.BundleStreamSource{enderSource(map[string]string{"token": "a"}, nil)},
+		Writers: []catalogapi.BundleStreamWriter{{Code: &code, Outputs: []string{f.stream}}}}
+	id, _, err := b.CreateStream(f.ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	forward, err := f.svc.CreateForward(f.ctx, id, []string{f.stream}, domain.EventFilter{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	parts, err := b.UpdateStream(f.ctx, id, catalogapi.BundleStreamBefore{Spec: spec}, catalogapi.BundleStreamSpec{Name: spec.Name})
+	if err != nil || parts == nil || len(parts) != 0 {
+		t.Fatalf("parts = %v, %v", parts, err)
+	}
+	sources, err := f.svc.ListSources(f.ctx, id)
+	if err != nil || len(sources) != 0 {
+		t.Fatalf("sources = %+v, %v", sources, err)
+	}
+	subs, err := f.svc.ListSubscriptions(f.ctx, id)
+	if err != nil || len(subs) != 1 || subs[0].ID != forward.ID {
+		t.Fatalf("subscriptions = %+v, %v (only the forward added by hand stays)", subs, err)
+	}
+}
+
+func TestAFailedBundleStreamUpdateLeavesNothingItAdded(t *testing.T) {
+	f := newSources(t, 100)
+	b := service.BundleStreams{S: f.svc}
+	id, parts, err := b.CreateStream(f.ctx, catalogapi.BundleStreamSpec{Name: "s-" + uuid.NewString()[:6]})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = b.UpdateStream(f.ctx, id, catalogapi.BundleStreamBefore{Parts: parts}, catalogapi.BundleStreamSpec{
+		Sources: []catalogapi.BundleStreamSource{enderSource(map[string]string{"token": "a"}, nil)},
+		Writers: []catalogapi.BundleStreamWriter{{Outputs: []string{f.stream}}, {Outputs: []string{uuid.NewString()}}}})
+	if err == nil {
+		t.Fatal("a forward into a stream nobody has was accepted")
+	}
+	sources, err := f.svc.ListSources(f.ctx, id)
+	if err != nil || len(sources) != 0 {
+		t.Fatalf("sources left = %+v, %v", sources, err)
+	}
+	subs, err := f.svc.ListSubscriptions(f.ctx, id)
+	if err != nil || len(subs) != 0 {
+		t.Fatalf("subscriptions left = %+v, %v", subs, err)
 	}
 }

@@ -126,7 +126,7 @@ func projectDeps(b *Bundle, p BundleProject) []entityRef {
 	for _, g := range []struct {
 		kind EntityKind
 		keys []string
-	}{{KindAgent, p.Agents}, {KindSkill, p.Skills}} {
+	}{{KindAgent, p.Agents}, {KindSkill, p.Skills}, {KindApp, p.Apps}} {
 		for _, k := range g.keys {
 			out = append(out, entityRef{g.kind, k})
 		}
@@ -181,7 +181,7 @@ func projectDetail(p BundleProject) string {
 	for _, g := range []struct {
 		n    int
 		noun string
-	}{{len(p.Agents), "agent"}, {len(p.Connections), "connection"}, {len(p.Skills), "skill"}} {
+	}{{len(p.Agents), "agent"}, {len(p.Connections), "connection"}, {len(p.Skills), "skill"}, {len(p.Apps), "app"}} {
 		if g.n > 0 {
 			parts = append(parts, counted(g.n, g.noun))
 		}
@@ -235,6 +235,7 @@ func (a *bundleAnalyzer) analyzeProjects(ctx context.Context, b *Bundle, keys ma
 			{"agent", p.Agents, func(k string) bool { return keys[KindAgent][k] }},
 			{"connection", p.Connections, func(k string) bool { _, ok := b.connectionKind(k); return ok }},
 			{"skill", p.Skills, func(k string) bool { return keys[KindSkill][k] }},
+			{"app", p.Apps, func(k string) bool { return slices.ContainsFunc(b.Apps, func(x BundleApp) bool { return x.Key == k }) }},
 		} {
 			for _, ref := range g.refs {
 				if !g.known(ref) {
@@ -356,6 +357,8 @@ func projectSpec(b *Bundle, p BundleProject, ids func(EntityKind, []string) []st
 	out := catalogapi.BundleProjectSpec{Name: p.Name, Instructions: p.Instructions, AgentIDs: ids(KindAgent, p.Agents),
 		ConnectionIDs: append(ids(KindMCP, b.connectionRefs(p.Connections, KindMCP)), ids(KindOpenAPI, b.connectionRefs(p.Connections, KindOpenAPI))...),
 		SkillIDs:      ids(KindSkill, p.Skills)}
+	// An app is a connection: its members open it as they use one.
+	out.ConnectionIDs = append(out.ConnectionIDs, ids(KindApp, p.Apps)...)
 	if p.Description != "" {
 		out.Description = strp(p.Description)
 	}
@@ -369,7 +372,7 @@ func projectSpec(b *Bundle, p BundleProject, ids func(EntityKind, []string) []st
 
 func (in *bundleInstaller) linkedNow(kind EntityKind, keys []string) []string {
 	byKind := map[EntityKind]map[string]string{KindAgent: in.agentIDs, KindMCP: in.mcpIDs, KindOpenAPI: in.openapiIDs, KindSkill: in.skillIDs,
-		KindProject: in.projectIDs}[kind]
+		KindProject: in.projectIDs, KindApp: in.appIDs}[kind]
 	out := []string{}
 	for _, k := range keys {
 		if id, ok := byKind[k]; ok {

@@ -1186,6 +1186,42 @@ func TestABlockedPersonIsRefusedWhateverTheyHold(t *testing.T) {
 	}
 }
 
+func TestAnArchivedWorkspaceAdmitsNobody(t *testing.T) {
+	w := newWorld(t)
+	ctx := context.Background()
+	key := w.key(t, APIKey{WorkspaceID: "ws-own", CreatedBy: "u1", IsActive: true})
+	session, err := w.gate.Verify(ctx, w.session(t, "u1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	enter := func(ref string) error {
+		_, err := w.gate.Caller(ctx, session, port.Route{WorkspaceRef: ref, HasWorkspaceRef: true})
+		return err
+	}
+	w.store.archived = []string{"ws-own", "ws-foreign"}
+
+	wantRefusal(t, enter("own"), http.StatusForbidden, port.DetailWorkspaceArchived)
+	if err := enter("joined"); err != nil {
+		t.Fatalf("a workspace in use: %v", err)
+	}
+	// Someone outside it is told what they are told of any workspace.
+	wantRefusal(t, enter("foreign"), http.StatusForbidden, port.DetailNotAMember)
+	_, err = w.gate.Verify(ctx, key)
+	wantRefusal(t, err, http.StatusForbidden, port.DetailWorkspaceArchived)
+	p, err := w.gate.Principal(ctx, session)
+	if err != nil || !slices.Equal(p.AccessibleWorkspaces, []string{"ws-joined"}) || len(p.AdminWorkspaces) != 0 {
+		t.Fatalf("reach %v admin %v %v", p.AccessibleWorkspaces, p.AdminWorkspaces, err)
+	}
+
+	w.store.archived = nil
+	if err := enter("own"); err != nil {
+		t.Fatalf("restored: %v", err)
+	}
+	if _, err := w.gate.Verify(ctx, key); err != nil {
+		t.Fatalf("its key once restored: %v", err)
+	}
+}
+
 func TestModelsOnlyKeyReachesOnlyTheModels(t *testing.T) {
 	w := newWorld(t)
 	ctx := context.Background()

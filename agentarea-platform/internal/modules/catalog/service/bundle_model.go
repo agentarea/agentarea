@@ -154,6 +154,8 @@ type BundleProject struct {
 	Key, Name, Description      string
 	Instructions                *string
 	Agents, Connections, Skills []string
+	// Apps are the bundle's apps the project's members open.
+	Apps []string
 	// Parent is the key of the bundle's project this one sits inside.
 	Parent      *string
 	RenamedFrom *string
@@ -335,6 +337,9 @@ type Bundle struct {
 	OpenAPI       []BundleOpenAPI
 	Tasks         []BundleTask
 	Projects      []BundleProject
+	Apps          []BundleApp
+	// Data are the files the first deploy leaves in the workspace.
+	Data []BundleFile
 }
 
 // SetupField is the field declared under key.
@@ -1383,7 +1388,7 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 	f := fields{o, loc}
 	before := c.count()
 	out := BundleProject{Key: c.entityKey(f, "project"), Name: c.requiredStr(f, "name", 1, BundleMaxNameLength),
-		Agents: []string{}, Connections: []string{}, Skills: []string{}}
+		Agents: []string{}, Connections: []string{}, Skills: []string{}, Apps: []string{}}
 	if v, ok := f.get("description"); ok && v != nil {
 		out.Description, _ = c.str(v, 0, 0, f.at("description"))
 	}
@@ -1398,7 +1403,7 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 	for _, l := range []struct {
 		key string
 		dst *[]string
-	}{{"agents", &out.Agents}, {"connections", &out.Connections}, {"skills", &out.Skills}} {
+	}{{"agents", &out.Agents}, {"connections", &out.Connections}, {"skills", &out.Skills}, {"apps", &out.Apps}} {
 		if v, ok := f.get(l.key); ok && v != nil {
 			if got, ok := c.strList(v, f.at(l.key)); ok {
 				*l.dst = got
@@ -1406,7 +1411,7 @@ func bundleProjectFrom(c *checker, v any, loc []any) (BundleProject, bool) {
 		}
 	}
 	out.RenamedFrom = c.renamedFrom(f)
-	known := []string{"key", "name", "description", "instructions", "agents", "connections", "skills", "parent", "renamed_from"}
+	known := []string{"key", "name", "description", "instructions", "agents", "connections", "skills", "apps", "parent", "renamed_from"}
 	c.extra(o, known, loc)
 	return out, c.count() == before
 }
@@ -1645,8 +1650,10 @@ func bundleFrom(c *checker, v any, loc []any) (Bundle, bool) {
 	out.Streams = listOf(c, f, "streams", bundleStreamFrom)
 	out.Tasks = listOf(c, f, "tasks", bundleTaskFrom)
 	out.Projects = listOf(c, f, "projects", bundleProjectFrom)
+	out.Apps = listOf(c, f, "apps", bundleAppFrom)
+	out.Data = listOf(c, f, "data", bundleFileFrom)
 	known := []string{"schema_version", "name", "display_name", "description", "metadata", "setup", "connections", "skills",
-		"agents", "channels", "automations", "policies", "streams", "tasks", "projects"}
+		"agents", "channels", "automations", "policies", "streams", "tasks", "projects", "apps", "data"}
 	c.extra(o, known, loc)
 	return out, c.count() == before
 }
@@ -1872,7 +1879,10 @@ func (p BundleProject) dump() wirejson.Object {
 	out := wirejson.Object{{Key: "key", Value: p.Key}, {Key: "name", Value: p.Name}, {Key: "description", Value: p.Description},
 		{Key: "instructions", Value: optStrValue(p.Instructions)}, {Key: "agents", Value: strList(p.Agents)}, {Key: "connections", Value: strList(p.Connections)},
 		{Key: "skills", Value: strList(p.Skills)}}
-	// Written only when set, so a project without one keeps its fingerprint.
+	// Written only when set, so a project without them keeps its fingerprint.
+	if len(p.Apps) > 0 {
+		out = append(out, wirejson.Member{Key: "apps", Value: strList(p.Apps)})
+	}
 	if p.Parent != nil {
 		out = append(out, wirejson.Member{Key: "parent", Value: *p.Parent})
 	}
@@ -1957,6 +1967,12 @@ func (b *Bundle) Dump() wirejson.Object {
 	}
 	if len(b.Projects) > 0 {
 		out = append(out, wirejson.Member{Key: "projects", Value: dumpAll(b.Projects)})
+	}
+	if len(b.Apps) > 0 {
+		out = append(out, wirejson.Member{Key: "apps", Value: dumpAll(b.Apps)})
+	}
+	if len(b.Data) > 0 {
+		out = append(out, wirejson.Member{Key: "data", Value: dumpAll(b.Data)})
 	}
 	return out
 }

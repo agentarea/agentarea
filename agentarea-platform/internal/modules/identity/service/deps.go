@@ -41,6 +41,8 @@ type Store interface {
 	RevokeFolderLink(ctx context.Context, s db.Session, projectID uuid.UUID, now time.Time) (bool, error)
 	Pins(ctx context.Context, s db.Session, userID string) ([]domain.Pin, error)
 	ReplacePins(ctx context.Context, s db.Session, userID string, pins []domain.Pin, now time.Time) error
+	WorkspacePins(ctx context.Context, s db.Session) ([]domain.Pin, error)
+	ReplaceWorkspacePins(ctx context.Context, s db.Session, pins []domain.Pin, now time.Time) error
 	MarkAccepted(ctx context.Context, q db.Querier, id uuid.UUID, userID string, acceptedAt, now time.Time) error
 	AddForInvitation(ctx context.Context, q db.Querier, invitationID uuid.UUID, workspaceID, userID string, grantedAt, now time.Time) (bool, error)
 	MembershipExists(ctx context.Context, q db.Querier, workspaceID, userID string) (bool, error)
@@ -48,6 +50,8 @@ type Store interface {
 
 	GetWorkspace(ctx context.Context, q db.Querier, id string) (domain.Workspace, bool, error)
 	ListWorkspacesForUser(ctx context.Context, q db.Querier, userID string, memberIDs []string) ([]domain.Workspace, error)
+	WorkspaceByRef(ctx context.Context, q db.Querier, ref string) (domain.Workspace, bool, error)
+	SetArchived(ctx context.Context, s db.Session, at *time.Time, by string, now time.Time) (domain.Workspace, bool, error)
 	SetLogoKey(ctx context.Context, q db.Querier, id string, key *string, now time.Time) error
 	ListPendingInvitations(ctx context.Context, s db.Session) ([]domain.Invitation, error)
 	InvitationByID(ctx context.Context, q db.Querier, id uuid.UUID) (domain.Invitation, bool, error)
@@ -76,6 +80,7 @@ type Store interface {
 type GraphReader interface {
 	authz.Reader
 	authz.Checker
+	authz.BatchChecker
 }
 
 // Directory resolves user ids to identities (auth/identity_directory.py);

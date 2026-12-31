@@ -1,6 +1,6 @@
 import type { CallToolResult } from "@modelcontextprotocol/client";
 import { TOOL_RESULT, type Part } from "@/lib/events/contract";
-import type { McpAppUiResource } from "./tools";
+import type { McpAppUiResource, PageApp } from "./tools";
 
 /**
  * The MCP App a finished tool call opens in a conversation. The app is shown
@@ -17,6 +17,8 @@ export type ChatMcpApp = {
 export type ChatMcpAppResource = {
   title: string;
   resource: McpAppUiResource;
+  /** Set when the app's screens are live pages. */
+  page?: PageApp;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -43,7 +43,7 @@ func TestASourceTheCatalogCannotDescribeIsLoadedHeld(t *testing.T) {
 			"plain": {Entry: Entry{Slug: "plain"}, Spec: "plain"},
 		}, nil
 	}
-	s := StoredSources{DB: storetest.DB{Pool: pool}, Entries: entries, Instances: noInstances{}, Log: slog.New(slog.DiscardHandler)}
+	s := StoredSources{DB: storetest.DB{Pool: pool}, Archives: storetest.Archives{}, Entries: entries, Instances: noInstances{}, Log: slog.New(slog.DiscardHandler)}
 	loaded, err := s.Load(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -58,6 +58,18 @@ func TestASourceTheCatalogCannotDescribeIsLoadedHeld(t *testing.T) {
 	for name, id := range map[string]uuid.UUID{"missing type": missing, "type registers nothing": bare, "unreadable config": unreadable} {
 		if src, ok := got[id.String()]; !ok || !src.Held {
 			t.Fatalf("%s: loaded %v, %+v; want it held", name, ok, src)
+		}
+	}
+
+	archived := s
+	archived.Archives = storetest.Archives{ws.ID(): true}
+	loaded, err = archived.Load(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, src := range loaded {
+		if src.WorkspaceID == ws.ID() {
+			t.Fatalf("an archived workspace's source is loaded: %+v", src)
 		}
 	}
 

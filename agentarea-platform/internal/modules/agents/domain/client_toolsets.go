@@ -146,6 +146,13 @@ func ClientPlatformToolsets() []ClientPlatformToolset {
 			{Name: "list", DisplayName: "List connections", Description: "List connections, MCP servers and API connections alike, that you may read, each with `can_edit` and `can_manage`.", Effect: "read"},
 			{Name: "update", DisplayName: "Update connection", Description: "Change a connection you may edit.", Effect: "write"},
 		}},
+		{Namespace: "agentarea/apps", Name: "apps", DisplayName: "Apps", Description: "Build apps from files and change them: a screen for people, records and tools for agents.", Methods: []ClientPlatformToolsetMethod{
+			{Name: "guide", DisplayName: "How to build an app", Description: "The format of an app's files and what its screen can call.", Effect: "read"},
+			{Name: "publish", DisplayName: "Publish an app", Description: "Publish an app from its files: a new one, or the next version of one you may edit.", Effect: "write"},
+			{Name: "source", DisplayName: "Read an app's files", Description: "Read the published files of an app you may edit.", Effect: "read"},
+			{Name: "use_version", DisplayName: "Publish an earlier version", Description: "Publish an earlier version of an app again; its data stays.", Effect: "write"},
+			{Name: "versions", DisplayName: "List an app's versions", Description: "List the versions of an app you may edit.", Effect: "read"},
+		}},
 		{Namespace: "agentarea/mcp_servers", Name: "mcp_servers", DisplayName: "MCP Server Specs", Description: "Register and manage MCP server specs, the definitions connections are made from.", Methods: []ClientPlatformToolsetMethod{
 			{Name: "create_spec", DisplayName: "Create MCP server spec", Description: "Create a new MCP server spec (catalog template).", Effect: "write"},
 			{Name: "delete_spec", DisplayName: "Delete MCP server spec", Description: "Delete an MCP server spec (template) by ID.", Effect: "destructive"},

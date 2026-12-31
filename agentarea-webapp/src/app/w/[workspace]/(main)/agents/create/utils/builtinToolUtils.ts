@@ -32,6 +32,7 @@ import { ENTITY_ICONS } from "@/lib/entity-icons";
  */
 export const TOOLSET_ICONS: Record<string, LucideIcon> = {
   "agentarea/agents": ENTITY_ICONS.agent,
+  "agentarea/apps": ENTITY_ICONS.app,
   "agentarea/audit": ScrollText,
   "agentarea/clients": ENTITY_ICONS.client,
   "agentarea/connections": ENTITY_ICONS.mcp,
@@ -110,15 +111,3 @@ export const getBuiltinToolLabel = (toolName: string): string => {
     .map((word) => INITIALISMS[word] ?? word[0].toUpperCase() + word.slice(1))
     .join(" ");
 };
-
-/** Icon, label and description for one catalog entry. */
-export const getBuiltinToolDisplayInfo = (tool: {
-  name: string;
-  display_name?: string;
-  category?: string;
-  description?: string;
-}) => ({
-  IconComponent: getBuiltinToolIcon(tool.name, tool.category),
-  displayName: tool.display_name || getBuiltinToolLabel(tool.name),
-  description: tool.description || "",
-});

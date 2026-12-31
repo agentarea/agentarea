@@ -17,6 +17,7 @@ import {
   FileBrowser,
   type FileBrowserState,
   type RenameFileFn,
+  type RestoreVersionFn,
   type SaveFileFn,
 } from "@/components/files/file-browser";
 import { retitledPath, untitledPath } from "@/components/files/file-name";
@@ -49,6 +50,7 @@ import {
   listWorkspaceFilesAction,
   moveWorkspaceFileAction,
   planWorkspaceUploadsAction,
+  restoreWorkspaceFileAction,
   workspaceFileHistoryAction,
 } from "@/lib/server-actions";
 
@@ -224,6 +226,14 @@ export default function WorkspaceFilesClient({
     const failed = await saveText(file.path, text);
     if (failed) throw new Error(failed);
   };
+  const restoreVersion: RestoreVersionFn = async (previousPath) => {
+    const result = await restoreWorkspaceFileAction(previousPath);
+    if (result.error) {
+      throw new Error(apiErrorMessage(result, t("restoreFailed")));
+    }
+    await fetchFiles();
+  };
+
   // A note is renamed from its name in the header: a move to the same folder.
   const renameFile: RenameFileFn = async (file, title) => {
     const path = retitledPath(file.path, title);
@@ -380,6 +390,7 @@ export default function WorkspaceFilesClient({
         onNewFile={() => void newFile()}
         onSave={saveFile}
         onRename={renameFile}
+        onRestore={restoreVersion}
         pageActions={(path) => <PageActions path={path} />}
         busy={uploading || moving}
         folderLabels={folderLabels}

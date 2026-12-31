@@ -12,14 +12,14 @@ import { MessengerTile } from "@/components/MessengerTile";
 import { previewLinkOffer } from "@/lib/api";
 import { apiErrorMessage } from "@/lib/api-errors";
 import { displayName, type NameTraits } from "@/lib/display-name";
-import { getServerSession } from "@/lib/ory";
 import {
   isMessenger,
-  MESSENGERS,
   messengerAccountLabel,
+  MESSENGERS,
   type Messenger,
 } from "@/lib/messenger-account";
-import { getPersonalWorkspacePath } from "@/lib/workspace-context";
+import { getServerSession } from "@/lib/ory";
+import { getLandingWorkspacePath } from "@/lib/workspace-context";
 import LinkConfirm from "./LinkConfirm";
 
 /**
@@ -44,14 +44,14 @@ export default async function LinkPage({
       provider === "telegram" && bot
         ? `?link_telegram=${encodeURIComponent(bot)}`
         : "";
-    redirect(await getPersonalWorkspacePath(`/settings${query}#messengers`));
+    redirect(await getLandingWorkspacePath(`/settings${query}#messengers`));
   }
 
   const t = await getTranslations("LinkMessenger");
   const [offer, session, settingsHref] = await Promise.all([
     previewLinkOffer(provider, code),
     getServerSession(),
-    getPersonalWorkspacePath("/settings#messengers"),
+    getLandingWorkspacePath("/settings#messengers"),
   ]);
   const botLabel = offer.data?.bot ? `@${offer.data.bot}` : t("theBot");
 

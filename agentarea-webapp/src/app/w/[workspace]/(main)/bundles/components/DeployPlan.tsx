@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Globe, ListChecks, Send, ShieldCheck, type LucideIcon } from "lucide-react";
+import { AppWindow, FileText, Globe, ListChecks, Send, ShieldCheck, type LucideIcon } from "lucide-react";
 import type { EntityKind, ImportPreview } from "@/api/client/types.gen";
 import {
   FactRow,
@@ -25,6 +25,8 @@ export const BUNDLE_KIND_ICONS: Record<EntityKind, LucideIcon> = {
   openapi: Globe,
   task: ListChecks,
   project: ENTITY_ICONS.project,
+  app: AppWindow,
+  file: FileText,
 };
 
 type PlanStatusKey =

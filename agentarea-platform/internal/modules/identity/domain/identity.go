@@ -12,6 +12,8 @@ type Workspace struct {
 	Name        string
 	OwnerUserID string
 	LogoKey     *string
+	// ArchivedAt is when it was archived; nil is a workspace in use.
+	ArchivedAt *time.Time
 }
 
 // Invitation statuses (workspaces/models.py).

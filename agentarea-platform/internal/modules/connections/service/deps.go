@@ -86,6 +86,8 @@ type InstanceStore interface {
 	GetMany(ctx context.Context, s db.Session, ids []uuid.UUID) (map[string]domain.Instance, error)
 	Lock(ctx context.Context, s db.Session, id uuid.UUID) (domain.Instance, bool, error)
 	Insert(ctx context.Context, s db.Session, n store.InstanceNew) (domain.Instance, error)
+	SlugTaken(ctx context.Context, s db.Session, slug string) (bool, error)
+	IDBySlug(ctx context.Context, s db.Session, slug string) (uuid.UUID, bool, error)
 	Update(ctx context.Context, s db.Session, id uuid.UUID, p store.InstancePatch) (bool, error)
 	SetJSONSpec(ctx context.Context, s db.Session, id uuid.UUID, spec map[string]any, now time.Time) (bool, error)
 	SetAuthConfig(ctx context.Context, s db.Session, id uuid.UUID, authConfig *uuid.UUID, now time.Time) (bool, error)
@@ -102,6 +104,14 @@ type InstanceStore interface {
 	PackageImportCandidates(ctx context.Context, q db.Querier, before time.Time, limit int32) ([]store.ImportRow, error)
 	LockForImport(ctx context.Context, q db.Querier, id uuid.UUID) (store.ImportRow, bool, error)
 	SetImportedSpec(ctx context.Context, q db.Querier, id uuid.UUID, spec map[string]any, transport string, now time.Time) error
+}
+
+// AppVersionStore is the app_versions repository (store.AppVersions).
+type AppVersionStore interface {
+	Publish(ctx context.Context, s db.Session, id uuid.UUID, files map[string]string, note, by, author string, now time.Time) (int, error)
+	Use(ctx context.Context, s db.Session, id uuid.UUID, version int32) (bool, error)
+	Live(ctx context.Context, s db.Session, id uuid.UUID) (domain.AppVersion, bool, error)
+	List(ctx context.Context, s db.Session, id uuid.UUID) ([]domain.AppVersion, error)
 }
 
 // Specs is catalog's MCP server specs (catalog/api.MCPSpecs): mcp_servers is catalog's table.

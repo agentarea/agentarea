@@ -38,6 +38,8 @@ annotations:
       image: agentarea/agentarea-platform:0.4.0
     - name: agentarea/agentarea-mcp-base
       image: agentarea/agentarea-mcp-base:0.4.0
+    - name: agentarea/agentarea-mcp-apps-runtime
+      image: agentarea/agentarea-mcp-apps-runtime:0.4.0
     - name: agentarea/agentarea-mcp-runner
       image: agentarea/agentarea-mcp-runner:0.4.0
     - name: amazon/aws-cli

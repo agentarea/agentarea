@@ -35,7 +35,7 @@ func newRig(t *testing.T) *rig {
 	pool := storetest.Pool(t)
 	wsv := storetest.Workspace(t, pool)
 	agent := uuid.NewString()
-	svc := service.New(service.Deps{
+	svc := service.New(service.Deps{Archives: storetest.Archives{},
 		DB: storetest.DB{Pool: pool}, Graph: &storetest.Graph{AllowAll: true},
 		Agents: storetest.Agents{Known: map[string]bool{agent: true}}, Schedules: &storetest.Schedules{},
 		TriggerQueue: "trigger-schedules", ModelKinds: noModels{},

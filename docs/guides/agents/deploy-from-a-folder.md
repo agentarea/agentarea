@@ -61,7 +61,8 @@ targets:
 | `setup` | Values asked at deploy, keyed by setup key: `label` (required), `type` (`string`, `secret`, `number`, `boolean`, `select`), `required`, `help`, `default`, `options`, `min`, `max` | No |
 | `defaults` | `model`, `reasoning_effort`, `reasoning_max_tokens` and `limits` for every agent that does not set its own | No |
 | `targets` | Named workspaces to deploy to, each with its own `setup` values | No |
-| `agents`, `connections`, `skills`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `projects` | One section per kind of object | At least one |
+| `agents`, `connections`, `skills`, `policies`, `schedules`, `channels`, `streams`, `tasks`, `apps`, `projects` | One section per kind of object | At least one |
+| `data` | Files the first deploy puts in the workspace — see [starting files](#starting-files) | No |
 | `workspace` | `policies` that bind every agent of the workspace — see [workspace policies](#workspace-policies) | No |
 
 Each section is a mapping:
@@ -80,7 +81,8 @@ Agents, schedules and tasks are Markdown files with YAML front matter.
 Connections, policies, channels, streams and projects are YAML files (`.yaml`
 or `.yml`). A skill is a
 directory holding `SKILL.md`; its glob may name the directory or the
-`SKILL.md`.
+`SKILL.md`. An app is a directory holding `app.yaml` and its pages, named by
+its glob the same way; the directory's name is the app's key.
 
 An object's key is the `name` written inside it, not its file name. It matches
 `[a-zA-Z][a-zA-Z0-9_-]*`, two objects of the same kind may not share it (an MCP
@@ -500,6 +502,10 @@ else, or streams writing into each other in a cycle, blocks. If the workspace
 already has a stream with this `display_name`, the deploy reuses it instead of
 creating one.
 
+A redeploy adds, changes and removes only the sources, processors and forwards
+the bundle itself declared. One added to the stream in the workspace, by a
+person or an agent, stays.
+
 ```markdown
 <!-- schedules/triage-error.md -->
 ---
@@ -648,9 +654,55 @@ revises a result that the task's `acceptance` sent back.
 See
 [tasks made of steps](/guides/triggers/save-a-task#tasks-made-of-steps).
 
+## Apps
+
+An app is a screen over the bundle's connections, or a small table with its own
+data. Its files are the ones [an agent publishes](/guides/mcp/build-an-app),
+kept in the folder.
+
+```text
+apps/pulse/
+  app.yaml
+  index.html
+```
+
+```yaml
+# apps/pulse/app.yaml
+name: Shop pulse
+about: Orders and errors of the day
+uses:
+  crm:
+    why: Shows today's orders
+    read: [listOrders]
+  agentarea:
+    why: Shows what the agents did
+    read: [runs_list]
+```
+
+```yaml
+# agentarea.yaml
+apps: {include: ./apps/*/}
+```
+
+- A name in `uses` is the key of a connection of the bundle, so one app works in
+  every workspace the bundle is deployed to. For a connection the workspace
+  already has, declare it with `existing: true`. `agentarea` is the workspace
+  itself.
+- A redeploy publishes a new version only when the app's files or its
+  connections changed. The app keeps its address, its pins and its data.
+- The app's directory is its name in its link: `apps/pulse` opens at
+  `/w/<workspace>/apps/pulse/open`, or `pulse-2` when the workspace already has a
+  `pulse`.
+- A connection that nobody has signed in to yet gives a warning: the app shows
+  nothing from it until somebody does.
+- The app belongs to whoever deploys it. List it under `apps` of a project to
+  open it to the project's members.
+- An app published from a chat is not taken over: the deploy makes a new one.
+- To take an app out, delete it in the workspace after you remove its directory.
+
 ## Projects
 
-A project groups agents, connections and skills of the bundle by key.
+A project groups agents, connections, skills and apps of the bundle by key.
 
 ```yaml
 # projects/sales.yaml
@@ -661,6 +713,7 @@ instructions: Prefer the CRM over spreadsheets.
 agents: [lead, writer]
 connections: [sheets]
 skills: [brand-voice]
+apps: [pulse]
 ```
 
 `instructions` is the project's `AGENTS.md`: what every agent working in the
@@ -696,6 +749,34 @@ deploy; a project moved by hand under no parent stays where it was put.
 Names are the bundle's own: two bundles in one workspace may each have an
 agent `ceo` or a skill `seo-writer`, and each deploy updates only its own. A
 stream is the exception: the workspace holds one stream per name.
+
+## Starting files
+
+A skill says how to do the work; the facts it works on, such as the companies
+to watch, change every week and belong in the workspace's files. `data` puts
+the first version of them there:
+
+```yaml
+# agentarea.yaml
+data: {include: ./data/**}
+```
+
+```text
+data/
+  competitors/
+    acme.md
+    globex.md
+```
+
+`data/competitors/acme.md` becomes `competitors/acme.md` in the workspace's
+files. From then on the file belongs to the workspace: people and agents edit
+it there, and no deploy writes it again, not even after it was deleted. A path
+the workspace already holds is left as it is, and the plan says so. A file
+added to `data/` later is put in place by the next deploy.
+
+The files are text, live under `data/`, and cannot go into a project's folder
+(`projects/`). To follow one more company, add a file in the workspace; nothing
+has to be deployed.
 
 ## Workspace policies
 
@@ -823,9 +904,10 @@ renamed_from: writer
 You write posts for Acme from the brief the editor gives you.
 ```
 
-Every kind takes `renamed_from`: agents, connections, skills (in `SKILL.md`),
+These kinds take `renamed_from`: agents, connections, skills (in `SKILL.md`),
 OpenAPI connections, policies, workspace policies, schedules, channels,
-streams, tasks and projects. The plan shows the object as an update with
+streams, tasks and projects. An app has no `renamed_from`: renaming its
+directory deploys a new app. The plan shows the object as an update with
 `renamed writer → copywriter`, and whatever referred to the old key — another
 agent's `delegates`, a schedule's `agent`, a policy's `subject` — follows the
 new one. A `renamed_from` that the last install does not have is a warning, and

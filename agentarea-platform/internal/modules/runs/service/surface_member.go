@@ -11,8 +11,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 )
 
-// errCancelNeedsExecutor: cancelling a removed member's runs needs the Temporal client.
-var errCancelNeedsExecutor = errors.New("cancelling a removed member's runs needs the workflow executor, which is not wired")
+// errCancelNeedsExecutor: cancelling a removed member's or an archived workspace's runs needs the Temporal client.
+var errCancelNeedsExecutor = errors.New("cancelling runs needs the workflow executor, which is not wired")
 
 // MemberRuns is how many runs userID started in ws that have not finished.
 func (s *Surface) MemberRuns(ctx context.Context, ws scope.Workspace, userID string) (int, error) {
@@ -31,8 +31,24 @@ func (s *Surface) MemberRuns(ctx context.Context, ws scope.Workspace, userID str
 // not an error; run again, it finds none.
 func (s *Surface) CancelRunsOf(ctx context.Context, sess db.Session, userID string, before time.Time) (int, error) {
 	runs, err := store.Runs{}.UnfinishedRunsBy(ctx, sess, userID, before)
-	if err != nil || len(runs) == 0 {
+	if err != nil {
 		return 0, err
+	}
+	return s.cancelRuns(ctx, sess, runs)
+}
+
+// CancelRunsIn cancels every run of sess's workspace that has not finished, as CancelRunsOf does.
+func (s *Surface) CancelRunsIn(ctx context.Context, sess db.Session) (int, error) {
+	runs, err := store.Runs{}.UnfinishedRuns(ctx, sess)
+	if err != nil {
+		return 0, err
+	}
+	return s.cancelRuns(ctx, sess, runs)
+}
+
+func (s *Surface) cancelRuns(ctx context.Context, sess db.Session, runs []store.UnfinishedRun) (int, error) {
+	if len(runs) == 0 {
+		return 0, nil
 	}
 	if s.d.Executor == nil {
 		return 0, errCancelNeedsExecutor

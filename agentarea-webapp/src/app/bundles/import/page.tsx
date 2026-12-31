@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { deepLinkPath } from "@/lib/deep-link";
-import { getPersonalWorkspacePath } from "@/lib/workspace-context";
+import { getLandingWorkspacePath } from "@/lib/workspace-context";
 
 /**
  * Where the landing's bundle link (`/bundles/import?src=<url>`) sends someone.
@@ -14,6 +14,6 @@ export default async function BundleImportPage({
 }) {
   const { src } = await searchParams;
   redirect(
-    await getPersonalWorkspacePath(deepLinkPath("/bundles/import", "src", src))
+    await getLandingWorkspacePath(deepLinkPath("/bundles/import", "src", src))
   );
 }

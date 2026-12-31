@@ -58,10 +58,12 @@ type coreDeps struct {
 	DB     db.Database
 	Graph  authz.Graph
 	Blocks authn.Blocks
-	APIURL string
-	AppURL string
-	Log    *slog.Logger
-	Lookup config.Lookup
+	// Archives refuses what would start in an archived workspace without a caller for the gate to refuse.
+	Archives authn.Archives
+	APIURL   string
+	AppURL   string
+	Log      *slog.Logger
+	Lookup   config.Lookup
 	// Connections is connections' loaded config.
 	Connections connections.Config
 	Broker      *events.Broker
@@ -329,7 +331,7 @@ func streamsDeps(e *edge, d coreDeps, m *moduleSet) streams.Deps {
 			return d.secretCatalog(nil, ws, actor)
 		},
 		Out: d.Outbound, APIURL: d.APIURL, WebhookURL: p.WebhookURL, Settings: p.Settings, Processors: processorRunner{p: m.sandbox.Processors()},
-		Links: m.identity.MessengerLinks(), Blocks: d.Blocks, Owners: m.identity.WorkspaceOwners(), Members: m.identity.Memberships(), AppURL: d.AppURL,
+		Links: m.identity.MessengerLinks(), Blocks: d.Blocks, Archives: d.Archives, Owners: m.identity.WorkspaceOwners(), Members: m.identity.Memberships(), AppURL: d.AppURL,
 		MCPEventSources: mcpEventSources{s: m.connections.MCPEventSources()}, TaskFiles: m.sandbox.TaskFiles(),
 		Slugs:      m.identity.WorkspaceSlugs(),
 		ModelKinds: m.models.ModelKinds(), Models: lateOneShotModels{m: m}, AgentModels: agentModels{d: m.agents.Definitions()}}
@@ -367,7 +369,7 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		Agents:    m.agents.Definitions(), CatalogAgents: m.agents.CatalogRuns(), Resolver: m.models.Resolver(), Models: m.models.Caller(),
 		Describer: m.models.Describer(), Decider: m.models.Decider(), Media: m.models.Media(), VideoJobs: m.models.VideoJobs(),
 		ModelNames: m.models.ModelKinds(), Directory: m.models.Directory(),
-		Runtime:    m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(), TaskFiles: m.sandbox.TaskFiles(),
+		Runtime: m.sandbox.Runtime(), Workspace: m.sandbox.TaskWorkspace(), OrgWrites: m.sandbox.OrgWrites(), TaskFiles: m.sandbox.TaskFiles(),
 		Tools: map[string]runsservice.ToolCaller{
 			"mcp":          mcpCaller{t: m.connections.MCPTools()},
 			"openapi":      openAPICaller{t: m.connections.OpenAPITools()},
@@ -398,8 +400,8 @@ func runsDeps(d coreDeps, m *moduleSet, store kblob.Store) runs.Deps {
 		if d.Extensions.EntitlementGuard != nil {
 			svc.Entitlement = entitlementGate{g: d.Extensions.EntitlementGuard}
 		}
-		svc.Admission = d.Extensions.admission()
 	}
+	svc.Admission = d.admission()
 	scheduling := m.streams.Scheduling()
 	rd := runs.Deps{Service: svc, Scheduling: runsservice.SchedulingDeps{
 		Triggers: streamsTriggers{s: scheduling}, Batches: streamsBatches{s: scheduling}, Log: d.Log,

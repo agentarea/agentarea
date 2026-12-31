@@ -556,6 +556,14 @@
   "router_file": "workspace_invitations"
  },
  {
+  "operation_id": "archive_workspace_v1_workspaces__workspace__archive_post",
+  "router_file": "workspaces"
+ },
+ {
+  "operation_id": "restore_workspace_v1_workspaces__workspace__restore_post",
+  "router_file": "workspaces"
+ },
+ {
   "operation_id": "delete_workspace_logo_v1_logo_delete",
   "router_file": "workspaces"
  },
@@ -641,6 +649,18 @@
  },
  {
   "operation_id": "set_connection_sharing_v1_connections__connection_id__sharing_put",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "withdraw_connection_from_person_v1_connections__connection_id__people__user_id__delete",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "lend_connection_to_person_v1_connections__connection_id__people__user_id__put",
+  "router_file": "mcp_server_instances"
+ },
+ {
+  "operation_id": "list_connection_people_v1_connections__connection_id__people_get",
   "router_file": "mcp_server_instances"
  },
  {
@@ -1437,6 +1457,14 @@
  },
  {
   "operation_id": "set_my_pins_v1_me_pins_put",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "list_workspace_pins_v1_pins_get",
+  "router_file": "workspace_invitations"
+ },
+ {
+  "operation_id": "set_workspace_pins_v1_pins_put",
   "router_file": "workspace_invitations"
  },
  {
