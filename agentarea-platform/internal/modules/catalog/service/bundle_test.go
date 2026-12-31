@@ -72,6 +72,12 @@ func mustParse(t *testing.T, src string) Bundle {
 type fakeShapes struct{}
 
 func (fakeShapes) SkillProblem(string) string { return "" }
+
+// SkillDescription finds none in content that has no such line.
+func (fakeShapes) SkillDescription(content string) string {
+	_, d, _ := strings.Cut(content, "description: ")
+	return d
+}
 func (fakeShapes) SkillMainFile(paths []string) (string, bool) {
 	for _, p := range paths {
 		if strings.EqualFold(p, "SKILL.md") {
@@ -241,6 +247,9 @@ func (f *fakeBundleAgents) SkillLive(_ context.Context, _ authn.Caller, id strin
 	return f.live[id], nil
 }
 func (fakeBundleAgents) SkillProblem(string) string { return "" }
+func (fakeBundleAgents) SkillDescription(content string) string {
+	return fakeShapes{}.SkillDescription(content)
+}
 func (fakeBundleAgents) SkillMainFile(paths []string) (string, bool) {
 	return fakeShapes{}.SkillMainFile(paths)
 }

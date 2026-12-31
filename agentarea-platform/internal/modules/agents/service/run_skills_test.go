@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/domain"
+	"strings"
 	"testing"
 	"time"
 
@@ -224,4 +225,30 @@ func TestRunSkillsReadAnUnmovedBodyAsItIs(t *testing.T) {
 func sha256Hex(s string) string {
 	sum := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(sum[:])
+}
+
+func TestARunnersAgentIsToldOfItsSkillsAndLoadsThemWhenAsked(t *testing.T) {
+	ctx := context.Background()
+	d, _, r, c := runSkillsSetup(t, SkillPorts{InstallPolicy: runFakePolicy{deny: map[string]string{"github": "community is denied"}}})
+	pdf := newRunSkill(t, r, c, "---\nname: PDF\ndescription: Reads PDFs\n---\nThe whole how-to")
+	gh := newRunSkill(t, r, c, "---\nname: GH\n---\nfrom github")
+	clientExec(t, d, c.Workspace, `UPDATE skills SET source_type = 'github' WHERE id = $1`, gh)
+	agent := runAgent(t, d, c, pdf, gh)
+	clientExec(t, d, c.Workspace, `UPDATE agents SET instruction = 'Be brief.' WHERE id = $1`, agent)
+
+	got, err := RunnerClients(r).Agent(ctx, c.Workspace, agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Instructions != "Be brief." || len(got.Skills) != 1 || got.Skills[0].Name != "PDF" || got.Skills[0].Description != "Reads PDFs" {
+		t.Fatalf("agent %+v", got)
+	}
+	b := ClientBundles{Skills: r.K}
+	offered, err := b.AgentSkills(ctx, c.Workspace, agent)
+	if err != nil || len(offered) != 1 || offered[0].ID != pdf {
+		t.Fatalf("offered %+v %v", offered, err)
+	}
+	if md, err := b.AgentSkillMD(ctx, c.Workspace, offered[0]); err != nil || !strings.Contains(md, "The whole how-to") {
+		t.Fatalf("SKILL.md %q %v", md, err)
+	}
 }

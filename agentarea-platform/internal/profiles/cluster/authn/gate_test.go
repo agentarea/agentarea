@@ -438,7 +438,7 @@ func TestAgentKeyReachesOnlyItsAgentOverA2A(t *testing.T) {
 func turnClaims(actor port.SubjectKind, actorID, obo, ws string) port.TurnClaims {
 	return port.TurnClaims{
 		TurnID: "turn-" + actorID, TaskID: "task-1", WorkspaceID: ws, ClientID: "c-1",
-		ActorType: actor, ActorID: actorID, OnBehalfOf: obo,
+		ActorType: actor, ActorID: actorID, OnBehalfOf: obo, AgentID: "task-agent",
 	}
 }
 
@@ -481,7 +481,7 @@ func TestTurnTokens(t *testing.T) {
 				t.Fatal(err)
 			}
 			if p.UserID != tc.user || p.GraphSubject() != tc.subject || p.BoundTaskID != "task-1" ||
-				p.TurnClientID != "c-1" || p.BoundWorkspaceID != tc.claims.WorkspaceID ||
+				p.TurnClientID != "c-1" || p.TurnAgentID != "task-agent" || p.BoundWorkspaceID != tc.claims.WorkspaceID ||
 				p.Credential.Kind != port.KindTurn || p.Credential.KeyID != tc.claims.TurnID || len(p.Credential.Scopes()) != 0 {
 				t.Fatalf("%+v %+v", p, p.Credential)
 			}

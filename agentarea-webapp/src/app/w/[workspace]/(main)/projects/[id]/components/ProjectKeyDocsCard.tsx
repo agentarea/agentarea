@@ -13,6 +13,7 @@ import {
 import WorkspaceLink from "@/components/WorkspaceLink";
 import { apiProxyUrl } from "@/lib/api-proxy-url";
 import { downloadProjectFileAction } from "@/lib/server-actions";
+import { AGENTS_FILE } from "../../shared/projectContract";
 import { keyDocuments, markdownTitle } from "./key-documents";
 
 async function readTitle(projectId: string, path: string) {
@@ -64,15 +65,18 @@ export function useMarkdownTitles(
 export default function ProjectKeyDocsCard({
   projectId,
   paths,
+  instructions,
 }: {
   projectId: string;
   paths: string[];
+  /** What the project tells its agents, shown as the file it stands for. */
+  instructions: string | null;
 }) {
   const t = useTranslations("ProjectOverviewPage");
   const docs = keyDocuments(paths);
   const titles = useMarkdownTitles(projectId, docs);
 
-  if (docs.length === 0) return null;
+  if (docs.length === 0 && !instructions) return null;
   const filesHref = `/projects/${projectId}/files`;
 
   return (
@@ -94,6 +98,18 @@ export default function ProjectKeyDocsCard({
           </WorkspaceLink>
         );
       })}
+      {instructions && (
+        <WorkspaceLink
+          href={`/projects/${projectId}/settings`}
+          className="block transition-colors hover:bg-muted/40"
+        >
+          <FactRow
+            tile={<SoftTile icon={<FileTypeIcon name={AGENTS_FILE} />} />}
+            title={AGENTS_FILE}
+            sub={t("agentsFile")}
+          />
+        </WorkspaceLink>
+      )}
     </SectionCard>
   );
 }

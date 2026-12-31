@@ -20,32 +20,65 @@ const ChatPromptSection = `
 People follow this run in a chat while you work. In the same turn as your tool calls, write one short sentence that says what you are looking up or doing, in the language of their message and in plain words, without tool names. The next one replaces it and your answer replaces them all, so keep anything they need for the answer. When you need no tools, just answer.
 `
 
-// SystemPrompt is PromptBuilder.build_system_prompt.
-func SystemPrompt(agentName, instruction, goal string, criteria []string, a2ui, chat bool, now time.Time) string {
-	var kept []string
-	for _, c := range criteria {
+// roleHeading ends the platform's part of the prompt; nothing an agent or a project wrote comes before it.
+const roleHeading = "# Your role"
+
+// Prompt is what a run's system prompt is made of.
+type Prompt struct {
+	// AgentName and Role are who the agent is: its instruction, its skills, then its projects' instructions.
+	AgentName, Role string
+	// Contract is how this run may interact with people.
+	Contract string
+	// Inputs names the files the run starts with, "" without any.
+	Inputs string
+	// Goal says what the task is; the task's own text is the first user message.
+	Goal       string
+	Criteria   []string
+	A2UI, Chat bool
+	StartedAt  time.Time
+}
+
+// SystemPrompt goes from the general to the particular: the platform's rules, the agent's role with its
+// skills, its projects' instructions, then this run.
+func SystemPrompt(p Prompt) string {
+	parts := []string{PlatformRules, p.Contract}
+	if p.Chat {
+		parts = append(parts, ChatPromptSection)
+	}
+	if p.A2UI {
+		parts = append(parts, A2UIPromptSection)
+	}
+	parts = append(parts, roleHeading, "You are "+p.AgentName+".", p.Role,
+		"# This run", "<env>\nThis run started at "+p.StartedAt.UTC().Format("2006-01-02 15:04")+" UTC.\n</env>", p.Inputs, p.Goal)
+	var criteria []string
+	for _, c := range p.Criteria {
 		if strings.TrimSpace(c) != "" {
-			kept = append(kept, "- "+c)
+			criteria = append(criteria, "- "+c)
 		}
 	}
-	criteriaText := ""
-	if len(kept) > 0 {
-		criteriaText = "\n\n## Success Criteria\n\n" + strings.Join(kept, "\n")
+	if len(criteria) > 0 {
+		parts = append(parts, "## Success Criteria", strings.Join(criteria, "\n"))
 	}
-	prompt := strings.NewReplacer(
-		"{agent_name}", agentName,
-		"{agent_instruction}", instruction,
-		"{goal_description}", goal,
-		"{success_criteria}", criteriaText,
-		"{started_at}", now.UTC().Format("2006-01-02 15:04"),
-	).Replace(SystemPromptTemplate)
-	if chat {
-		prompt += ChatPromptSection
+	kept := parts[:0]
+	for _, part := range parts {
+		if part = strings.TrimSpace(part); part != "" {
+			kept = append(kept, part)
+		}
 	}
-	if a2ui {
-		prompt += A2UIPromptSection
+	return strings.Join(kept, "\n\n") + "\n"
+}
+
+// WithProjectInstructions is the agent's instruction, then what its projects tell every agent, root first:
+// who the agent is, then where it works, the nearest project last.
+func WithProjectInstructions(instruction string, projects []string) string {
+	if len(projects) == 0 {
+		return instruction
 	}
-	return prompt
+	block := "<project_instructions>\n" + strings.Join(projects, "\n") + "\n</project_instructions>"
+	if instruction == "" {
+		return block
+	}
+	return instruction + "\n\n" + block
 }
 
 // SkillCatalog is SkillCatalogBuilder.build_catalog.

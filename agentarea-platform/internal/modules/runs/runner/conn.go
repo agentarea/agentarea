@@ -21,6 +21,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/events"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/service"
@@ -622,15 +623,13 @@ func (c *conn) RunTurn(ctx context.Context, call workflows.RunnerTurnCall) (work
 	if c.closed.Load() {
 		return workflows.RunnerTurnResult{}, lostError()
 	}
-	assign, actor, onBehalfOf, err := c.assignment(ctx, call.Request)
+	assign, actor, claims, err := c.assignment(ctx, call.Request)
 	if err != nil {
 		return workflows.RunnerTurnResult{}, err
 	}
 	t := &turn{id: uuid.NewString(), call: call, actor: actor, done: make(chan struct{}), live: newLiveSnapshots(c.d.Now)}
-	token, err := c.d.Tokens.Issue(authn.TurnClaims{
-		TurnID: t.id, TaskID: call.Request.TaskID, WorkspaceID: call.Request.WorkspaceID, ClientID: c.client.ID,
-		ActorType: authn.SubjectKind(actor.Type), ActorID: actor.ID, OnBehalfOf: onBehalfOf,
-	}, turnTimeout)
+	claims.TurnID = t.id
+	token, err := c.d.Tokens.Issue(claims, turnTimeout)
 	if err != nil {
 		return workflows.RunnerTurnResult{}, err
 	}
@@ -766,46 +765,54 @@ func (c *conn) stop(ctx context.Context, t *turn) {
 }
 
 // assignment is _assignment: the turn as the runner needs it, its actor and
-// the person the task is attributed to.
-func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) (map[string]any, workflows.RunnerActor, string, error) {
+// what the turn's token says of them.
+func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) (map[string]any, workflows.RunnerActor, authn.TurnClaims, error) {
 	ws := c.workspace
 	if _, err := uuid.Parse(req.TaskID); err != nil {
-		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("task %s not found", req.TaskID))
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("TaskNotFound", fmt.Sprintf("task %s not found", req.TaskID))
 	}
 	task, err := c.d.Tasks.Task(ctx, ws, req.TaskID)
 	if errors.Is(err, store.ErrTaskNotFound) {
-		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("task %s not found", req.TaskID))
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("TaskNotFound", fmt.Sprintf("task %s not found", req.TaskID))
 	}
 	if err != nil {
-		return nil, workflows.RunnerActor{}, "", err
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, err
 	}
 	if owner, _ := task.Metadata[runnerClientKey].(string); owner != c.client.ID {
-		return nil, workflows.RunnerActor{}, "", nonRetryable("WrongClient", fmt.Sprintf("task %s does not run on client %s", req.TaskID, c.client.ID))
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("WrongClient", fmt.Sprintf("task %s does not run on client %s", req.TaskID, c.client.ID))
 	}
 	agent, err := c.d.Clients.Agent(ctx, ws, task.AgentID)
 	if errors.Is(err, agentsapi.ErrNotFound) {
-		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("agent or client of task %s not found", req.TaskID))
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("TaskNotFound", fmt.Sprintf("agent or client of task %s not found", req.TaskID))
 	}
 	if err != nil {
-		return nil, workflows.RunnerActor{}, "", err
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, err
+	}
+	projectID, _ := task.Metadata["project_id"].(string)
+	projects, err := c.d.Projects.Blocks(ctx, ws, task.AgentID, projectID)
+	if errors.Is(err, projectsapi.ErrInvalidProject) {
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("ProjectNotFound", fmt.Sprintf("the project of task %s is not valid", req.TaskID))
+	}
+	if err != nil {
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, err
 	}
 	client, ok, err := c.d.Clients.Client(ctx, ws, c.client.ID)
 	if err != nil {
-		return nil, workflows.RunnerActor{}, "", err
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, err
 	}
 	if !ok {
-		return nil, workflows.RunnerActor{}, "", nonRetryable("TaskNotFound", fmt.Sprintf("agent or client of task %s not found", req.TaskID))
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("TaskNotFound", fmt.Sprintf("agent or client of task %s not found", req.TaskID))
 	}
 	if client.DataplaneID != c.machineID {
 		// Bound elsewhere since this socket opened: the run assigns the turn again, there.
-		return nil, workflows.RunnerActor{}, "", &durable.ApplicationError{Type: workflows.RunnerLostType, Message: "the client moved to another machine"}
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, &durable.ApplicationError{Type: workflows.RunnerLostType, Message: "the client moved to another machine"}
 	}
 	allowed, err := mayRunOn(ctx, c.d.Graph, client, c.machineID)
 	if err != nil {
-		return nil, workflows.RunnerActor{}, "", err
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, err
 	}
 	if !allowed {
-		return nil, workflows.RunnerActor{}, "", nonRetryable("MachineNotAllowed",
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, nonRetryable("MachineNotAllowed",
 			"The client is no longer bound to this machine by someone who may manage it; bind it to a machine again")
 	}
 	model := client.DefaultModel
@@ -814,7 +821,7 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 	}
 	effort, err := reasoningEffort(task.Parameters[effortParameter])
 	if err != nil {
-		return nil, workflows.RunnerActor{}, "", err
+		return nil, workflows.RunnerActor{}, authn.TurnClaims{}, err
 	}
 	if effort == "" {
 		effort = agent.ReasoningEffort
@@ -831,13 +838,18 @@ func (c *conn) assignment(ctx context.Context, req workflows.RunnerTurnRequest) 
 	if h := c.d.FileStoreHost; h != "" && !slices.Contains(domains, h) {
 		domains = append(domains, h)
 	}
+	claims := authn.TurnClaims{
+		TaskID: req.TaskID, WorkspaceID: req.WorkspaceID, ClientID: c.client.ID,
+		ActorType: authn.SubjectKind(actor.Type), ActorID: actor.ID, OnBehalfOf: task.CreatedBy, AgentID: task.AgentID,
+	}
+	instructions := domain.WithProjectInstructions(agent.Instructions+skillCatalog(agent.Skills), projects)
 	return map[string]any{
 		"task_id": task.ID, "agent_id": task.AgentID, "iteration": req.Iteration, "message": req.Message,
 		"session_id": task.Metadata[runnerSessionKey], "requested_by": requestedBy,
 		"actor": map[string]any{"type": actor.Type, "id": actor.ID},
-		"model": nullable(model), "reasoning_effort": nullable(effort), "instructions": withOutputsLimit(agent.Instructions),
+		"model": nullable(model), "reasoning_effort": nullable(effort), "instructions": withOutputsLimit(instructions),
 		"allow_domains": domains, "sandbox": client.Sandbox,
-	}, actor, task.CreatedBy, nil
+	}, actor, claims, nil
 }
 
 // withLostOutputs fails a turn whose outputs did not all reach the task, naming each one, so

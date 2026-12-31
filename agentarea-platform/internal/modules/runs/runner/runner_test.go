@@ -29,6 +29,8 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/store"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/workflows"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
@@ -153,7 +155,19 @@ func (f *fakeClients) Agent(_ context.Context, _ scope.Workspace, id string) (ag
 	if id != agentID {
 		return agentsapi.RunnerAgent{}, agentsapi.ErrNotFound
 	}
-	return agentsapi.RunnerAgent{ReasoningEffort: "high", Instructions: "Be brief.\n\n## Skill: s\n\nbody"}, nil
+	return agentsapi.RunnerAgent{ReasoningEffort: "high", Instructions: "Be brief.", Skills: []api.Skill{{Name: "s", Description: "How to s"}}}, nil
+}
+
+// fakeProjects has one project, projectID, which tells its agents to write in Russian.
+type fakeProjects struct{ projectsapi.RunInstructions }
+
+const projectID = "project-1"
+
+func (fakeProjects) Blocks(_ context.Context, _ scope.Workspace, _, id string) ([]string, error) {
+	if id != projectID {
+		return nil, nil
+	}
+	return []string{"<project name=\"Sales\">\nWrite in Russian.\n</project>"}, nil
 }
 
 type fakeSlugs struct{}
@@ -406,7 +420,7 @@ func newRig(t *testing.T) *rig {
 		presence: fakePresence{marks: make(chan string, 64)},
 		tasks: &fakeTasks{sessions: map[string]string{}, lost: map[string][]string{}, tasks: map[string]store.RunnerTask{
 			turnTaskID: {ID: turnTaskID, AgentID: agentID, CreatedBy: "creator", SourceIdentity: "user:u1",
-				Parameters: map[string]any{}, Metadata: map[string]any{runnerClientKey: clientID}},
+				Parameters: map[string]any{}, Metadata: map[string]any{runnerClientKey: clientID, "project_id": projectID}},
 			subTask: {ID: subTask, AgentID: agentID, CreatedBy: "creator", Parameters: map[string]any{}, Metadata: map[string]any{
 				runnerClientKey: clientID, workspaceTaskKey: parentTask,
 			}},
@@ -426,7 +440,7 @@ func newRig(t *testing.T) *rig {
 	errs := httpx.NewErrors("http://api", log)
 	mux := chi.NewRouter()
 	d := Deps{
-		Tasks: r.tasks, Machines: r.machines, Clients: r.clients, Graph: r.graph, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
+		Tasks: r.tasks, Machines: r.machines, Clients: r.clients, Projects: fakeProjects{}, Graph: r.graph, Slugs: fakeSlugs{}, Broker: r.broker, Presence: r.presence,
 		Files: r.files, Artifacts: r.outputs, Store: r.shared, FileStoreHost: "storage.example.com", Workers: r.workers, Tokens: r.tokens, Live: r.live, Log: log,
 		register: func(_ durable.Worker, turns workflows.RunnerTurns, _ durable.Executor) { r.turns <- turns },
 	}
@@ -873,7 +887,8 @@ func TestSocketRoundTripOfATurn(t *testing.T) {
 	want := map[string]any{
 		"type": "turn.assign", "task_id": turnTaskID, "agent_id": agentID, "iteration": 1.0, "message": "do it",
 		"session_id": nil, "requested_by": "u1", "model": "gpt-5", "reasoning_effort": "high",
-		"instructions": "Be brief.\n\n## Skill: s\n\nbody\n\n" + outputsLimitNote, "sandbox": true, "token": "turn-token",
+		"instructions": "Be brief." + skillCatalog([]api.Skill{{Name: "s", Description: "How to s"}}) + "\n\n" +
+			"<project_instructions>\n<project name=\"Sales\">\nWrite in Russian.\n</project>\n</project_instructions>\n\n" + outputsLimitNote, "sandbox": true, "token": "turn-token",
 		"mcp_path": "/mcp/clients/" + clientID,
 	}
 	for k, v := range want {

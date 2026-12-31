@@ -1013,6 +1013,28 @@ func offeredTools(req LLMCallRequest) []string {
 	return names
 }
 
+func TestTheProjectsInstructionsFollowTheAgentsOwnInThePrompt(t *testing.T) {
+	f := newFakeRun()
+	f.cfg.Agent.Instruction = "Sell politely."
+	f.cfg.ProjectInstructions = []string{
+		"<project name=\"Company\">\nWrite in Russian.\n</project>",
+		"<project name=\"Sales\">\nPrices are in prices.md.\n</project>",
+	}
+	f.llm[parentTask] = turns(calls(complete("c1", "done")))
+	env := newEnv(t, f)
+	env.ExecuteWorkflow(AgentExecutionWorkflow, request(nil))
+
+	if res := result(t, env); !res.Success {
+		t.Fatalf("result = %+v", res)
+	}
+	want := "Sell politely.\n\n<project_instructions>\n<project name=\"Company\">\nWrite in Russian.\n</project>\n" +
+		"<project name=\"Sales\">\nPrices are in prices.md.\n</project>\n</project_instructions>"
+	sys := f.messages(parentTask, "system")
+	if len(sys) != 1 || !strings.Contains(sys[0].Content, want) {
+		t.Fatalf("system rows = %+v", sys)
+	}
+}
+
 func TestAFollowUpTurnRunsOnTheAgentsCurrentConfig(t *testing.T) {
 	f := newFakeRun()
 	var offered [][]string
@@ -1094,6 +1116,31 @@ func TestAnUnmarkedFollowUpKeepsTheStartingConfig(t *testing.T) {
 	}
 	if len(f.resolves) != 1 || len(offered) != 2 || slices.Contains(offered[1], "shell") {
 		t.Fatalf("resolved %d times, tools offered %v", len(f.resolves), offered)
+	}
+}
+
+// A follow-up is told of its project's new text; a history from before that rule replays without the message.
+func TestAFollowUpIsToldOfItsProjectsNewText(t *testing.T) {
+	for version, want := range map[workflow.Version]bool{1: true, workflow.DefaultVersion: false} {
+		f := newFakeRun()
+		f.llm[parentTask] = turns(calls(complete("c1", "first answer")), calls(complete("c2", "second answer")))
+		env := newEnv(t, f)
+		env.OnGetVersion(versionFollowUpProjectText, workflow.DefaultVersion, 1).Return(version).Once()
+		env.RegisterDelayedCallback(func() {
+			f.mu.Lock()
+			f.cfg.ProjectInstructions = []string{"Prices are in prices.md."}
+			f.mu.Unlock()
+			env.SignalWorkflow(api.SignalWorkflowCommand, api.WorkflowCommandSignal{Command: api.CommandQueueMessage, Payload: map[string]any{"message": "and the price?"}})
+		}, 10*time.Minute)
+		env.ExecuteWorkflow(AgentExecutionWorkflow, sessionRequest())
+
+		if res := result(t, env); !res.Success || res.FinalResponse != "second answer" {
+			t.Fatalf("version %d: result = %+v", version, res)
+		}
+		told := slices.ContainsFunc(f.messages(parentTask, "system"), func(r LogRow) bool { return strings.Contains(r.Content, "Prices are in prices.md.") })
+		if told != want {
+			t.Errorf("version %d: told of the project's text = %v", version, told)
+		}
 	}
 }
 

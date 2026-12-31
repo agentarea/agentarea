@@ -373,6 +373,14 @@ func (BundleAgents) SkillProblem(content string) string {
 	return ""
 }
 
+func (BundleAgents) SkillDescription(content string) string {
+	parsed, err := SkillParse(content)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(str(parsed.Description))
+}
+
 func (BundleAgents) SkillMainFile(paths []string) (string, bool) { return domain.SkillMainFile(paths) }
 
 func (b BundleAgents) CreateSkill(ctx context.Context, c authn.Caller, in catalogapi.BundleSkillNew) (string, error) {
@@ -410,8 +418,23 @@ func (b BundleAgents) ReplaceSkillFiles(ctx context.Context, c authn.Caller, id 
 	if err != nil {
 		return bundleRefusal(err)
 	}
-	_, err = SkillToolset(b).replaceFiles(ctx, c, id, u, texts)
-	return bundleRefusal(err)
+	if _, err = SkillToolset(b).replaceFiles(ctx, c, id, u, texts); err != nil {
+		return bundleRefusal(err)
+	}
+	// An agent chooses a skill by the row's description, so it follows SKILL.md.
+	for _, f := range files {
+		if _, ok := domain.SkillMainFile([]string{f.Path}); !ok {
+			continue
+		}
+		parsed, err := SkillParse(f.Text)
+		if err != nil {
+			return bundleRefusal(err)
+		}
+		description := str(parsed.Description)
+		_, err = b.K.Update(ctx, c, u, nil, &description, nil)
+		return bundleRefusal(err)
+	}
+	return nil
 }
 
 func (b BundleAgents) RenameSkill(ctx context.Context, c authn.Caller, id, name string) error {

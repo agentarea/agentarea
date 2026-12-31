@@ -110,6 +110,12 @@ any boundary that would drop one. Compaction otherwise triggers at 75% of the
 effective context window, which is itself the model's window less a 15% reserve
 for output.
 
+An agent that runs in Claude Code, Codex or another CLI on your machine gets the
+same catalog. It opens a skill with the `activate_skill` tool of the `agentarea`
+MCP server, which in a task serves that task's agent's skills, less those the
+install policy withholds, and those attached to the client. The answer carries
+signed links to the skill's other files, for the CLI to download.
+
 ### Tier 3 — materialization
 
 Activation also copies the skill's whole folder into

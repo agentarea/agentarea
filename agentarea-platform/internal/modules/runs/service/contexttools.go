@@ -10,13 +10,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/blob"
+	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/domain"
 	sandboxapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/sandbox/api"
 )
 
 // contextToolset is the workspace's files as a run sees them: the
 // organization library and the projects' folders, read directly and written
 // by saving a file of the run (ADR-0061).
-const contextToolset = "agentarea/context"
+const contextToolset = domain.ContextToolset
 
 const contextMaxBytes = 5 * 1024 * 1024
 

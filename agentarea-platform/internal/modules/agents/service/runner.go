@@ -152,47 +152,22 @@ func (r RunnerClients) RecordHello(ctx context.Context, ws scope.Workspace, clie
 	})
 }
 
-// Agent is the agent's reasoning level and its instructions with each
-// skill's SKILL.md (harness_runner.py _instructions).
+// Agent is the agent's reasoning level, its instruction and the skills a platform run of it is offered.
 func (r RunnerClients) Agent(ctx context.Context, ws scope.Workspace, agentID string) (api.RunnerAgent, error) {
 	id, err := uuid.Parse(agentID)
 	if err != nil {
 		return api.RunnerAgent{}, api.ErrNotFound
 	}
-	a, ok, err := r.K.s.load(ctx, ws, id, true)
+	a, ok, err := r.K.s.load(ctx, ws, id, false)
 	if err != nil {
 		return api.RunnerAgent{}, err
 	}
 	if !ok {
 		return api.RunnerAgent{}, api.ErrNotFound
 	}
-	var parts []string
-	if a.Instruction != nil && strings.TrimSpace(*a.Instruction) != "" {
-		parts = append(parts, strings.TrimSpace(*a.Instruction))
-	}
-	err = r.K.s.read(ctx, ws, func(sess db.Session) error {
-		for _, ref := range a.Skills {
-			sid, err := uuid.Parse(ref.ID)
-			if err != nil {
-				return err
-			}
-			sk, found, err := r.K.get(ctx, sess, sid)
-			if err != nil {
-				return err
-			}
-			if !found {
-				continue
-			}
-			md, err := r.K.readSkillMD(ctx, sess, "", &sk, false)
-			if err != nil {
-				return err
-			}
-			parts = append(parts, "## Skill: "+ref.Name+"\n\n"+strings.TrimSpace(md))
-		}
-		return nil
-	})
+	skills, _, err := RunSkills(r).Offered(ctx, ws, agentID, nil)
 	if err != nil {
 		return api.RunnerAgent{}, err
 	}
-	return api.RunnerAgent{ReasoningEffort: str(a.ReasoningEffort), Instructions: strings.Join(parts, "\n\n")}, nil
+	return api.RunnerAgent{ReasoningEffort: str(a.ReasoningEffort), Instructions: strings.TrimSpace(str(a.Instruction)), Skills: skills}, nil
 }

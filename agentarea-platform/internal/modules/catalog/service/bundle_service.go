@@ -146,6 +146,9 @@ type portShapes struct {
 func (p portShapes) HeaderIsSecret(name string) bool { return p.openapis.HeaderIsSecret(name) }
 
 func (p portShapes) SkillProblem(content string) string { return p.agents.SkillProblem(content) }
+func (p portShapes) SkillDescription(content string) string {
+	return p.agents.SkillDescription(content)
+}
 func (p portShapes) SkillMainFile(paths []string) (string, bool) {
 	return p.agents.SkillMainFile(paths)
 }

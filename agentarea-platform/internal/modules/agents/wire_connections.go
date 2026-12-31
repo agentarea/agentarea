@@ -7,6 +7,7 @@ import (
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/service"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // AgentTools is what connections reads of agents' saved tools.
@@ -33,4 +34,12 @@ func (l lateClientBundles) Bundle(ctx context.Context, ws scope.Workspace, userI
 
 func (l lateClientBundles) SkillFiles(ctx context.Context, ws scope.Workspace, skillID string, ttl time.Duration) ([]api.SkillFileURL, error) {
 	return service.ClientBundles{Skills: l.m.skills()}.SkillFiles(ctx, ws, skillID, ttl)
+}
+
+func (l lateClientBundles) AgentSkills(ctx context.Context, ws scope.Workspace, agentID string) ([]runsapi.Skill, error) {
+	return service.ClientBundles{Skills: l.m.skills()}.AgentSkills(ctx, ws, agentID)
+}
+
+func (l lateClientBundles) AgentSkillMD(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) (string, error) {
+	return service.ClientBundles{Skills: l.m.skills()}.AgentSkillMD(ctx, ws, skill)
 }

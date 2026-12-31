@@ -49,6 +49,9 @@ func (a catalogAgents) AgentProblem(ctx context.Context, c authn.Caller, cfg cat
 func (catalogAgents) SkillProblem(content string) string {
 	return agentsvc.BundleAgents{}.SkillProblem(content)
 }
+func (catalogAgents) SkillDescription(content string) string {
+	return agentsvc.BundleAgents{}.SkillDescription(content)
+}
 func (catalogAgents) SkillMainFile(paths []string) (string, bool) {
 	return agentsvc.BundleAgents{}.SkillMainFile(paths)
 }

@@ -109,6 +109,8 @@ type BundleAgents interface {
 	SkillLive(ctx context.Context, c authn.Caller, id string) (bool, error)
 	// SkillProblem is the error parsing SKILL.md content raises, "" when it parses.
 	SkillProblem(content string) string
+	// SkillDescription is the description in SKILL.md content, which an agent chooses the skill by; "" without one.
+	SkillDescription(content string) string
 	// SkillMainFile is the SKILL.md among paths, matched as the skill service matches it.
 	SkillMainFile(paths []string) (string, bool)
 	CreateSkill(ctx context.Context, c authn.Caller, in BundleSkillNew) (string, error)

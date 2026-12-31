@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { FileText, FolderTree, MessageSquare } from "lucide-react";
+import { FileCode, FileText, FolderTree } from "lucide-react";
 import { Controller, useForm } from "react-hook-form";
 import { z } from "zod";
 import type { ProjectResponse } from "@/api/client/types.gen";
@@ -17,6 +17,7 @@ import { useWorkspaceRouter } from "@/hooks/useWorkspaceNavigation";
 import { apiErrorMessage, formatApiError } from "@/lib/api-errors";
 import { updateProjectAction } from "@/lib/server-actions";
 import {
+  AGENTS_FILE,
   toProjectFormValues,
   toProjectPayload,
   type ProjectFormValues,
@@ -149,9 +150,12 @@ export default function ProjectForm({ project }: { project: ProjectResponse }) {
       </div>
 
       <div className="space-y-2">
-        <FormLabel htmlFor="project-instructions" icon={MessageSquare} optional>
-          {t("instructions")}
+        <FormLabel htmlFor="project-instructions" icon={FileCode} optional>
+          {AGENTS_FILE}
         </FormLabel>
+        <p className="text-caption text-muted-foreground">
+          {t("instructionsHint")}
+        </p>
         <Controller
           name="instructions"
           control={control}

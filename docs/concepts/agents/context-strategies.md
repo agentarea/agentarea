@@ -143,7 +143,7 @@ toolset out of the list, whole, and repeats until the rest is light. Built-in
 toolsets such as files and shell, and delegates, always stay. There is nothing
 to switch on.
 
-The prompt names what was taken out, with a short description of each tool as
+The prompt, before the agent's role, names what was taken out, with a short description of each tool as
 long as it fits:
 
 ```text

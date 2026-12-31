@@ -191,6 +191,10 @@ func (r *agentRun) configure(ctx workflow.Context, selections RunSelections) err
 	return nil
 }
 
+// versionFollowUpProjectText: a follow-up turn is told of a change in its projects' instructions or in
+// the run's rules; before it, only of one in the agent's own instruction and skills.
+const versionFollowUpProjectText = "follow-up-project-text"
+
 // reloadConfig reads the agent's current definition at the start of a follow-up turn: its tools,
 // delegates, instructions and model. The conversation, the workspace, the inputs and the
 // governance snapshot stay the run's. An archived or deleted agent fails the turn.
@@ -211,7 +215,7 @@ func (r *agentRun) reloadConfig(ctx workflow.Context) error {
 	if cfg.Model.ContextWindow <= 0 {
 		return nonRetryable("agent configuration has no valid ModelSpec context_window", ErrInvalidExecutionSnapshot)
 	}
-	before := r.instruction()
+	before, ownBefore := r.role()+r.contract(), r.ownRole()
 	cfg.Policy, cfg.Governance, cfg.Inputs = r.cfg.Policy, r.cfg.Governance, r.cfg.Inputs
 	r.cfg = cfg
 	if cfg.Model.ContextWindow != r.contextWindow {
@@ -224,14 +228,16 @@ func (r *agentRun) reloadConfig(ctx workflow.Context) error {
 		return err
 	}
 	r.tools = tools
-	if instruction := r.instruction(); instruction != before {
-		name := firstNonEmpty(r.cfg.Agent.Name, "AI Agent")
+	changed := r.role()+r.contract() != before
+	if changed && r.ownRole() == ownBefore {
+		changed = workflow.GetVersion(ctx, versionFollowUpProjectText, workflow.DefaultVersion, 1) == 1
+	}
+	if changed {
 		started := workflow.Now(ctx)
 		if r.runStartedAt != nil {
 			started = *r.runStartedAt
 		}
-		prompt := domain.SystemPrompt(name, instruction, domain.FirstMessageIsTheTask, r.criteria(), r.a2uiAvailable(), r.narrates(), started)
-		r.messages = append(r.messages, Message{Role: "system", Content: prompt})
+		r.messages = append(r.messages, Message{Role: "system", Content: r.systemPrompt(domain.FirstMessageIsTheTask, started)})
 	}
 	return nil
 }

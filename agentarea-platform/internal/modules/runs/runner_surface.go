@@ -15,6 +15,7 @@ import (
 	agentsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/agents/api"
 	dataplanesapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/dataplanes/api"
 	identityapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/identity/api"
+	projectsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/projects/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/handlers"
 	"github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/runner"
@@ -27,6 +28,8 @@ type RunnerDeps struct {
 	// Machines authenticates machines and reads their roles (dataplanes).
 	Machines dataplanesapi.Identities
 	Clients  agentsapi.RunnerClients
+	// Projects is what the projects tell the agents that work in them.
+	Projects projectsapi.RunInstructions
 	// Graph decides whether who bound a client to a machine still manages it.
 	Graph  authz.Checker
 	Slugs  identityapi.WorkspaceSlugs
@@ -80,7 +83,7 @@ func (m *RunnerSurface) Missing() []string {
 func (m *RunnerSurface) hostMissing() []string {
 	d := m.d
 	return missing([]port{
-		{"database", d.DB}, {"machines (dataplanes)", d.Machines}, {"runner clients (agents)", d.Clients}, {"authorization graph", d.Graph}, {"workspace slugs (identity)", d.Slugs},
+		{"database", d.DB}, {"machines (dataplanes)", d.Machines}, {"runner clients (agents)", d.Clients}, {"project instructions (projects)", d.Projects}, {"authorization graph", d.Graph}, {"workspace slugs (identity)", d.Slugs},
 		{"broker", d.Broker}, {"redis", d.Redis}, {"temporal workers", d.Workers},
 		{"turn tokens (AGENTAREA_MCP_GATEWAY_SECRET)", d.Tokens}, {"live turns", d.Live},
 	})
@@ -124,7 +127,7 @@ func (m *RunnerSurface) Serve() serve.Module {
 func (m *RunnerSurface) deps(log *slog.Logger) runner.Deps {
 	d := m.d
 	return runner.Deps{
-		Tasks: runner.StoreTasks{DB: d.DB}, Machines: d.Machines, Clients: d.Clients, Graph: d.Graph, Slugs: d.Slugs, Broker: d.Broker,
+		Tasks: runner.StoreTasks{DB: d.DB}, Machines: d.Machines, Clients: d.Clients, Projects: d.Projects, Graph: d.Graph, Slugs: d.Slugs, Broker: d.Broker,
 		Presence: runner.RedisPresence{RDB: d.Redis}, Files: d.Files, Artifacts: d.Artifacts, Store: d.Store, FileStoreHost: d.FileStoreHost, Workers: d.Workers,
 		Tokens: d.Tokens, Live: d.Live, Log: log.With("component", "runner"),
 	}

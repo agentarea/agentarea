@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/agentarea/agentarea/agentarea-platform/internal/kernel/scope"
+	runsapi "github.com/agentarea/agentarea/agentarea-platform/internal/modules/runs/api"
 )
 
 // AgentConnectionUse is one mcp tool config of an agent that names a
@@ -72,6 +73,10 @@ type ClientBundles interface {
 	// Bundle is the client's attachments in ws, read as userID; false when ws
 	// has no such client.
 	Bundle(ctx context.Context, ws scope.Workspace, userID, clientID string) (ClientBundle, bool, error)
+	// AgentSkills are the skills agentID may load now: its own, less those the install policy withholds.
+	AgentSkills(ctx context.Context, ws scope.Workspace, agentID string) ([]runsapi.Skill, error)
+	// AgentSkillMD is the SKILL.md of a skill AgentSkills returned.
+	AgentSkillMD(ctx context.Context, ws scope.Workspace, skill runsapi.Skill) (string, error)
 	// SkillFiles signs downloads of every file of the skill's package, valid
 	// for ttl, so a client with its own disk can lay the skill out there.
 	SkillFiles(ctx context.Context, ws scope.Workspace, skillID string, ttl time.Duration) ([]SkillFileURL, error)

@@ -51,7 +51,7 @@ never reachable outside the workspace that owns it.
 | Field | What it does |
 |---|---|
 | `name`, `slug`, `description` | Identity. `slug` is unique per workspace and is what URLs and delegation resolve against. |
-| `instruction` | The system prompt. At execution the runtime manifest is appended to it, so what the model sees is longer than what you wrote. |
+| `instruction` | The agent's role. The model reads the platform's rules first, then the role, the list of its skills, the `AGENTS.md` of its projects and what is particular to the run; the task is the first message. |
 | `model_id` | A model instance in the workspace. A task cannot be created for an agent without one. |
 | `tools` | A JSON list of tool configs. This is composition — what the agent is equipped with. |
 | `skills` | A many-to-many edge to `skills` through `agent_skills`. |

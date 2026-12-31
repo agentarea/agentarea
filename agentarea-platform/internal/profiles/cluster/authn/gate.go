@@ -427,6 +427,7 @@ func (g *Gate) verifyTurn(ctx context.Context, token string) (port.Principal, bo
 		BoundWorkspaceID: claims.WorkspaceID,
 		BoundTaskID:      claims.TaskID,
 		TurnClientID:     claims.ClientID,
+		TurnAgentID:      claims.AgentID,
 		Credential:       &port.Credential{Kind: port.KindTurn, KeyID: claims.TurnID, Surface: port.SurfaceAPI},
 	}
 	if agent {

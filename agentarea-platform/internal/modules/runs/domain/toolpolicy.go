@@ -348,3 +348,24 @@ func QuestionsAvailable(p api.Policy, allowQuestions bool) bool {
 	}
 	return allowQuestions && !ToolMatchesAny(ToolRequestUserInput, denied)
 }
+
+// ContextToolset reads and saves the workspace's files (ADR-0061).
+const ContextToolset = "agentarea/context"
+
+// ReadsOrgFiles tells whether the run can list and read the workspace's files: both tools are offered,
+// in its tool list or on demand, and its policy denies neither.
+func ReadsOrgFiles(cfg api.RunConfig) bool {
+	offered := map[string]bool{}
+	note := func(tools []api.ToolDefinition) {
+		for _, t := range DisclosedTools(&cfg, tools) {
+			if b := cfg.Bindings[t.Name]; b.Code != nil && b.Code.Namespace == ContextToolset {
+				offered[b.Code.Method] = true
+			}
+		}
+	}
+	note(cfg.Tools)
+	for _, s := range cfg.OnDemand {
+		note(s.Tools)
+	}
+	return offered["list_org_files"] && offered["read_org_file"]
+}

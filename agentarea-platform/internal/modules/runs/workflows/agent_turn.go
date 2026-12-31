@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	"go.temporal.io/sdk/workflow"
 
@@ -101,18 +102,35 @@ func (r *agentRun) abortTurn(ctx workflow.Context, iteration int, reason string)
 	r.emit(ctx, domain.EventTurnAborted, map[string]any{"iteration": iteration, "reason": reason})
 }
 
-func (r *agentRun) instruction() string {
-	text := r.cfg.Agent.Instruction
-	if len(r.cfg.Skills) > 0 {
-		text += domain.SkillCatalog(r.cfg.Skills)
-	}
+// role is the agent's instruction, its skills by name and description, then its projects' instructions.
+func (r *agentRun) role() string {
+	return domain.WithProjectInstructions(r.ownRole(), r.cfg.ProjectInstructions)
+}
+
+// ownRole is the role without what the agent's projects add.
+func (r *agentRun) ownRole() string {
+	return r.cfg.Agent.Instruction + domain.SkillCatalog(r.cfg.Skills)
+}
+
+func (r *agentRun) systemPrompt(goal string, started time.Time) string {
+	return domain.SystemPrompt(domain.Prompt{
+		AgentName: firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), Role: r.role(), Contract: r.contract(), Inputs: r.inputsPrompt(),
+		Goal: goal, Criteria: r.criteria(), A2UI: r.a2uiAvailable(), Chat: r.narrates(), StartedAt: started,
+	})
+}
+
+func (r *agentRun) inputsPrompt() string {
+	text := ""
 	if truthyAny(r.metadata["project_id"]) {
-		text += "\n\nProject input files are available to shell commands in the " +
+		text = "Project input files are available to shell commands in the " +
 			"`inputs/` directory of the sandbox. Use ordinary file operations " +
 			"such as `find inputs -maxdepth 2 -type f` to inspect them."
 	}
-	text += workspaceAttachmentPrompt(r.metadata["workspace_attachments"])
-	text += "\n\nInteraction contract: attempt the task autonomously with available " +
+	return text + workspaceAttachmentPrompt(r.metadata["workspace_attachments"])
+}
+
+func (r *agentRun) contract() string {
+	text := "Interaction contract: attempt the task autonomously with available " +
 		"context and tools. Do not invent missing facts, credentials, or authorization. " +
 		"Unavailable interaction alone does not block useful work. If an actual " +
 		"prerequisite remains unmet after available alternatives, call completion " +
@@ -121,9 +139,19 @@ func (r *agentRun) instruction() string {
 		text += "\nQuestions are unavailable for this run. Do not ask the user, " +
 			"promise a reply channel, or call request_user_input."
 	}
-	if !r.interaction.AllowApprovals {
+	if r.interaction.AllowApprovals {
+		text += "\nSome tool calls wait for a person's approval, and the platform asks for it once you make " +
+			"the call. When the task calls for such an action, make the call with its final content instead " +
+			"of describing it or asking for permission in text. If the person refuses, do not reach the same " +
+			"effect another way; report the refusal."
+	} else {
 		text += "\nHuman approvals cannot be collected on this route. Protected tools " +
 			"remain denied; use permitted alternatives, never bypass approval."
+	}
+	if domain.ReadsOrgFiles(r.cfg) {
+		text += "\nFacts about the organization (products, prices, customers, contacts) are in the workspace's " +
+			"files. Read them there before you state or act on one: list_org_files shows the files, and an " +
+			"index.md among them says what is where. If the files do not have a fact, say so instead of filling it in."
 	}
 	if r.a2uiAvailable() {
 		text += "\nA2UI presentation alone is informational, not a request for input. " +
@@ -232,7 +260,7 @@ func (r *agentRun) seedConversation(ctx workflow.Context, firstMessage bool) str
 	if firstMessage {
 		goalText = domain.FirstMessageIsTheTask
 	}
-	prompt := domain.SystemPrompt(firstNonEmpty(r.cfg.Agent.Name, "AI Agent"), r.instruction(), goalText, r.criteria(), r.a2uiAvailable(), r.narrates(), workflow.Now(ctx))
+	prompt := r.systemPrompt(goalText, workflow.Now(ctx))
 	switch {
 	case firstMessage:
 		r.messages = append(r.messages, Message{Role: "system", Content: prompt}, r.task().message())

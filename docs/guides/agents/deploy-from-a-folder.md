@@ -251,9 +251,13 @@ change the object; changing its `name` does — see
     <!-- skills/brand-voice/SKILL.md -->
     ---
     name: brand-voice
+    description: Acme's voice. Use it when you write anything a customer reads.
     ---
     Write in Acme's voice: short sentences, no exclamation marks.
     ```
+
+    Agents choose a skill by its `description`, so say there what the skill does
+    and when to use it. The plan warns about a skill without one.
 
     Every text file in the skill's directory installs with it as one skill
     package. A skill directory inside another skill directory is an error.
@@ -711,6 +715,10 @@ connections: [sheets]
 skills: [brand-voice]
 apps: [pulse]
 ```
+
+`instructions` is the project's `AGENTS.md`: what every agent working in the
+project is told after its own role and skills. Put facts about the organization
+there or in files it points to, not in each agent.
 
 A key that is not an object of this bundle blocks the plan. A redeploy
 changes only the members the bundle added; members added to the project in
